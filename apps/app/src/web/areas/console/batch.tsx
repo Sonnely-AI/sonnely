@@ -2,7 +2,7 @@
 // spec/app/console/batch.md, "Story: Prepare and run a batch"
 import { ArrowUpRight, Download, Files, KeyRound, Pause, Play, RefreshCw, Upload } from "lucide-react";
 import { Suspense, use, useCallback, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { Button, Input, Progress, Select } from "@repo/ui";
+import { Button, DataTable, Input, Progress, Select } from "@repo/ui";
 import { z } from "zod";
 import type { Batch } from "../../../../gen/app__console__batch.ts";
 import { catalog } from "../../../../gen/app__console__catalog.ts";
@@ -10,7 +10,7 @@ import { useRemote, type Remote } from "../../remote.ts";
 import { useWorkspaceSession } from "./frame.tsx";
 import { WorkspaceHeading, creditBalance } from "./bits.tsx";
 import { providerIds, providerNames } from "./logs-shared.tsx";
-import { DataTable, FieldLabel, StatusPill, actionRowClass, panelClass } from "./ops.tsx";
+import { FieldLabel, StatusPill, actionRowClass, panelClass } from "./ops.tsx";
 
 const batchLimits = { rows: 200, bytes: 4 * 1024 * 1024, delayMs: 5000 } as const;
 const batchEndpoint = "/v1/chat/completions";

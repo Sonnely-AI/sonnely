@@ -1,8 +1,7 @@
 // spec/app/site/index.md, "Story: Check the service status"
 import { ArrowUpRight } from "lucide-react";
 import { useRef, useState } from "react";
-import { Button, cn } from "@repo/ui";
-import { SearchField } from "../../search.tsx";
+import { Button, cn, SearchField } from "@repo/ui";
 import { articles, categoryIcons, type Article } from "./journal.ts";
 import { ProductIcon } from "./icons.tsx";
 

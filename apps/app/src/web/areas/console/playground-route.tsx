@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
-import { Button, cn, Dialog, DialogContent, DialogTitle, DialogTrigger, Label, Select } from "@repo/ui";
-import { SearchField } from "../../search.tsx";
+import { Button, cn, Dialog, DialogContent, DialogTitle, DialogTrigger, Label, SearchField, Select } from "@repo/ui";
 import {
   contextFormat,
   formatRate,

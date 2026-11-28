@@ -1,7 +1,7 @@
 // spec/app/console/catalog.md, "Story: Browse the catalog"
 import { useState } from "react";
 import { Cpu } from "lucide-react";
-import { SearchField } from "../../search.tsx";
+import { SearchField } from "@repo/ui";
 import type { CatalogModel } from "../../../../gen/app__console__catalog.ts";
 import { catalog } from "../../../../gen/app__console__catalog.ts";
 import { WorkspaceHeading, formatRate } from "./bits.tsx";

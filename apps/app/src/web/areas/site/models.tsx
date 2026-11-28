@@ -1,8 +1,7 @@
 // spec/app/models.md, "Story: Filter the catalog"
 import { ArrowDown, ArrowRight, ArrowUpRight, Network, SlidersHorizontal } from "lucide-react";
 import { useRef, useState, type Ref } from "react";
-import { Button, Card, Field, SegmentedControl, SegmentedControlItem, Select } from "@repo/ui";
-import { SearchField } from "../../search.tsx";
+import { Button, Card, Field, SearchField, SegmentedControl, SegmentedControlItem, Select } from "@repo/ui";
 import { useMachine } from "../../../../gen/app__models.react.ts";
 import {
   catalog,

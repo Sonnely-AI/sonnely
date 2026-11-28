@@ -1,9 +1,7 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { ChevronDown, SlidersHorizontal } from "lucide-react";
-import { Button, CopyButton as UiCopyButton, EmptyState, cn } from "@repo/ui";
+import { CopyButton as UiCopyButton, EmptyState, cn } from "@repo/ui";
 import { shortenWallet } from "../../shell/format.ts";
-import "./data-rows.css";
 
 export const shorten = shortenWallet;
 
@@ -89,45 +87,6 @@ export function Detail({ label, children, mono = false }: { label: string; child
     <div className="grid min-w-0 gap-1">
       <dt className="font-mono text-micro font-medium uppercase tracking-micro text-muted-foreground">{label}</dt>
       <dd className={cn("min-w-0 wrap-anywhere text-ui", mono && "font-mono")}>{children}</dd>
-    </div>
-  );
-}
-
-const narrowViewport = "(width <= 720px)";
-
-export function FilterPanel({
-  label,
-  active = 0,
-  className = "",
-  children,
-}: {
-  label: string;
-  active?: number;
-  className?: string;
-  children: ReactNode;
-}) {
-  const [open, setOpen] = useState(
-    () => typeof window === "undefined" || !window.matchMedia(narrowViewport).matches,
-  );
-  return (
-    <div className={cn("rounded-lg border border-border bg-card", className)}>
-      <Button
-        type="button"
-        variant="ghost"
-        className="w-full justify-between rounded-none px-3 py-2.5 md:hidden"
-        aria-expanded={open}
-        onClick={() => setOpen((current) => !current)}
-      >
-        <span className="inline-flex min-w-0 items-center gap-2">
-          <SlidersHorizontal size={15} aria-hidden="true" />
-          {label}
-          {active > 0 && <span className="rounded-full bg-primary px-1.5 py-0.5 font-mono text-micro leading-micro text-primary-foreground">{active}</span>}
-        </span>
-        <ChevronDown size={15} aria-hidden="true" className={cn("shrink-0 transition-transform", open && "rotate-180")} />
-      </Button>
-      <div className={cn("flex flex-wrap items-end gap-3 px-3 pb-3 md:pt-3", !open && "max-md:hidden")}>
-        {children}
-      </div>
     </div>
   );
 }

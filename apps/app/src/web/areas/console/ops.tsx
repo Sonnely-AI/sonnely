@@ -5,13 +5,6 @@ import {
   Drawer,
   DrawerContent,
   DrawerTitle,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableHeader,
-  TableRow,
   cn,
 } from "@repo/ui";
 
@@ -20,69 +13,6 @@ export const actionRowClass = "flex flex-wrap items-center justify-end gap-2.5";
 
 export function FieldLabel({ children, className }: { children: ReactNode; className?: string }) {
   return <label className={cn("grid min-w-0 gap-1.5 text-meta font-medium text-muted-foreground", className)}>{children}</label>;
-}
-
-export type TableColumn<Row> = {
-  label: string;
-  value: (row: Row) => ReactNode;
-  header?: boolean;
-  span?: boolean;
-  className?: string;
-  optional?: boolean;
-};
-
-export function DataTable<Row>({
-  rows,
-  columns,
-  rowKey,
-  ariaLabel,
-  labelledBy,
-  className,
-}: {
-  rows: readonly Row[];
-  columns: readonly TableColumn<Row>[];
-  rowKey: (row: Row) => string;
-  ariaLabel?: string;
-  labelledBy?: string;
-  className?: string;
-}) {
-  const visibleColumns = columns.filter((column) => !column.optional || rows.some((row) => {
-    const content = column.value(row);
-    return content !== null && content !== undefined && content !== false && content !== "";
-  }));
-  return (
-    <TableContainer className={cn("border-0 bg-transparent", className)} aria-labelledby={labelledBy} aria-label={ariaLabel}>
-      <Table responsive className="text-left">
-        <TableHeader>
-          <TableRow>
-            {visibleColumns.map((column) => (
-              <TableHead key={column.label} data-ops-cell className="px-3 py-2.5 whitespace-nowrap text-micro font-medium uppercase tracking-micro">
-                {column.label}
-              </TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((row) => (
-            <TableRow key={rowKey(row)}>
-              {visibleColumns.map((column) => {
-                const content = column.value(row);
-                const classes = cn("px-3 py-2.5 align-middle whitespace-nowrap max-md:whitespace-normal max-md:wrap-anywhere", column.header && "font-medium", column.className);
-                if (column.header) {
-                  return (
-                    <TableHead scope="row" key={column.label} data-ops-cell className={classes}>
-                      {content}
-                    </TableHead>
-                  );
-                }
-                return <TableCell key={column.label} label={column.label} wide={column.span} data-ops-cell className={classes}>{content}</TableCell>;
-              })}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </TableContainer>
-  );
 }
 
 export function StatusPill({ tone = "muted", children, className }: { tone?: "muted" | "ok" | "destructive" | "info" | "warn"; children: ReactNode; className?: string }) {

@@ -1,16 +1,14 @@
 // spec/app/console/logs.md, "Story: Review request activity"
 import { Activity, ArrowUpRight, Download, List, RefreshCw, Search } from "lucide-react";
 import { useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
-import { Button, Input, Select } from "@repo/ui";
+import { Button, DataTable, FilterPanel, Input, SearchField, Select } from "@repo/ui";
 import type { LogEntry, Logs, LogStatus, Window } from "../../../../gen/app__console__logs.ts";
 import { catalog } from "../../../../gen/app__console__catalog.ts";
 import { visible } from "../../../../gen/app__console__logs.ts";
 import { useRemote, type Remote } from "../../remote.ts";
-import { SearchField } from "../../search.tsx";
 import { useWorkspaceSession } from "./frame.tsx";
 import {
   CopyButton,
-  FilterPanel,
   WorkspaceHeading,
   amount,
   creditBalance,
@@ -18,7 +16,7 @@ import {
   milliseconds,
 } from "./bits.tsx";
 import { providerIds, providerNames } from "./logs-shared.tsx";
-import { DataTable, DetailRows, FieldLabel, SideDrawer, StatusPill, panelClass } from "./ops.tsx";
+import { DetailRows, FieldLabel, SideDrawer, StatusPill, panelClass } from "./ops.tsx";
 
 const defaults = { days: "7", provider: "", model: "", keyName: "", status: "" };
 const statusLabels: Record<LogStatus, string> = {
