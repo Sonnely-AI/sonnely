@@ -12,11 +12,10 @@ import {
   Wallet,
 } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { Button, SegmentedControl, SegmentedControlItem, Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui";
+import { Button, CopyButton, SegmentedControl, SegmentedControlItem, Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui";
 import traceStyles from "./gateway-trace.module.css";
 import { catalog } from "../../../../gen/app__models.ts";
 import type { CatalogEntry, Route } from "../../../../gen/app__models.ts";
-import { CopyButton } from "./chrome.tsx";
 import { useAmbientMotion } from "../../shell/theme.tsx";
 import { HighlightedCode, SyntaxTokens, useSyntaxHighlight, type SyntaxLanguage } from "../../syntax.tsx";
 import { Scene } from "./scene.tsx";
@@ -162,8 +161,8 @@ function RequestPath() {
         </div>
         <div className="request-stations" role="group" aria-labelledby="request-path-title">
           {requestPathSteps.map(({ point, label, short, icon }, index) => (
-            <button
-              type="button"
+            <Button
+              variant="ghost"
               className="request-station"
               key={label}
               style={{
@@ -179,7 +178,7 @@ function RequestPath() {
                 <ProductIcon name={icon} size={16} />
               </span>
               <span className="request-station-label">{short}</span>
-            </button>
+            </Button>
           ))}
         </div>
       </div>
@@ -627,8 +626,12 @@ function WorkspacePreview() {
       <Tabs value={active} onValueChange={setActive} className="workspace-showcase">
         <TabsList className="workspace-tabs" aria-label="Workspace preview">
           {workspaceCards.map(({ id, label, icon: Icon }) => (
-            <TabsTrigger value={id} key={id}>
-              <Icon size={18} aria-hidden="true" /> {label}
+            <TabsTrigger
+              value={id}
+              key={id}
+              className="min-h-[46px] gap-1.5 rounded-md border border-border bg-transparent px-1 py-2 text-ui text-muted-foreground shadow-none hover:bg-secondary hover:text-foreground data-[state=active]:border-ring data-[state=active]:bg-accent data-[state=active]:font-strong data-[state=active]:text-foreground data-[state=active]:shadow-none"
+            >
+              <Icon size={18} aria-hidden="true" className={active === id ? "text-ring" : undefined} /> {label}
             </TabsTrigger>
           ))}
         </TabsList>

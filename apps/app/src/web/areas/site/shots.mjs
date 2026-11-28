@@ -360,8 +360,10 @@ async function compare() {
       comparison[key] = await comparePngs(`${out}/before/${key}.png`, `${out}/after/${key}.png`);
     }
   }
-  for (const file of ["interaction-nav-desktop-light", "interaction-nav-mobile-dark"]) {
-    comparison[file] = await comparePngs(`${out}/before/${file}.png`, `${out}/after/${file}.png`);
+  if (!routeFilter.length) {
+    for (const file of ["interaction-nav-desktop-light", "interaction-nav-mobile-dark"]) {
+      comparison[file] = await comparePngs(`${out}/before/${file}.png`, `${out}/after/${file}.png`);
+    }
   }
   await writeFile(`${out}/comparison.json`, JSON.stringify(comparison, null, 2) + "\n");
   const failed = Object.entries(comparison).filter(([, value]) => !value.visuallySame);

@@ -15,7 +15,10 @@ import { PrivacyPage, TermsPage } from "./legal.tsx";
 import { VerifyPage } from "./verify.tsx";
 import { ContactPage } from "./contact.tsx";
 import "./site.css";
+import "./home-art.css";
+import "./home-quickstart.css";
 import "./home.css";
+import "./home-workspace.css";
 import "./correspondence.css";
 
 export function render(page: Page): React.ReactNode {
