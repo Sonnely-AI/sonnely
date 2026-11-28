@@ -1,11 +1,10 @@
 // spec/app/support.md, "Story: Open a request"
-import { useId, useState, type FormEvent } from "react";
-import { Button, Input, Textarea } from "@repo/ui";
+import { useState, type FormEvent } from "react";
+import { Alert, Button, Field, Input, Textarea } from "@repo/ui";
 import type { Tickets } from "../../../../gen/app__support.ts";
 import { useRemote } from "../../remote.ts";
 import { useSession } from "../../session.ts";
 import { useBillingCluster, WalletControl } from "../../shell/wallet.tsx";
-import styles from "./contact.module.css";
 
 export type ContactTopicId = "workspace" | "billing" | "partnership" | "feedback";
 
@@ -207,7 +206,7 @@ export function mailtoFor(destination: ContactDestination) {
 export function WalletGate({ request }: { request: SupportRequestController }) {
   const wallet = request.sessionState.kind === "ready" ? request.sessionState.wallet : undefined;
   return (
-    <div className={styles.wallet}>
+    <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 border-b border-border pb-3">
       <WalletControl
         wallet={wallet}
         cluster={request.cluster}
@@ -215,7 +214,7 @@ export function WalletGate({ request }: { request: SupportRequestController }) {
         onSignIn={request.signIn}
         onSignOut={request.signOut}
       />
-      <p className={styles["wallet-copy"]}>
+      <p className="flex-1 basis-32 text-meta leading-meta text-muted-foreground">
         {request.sessionState.kind === "ready"
           ? "Your wallet’s public key is included with the request."
           : request.sessionState.kind === "checking"
@@ -227,50 +226,41 @@ export function WalletGate({ request }: { request: SupportRequestController }) {
 }
 
 export function ContactFields({ request, messageRows = 6 }: { request: SupportRequestController; messageRows?: number }) {
-  const id = useId();
-  const emailErrorId = `${id}-email-error`;
-  const messageErrorId = `${id}-message-error`;
-  const messageHelpId = `${id}-message-help`;
   return (
     <>
-      <label className={styles.field}>
-        <span id={`${id}-email-label`}>Email for replies</span>
-        <Input
-          name="email"
-          type="email"
-          maxLength={254}
-          autoComplete="email"
-          placeholder="you@example.com"
-          value={request.email}
-          invalid={Boolean(request.fieldErrors.email)}
-          aria-labelledby={`${id}-email-label`}
-          aria-describedby={request.fieldErrors.email ? emailErrorId : undefined}
-          onChange={(event) => request.updateEmail(event.currentTarget.value)}
-        />
-        {request.fieldErrors.email && (
-          <span role="alert" className={styles["field-error"]} id={emailErrorId}>{request.fieldErrors.email}</span>
+      <Field
+        label="Email for replies"
+        error={request.fieldErrors.email}
+        control={(field) => (
+          <Input
+            {...field}
+            name="email"
+            type="email"
+            maxLength={254}
+            autoComplete="email"
+            placeholder="you@example.com"
+            value={request.email}
+            onChange={(event) => request.updateEmail(event.currentTarget.value)}
+          />
         )}
-      </label>
-      <label className={styles.field}>
-        <span id={`${id}-message-label`}>Message</span>
-        <Textarea
-          name="message"
-          rows={messageRows}
-          maxLength={3000}
-          placeholder={request.destination.prompt}
-          value={request.message}
-          invalid={Boolean(request.fieldErrors.message)}
-          aria-labelledby={`${id}-message-label`}
-          aria-describedby={`${messageHelpId}${request.fieldErrors.message ? ` ${messageErrorId}` : ""}`}
-          onChange={(event) => request.updateMessage(event.currentTarget.value)}
-        />
-        <span className={styles.safety} id={messageHelpId}>
-          Include: {request.destination.evidence}. Don’t share API keys, wallet recovery phrases, or private prompts.
-        </span>
-        {request.fieldErrors.message && (
-          <span role="alert" className={styles["field-error"]} id={messageErrorId}>{request.fieldErrors.message}</span>
+      />
+      <Field
+        label="Message"
+        description={`Include: ${request.destination.evidence}. Don’t share API keys, wallet recovery phrases, or private prompts.`}
+        error={request.fieldErrors.message}
+        control={(field) => (
+          <Textarea
+            {...field}
+            name="message"
+            rows={messageRows}
+            className="min-h-21!"
+            maxLength={3000}
+            placeholder={request.destination.prompt}
+            value={request.message}
+            onChange={(event) => request.updateMessage(event.currentTarget.value)}
+          />
         )}
-      </label>
+      />
     </>
   );
 }
@@ -282,7 +272,7 @@ export function SubmitButton({ request, children = "Submit request" }: { request
       size="lg"
       loading={request.submission.kind === "sending"}
       disabled={request.sessionState.kind !== "ready"}
-      className={styles.submit}
+      className="min-h-11 self-start"
     >
       {request.submission.kind === "sending" ? "Sending…" : children}
     </Button>
@@ -292,30 +282,32 @@ export function SubmitButton({ request, children = "Submit request" }: { request
 export function SupportFeedback({ request }: { request: SupportRequestController }) {
   if (request.submission.kind === "failed") {
     return (
-      <div role="alert" className={styles.error}>
-        <p>{request.submission.message}</p>
-        <div className={styles["error-actions"]}>
-          <Button type="button" variant="outline" size="sm" className={styles["error-action"]} onClick={() => void request.submit()}>Try again</Button>
-          <a className={styles["error-action"]} href={mailtoFor(request.destination)}>Email instead</a>
+      <Alert variant="destructive">
+        <p className="font-strong">{request.submission.message}</p>
+        <div className="mt-2.5 flex flex-wrap gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={() => void request.submit()}>Try again</Button>
+          <Button asChild variant="outline" size="sm">
+            <a href={mailtoFor(request.destination)}>Email instead</a>
+          </Button>
         </div>
-      </div>
+      </Alert>
     );
   }
   if (request.submission.kind === "sent") {
     return (
-      <div role="status" className={styles.confirmation}>
-        <h3>Request received</h3>
-        <p>Save this reference and include it if you follow up.</p>
-        <code className={styles.reference}>{request.submission.reference}</code>
-      </div>
+      <Alert variant="ok" className="grid gap-2">
+        <h3 className="text-ui font-strong">Request received</h3>
+        <p className="text-meta text-muted-foreground">Save this reference and include it if you follow up.</p>
+        <code className="w-fit max-w-full rounded-md border border-border bg-background px-2 py-1 font-mono text-micro wrap-anywhere">{request.submission.reference}</code>
+      </Alert>
     );
   }
   if (request.remoteError) {
     return (
-      <div role="alert" className={styles.error}>
-        <p>{request.remoteError}</p>
-        <small>Use “Email us instead” if the form is still unavailable.</small>
-      </div>
+      <Alert variant="destructive">
+        <p className="font-strong">{request.remoteError}</p>
+        <p className="mt-1 text-meta text-muted-foreground">Use “Email us instead” if the form is still unavailable.</p>
+      </Alert>
     );
   }
   return null;

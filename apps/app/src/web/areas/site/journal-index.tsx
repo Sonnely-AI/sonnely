@@ -1,7 +1,7 @@
 // spec/app/site/index.md, "Story: Check the service status"
 import { ArrowUpRight } from "lucide-react";
 import { useRef, useState } from "react";
-import { Button, cn, SearchField } from "@repo/ui";
+import { Button, cn, SearchField, SegmentedControl, SegmentedControlItem } from "@repo/ui";
 import { articles, categoryIcons, type Article } from "./journal.ts";
 import { ProductIcon } from "./icons.tsx";
 
@@ -55,30 +55,19 @@ export function JournalIndex() {
   const leading = topic === "All" && !term;
   return (
     <section className="grid gap-3.5" id="journal-articles" aria-label="Journal articles">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 max-sm:flex-col max-sm:items-stretch">
-        <div className="flex min-w-0 flex-wrap gap-1 max-sm:-mx-4 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-4 max-sm:[scrollbar-width:none]" role="group" aria-label="Filter by topic">
-          {topics.map((item) => (
-            <Button
-              key={item}
-              type="button"
-              variant="ghost"
-              size="sm"
-              aria-pressed={item === topic}
-              className={cn(
-                "shrink-0 border font-medium",
-                item === topic
-                  ? "border-border bg-card text-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground",
-              )}
-              onClick={() => setTopic(item)}
-            >
-              {item}
-            </Button>
-          ))}
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3 max-sm:flex-col max-sm:items-stretch">
+        <div className="min-w-0 max-sm:-mx-4 max-sm:w-[calc(100%+2rem)] max-sm:overflow-x-auto max-sm:px-4 max-sm:[scrollbar-width:none]">
+          <SegmentedControl value={topic} onValueChange={setTopic} aria-label="Filter by topic">
+            {topics.map((item) => (
+              <SegmentedControlItem key={item} value={item} className="shrink-0">
+                {item}
+              </SegmentedControlItem>
+            ))}
+          </SegmentedControl>
         </div>
         <SearchField
           ref={searchRef}
-          className="w-full sm:w-[300px]"
+          className="min-w-0 w-full sm:w-[300px]"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Search articles"
