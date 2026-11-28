@@ -2,6 +2,7 @@
 import type { Page } from "../../../../gen/app__nav.ts";
 import { pathOf } from "../../routes.ts";
 import { ThemeSurface } from "./chrome.tsx";
+import "./site.css";
 import { Home } from "./home.tsx";
 import { InferencePage } from "./products.tsx";
 import { ModelsPage } from "./models.tsx";
@@ -14,7 +15,6 @@ import { JournalPage } from "./journal-index.tsx";
 import { PrivacyPage, TermsPage } from "./legal.tsx";
 import { VerifyPage } from "./verify.tsx";
 import { ContactPage } from "./contact.tsx";
-import "./site.css";
 import "./correspondence.css";
 
 export function render(page: Page): React.ReactNode {
