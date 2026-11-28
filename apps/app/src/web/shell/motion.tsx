@@ -1,7 +1,7 @@
 // spec/app/site/index.md, "Story: Check the service status"
 import { AudioLines } from "lucide-react";
 import { useCallback, useSyncExternalStore } from "react";
-import { Switch } from "@repo/ui";
+import { Button, Switch } from "@repo/ui";
 import { motionKey, motionChangeEvent, reducedQuery, useAmbientMotion, setMotionPaused } from "./theme.tsx";
 import type { Theme } from "./theme.tsx";
 
@@ -35,18 +35,20 @@ export function MotionSwitch({ icon = false }: { icon?: boolean }) {
 
   if (!icon) return <Switch aria-label="Ambient motion" checked={motion} disabled={systemReduced} title={systemReduced ? "Disabled by your device’s reduced-motion setting" : undefined} onCheckedChange={toggle} />;
   return (
-    <button
-      type="button"
+    <Button
+      variant="outline"
+      size="sm"
       role="switch"
       aria-label="Ambient motion"
       aria-checked={motion}
       disabled={systemReduced}
       title={systemReduced ? "Disabled by your device’s reduced-motion setting" : undefined}
-      className={icon ? "button quiet small footer-motion" : "toggle"}
+      data-motion-switch
+      className="min-h-11 w-max shrink-0"
       onClick={toggle}
     >
       <AudioLines size={16} aria-hidden="true" /> Motion
-    </button>
+    </Button>
   );
 }
 
@@ -239,5 +241,5 @@ export function AmbientVisualizer({ motion, theme }: { motion: boolean; theme: T
     (canvas: HTMLCanvasElement | null) => (canvas ? startVisualizer(canvas, motion, theme) : undefined),
     [motion, theme],
   );
-  return <canvas ref={start} className="ambient-visualizer" aria-hidden="true" />;
+  return <canvas ref={start} data-shell-visualizer aria-hidden="true" />;
 }

@@ -1,4 +1,3 @@
-/* eslint-disable better-tailwindcss/no-unknown-classes -- shared shell surface uses the migrated shell class contract */
 import type { ReactNode } from "react";
 import { AmbientVisualizer } from "./motion.tsx";
 import { useAmbientMotion, useTheme, type Theme } from "./theme.tsx";
@@ -15,11 +14,11 @@ export function ShellSurface({ area, skipHref, skipLabel, className = "", childr
   const theme: Theme = useTheme();
   const motion = useAmbientMotion();
   return (
-    <div className={"shell-root" + (className ? " " + className : "")} data-area={area} data-theme={theme} data-motion={motion ? "on" : "off"}>
-      <a href={skipHref} className="skip">
+    <div data-shell="" data-area={area} data-theme={theme} data-motion={motion ? "on" : "off"} className={className || undefined}>
+      <a data-shell-skip href={skipHref}>
         {skipLabel ?? (area === "console" ? "Skip to workspace" : "Skip to content")}
       </a>
-      <div className="workspace-scene" aria-hidden="true" />
+      <div data-shell-scene aria-hidden="true" />
       {children}
       <AmbientVisualizer motion={motion} theme={theme} />
     </div>

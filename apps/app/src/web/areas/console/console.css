@@ -1,5 +1,5 @@
 /** spec/app/console/index.md — scoped legacy console chrome and workspace design. */
-.shell-root[data-area="console"] .console {
+[data-shell][data-area="console"] .console {
   --console-control-size: 2.375rem;
   --console-text: 0.9375rem;
   --console-caption: 0.8125rem;
@@ -16,11 +16,11 @@
   padding: 12px;
 }
 
-.shell-root[data-area="console"] .workspace-scene {
+[data-shell][data-area="console"] [data-shell-scene] {
   mask-image: radial-gradient(ellipse 96% 85% at 77% 12%, #000 18%, transparent 91%);
 }
 
-.shell-root[data-area="console"] .console .rail {
+[data-shell][data-area="console"] .console .rail {
   display: flex;
   flex-direction: column;
   position: sticky;
@@ -30,21 +30,33 @@
   overflow: auto;
 }
 
-.shell-root[data-area="console"] .console .rail-top {
+[data-shell][data-area="console"] .console .rail-top {
   padding: 0 10px;
 }
 
-.shell-root[data-area="console"] .console .rail-caption {
+[data-shell][data-area="console"] .console .compact-brand {
+  display: none;
+}
+
+[data-shell][data-area="console"] .console .console-theme {
+  display: inline-flex;
+}
+
+[data-shell][data-area="console"] .console .rail-theme {
+  display: none;
+}
+
+[data-shell][data-area="console"] .console .rail-caption {
   margin-top: 10px;
   color: var(--muted-foreground);
   font-size: 11px;
 }
 
-.shell-root[data-area="console"] .console .rail-nav {
+[data-shell][data-area="console"] .console .rail-nav {
   margin-top: 24px;
 }
 
-.shell-root[data-area="console"] .console .rail-nav p {
+[data-shell][data-area="console"] .console .rail-nav p {
   margin-top: 9px;
   padding: 8px 11px;
   color: var(--muted-foreground);
@@ -53,8 +65,8 @@
   text-transform: uppercase;
 }
 
-.shell-root[data-area="console"] .console .rail-nav a,
-.shell-root[data-area="console"] .console .rail-bottom > a:not(.balance) {
+[data-shell][data-area="console"] .console .rail-nav a,
+[data-shell][data-area="console"] .console .rail-bottom > a:not(.balance) {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -64,22 +76,22 @@
   font-size: 14px;
 }
 
-.shell-root[data-area="console"] .console .rail-nav a:hover,
-.shell-root[data-area="console"] .console .rail-bottom > a:hover {
+[data-shell][data-area="console"] .console .rail-nav a:hover,
+[data-shell][data-area="console"] .console .rail-bottom > a:hover {
   background: var(--secondary);
   color: var(--foreground);
 }
 
-.shell-root[data-area="console"] .console .rail-bottom {
+[data-shell][data-area="console"] .console .rail-bottom {
   margin-top: auto;
   padding-top: 25px;
 }
 
-.shell-root[data-area="console"] .console .rail-bottom a > svg:last-child:not(:first-child) {
+[data-shell][data-area="console"] .console .rail-bottom a > svg:last-child:not(:first-child) {
   margin-left: auto;
 }
 
-.shell-root[data-area="console"] .console .balance {
+[data-shell][data-area="console"] .console .balance {
   display: grid;
   gap: 4px;
   margin-top: 12px;
@@ -88,20 +100,20 @@
   border-radius: 10px;
 }
 
-.shell-root[data-area="console"] .console .balance span {
+[data-shell][data-area="console"] .console .balance span {
   color: var(--muted-foreground);
   font-size: 12px;
 }
 
-.shell-root[data-area="console"] .console .balance b {
+[data-shell][data-area="console"] .console .balance b {
   font: 520 18px var(--font-mono);
 }
 
-.shell-root[data-area="console"] .console .console-stage {
+[data-shell][data-area="console"] .console .console-stage {
   min-width: 0;
 }
 
-.shell-root[data-area="console"] .console .console-bar {
+[data-shell][data-area="console"] .console .console-bar {
   position: sticky;
   top: 12px;
   z-index: 6;
@@ -113,23 +125,23 @@
   padding: 0 15px 0 20px;
 }
 
-.shell-root[data-area="console"] .console .crumb,
-.shell-root[data-area="console"] .console .bar-controls {
+[data-shell][data-area="console"] .console .crumb,
+[data-shell][data-area="console"] .console .bar-controls {
   display: flex;
   align-items: center;
   gap: 10px;
   font-size: 13px;
 }
 
-.shell-root[data-area="console"] .console .crumb span:not(.slash) {
+[data-shell][data-area="console"] .console .crumb span:not(.slash) {
   color: var(--muted-foreground);
 }
 
-.shell-root[data-area="console"] .console .crumb .slash {
+[data-shell][data-area="console"] .console .crumb .slash {
   opacity: 0.5;
 }
 
-.shell-root[data-area="console"] .console .console-content {
+[data-shell][data-area="console"] .console .console-content {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 17px;
@@ -137,27 +149,27 @@
   padding: 40px clamp(14px, 3vw, 38px);
 }
 
-.shell-root[data-area="console"] .console :is(.rail, .console-bar, .mobile-dock) {
+[data-shell][data-area="console"] .console :is(.rail, .console-bar, [data-shell-dock]) {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   box-shadow: none;
 }
 
-.shell-root[data-area="console"] .console .rail {
+[data-shell][data-area="console"] .console .rail {
   background: var(--background);
   border-radius: 0;
 }
 
-.shell-root[data-area="console"] .console .rail-top {
+[data-shell][data-area="console"] .console .rail-top {
   padding-bottom: 0.55rem;
   border-bottom: 1px solid var(--border);
 }
 
-.shell-root[data-area="console"] .console .rail-nav {
+[data-shell][data-area="console"] .console .rail-nav {
   margin-top: 0.3rem;
 }
 
-.shell-root[data-area="console"] .console .rail-identity {
+[data-shell][data-area="console"] .console .rail-identity {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr);
   gap: 8px;
@@ -170,11 +182,11 @@
   background: color-mix(in srgb, var(--card) 78%, var(--background));
 }
 
-.shell-root[data-area="console"] .console .rail-identity:hover {
+[data-shell][data-area="console"] .console .rail-identity:hover {
   background: var(--secondary);
 }
 
-.shell-root[data-area="console"] .console .rail-identity-icon {
+[data-shell][data-area="console"] .console .rail-identity-icon {
   display: grid;
   place-items: center;
   aspect-ratio: 1;
@@ -183,87 +195,86 @@
   background: var(--accent);
 }
 
-.shell-root[data-area="console"] .console .rail-identity :is(strong, small) {
+[data-shell][data-area="console"] .console .rail-identity :is(strong, small) {
   display: block;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.shell-root[data-area="console"] .console .rail-identity strong {
+[data-shell][data-area="console"] .console .rail-identity strong {
   font-size: 0.83rem;
   font-weight: 630;
 }
 
-.shell-root[data-area="console"] .console .rail-identity small {
+[data-shell][data-area="console"] .console .rail-identity small {
   color: var(--muted-foreground);
   font-size: 0.7rem;
 }
 
-.shell-root[data-area="console"] .console .rail-nav p {
+[data-shell][data-area="console"] .console .rail-nav p {
   margin-top: 5px;
   padding-block: 6px 3px;
 }
 
-.shell-root[data-area="console"] .console .rail-nav a {
+[data-shell][data-area="console"] .console .rail-nav a {
   margin-block: 1px;
   border-radius: 7px;
 }
 
 @media (width >= 721px) {
-  .shell-root[data-area="console"] .console .rail-nav a {
+  [data-shell][data-area="console"] .console .rail-nav a {
     gap: 8px;
     min-height: 34px;
     padding: 6px 9px;
     font-size: 0.8125rem;
   }
 
-  .shell-root[data-area="console"] .console .rail-nav a svg {
+  [data-shell][data-area="console"] .console .rail-nav a svg {
     width: 16px;
     height: 16px;
   }
 }
 
-.shell-root[data-area="console"] .console .console-title-icon svg {
+[data-shell][data-area="console"] .console .console-title-icon svg {
   width: 16px;
   height: 16px;
 }
 
-.shell-root[data-area="console"] .console .rail-nav a[aria-current="page"],
-.shell-root[data-area="console"] .console .dock-item[aria-current="page"] {
+[data-shell][data-area="console"] .console .rail-nav a[aria-current="page"] {
   background: var(--console-selected);
   border-color: transparent;
 }
 
-.shell-root[data-area="console"] .console .catalog-model-path svg {
+[data-shell][data-area="console"] .console .catalog-model-path svg {
   display: none;
 }
 
-.shell-root[data-area="console"] .console .rail-nav a[aria-current="page"] svg,
-.shell-root[data-area="console"] .console .crumb-page svg {
+[data-shell][data-area="console"] .console .rail-nav a[aria-current="page"] svg,
+[data-shell][data-area="console"] .console .crumb-page svg {
   color: var(--ring);
 }
 
-.shell-root[data-area="console"] .console .console-bar {
+[data-shell][data-area="console"] .console .console-bar {
   background: color-mix(in srgb, var(--background) 78%, transparent);
 }
 
-.shell-root[data-area="console"] .console .console-menu-toggle {
+[data-shell][data-area="console"] .console .console-menu-toggle {
   display: none;
 }
 
-.shell-root[data-area="console"] .console .console-bar .crumb,
-.shell-root[data-area="console"] .console .crumb-page {
+[data-shell][data-area="console"] .console .console-bar .crumb,
+[data-shell][data-area="console"] .console .crumb-page {
   min-width: 0;
 }
 
-.shell-root[data-area="console"] .console .crumb-page {
+[data-shell][data-area="console"] .console .crumb-page {
   display: inline-flex;
   align-items: center;
   gap: 7px;
 }
 
-.shell-root[data-area="console"] .console .crumb-page svg {
+[data-shell][data-area="console"] .console .crumb-page svg {
   flex: none;
 }
 
@@ -289,15 +300,15 @@
   font-variant-numeric: tabular-nums;
 }
 
-.shell-root[data-area="console"] .console .rail-bottom .balance {
+[data-shell][data-area="console"] .console .rail-bottom .balance {
   background: var(--card);
 }
 
-.shell-root[data-area="console"] .console .console-content {
+[data-shell][data-area="console"] .console .console-content {
   max-width: 1580px;
 }
 
-.shell-root[data-area="console"] .console .workspace-surface {
+[data-shell][data-area="console"] .console .workspace-surface {
   display: grid;
   gap: 12px;
   min-width: 0;
@@ -306,91 +317,91 @@
   isolation: isolate;
 }
 
-.shell-root[data-area="console"] .console .workspace-surface select {
+[data-shell][data-area="console"] .console .workspace-surface select {
   background-image: none;
 }
 
 @media (width >= 721px) {
-  .shell-root[data-area="console"] .console {
+  [data-shell][data-area="console"] .console {
     --home-inset: clamp(10px, 1.2vw, 16px);
     --home-collection-gap: 10px;
   }
 
-  .shell-root[data-area="console"] .console :is(input:not([type="radio"], [type="checkbox"]), select, textarea) {
+  [data-shell][data-area="console"] .console :is(input:not([type="radio"], [type="checkbox"]), select, textarea) {
     min-height: 38px;
     padding: 8px 10px;
   }
 
-  .shell-root[data-area="console"] .console .search-field {
+  [data-shell][data-area="console"] .console .search-field {
     min-height: 38px;
     padding-inline: 10px;
   }
 
-  .shell-root[data-area="console"] .console .button {
+  [data-shell][data-area="console"] .console .button {
     gap: 7px;
     min-height: 38px;
     padding: 7px 12px;
   }
 
-  .shell-root[data-area="console"] .console .button.small {
+  [data-shell][data-area="console"] .console .button.small {
     min-height: 31px;
     padding: 5px 8px;
   }
 }
 
 @media (width <= 720px) {
-  .shell-root[data-area="console"] .console {
+  [data-shell][data-area="console"] .console {
     --console-control-size: 2.75rem;
   }
 }
 
-.shell-root[data-area="console"] .console :is(.stack-panel, .callout, .chart-panel, .breakdown) {
+[data-shell][data-area="console"] .console :is(.stack-panel, .callout, .chart-panel, .breakdown) {
   padding: 14px;
 }
 
-.shell-root[data-area="console"] .console .stack-panel {
+[data-shell][data-area="console"] .console .stack-panel {
   gap: 9px;
 }
 
-.shell-root[data-area="console"] .console :is(.empty h2, .callout h2, .stack-panel h2, .chart-panel h2, .breakdown h2) {
+[data-shell][data-area="console"] .console :is(.empty h2, .callout h2, .stack-panel h2, .chart-panel h2, .breakdown h2) {
   font-size: 1.125rem;
 }
 
-.shell-root[data-area="console"] .console :is(.stat strong, .amount) {
+[data-shell][data-area="console"] .console :is(.stat strong, .amount) {
   font-size: 1.55rem;
   line-height: 1.1;
 }
 
-.shell-root[data-area="console"] .console :is(th, td) {
+[data-shell][data-area="console"] .console :is(th, td) {
   padding: 9px 10px;
 }
 
-.shell-root[data-area="console"] .console .term-chrome {
+[data-shell][data-area="console"] .console .term-chrome {
   padding-block: 7px;
 }
 
-.shell-root[data-area="console"] .console .catalog-list,
-.shell-root[data-area="console"] .console .catalog-list-grid {
+[data-shell][data-area="console"] .console .catalog-list,
+[data-shell][data-area="console"] .console .catalog-list-grid {
   gap: 10px;
 }
 
-.shell-root[data-area="console"] .console .catalog-model-main {
+[data-shell][data-area="console"] .console .catalog-model-main {
   gap: 10px;
   padding: 10px 14px;
 }
 
 @media (width >= 900px) {
-  .shell-root[data-area="console"] .console .catalog-model-main {
+  [data-shell][data-area="console"] .console .catalog-model-main {
     gap: 16px;
   }
 }
 
-.shell-root[data-area="console"] .console .catalog-model-routes > summary {
+[data-shell][data-area="console"] .console .catalog-model-routes > summary {
   min-height: 32px;
   padding: 6px 14px;
 }
 
-.shell-root[data-area="console"] .console .console-title {
+[data-shell][data-area="console"] .console .console-title {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -413,7 +424,7 @@
   flex-wrap: wrap;
 }
 
-.shell-root[data-area="console"] .console .console-title-icon {
+[data-shell][data-area="console"] .console .console-title-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -433,7 +444,7 @@
   min-height: 36px;
 }
 
-.shell-root[data-area="console"] .console .console-title h1 {
+[data-shell][data-area="console"] .console .console-title h1 {
   margin-bottom: 0.1rem;
   font-size: 1.375rem;
   font-weight: 630;
@@ -442,17 +453,17 @@
   text-wrap: balance;
 }
 
-.shell-root[data-area="console"] .console .console-title p {
+[data-shell][data-area="console"] .console .console-title p {
   max-width: 65ch;
   font-size: var(--console-caption);
   line-height: 1.35;
 }
 
-.shell-root[data-area="console"] .console :is(.panel, .composer) {
+[data-shell][data-area="console"] .console :is(.panel, .composer) {
   box-shadow: none;
 }
 
-.shell-root[data-area="console"] .console :is(.billing-balance, .workspace-feature) {
+[data-shell][data-area="console"] .console :is(.billing-balance, .workspace-feature) {
   background: linear-gradient(
     145deg,
     color-mix(in srgb, var(--accent) 34%, var(--card)),
@@ -460,19 +471,19 @@
   );
 }
 
-.shell-root[data-area="console"] .console :is(.admin-access, .settings-panel, .billing-balance) svg {
+[data-shell][data-area="console"] .console :is(.admin-access, .settings-panel, .billing-balance) svg {
   flex-shrink: 0;
   color: var(--ring);
 }
 
-.shell-root[data-area="console"] .console .settings-panel .settings-row {
+[data-shell][data-area="console"] .console .settings-panel .settings-row {
   padding-block: 10px;
   border-top: 1px solid var(--border);
 }
 
 /* the profile form is a grid of full-width fields rather than a flex row, so
    narrow viewports stack the inputs instead of squeezing them into slivers */
-.shell-root[data-area="console"] .console .settings-profile-form {
+[data-shell][data-area="console"] .console .settings-profile-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 320px));
   align-items: start;
@@ -480,168 +491,168 @@
   padding-block: 10px;
   border-top: 1px solid var(--border);
 }
-.shell-root[data-area="console"] .console .settings-profile-form button[type="submit"] {
+[data-shell][data-area="console"] .console .settings-profile-form button[type="submit"] {
   grid-column: 1 / -1;
   justify-self: start;
 }
 @media (width <= 720px) {
-  .shell-root[data-area="console"] .console .settings-profile-form {
+  [data-shell][data-area="console"] .console .settings-profile-form {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
 /* support request records: the status pills cluster at the end of the summary
    row instead of floating loose, and each state reads on its semantic token */
-.shell-root[data-area="console"] .console .crm-summary-meta {
+[data-shell][data-area="console"] .console .crm-summary-meta {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
   gap: 6px;
   margin-inline-start: auto;
 }
-.shell-root[data-area="console"] .console .crm-summary-meta .crm-state {
+[data-shell][data-area="console"] .console .crm-summary-meta .crm-state {
   margin-inline-start: 0;
 }
-.shell-root[data-area="console"] .console .crm-state {
+[data-shell][data-area="console"] .console .crm-state {
   white-space: nowrap;
 }
-.shell-root[data-area="console"] .console .crm-state[data-status] {
+[data-shell][data-area="console"] .console .crm-state[data-status] {
   background: var(--card);
 }
-.shell-root[data-area="console"] .console .crm-state[data-status="Open"] {
+[data-shell][data-area="console"] .console .crm-state[data-status="Open"] {
   color: var(--info);
   border-color: color-mix(in srgb, var(--info) 42%, var(--border));
   background: color-mix(in srgb, var(--info) 9%, var(--card));
 }
-.shell-root[data-area="console"] .console .crm-state[data-status="InProgress"] {
+[data-shell][data-area="console"] .console .crm-state[data-status="InProgress"] {
   color: var(--warn);
   border-color: color-mix(in srgb, var(--warn) 48%, var(--border));
   background: color-mix(in srgb, var(--warn) 10%, var(--card));
 }
-.shell-root[data-area="console"] .console .crm-state[data-status="Resolved"] {
+[data-shell][data-area="console"] .console .crm-state[data-status="Resolved"] {
   color: var(--ok);
   border-color: color-mix(in srgb, var(--ok) 42%, var(--border));
   background: color-mix(in srgb, var(--ok) 9%, var(--card));
 }
-.shell-root[data-area="console"] .console .crm-state[data-tone="accent"] {
+[data-shell][data-area="console"] .console .crm-state[data-tone="accent"] {
   color: var(--ring);
   border-color: color-mix(in srgb, var(--ring) 42%, var(--border));
   background: color-mix(in srgb, var(--ring) 9%, var(--card));
 }
 @media (width <= 720px) {
-  .shell-root[data-area="console"] .console .crm-record summary {
+  [data-shell][data-area="console"] .console .crm-record summary {
     flex-wrap: wrap;
     row-gap: 7px;
   }
-  .shell-root[data-area="console"] .console .crm-record summary > span:first-child {
+  [data-shell][data-area="console"] .console .crm-record summary > span:first-child {
     flex-basis: 100%;
   }
-  .shell-root[data-area="console"] .console .crm-summary-meta {
+  [data-shell][data-area="console"] .console .crm-summary-meta {
     margin-inline-start: 0;
   }
 }
 
-.shell-root[data-area="console"] .console .key-record-label {
+[data-shell][data-area="console"] .console .key-record-label {
   display: none;
 }
 
-.shell-root[data-area="console"] .console .key-record-expiry {
+[data-shell][data-area="console"] .console .key-record-expiry {
   display: block;
   margin-top: 4px;
   color: var(--muted-foreground);
   font-size: 0.72rem;
 }
 
-.shell-root[data-area="console"] .console .key-records th[scope="row"] {
+[data-shell][data-area="console"] .console .key-records th[scope="row"] {
   white-space: normal;
   overflow-wrap: anywhere;
 }
 
-.shell-root[data-area="console"] .console .key-record-action {
+[data-shell][data-area="console"] .console .key-record-action {
   text-align: right;
 }
 
-.shell-root[data-area="console"] .console .stat {
+[data-shell][data-area="console"] .console .stat {
   gap: 5px;
   min-width: 0;
   padding: 12px;
   background: var(--card);
 }
 
-.shell-root[data-area="console"] .console .stat > span:first-child {
+[data-shell][data-area="console"] .console .stat > span:first-child {
   font: 620 0.6875rem/1.35 var(--font-sans);
   letter-spacing: 0.025em;
   text-transform: none;
 }
 
-.shell-root[data-area="console"] .console .stat :is(strong, b) {
+[data-shell][data-area="console"] .console .stat :is(strong, b) {
   overflow-wrap: anywhere;
 }
 
-.shell-root[data-area="console"] .console .stat strong {
+[data-shell][data-area="console"] .console .stat strong {
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
   font-weight: 630;
   letter-spacing: -0.042em;
 }
 
-.shell-root[data-area="console"] .console .empty {
+[data-shell][data-area="console"] .console .empty {
   padding: clamp(14px, 2.5vw, 24px);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--card);
 }
 
-.shell-root[data-area="console"] .console .empty-icon {
+[data-shell][data-area="console"] .console .empty-icon {
   width: 40px;
   height: 40px;
   border-radius: 11px;
 }
 
-.shell-root[data-area="console"] .console .panel > .empty {
+[data-shell][data-area="console"] .console .panel > .empty {
   border: 0;
   background: transparent;
 }
 
-.shell-root[data-area="console"] .console .catalog-tools {
+[data-shell][data-area="console"] .console .catalog-tools {
   padding: 7px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--card);
 }
 
-.shell-root[data-area="console"] .console .catalog-tools :is(select, .search-field) {
+[data-shell][data-area="console"] .console .catalog-tools :is(select, .search-field) {
   min-height: 44px;
 }
 
-.shell-root[data-area="console"] .console .referral-invite h2 {
+[data-shell][data-area="console"] .console .referral-invite h2 {
   margin: 0 0 4px;
   font-size: 1rem;
 }
 
-.shell-root[data-area="console"] .console :is(.chart-panel, .breakdown) .controls h2 {
+[data-shell][data-area="console"] .console :is(.chart-panel, .breakdown) .controls h2 {
   font-size: 1.12rem;
   letter-spacing: -0.015em;
 }
 
-.shell-root[data-area="console"] .console .workspace-data-table:focus-visible {
+[data-shell][data-area="console"] .console .workspace-data-table:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
   border-radius: 4px;
 }
 
-.shell-root[data-area="console"] .console .payment-status {
+[data-shell][data-area="console"] .console .payment-status {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0 10px;
 }
 
-.shell-root[data-area="console"] .console .payment-history .text-link {
+[data-shell][data-area="console"] .console .payment-history .text-link {
   min-height: 44px;
 }
 
-.shell-root[data-area="console"] .console .payment-status button {
+[data-shell][data-area="console"] .console .payment-status button {
   padding: 0;
   background: transparent;
   border: 0;
@@ -649,45 +660,45 @@
   cursor: pointer;
 }
 
-.shell-root[data-area="console"] .console .payment-status button:disabled {
+[data-shell][data-area="console"] .console .payment-status button:disabled {
   opacity: 0.56;
   cursor: default;
 }
 
-.shell-root[data-area="console"] .console .chart-panel .bars {
+[data-shell][data-area="console"] .console .chart-panel .bars {
   background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px), var(--border) 25%);
 }
 
-.shell-root[data-area="console"] .console .chart-panel .bars span {
+[data-shell][data-area="console"] .console .chart-panel .bars span {
   border-radius: 3px 3px 0 0;
   background: var(--ring);
 }
 
-.shell-root[data-area="console"] .console .chart-panel .bars span[data-empty] {
+[data-shell][data-area="console"] .console .chart-panel .bars span[data-empty] {
   background: var(--border);
 }
 
-.shell-root[data-area="console"] .console .chat-layout {
+[data-shell][data-area="console"] .console .chat-layout {
   background: color-mix(in srgb, var(--background) 36%, transparent);
   border-radius: var(--radius);
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .shell-root[data-area="console"] .console :is(.console-bar, .chat-layout) {
+  [data-shell][data-area="console"] .console :is(.console-bar, .chat-layout) {
     background: var(--background);
   }
 }
 
-.shell-root[data-area="console"] .console .sessions {
+[data-shell][data-area="console"] .console .sessions {
   background: color-mix(in srgb, var(--card) 58%, var(--background));
 }
 
-.shell-root[data-area="console"] .console .command-dialog {
+[data-shell][data-area="console"] .console .command-dialog {
   background: var(--popover);
   box-shadow: 0 22px 70px var(--effect-shadow);
 }
 
-.shell-root[data-area="console"] .console[data-motion="on"] :is(.console-title, .console-content > *, .chat-welcome, .playground-entry) {
+[data-shell][data-area="console"] .console[data-motion="on"] :is(.console-title, .console-content > *, .chat-welcome, .playground-entry) {
   animation-name: workspace-content-in;
   animation-duration: 280ms;
 }
@@ -703,30 +714,30 @@
   }
 }
 
-.shell-root[data-area="console"] .console[data-motion="off"]
+[data-shell][data-area="console"] .console[data-motion="off"]
   :is(.console-title, .console-content > *, .chat-welcome, .playground-entry, .chart-panel .bars span) {
   animation: none;
 }
 
 @media (width >= 931px) {
-  .shell-root[data-area="console"] .console {
+  [data-shell][data-area="console"] .console {
     grid-template-columns: 208px minmax(0, 1fr);
   }
 }
 
 @media (720px < width <= 930px) {
-  .shell-root[data-area="console"] .console {
+  [data-shell][data-area="console"] .console {
     grid-template-columns: 176px minmax(0, 1fr);
   }
 }
 
 @media (width > 720px) {
-  .shell-root[data-area="console"] .console {
+  [data-shell][data-area="console"] .console {
     gap: 0;
     padding: 8px;
   }
 
-  .shell-root[data-area="console"] .console .rail {
+  [data-shell][data-area="console"] .console .rail {
     top: 8px;
     height: calc(100dvh - 16px);
     padding: 12px 10px 10px;
@@ -734,16 +745,16 @@
     background: transparent;
   }
 
-  .shell-root[data-area="console"] .console .rail-bottom .balance {
+  [data-shell][data-area="console"] .console .rail-bottom .balance {
     display: none;
   }
 
-  .shell-root[data-area="console"] .console .console-stage {
+  [data-shell][data-area="console"] .console .console-stage {
     border: 1px solid var(--border);
     border-radius: 15px;
   }
 
-  .shell-root[data-area="console"] .console .console-bar {
+  [data-shell][data-area="console"] .console .console-bar {
     top: 8px;
     height: 48px;
     padding: 0 10px 0 14px;
@@ -752,35 +763,35 @@
     border-radius: 14px 14px 0 0;
   }
 
-  .shell-root[data-area="console"] .console .console-bar .bar-controls {
+  [data-shell][data-area="console"] .console .console-bar .bar-controls {
     gap: 7px;
   }
 
-  .shell-root[data-area="console"] .console .console-bar .button.small {
+  [data-shell][data-area="console"] .console .console-bar .button.small {
     min-height: 32px;
     padding: 5px 8px;
   }
 
-  .shell-root[data-area="console"] .console .console-bar .theme-switch {
+  [data-shell][data-area="console"] .console .console-bar [data-theme-switch] {
     --switch-edge: 3px;
 
     width: 94px;
     height: 38px;
   }
 
-  .shell-root[data-area="console"] .console .console-bar .theme-switch svg {
+  [data-shell][data-area="console"] .console .console-bar [data-theme-switch] svg {
     width: 14px;
     height: 14px;
   }
 
-  .shell-root[data-area="console"] .console .console-bar .wallet-button {
+  [data-shell][data-area="console"] .console .console-bar [data-shell-wallet-trigger] {
     gap: 7px;
     min-height: 34px;
     padding: 5px 9px;
     font-size: 0.8125rem;
   }
 
-  .shell-root[data-area="console"] .console .console-content {
+  [data-shell][data-area="console"] .console .console-content {
     gap: 12px;
     padding: 22px clamp(12px, 2vw, 28px);
   }
@@ -792,26 +803,26 @@
     display: none;
   }
 
-  .shell-root[data-area="console"] .console .rail-bottom .balance {
+  [data-shell][data-area="console"] .console .rail-bottom .balance {
     display: grid;
   }
 }
 
 @media (max-width: 720px) {
-  .shell-root[data-area="console"] .console .console-bar {
+  [data-shell][data-area="console"] .console .console-bar {
     gap: 8px;
     padding-inline: 9px;
   }
 
-  .shell-root[data-area="console"] .console .console-bar .crumb-page {
+  [data-shell][data-area="console"] .console .console-bar .crumb-page {
     display: none;
   }
 
-  .shell-root[data-area="console"] .console .console-bar .bar-controls {
+  [data-shell][data-area="console"] .console .console-bar .bar-controls {
     gap: 5px;
   }
 
-  .shell-root[data-area="console"] .console .console-bar :is(.console-menu-toggle, .command-toggle) {
+  [data-shell][data-area="console"] .console .console-bar :is(.console-menu-toggle, .command-toggle) {
     display: grid;
     place-items: center;
     width: 44px;
@@ -819,46 +830,30 @@
     padding: 0;
   }
 
-  .shell-root[data-area="console"] .console .rail-top {
+  [data-shell][data-area="console"] .console .rail-top {
     display: none;
   }
 
-  .shell-root[data-area="console"] .console .rail-identity {
+  [data-shell][data-area="console"] .console .rail-identity {
     margin-top: 2px;
   }
 
-  .shell-root[data-area="console"] .console .mobile-dock {
-    background: var(--background);
-  }
-
-  .shell-root[data-area="console"] .console .rail-nav a {
+  [data-shell][data-area="console"] .console .rail-nav a {
     min-height: 44px;
-  }
-}
-
-@media (max-width: 440px) {
-  .shell-root[data-area="console"] .console .console-bar .wallet-button {
-    width: 44px;
-    min-height: 44px;
-    padding: 0;
-  }
-
-  .shell-root[data-area="console"] .console .wallet-button :is(.wallet-button-label, .wallet-button-chevron) {
-    display: none;
   }
 }
 
 @media (max-width: 920px) {
-  .shell-root[data-area="console"] .console .key-records:has(table) {
+  [data-shell][data-area="console"] .console .key-records:has(table) {
     border: 0;
     background: transparent;
   }
 
-  .shell-root[data-area="console"] .console .key-records .table-wrap {
+  [data-shell][data-area="console"] .console .key-records .table-wrap {
     overflow: visible;
   }
 
-  .shell-root[data-area="console"] .console .key-records thead {
+  [data-shell][data-area="console"] .console .key-records thead {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -867,12 +862,12 @@
     white-space: nowrap;
   }
 
-  .shell-root[data-area="console"] .console .key-records :is(table, tbody) {
+  [data-shell][data-area="console"] .console .key-records :is(table, tbody) {
     display: grid;
     gap: 10px;
   }
 
-  .shell-root[data-area="console"] .console .key-records tbody tr {
+  [data-shell][data-area="console"] .console .key-records tbody tr {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
@@ -882,68 +877,68 @@
     background: var(--card);
   }
 
-  .shell-root[data-area="console"] .console .key-records tbody :is(th, td) {
+  [data-shell][data-area="console"] .console .key-records tbody :is(th, td) {
     padding: 0;
     border: 0;
     white-space: normal;
     overflow-wrap: anywhere;
   }
 
-  .shell-root[data-area="console"] .console .key-records th[scope="row"] {
+  [data-shell][data-area="console"] .console .key-records th[scope="row"] {
     font-size: 0.95rem;
   }
 
-  .shell-root[data-area="console"] .console .key-records :is(th[scope="row"], .key-record-prefix, .key-record-action) {
+  [data-shell][data-area="console"] .console .key-records :is(th[scope="row"], .key-record-prefix, .key-record-action) {
     grid-column: 1 / -1;
   }
 
-  .shell-root[data-area="console"] .console .key-record-prefix {
+  [data-shell][data-area="console"] .console .key-record-prefix {
     margin-top: -7px;
     color: var(--muted-foreground);
   }
 
-  .shell-root[data-area="console"] .console .key-record-label {
+  [data-shell][data-area="console"] .console .key-record-label {
     display: block;
     margin-bottom: 4px;
     color: var(--muted-foreground);
     font-size: 0.75rem;
   }
 
-  .shell-root[data-area="console"] .console .key-record-action:empty {
+  [data-shell][data-area="console"] .console .key-record-action:empty {
     display: none;
   }
 
-  .shell-root[data-area="console"] .console .key-record-action .button {
+  [data-shell][data-area="console"] .console .key-record-action .button {
     min-height: 44px;
   }
 }
 
 @media (max-width: 600px) {
-  .shell-root[data-area="console"] .console .workspace-data-table :is(th, td) {
+  [data-shell][data-area="console"] .console .workspace-data-table :is(th, td) {
     padding-inline: 7px;
   }
 
-  .shell-root[data-area="console"] .console .workspace-data-table:not(.payment-history) th:first-child {
+  [data-shell][data-area="console"] .console .workspace-data-table:not(.payment-history) th:first-child {
     position: sticky;
     left: 0;
     background: var(--card);
   }
 
-  .shell-root[data-area="console"] .console .workspace-data-table th[scope="row"] {
+  [data-shell][data-area="console"] .console .workspace-data-table th[scope="row"] {
     min-width: 7rem;
     white-space: normal;
     overflow-wrap: anywhere;
   }
 
-  .shell-root[data-area="console"] .console .payment-history :is(th, td) {
+  [data-shell][data-area="console"] .console .payment-history :is(th, td) {
     white-space: normal;
   }
 
-  .shell-root[data-area="console"] .console .payment-history :is(td:nth-child(2), td:nth-child(3)) {
+  [data-shell][data-area="console"] .console .payment-history :is(td:nth-child(2), td:nth-child(3)) {
     white-space: nowrap;
   }
 
-  .shell-root[data-area="console"] .console .payment-status {
+  [data-shell][data-area="console"] .console .payment-status {
     display: grid;
     justify-items: start;
   }
@@ -952,30 +947,30 @@
     align-items: start;
   }
 
-  .shell-root[data-area="console"] .console .crumb-page svg {
+  [data-shell][data-area="console"] .console .crumb-page svg {
     display: none;
   }
 }
 
 @media (max-width: 420px) {
-  .shell-root[data-area="console"] .console .crm-navigation {
+  [data-shell][data-area="console"] .console .crm-navigation {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
     width: 100%;
   }
 
-  .shell-root[data-area="console"] .console .crm-navigation > button {
+  [data-shell][data-area="console"] .console .crm-navigation > button {
     grid-column: span 2;
     min-height: 44px;
   }
 
-  .shell-root[data-area="console"] .console .crm-navigation > button:nth-last-child(-n + 2) {
+  [data-shell][data-area="console"] .console .crm-navigation > button:nth-last-child(-n + 2) {
     grid-column: span 3;
   }
 }
 
 @media (max-width: 360px) {
-  .shell-root[data-area="console"] .console .stat {
+  [data-shell][data-area="console"] .console .stat {
     padding-inline: 13px;
   }
 }
@@ -1145,23 +1140,23 @@
 }
 
 
-.shell-root[data-area="console"] .console :is(input:not([type="radio"], [type="checkbox"]), select, textarea) {
+[data-shell][data-area="console"] .console :is(input:not([type="radio"], [type="checkbox"]), select, textarea) {
   font-size: var(--console-text);
 }
 
-.shell-root[data-area="console"] .console :is(form label, .caption) {
+[data-shell][data-area="console"] .console :is(form label, .caption) {
   font-size: var(--console-caption);
 }
 
-.shell-root[data-area="console"] .console :is(.console-content, .console-chat) :is(.button, .icon-button) {
+[data-shell][data-area="console"] .console :is(.console-content, .console-chat) :is(.button, .icon-button) {
   min-block-size: var(--console-control-size);
 }
 
-.shell-root[data-area="console"] .console :is(.console-content, .console-chat) .icon-button {
+[data-shell][data-area="console"] .console :is(.console-content, .console-chat) .icon-button {
   min-inline-size: var(--console-control-size);
 }
 
-.shell-root[data-area="console"] .console :is(.console-content, .console-chat) .button:not(.icon-button) {
+[data-shell][data-area="console"] .console :is(.console-content, .console-chat) .button:not(.icon-button) {
   font-size: var(--console-caption);
   line-height: 1.35;
   white-space: normal;
@@ -1232,28 +1227,28 @@
   font-size: var(--console-caption);
 }
 
-.shell-root[data-area="console"] .console .usage-filters {
+[data-shell][data-area="console"] .console .usage-filters {
   display: grid;
   gap: 12px;
   padding: 14px;
 }
 
-.shell-root[data-area="console"] .console .usage-filter-grid {
+[data-shell][data-area="console"] .console .usage-filter-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.75rem), 1fr));
   gap: 10px 12px;
 }
 
-.shell-root[data-area="console"] .console .usage-filter-grid label {
+[data-shell][data-area="console"] .console .usage-filter-grid label {
   min-width: 0;
 }
 
-.shell-root[data-area="console"] .console .usage-filter-grid select {
+[data-shell][data-area="console"] .console .usage-filter-grid select {
   width: 100%;
   min-width: 0;
 }
 
-.shell-root[data-area="console"] .console .usage-sample {
+[data-shell][data-area="console"] .console .usage-sample {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1261,21 +1256,21 @@
   gap: 10px;
 }
 
-.shell-root[data-area="console"] .console .usage-sample p {
+[data-shell][data-area="console"] .console .usage-sample p {
   margin: 0;
 }
 
-.shell-root[data-area="console"] .console .usage-stats .stat {
+[data-shell][data-area="console"] .console .usage-stats .stat {
   align-content: start;
   min-width: 0;
 }
 
-.shell-root[data-area="console"] .console .usage-stats .stat small {
+[data-shell][data-area="console"] .console .usage-stats .stat small {
   color: var(--muted-foreground);
   overflow-wrap: anywhere;
 }
 
-.shell-root[data-area="console"] .console :is(.chart-panel, .breakdown) .control-label select {
+[data-shell][data-area="console"] .console :is(.chart-panel, .breakdown) .control-label select {
   min-width: 0;
 }
 
@@ -1635,7 +1630,7 @@
     align-items: center;
     gap: 0.65rem;
   }
-  [data-onboarding-brand] .brand-icon {
+  [data-onboarding-brand] [data-shell-brand-icon] {
     width: 42px;
     height: 42px;
     margin-right: 0;
@@ -1643,90 +1638,29 @@
 }
 
 /** Legacy mobile console chrome, scoped to the console root. */
-.shell-root[data-area="console"] .console .mobile-menu-control {
-  display: none;
-}
 @media (max-width: 820px) {
-  .shell-root[data-area="console"] .console .console-theme {
+  [data-shell][data-area="console"] .console .console-theme {
     display: none;
   }
-  .shell-root[data-area="console"] .console .rail-theme {
+  [data-shell][data-area="console"] .console .rail-theme {
     display: inline-flex;
   }
-  .shell-root[data-area="console"] .console .compact-brand .brand-wordmark {
+  [data-shell][data-area="console"] .console .compact-brand [data-shell-brand-wordmark] {
     width: 70px;
   }
-  .shell-root[data-area="console"] .console .mobile-menu-control {
+  [data-shell][data-area="console"] .console .compact-brand [data-shell-brand-icon] {
     display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    flex: 0 0 auto;
-    padding: 0;
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    background: linear-gradient(160deg, var(--secondary), var(--card) 70%);
-    color: var(--foreground);
-    box-shadow: inset 0 1px 0 var(--effect-rim), 0 1px 2px var(--effect-shadow);
-  }
-  .shell-root[data-area="console"] .console .mobile-menu-control[aria-expanded="true"] {
-    border-color: color-mix(in srgb, var(--ring) 42%, var(--border));
-    background: linear-gradient(160deg, var(--accent), var(--card) 85%);
-    color: var(--ring);
-  }
-  .shell-root[data-area="console"] .console .mobile-menu-control:active {
-    background: var(--accent);
-  }
-  .shell-root[data-area="console"] .console .mobile-menu-glyph {
-    position: relative;
-    width: 20px;
-    height: 16px;
-  }
-  .shell-root[data-area="console"] .console .mobile-menu-glyph::before,
-  .shell-root[data-area="console"] .console .mobile-menu-glyph::after,
-  .shell-root[data-area="console"] .console .mobile-menu-glyph > span {
-    content: "";
-    position: absolute;
-    inset: 7px 1px auto;
-    height: 2px;
-    border-radius: 999px;
-    background: currentColor;
-    forced-color-adjust: none;
-  }
-  .shell-root[data-area="console"] .console .mobile-menu-glyph::before {
-    transform: translateY(-5px);
-  }
-  .shell-root[data-area="console"] .console .mobile-menu-glyph::after {
-    transform: translateY(5px);
-  }
-  .shell-root[data-area="console"] .console .mobile-menu-glyph > span {
-    inset-inline: 3px;
-  }
-  .shell-root[data-area="console"] .console .mobile-menu-control[aria-expanded="true"] .mobile-menu-glyph::before {
-    transform: rotate(45deg);
-  }
-  .shell-root[data-area="console"] .console .mobile-menu-control[aria-expanded="true"] .mobile-menu-glyph::after {
-    transform: rotate(-45deg);
-  }
-  .shell-root[data-area="console"] .console .mobile-menu-control[aria-expanded="true"] .mobile-menu-glyph > span {
-    opacity: 0;
-    transform: scaleX(0.5);
-  }
-}
-@media (max-width: 820px) and (prefers-reduced-motion: no-preference) {
-  .shell-root[data-area="console"] .console .mobile-menu-glyph::before,
-  .shell-root[data-area="console"] .console .mobile-menu-glyph::after,
-  .shell-root[data-area="console"] .console .mobile-menu-glyph > span {
-    transition: transform 180ms var(--ease-standard), opacity 120ms ease;
+    width: 29px;
+    height: 29px;
   }
 }
 @media (max-width: 720px) {
-  .shell-root[data-area="console"] .console {
+  [data-shell][data-area="console"] .console {
     display: block;
     padding: 8px;
     padding-bottom: calc(76px + env(safe-area-inset-bottom));
   }
-  .shell-root[data-area="console"] .console .rail {
+  [data-shell][data-area="console"] .console .rail {
     display: none;
     position: fixed;
     z-index: 10;
@@ -1738,117 +1672,75 @@
     margin-inline: auto;
     background: var(--popover);
   }
-  .shell-root[data-area="console"] .console .rail.rail-open {
+  [data-shell][data-area="console"] .console .rail.rail-open {
     display: flex;
   }
-  .shell-root[data-area="console"] .console .rail-nav {
+  [data-shell][data-area="console"] .console .rail-nav {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
   }
-  .shell-root[data-area="console"] .console .rail-nav p {
+  [data-shell][data-area="console"] .console .rail-nav p {
     grid-column: 1 / -1;
   }
-  .shell-root[data-area="console"] .console .rail-bottom {
+  [data-shell][data-area="console"] .console .rail-bottom {
     padding-top: 8px;
   }
-  .shell-root[data-area="console"] .console .console-bar {
+  [data-shell][data-area="console"] .console .console-bar {
     padding-inline: 8px;
     height: 52px;
     top: 8px;
   }
-  .shell-root[data-area="console"] .console .crumb > span:not(.compact-brand) {
+  [data-shell][data-area="console"] .console .crumb > span:not(.compact-brand) {
     display: none;
   }
-  .shell-root[data-area="console"] .console .crumb .compact-brand {
+  [data-shell][data-area="console"] .console .crumb .compact-brand {
     display: inline-flex;
   }
-  .shell-root[data-area="console"] .console .compact-brand .brand-icon {
+  [data-shell][data-area="console"] .console .compact-brand [data-shell-brand-icon] {
     display: grid;
     width: 29px;
     height: 29px;
   }
-  .shell-root[data-area="console"] .console .compact-brand .brand {
+  [data-shell][data-area="console"] .console .compact-brand [data-shell-brand] {
     gap: 6px;
     font-size: 17px;
   }
-  .shell-root[data-area="console"] .console .crumb strong {
+  [data-shell][data-area="console"] .console .crumb strong {
     display: none;
   }
-  .shell-root[data-area="console"] .console .console-content {
+  [data-shell][data-area="console"] .console .console-content {
     padding: 16px 8px;
   }
-  .shell-root[data-area="console"] .console .nav-scrim {
-    display: block;
-    position: fixed;
-    z-index: 5;
-    inset: 0;
-    border: none;
-    background: rgb(8 6 12 / 54%);
-  }
-  .shell-root[data-area="console"] .workspace-scene {
-    background-position: 64% 22%;
-  }
-  .shell-root[data-area="console"] .console .mobile-dock {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    position: fixed;
-    z-index: 11;
-    inset: auto 8px calc(7px + env(safe-area-inset-bottom));
-    width: auto;
-    max-width: 460px;
-    margin-inline: auto;
-    padding: 3px;
-    border-radius: 16px;
-  }
-  .shell-root[data-area="console"] .console .dock-item {
-    display: grid;
-    place-items: center;
-    align-content: center;
-    gap: 2px;
-    min-height: 48px;
-    padding: 2px;
-    border: 1px solid transparent;
-    border-radius: 12px;
-    background: transparent;
-    font-size: 10.5px;
-    color: var(--muted-foreground);
-  }
-  .shell-root[data-area="console"] .console .dock-item[aria-current],
-  .shell-root[data-area="console"] .console .dock-item[aria-expanded="true"] {
-    color: var(--foreground);
-    background: var(--accent);
-    border-color: var(--border);
-  }
 }
-.shell-root[data-area="console"] .console .command-dialog {
+[data-shell][data-area="console"] .console .command-dialog {
   margin: auto;
 }
 
 @media (max-width: 720px) {
-  .shell-root[data-area="console"] .console .console-bar .command-toggle {
+  [data-shell][data-area="console"] .console .console-bar .command-toggle {
     display: grid;
     width: 42px;
     min-height: 44px;
     padding: 0;
     place-items: center;
   }
-  .shell-root[data-area="console"] .console .console-bar .command-toggle > :not(svg) {
+  [data-shell][data-area="console"] .console .console-bar .command-toggle > :not(svg) {
     display: none;
   }
 }
 
-.shell-root[data-area="console"] .console :is(.settings-panel, [data-onboarding-dialog], .terms-banner) :is(button, input, textarea, select) {
+[data-shell][data-area="console"] .console :is(.settings-panel, [data-onboarding-dialog], .terms-banner) :is(button, input, textarea, select) {
   font: inherit;
   color: inherit;
 }
-.shell-root[data-area="console"] .console :is(.settings-panel, [data-onboarding-dialog], .terms-banner) button {
+[data-shell][data-area="console"] .console :is(.settings-panel, [data-onboarding-dialog], .terms-banner) button {
   cursor: pointer;
 }
-.shell-root[data-area="console"] .console :is(.settings-panel, [data-onboarding-dialog], .terms-banner) button:disabled {
+[data-shell][data-area="console"] .console :is(.settings-panel, [data-onboarding-dialog], .terms-banner) button:disabled {
   opacity: 0.48;
   cursor: not-allowed;
 }
-.shell-root[data-area="console"] .console :is(.settings-panel, [data-onboarding-dialog], .terms-banner) :is(input:not([type="checkbox"], [type="radio"]), textarea, select) {
+[data-shell][data-area="console"] .console :is(.settings-panel, [data-onboarding-dialog], .terms-banner) :is(input:not([type="checkbox"], [type="radio"]), textarea, select) {
   width: 100%;
   border: 1px solid var(--input);
   background: var(--card);
@@ -1856,68 +1748,68 @@
   padding: 10px 12px;
   min-height: 42px;
 }
-.shell-root[data-area="console"] .console :is(.settings-panel, [data-onboarding-dialog], .terms-banner) textarea {
+[data-shell][data-area="console"] .console :is(.settings-panel, [data-onboarding-dialog], .terms-banner) textarea {
   resize: vertical;
 }
-.shell-root[data-area="console"] .console :is(.settings-panel, [data-onboarding-dialog], .terms-banner) ::placeholder {
+[data-shell][data-area="console"] .console :is(.settings-panel, [data-onboarding-dialog], .terms-banner) ::placeholder {
   color: var(--muted-foreground);
   opacity: 1;
 }
-.shell-root[data-area="console"] .console :is(.settings-panel, [data-onboarding-dialog], .terms-banner) form label {
+[data-shell][data-area="console"] .console :is(.settings-panel, [data-onboarding-dialog], .terms-banner) form label {
   display: grid;
   gap: 6px;
   min-width: 0;
   font-size: 13px;
 }
-.shell-root[data-area="console"] .console :is(.settings-panel, [data-onboarding-dialog], .terms-banner) select {
+[data-shell][data-area="console"] .console :is(.settings-panel, [data-onboarding-dialog], .terms-banner) select {
   appearance: none;
   padding-inline-end: 34px;
 }
-.shell-root[data-area="console"] .console :is(.button, .icon-button, .command-result, .theme-switch, .mobile-menu-control, .dock-item) {
+[data-shell][data-area="console"] .console :is(.button, .icon-button, .command-result, [data-theme-switch], [data-menu-button], [data-shell-dock-item]) {
   font: inherit;
   color: inherit;
   cursor: pointer;
 }
 /* The inherit reset above outspecifies the semantic button inks, so the accent and danger variants restate theirs. */
-.shell-root[data-area="console"] .console :is(.button.accent, .button.ink) {
+[data-shell][data-area="console"] .console :is(.button.accent, .button.ink) {
   color: var(--primary-foreground);
 }
-.shell-root[data-area="console"] .console .button.danger {
+[data-shell][data-area="console"] .console .button.danger {
   color: var(--destructive-foreground);
 }
-.shell-root[data-area="console"] .console :is(.button, .icon-button, .command-result, .theme-switch, .mobile-menu-control, .dock-item):disabled {
+[data-shell][data-area="console"] .console :is(.button, .icon-button, .command-result, [data-theme-switch], [data-menu-button], [data-shell-dock-item]):disabled {
   cursor: not-allowed;
 }
 
-.shell-root[data-area="console"] .console .catalog-model-metrics > div {
+[data-shell][data-area="console"] .console .catalog-model-metrics > div {
   padding: 6px 9px;
 }
 
-.shell-root[data-area="console"] .console :is(.telemetry-legacy, .billing-area, .teams-panel) thead th {
+[data-shell][data-area="console"] .console :is(.telemetry-legacy, .billing-area, .teams-panel) thead th {
   font: 620 0.6875rem/1.35 var(--font-sans);
   letter-spacing: 0.025em;
   text-transform: none;
 }
 
-.shell-root[data-area="console"] .console .data-rows td[data-label]::before {
+[data-shell][data-area="console"] .console .data-rows td[data-label]::before {
   font-family: var(--font-sans);
   letter-spacing: 0.025em;
   text-transform: none;
 }
 
-.shell-root[data-area="console"] .console .usage-legacy .usage-summary-panel {
+[data-shell][data-area="console"] .console .usage-legacy .usage-summary-panel {
   padding: 0;
   overflow: hidden;
 }
 
-.shell-root[data-area="console"] .console .usage-legacy .usage-summary-panel .usage-stats {
+[data-shell][data-area="console"] .console .usage-legacy .usage-summary-panel .usage-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1px;
   background: var(--border);
 }
 
-.shell-root[data-area="console"] .console .usage-legacy .usage-summary-panel .stat {
+[data-shell][data-area="console"] .console .usage-legacy .usage-summary-panel .stat {
   align-content: start;
   gap: 3px;
   min-width: 0;
@@ -1925,54 +1817,54 @@
   background: var(--card);
 }
 
-.shell-root[data-area="console"] .console .usage-legacy .usage-summary-panel .stat strong {
+[data-shell][data-area="console"] .console .usage-legacy .usage-summary-panel .stat strong {
   font-size: 1.28rem;
   letter-spacing: -0.025em;
 }
 
-.shell-root[data-area="console"] .console .usage-legacy .usage-summary-panel .stat small {
+[data-shell][data-area="console"] .console .usage-legacy .usage-summary-panel .stat small {
   font-size: 0.72rem;
   line-height: 1.25;
 }
 
 @media (width <= 620px) {
-  .shell-root[data-area="console"] .console .usage-legacy .usage-summary-panel .usage-stats {
+  [data-shell][data-area="console"] .console .usage-legacy .usage-summary-panel .usage-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (width <= 360px) {
-  .shell-root[data-area="console"] .console .usage-legacy .usage-summary-panel .usage-stats {
+  [data-shell][data-area="console"] .console .usage-legacy .usage-summary-panel .usage-stats {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-.shell-root[data-area="console"] .console .catalog-model {
+[data-shell][data-area="console"] .console .catalog-model {
   overflow: hidden;
   border-radius: 12px;
   box-shadow: none;
 }
 
-.shell-root[data-area="console"] .console .catalog-model > .term-chrome {
+[data-shell][data-area="console"] .console .catalog-model > .term-chrome {
   padding-inline: 12px;
 }
 
-.shell-root[data-area="console"] .console .catalog-model-mark {
+[data-shell][data-area="console"] .console .catalog-model-mark {
   display: none;
 }
 
-.shell-root[data-area="console"] .console .catalog-model-metrics {
+[data-shell][data-area="console"] .console .catalog-model-metrics {
   border-color: var(--border);
   background: transparent;
 }
 
-.shell-root[data-area="console"] .console .catalog-model-metrics dt {
+[data-shell][data-area="console"] .console .catalog-model-metrics dt {
   font-family: var(--font-sans);
   font-size: 0.66rem;
   letter-spacing: 0.025em;
 }
 
-.shell-root[data-area="console"] .console .referral-invite {
+[data-shell][data-area="console"] .console .referral-invite {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1980,122 +1872,122 @@
   padding: 12px 14px;
 }
 
-.shell-root[data-area="console"] .console .referral-invite > div {
+[data-shell][data-area="console"] .console .referral-invite > div {
   min-width: 0;
 }
 
-.shell-root[data-area="console"] .console .referral-invite p {
+[data-shell][data-area="console"] .console .referral-invite p {
   margin: 0;
   color: var(--muted-foreground);
   font-size: var(--console-caption);
 }
 
-.shell-root[data-area="console"] .console .referral-invite .secret-code {
+[data-shell][data-area="console"] .console .referral-invite .secret-code {
   margin-top: 7px;
   padding: 7px 9px;
   font-size: 0.75rem;
 }
 
-.shell-root[data-area="console"] .console .teams-panel h3 {
+[data-shell][data-area="console"] .console .teams-panel h3 {
   font-family: var(--font-sans);
   letter-spacing: 0.025em;
   text-transform: none;
 }
 
 @media (width > 720px) {
-  .shell-root[data-area="console"] .console .teams-form fieldset {
+  [data-shell][data-area="console"] .console .teams-form fieldset {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 18rem));
     justify-content: start;
   }
 
-  .shell-root[data-area="console"] .console .teams-form label:first-of-type {
+  [data-shell][data-area="console"] .console .teams-form label:first-of-type {
     grid-column: auto;
   }
 }
 
 @media (width <= 720px) {
-  .shell-root[data-area="console"] .console .referral-invite {
+  [data-shell][data-area="console"] .console .referral-invite {
     align-items: stretch;
     flex-direction: column;
   }
 }
 
 @media (width >= 721px) {
-  .shell-root[data-area="console"] .console :is(.logs-legacy, .usage-legacy, .batch-legacy, .keys-legacy, .billing-area, .teams-stack) {
+  [data-shell][data-area="console"] .console :is(.logs-legacy, .usage-legacy, .batch-legacy, .keys-legacy, .billing-area, .teams-stack) {
     gap: 12px;
   }
 
-  .shell-root[data-area="console"] .console :is(.log-filters, .log-panel) {
+  [data-shell][data-area="console"] .console :is(.log-filters, .log-panel) {
     gap: 10px;
     padding: 14px;
   }
 
-  .shell-root[data-area="console"] .console :is(.log-controls, .log-filter-panel, .log-filter-panel .filter-body) {
+  [data-shell][data-area="console"] .console :is(.log-controls, .log-filter-panel, .log-filter-panel .filter-body) {
     gap: 8px;
   }
 
-  .shell-root[data-area="console"] .console .usage-filters {
+  [data-shell][data-area="console"] .console .usage-filters {
     gap: 10px;
     padding: 12px;
   }
 
-  .shell-root[data-area="console"] .console :is(.usage-filter-panel, .usage-filter-panel .filter-body) {
+  [data-shell][data-area="console"] .console :is(.usage-filter-panel, .usage-filter-panel .filter-body) {
     gap: 10px;
   }
 
-  .shell-root[data-area="console"] .console .usage-filter-grid {
+  [data-shell][data-area="console"] .console .usage-filter-grid {
     gap: 8px 10px;
   }
 
-  .shell-root[data-area="console"] .console .batch-panel-section {
+  [data-shell][data-area="console"] .console .batch-panel-section {
     gap: 12px;
     padding: 14px;
   }
 
-  .shell-root[data-area="console"] .console .batch-upload {
+  [data-shell][data-area="console"] .console .batch-upload {
     min-height: 64px;
     padding: 10px;
   }
 
-  .shell-root[data-area="console"] .console .billing-area {
+  [data-shell][data-area="console"] .console .billing-area {
     --console-control-size: 2.375rem;
     --console-text: 0.9375rem;
     --console-caption: 0.8125rem;
   }
 
-  .shell-root[data-area="console"] .console .billing-grid {
+  [data-shell][data-area="console"] .console .billing-grid {
     gap: 12px;
   }
 
-  .shell-root[data-area="console"] .console .billing-area :is(.stack-panel, .breakdown) {
+  [data-shell][data-area="console"] .console .billing-area :is(.stack-panel, .breakdown) {
     gap: 10px;
     padding: 14px;
   }
 
-  .shell-root[data-area="console"] .console .teams-panel {
+  [data-shell][data-area="console"] .console .teams-panel {
     gap: 12px;
     padding: 14px;
   }
 
-  .shell-root[data-area="console"] .console .teams-disclosure > summary {
+  [data-shell][data-area="console"] .console .teams-disclosure > summary {
     min-height: 40px;
     padding: 9px 12px;
   }
 
-  .shell-root[data-area="console"] .console .teams-disclosure-body {
+  [data-shell][data-area="console"] .console .teams-disclosure-body {
     gap: 10px;
     padding: 12px;
   }
 
-  .shell-root[data-area="console"] .console .telemetry-legacy .chart-empty {
+  [data-shell][data-area="console"] .console .telemetry-legacy .chart-empty {
     height: 136px;
   }
 
-  .shell-root[data-area="console"] .console .telemetry-legacy .bars {
+  [data-shell][data-area="console"] .console .telemetry-legacy .bars {
     height: 190px;
   }
 
-  .shell-root[data-area="console"] .console .telemetry-legacy .compact-table {
+  [data-shell][data-area="console"] .console .telemetry-legacy .compact-table {
     max-height: 260px;
   }
 }

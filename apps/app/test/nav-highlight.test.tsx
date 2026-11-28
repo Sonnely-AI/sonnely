@@ -51,7 +51,7 @@ it("highlights the route just opened, not the one before", async () => {
 
 it('returns focus to the mobile navigation trigger on Escape (spec/app/nav.md, "Story: Move around")', () => {
   const { el } = renderApp();
-  const trigger = el.querySelector<HTMLButtonElement>(".mobile-menu-control")!;
+  const trigger = el.querySelector<HTMLButtonElement>("[data-menu-button]")!;
   const link = el.querySelector<HTMLAnchorElement>("#site-navigation a")!;
   act(() => trigger.click());
   expect(trigger.getAttribute("aria-expanded")).toBe("true");
@@ -64,8 +64,8 @@ it('returns focus to the mobile navigation trigger on Escape (spec/app/nav.md, "
 
 it('dismisses the mobile menu on route changes and when selecting the current home link (spec/app/nav.md, "Story: Move around")', async () => {
   const { el, runtime } = renderApp();
-  const trigger = el.querySelector<HTMLButtonElement>(".mobile-menu-control")!;
-  const brand = el.querySelector<HTMLAnchorElement>(".site-header .brand")!;
+  const trigger = el.querySelector<HTMLButtonElement>("[data-menu-button]")!;
+  const brand = el.querySelector<HTMLAnchorElement>(".site-header [data-shell-brand]")!;
   act(() => trigger.click());
   await act(async () => { await navigate(runtime, { tag: "Models" }); });
   expect(trigger.getAttribute("aria-expanded")).toBe("false");
@@ -78,7 +78,7 @@ it('dismisses the mobile menu on route changes and when selecting the current ho
 
 it('dismisses the mobile menu from the header theme control on Escape (spec/app/nav.md, "Story: Move around")', () => {
   const { el } = renderApp();
-  const trigger = el.querySelector<HTMLButtonElement>(".mobile-menu-control")!;
+  const trigger = el.querySelector<HTMLButtonElement>("[data-menu-button]")!;
   const theme = el.querySelector<HTMLButtonElement>(".site-actions button")!;
   act(() => trigger.click());
   theme.focus();
