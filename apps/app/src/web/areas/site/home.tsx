@@ -14,6 +14,7 @@ import {
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Button, SegmentedControl, SegmentedControlItem, Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui";
 import traceStyles from "./gateway-trace.module.css";
+import "./home.css";
 import { catalog } from "../../../../gen/app__models.ts";
 import type { CatalogEntry, Route } from "../../../../gen/app__models.ts";
 import { CopyButton } from "./chrome.tsx";
