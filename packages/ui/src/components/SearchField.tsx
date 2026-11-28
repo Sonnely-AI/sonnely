@@ -18,7 +18,7 @@ export function SearchField({ className, ...inputProps }: SearchFieldProps) {
       )}
     >
       {searchControlIcon()}
-      <Input type="search" className="min-w-0 flex-1 border-0 bg-transparent px-0 shadow-none focus-visible:border-transparent focus-visible:ring-0" {...inputProps} />
+      <Input type="search" className="min-w-0 flex-1 border-0! bg-transparent! px-0! shadow-none focus-visible:border-transparent focus-visible:ring-0" {...inputProps} />
     </label>
   );
 }
