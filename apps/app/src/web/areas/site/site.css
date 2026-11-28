@@ -221,8 +221,6 @@ html[data-initial-theme="light"] .theme-root,
   padding-top: 8px;
   font-size: var(--text-meta);
 }
-   focus state, the magnifier sits inside it and the field is borderless chrome.
-   The label in the selector keeps these above the site-wide input rules. */
 .site .caption,.site .subtle{
   color: var(--muted-foreground);
   font-size: var(--text-meta);
