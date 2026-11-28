@@ -1,6 +1,6 @@
 // spec/app/console/index.md: the frame every console section shares — the section rail, the session-aware
 // header and the sign-in state the sections gate themselves on.
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Fragment } from "react";
 import {
   Activity,
@@ -115,6 +115,81 @@ export function useConsoleShell() {
   const shell = useContext(ConsoleShellContext);
   if (!shell) throw new Error("console shell surfaces render inside ConsoleFrame");
   return shell;
+}
+
+function ConsoleRail({
+  panelRef,
+  open,
+  profile,
+  groups: railGroups,
+  selectedId,
+  serviceEnabled,
+  onNavigate,
+  onChooseTheme,
+  onOpenSetup,
+}: {
+  panelRef: RefObject<HTMLElement | null>;
+  open: boolean;
+  profile: ConsoleProfile | null;
+  groups: typeof groups;
+  selectedId: string;
+  serviceEnabled: boolean;
+  onNavigate: () => void;
+  onChooseTheme: (next: Theme) => Promise<boolean>;
+  onOpenSetup: () => void;
+}) {
+  const sidebar = (items: typeof all) =>
+    items.map(({ id, title, path, Icon }) => (
+      <a key={id} href={path} onClick={onNavigate} aria-current={id === selectedId ? "page" : undefined}>
+        <Icon size={18} aria-hidden="true" />
+        <span>{title}</span>
+      </a>
+    ));
+  return (
+      <aside ref={panelRef} id="console-navigation" data-glass className={"rail" + (open ? " rail-open" : "")}>
+        <div className="rail-top">
+          <Brand />
+          <p className="rail-caption font-mono">Developer console</p>
+        </div>
+        <a className="rail-identity" href="/console/settings" onClick={onNavigate}>
+          <span className="rail-identity-icon">
+            <Wallet size={17} aria-hidden="true" />
+          </span>
+          <span>
+            <strong>{profile ? profile.name || shorten(profile.wallet) : "Your workspace"}</strong>
+            <small>{profile?.role === "admin" ? "Administrator" : profile ? "Solana wallet connected" : "Solana wallet access"}</small>
+          </span>
+        </a>
+        <nav aria-label="Workspace navigation" className="rail-nav">
+          {railGroups.map((group) => (
+            <Fragment key={group.label}>
+              <p className="font-mono">{group.label}</p>
+              {sidebar(group.items)}
+            </Fragment>
+          ))}
+        </nav>
+        <div className="rail-bottom">
+          <span className="rail-theme">
+            <ThemeSwitch choose={(next) => void onChooseTheme(next)} />
+          </span>
+          {serviceEnabled && (
+            <Button variant="outline" size="sm" onClick={onOpenSetup}>
+              <Sparkles size={16} aria-hidden /> Workspace setup
+            </Button>
+          )}
+          <a href="/docs">
+            <BookOpen size={17} /> Documentation <ArrowUpRight size={13} />
+          </a>
+          <a href="/contact">
+            <CircleHelp size={17} /> Contact us <ArrowUpRight size={13} />
+          </a>
+          <a className="balance" href="/console/billing">
+            <span>Credit balance</span>
+            <b>{profile ? creditBalance(profile.balance) : "—"}</b>
+          </a>
+        </div>
+      </aside>
+  );
 }
 
 /** The console frame: section rail on the left, session-aware header, and the section's own content. */
@@ -240,60 +315,21 @@ export function ConsoleFrame({ section, children }: { section: Section; children
   const PageIcon = selected.Icon;
   const inviteUrl = profile?.referral ? `${window.location.origin}/console?ref=${profile.referral}` : undefined;
   const showSetup = Boolean(serviceEnabled && (setupOpen || (signedIn && crmProfile?.onboarding === "pending" && signedIn !== dismissedWallet)));
-  const sidebar = (items: typeof all) =>
-    items.map(({ id, title, path, Icon }) => (
-      <a key={id} href={path} onClick={() => setNavOpen(false)} aria-current={id === selected.id ? "page" : undefined}>
-        <Icon size={18} aria-hidden="true" />
-        <span>{title}</span>
-      </a>
-    ));
 
   return (
     <ShellSurface area="console" skipHref="#console-content" className="console-shell">
-      <div className="console">
-      <aside ref={nav.panelRef} id="console-navigation" data-glass className={"rail" + (navOpen ? " rail-open" : "")}>
-        <div className="rail-top">
-          <Brand />
-          <p className="rail-caption font-mono">Developer console</p>
-        </div>
-        <a className="rail-identity" href="/console/settings" onClick={() => setNavOpen(false)}>
-          <span className="rail-identity-icon">
-            <Wallet size={17} aria-hidden="true" />
-          </span>
-          <span>
-            <strong>{profile ? profile.name || shorten(profile.wallet) : "Your workspace"}</strong>
-            <small>{profile?.role === "admin" ? "Administrator" : profile ? "Solana wallet connected" : "Solana wallet access"}</small>
-          </span>
-        </a>
-        <nav aria-label="Workspace navigation" className="rail-nav">
-          {visibleGroups.map((group) => (
-            <Fragment key={group.label}>
-              <p className="font-mono">{group.label}</p>
-              {sidebar(group.items)}
-            </Fragment>
-          ))}
-        </nav>
-        <div className="rail-bottom">
-          <span className="rail-theme">
-            <ThemeSwitch choose={(next) => void chooseTheme(next)} />
-          </span>
-          {serviceEnabled && (
-            <Button variant="outline" size="sm" onClick={() => setSetupOpen(true)}>
-              <Sparkles size={16} aria-hidden /> Workspace setup
-            </Button>
-          )}
-          <a href="/docs">
-            <BookOpen size={17} /> Documentation <ArrowUpRight size={13} />
-          </a>
-          <a href="/contact">
-            <CircleHelp size={17} /> Contact us <ArrowUpRight size={13} />
-          </a>
-          <a className="balance" href="/console/billing">
-            <span>Credit balance</span>
-            <b>{profile ? creditBalance(profile.balance) : "—"}</b>
-          </a>
-        </div>
-      </aside>
+      <div className="console" onKeyDown={nav.onKeyDown}>
+      <ConsoleRail
+        panelRef={nav.panelRef}
+        open={navOpen}
+        profile={profile}
+        groups={visibleGroups}
+        selectedId={selected.id}
+        serviceEnabled={serviceEnabled}
+        onNavigate={() => setNavOpen(false)}
+        onChooseTheme={chooseTheme}
+        onOpenSetup={() => setSetupOpen(true)}
+      />
       {navOpen && <button type="button" data-shell-scrim tabIndex={-1} aria-label="Close navigation" onClick={nav.close} />}
       <div className="console-stage">
         <header data-glass className="console-bar">

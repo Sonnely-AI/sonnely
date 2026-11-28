@@ -262,7 +262,7 @@ html.light [data-shell]{
   }
 }
 
-@media (max-width: 820px) {
+@media (width <= 820px) {
   [data-shell] [data-menu-button]{
     display: grid;
     place-items: center;
@@ -297,7 +297,7 @@ html.light [data-shell]{
     inset: 7px 1px auto;
     height: 2px;
     border-radius: 999px;
-    background: currentColor;
+    background: currentcolor;
     forced-color-adjust: none;
   }
   [data-shell] [data-menu-glyph]::before{
@@ -320,7 +320,7 @@ html.light [data-shell]{
     transform: scaleX(0.5);
   }
 }
-@media (max-width: 820px) and (prefers-reduced-motion: no-preference) {
+@media (width <= 820px) and (prefers-reduced-motion: no-preference) {
   [data-shell] [data-menu-glyph]::before,
   [data-shell] [data-menu-glyph]::after,
   [data-shell] [data-menu-glyph] > span{
@@ -328,7 +328,7 @@ html.light [data-shell]{
   }
 }
 
-@media (max-width: 720px) {
+@media (width <= 720px) {
   [data-shell] [data-shell-scrim]{
     display: block;
     position: fixed;
@@ -376,7 +376,7 @@ html.light [data-shell]{
   }
 }
 
-@media (max-width: 440px) {
+@media (width <= 440px) {
   [data-shell][data-area="console"] [data-shell-wallet-trigger]{
     width: 44px;
     min-height: 44px;

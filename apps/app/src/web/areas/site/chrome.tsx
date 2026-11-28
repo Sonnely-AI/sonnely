@@ -24,7 +24,7 @@ function SiteNavigation({ current }: { current: string }) {
   const closeMobile = () => nav.setOpen(false);
 
   return (
-    <div className="wrap site-nav">
+    <div className="wrap site-nav" onKeyDown={nav.onKeyDown}>
       <Brand onClick={closeMobile} />
       {mobileOpen && (
         <button type="button" className="nav-dismiss" aria-label="Dismiss navigation" tabIndex={-1} onClick={nav.close} />
