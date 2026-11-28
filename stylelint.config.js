@@ -1,8 +1,5 @@
-import { readFileSync } from "node:fs";
-import { relative } from "node:path";
 import stylelint from "stylelint";
 
-const baseline = JSON.parse(readFileSync(new URL("./design-baseline.json", import.meta.url), "utf8"));
 const literalRuleName = "sonnely/no-literal-colors";
 const semanticRuleName = "sonnely/no-semantic-token-override";
 const aliasRuleName = "sonnely/no-legacy-design-alias";
@@ -15,34 +12,24 @@ const namedColor = new RegExp(`(?<![\\w-])(?:${namedColors.join("|")})(?![\\w-])
 const cssUrl = /url\((?:[^()\\]|\\.)*\)/gi;
 const cssString = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g;
 
-function literalColorCount(value) {
+function literalColorMatches(value) {
   const colors = value.replace(cssUrl, " ").replace(cssString, " ");
-  return (colors.match(hexColor)?.length ?? 0) + (colors.match(colorFunction)?.length ?? 0) + (colors.match(namedColor)?.length ?? 0);
-}
-
-function fileName(root) {
-  const file = root.source?.input.file;
-  return file ? relative(process.cwd(), file).replaceAll("\\", "/") : "";
+  return [hexColor, colorFunction, namedColor].flatMap((pattern) => [...colors.matchAll(pattern)].map((match) => match[0]));
 }
 
 const literalRule = stylelint.createPlugin(literalRuleName, (enabled) => (root, result) => {
   if (enabled !== true) return;
-  let count = 0;
-  let first = null;
   root.walkDecls((decl) => {
-    const literals = literalColorCount(decl.value);
-    count += literals;
-    if (!first && literals) first = decl;
+    for (const word of literalColorMatches(decl.value)) {
+      stylelint.utils.report({
+        message: "Literal color; use a semantic design token",
+        node: decl,
+        result,
+        ruleName: literalRuleName,
+        word,
+      });
+    }
   });
-  const allowed = baseline.stylelint[literalRuleName][fileName(root)] ?? 0;
-  if (count > allowed && first) {
-    stylelint.utils.report({
-      message: `${count} literal colors exceeds the baseline of ${allowed}; use semantic design tokens or lower the baseline by deleting existing literals`,
-      node: first,
-      result,
-      ruleName: literalRuleName,
-    });
-  }
 });
 
 const semanticRoles = ["background", "foreground", "card", "card-foreground", "popover", "popover-foreground", "primary", "primary-foreground", "secondary", "secondary-foreground", "muted", "muted-foreground", "accent", "accent-foreground", "destructive", "destructive-foreground", "border", "input", "ring", "ok", "ok-foreground", "warn", "warn-foreground", "info", "info-foreground"];
