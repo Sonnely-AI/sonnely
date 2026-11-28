@@ -12,7 +12,6 @@ import {
   KeyRound,
   LifeBuoy,
   List,
-  Menu,
   MessageSquare,
   Search,
   Settings,
@@ -29,9 +28,11 @@ import type { Registry as AdminRegistry } from "../../../../gen/app__admin.ts";
 import type { Crm } from "../../../../gen/app__admin__crm.ts";
 import { useRemote, type Remote } from "../../remote.ts";
 import { useSession, type SessionSnapshot, type WorkspaceSession } from "../../session.ts";
+import { Button } from "@repo/ui";
 import { Brand } from "../../shell/brand.tsx";
 import { CommandMenu } from "../../shell/command-menu.tsx";
-import { MobileMenuButton } from "../../shell/navigation.tsx";
+import { MobileDock } from "../../shell/dock.tsx";
+import { MobileMenuButton, useNavDisclosure } from "../../shell/navigation.tsx";
 import { ShellSurface } from "../../shell/surface.tsx";
 import { setTheme as applyTheme, ThemeSwitch, useTheme, type Theme } from "../../shell/theme.tsx";
 import { useBillingCluster, WalletControl } from "../../shell/wallet.tsx";
@@ -126,12 +127,12 @@ export function ConsoleFrame({ section, children }: { section: Section; children
   const crm = useRemote<Crm>("admin-crm");
   const theme = useTheme();
   const [palette, setPalette] = useState(false);
-  const [navOpen, setNavOpen] = useState(false);
+  const nav = useNavDisclosure({ contain: true });
+  const navOpen = nav.open;
+  const setNavOpen = nav.setOpen;
   const [setupOpen, setSetupOpen] = useState(false);
   const [dismissedWallet, setDismissedWallet] = useState<string>();
-  const navToggle = useRef<HTMLButtonElement>(null);
   const paletteTriggerRef = useRef<HTMLButtonElement>(null);
-  const navPanel = useRef<HTMLElement>(null);
   const selected = all.find((item) => item.section === section) ?? all[0];
   const signedIn = session.state?.tag === "SignedIn" ? session.state.wallet : "";
   const referral = signedIn ? referrals.state?.codes.find((code) => code.owner === signedIn)?.code ?? "" : "";
@@ -164,47 +165,6 @@ export function ConsoleFrame({ section, children }: { section: Section; children
     document.addEventListener("keydown", shortcut);
     return () => document.removeEventListener("keydown", shortcut);
   }, []);
-
-  useEffect(() => {
-    if (!navOpen) return;
-    const panel = navPanel.current;
-    (panel?.querySelector<HTMLAnchorElement>("[aria-current='page']") ?? panel?.querySelector<HTMLAnchorElement>("nav a"))?.focus();
-    function dismiss(event: KeyboardEvent) {
-      if (event.key === "Escape") closeNavigation();
-    }
-    function contain(event: KeyboardEvent) {
-      if (event.key !== "Tab" || !panel) return;
-      const focusable = panel.querySelectorAll<HTMLElement>("a[href], button:not([disabled])");
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (!first || !last) return;
-      const inside = panel.contains(document.activeElement);
-      if (event.shiftKey && (!inside || document.activeElement === first)) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && (!inside || document.activeElement === last)) {
-        event.preventDefault();
-        first.focus();
-      }
-    }
-    document.addEventListener("keydown", dismiss);
-    document.addEventListener("keydown", contain);
-    return () => {
-      document.removeEventListener("keydown", dismiss);
-      document.removeEventListener("keydown", contain);
-    };
-  }, [navOpen]);
-
-  function closeNavigation() {
-    setNavOpen(false);
-    navToggle.current?.focus();
-  }
-
-  function toggleNavigation(trigger: HTMLButtonElement) {
-    navToggle.current = trigger;
-    if (navOpen) closeNavigation();
-    else setNavOpen(true);
-  }
 
   async function signIn(wallet: string) {
     const state = await session.refresh();
@@ -291,10 +251,10 @@ export function ConsoleFrame({ section, children }: { section: Section; children
   return (
     <ShellSurface area="console" skipHref="#console-content" className="console-shell">
       <div className="console">
-      <aside ref={navPanel} id="console-navigation" className={"rail glass" + (navOpen ? " rail-open" : "")}>
+      <aside ref={nav.panelRef} id="console-navigation" data-glass className={"rail" + (navOpen ? " rail-open" : "")}>
         <div className="rail-top">
           <Brand />
-          <p className="mono rail-caption">Developer console</p>
+          <p className="rail-caption font-mono">Developer console</p>
         </div>
         <a className="rail-identity" href="/console/settings" onClick={() => setNavOpen(false)}>
           <span className="rail-identity-icon">
@@ -308,7 +268,7 @@ export function ConsoleFrame({ section, children }: { section: Section; children
         <nav aria-label="Workspace navigation" className="rail-nav">
           {visibleGroups.map((group) => (
             <Fragment key={group.label}>
-              <p className="mono">{group.label}</p>
+              <p className="font-mono">{group.label}</p>
               {sidebar(group.items)}
             </Fragment>
           ))}
@@ -318,9 +278,9 @@ export function ConsoleFrame({ section, children }: { section: Section; children
             <ThemeSwitch choose={(next) => void chooseTheme(next)} />
           </span>
           {serviceEnabled && (
-            <button type="button" className="button quiet small" onClick={() => setSetupOpen(true)}>
+            <Button variant="outline" size="sm" onClick={() => setSetupOpen(true)}>
               <Sparkles size={16} aria-hidden /> Workspace setup
-            </button>
+            </Button>
           )}
           <a href="/docs">
             <BookOpen size={17} /> Documentation <ArrowUpRight size={13} />
@@ -334,9 +294,9 @@ export function ConsoleFrame({ section, children }: { section: Section; children
           </a>
         </div>
       </aside>
-      {navOpen && <button type="button" className="nav-scrim" tabIndex={-1} aria-label="Close navigation" onClick={closeNavigation} />}
+      {navOpen && <button type="button" data-shell-scrim tabIndex={-1} aria-label="Close navigation" onClick={nav.close} />}
       <div className="console-stage">
-        <header className="console-bar glass">
+        <header data-glass className="console-bar">
           <div className="crumb">
             <span className="compact-brand">
               <Brand />
@@ -355,10 +315,11 @@ export function ConsoleFrame({ section, children }: { section: Section; children
                 <strong>{creditBalance(profile.balance)}</strong>
               </a>
             )}
-            <button
+            <Button
+              variant="outline"
+              size="sm"
               ref={paletteTriggerRef}
-              type="button"
-              className="button quiet small command-toggle"
+              className="command-toggle"
               onClick={() => setPalette(true)}
               aria-label="Jump to ⌘ K"
               aria-keyshortcuts="Meta+K Control+K"
@@ -366,17 +327,16 @@ export function ConsoleFrame({ section, children }: { section: Section; children
               <Search size={16} />
               <span>Jump to</span>
               <kbd aria-hidden="true">⌘ K</kbd>
-            </button>
+            </Button>
             <span className="console-theme">
               <ThemeSwitch choose={(next) => void chooseTheme(next)} />
             </span>
             <WalletControl wallet={signedIn || undefined} cluster={cluster} checkingAccount={checkingAccount} onSignIn={signIn} onSignOut={signOut} />
             <MobileMenuButton
-              className="console-menu-toggle"
               open={navOpen}
               controls="console-navigation"
               label="workspace menu"
-              onClick={toggleNavigation}
+              onClick={nav.toggle}
             />
           </div>
         </header>
@@ -403,9 +363,9 @@ export function ConsoleFrame({ section, children }: { section: Section; children
                 <div className="workspace-setup-invite">
                   <Sparkles size={16} aria-hidden />
                   <span>New to Sonnely?</span>
-                  <button type="button" className="text-link" onClick={() => setSetupOpen(true)}>
+                  <Button variant="ghost" size="sm" className="h-auto min-h-8 px-1 font-medium" onClick={() => setSetupOpen(true)}>
                     Set up your workspace <ArrowUpRight size={14} aria-hidden />
-                  </button>
+                  </Button>
                 </div>
               )}
               {termsRequired && !showSetup && <TermsAcceptance accept={acceptTerms} />}
@@ -433,20 +393,14 @@ export function ConsoleFrame({ section, children }: { section: Section; children
           </ConsoleShellContext.Provider>
         </main>
       </div>
-      <nav className="mobile-dock glass" aria-label="Quick workspace navigation">
-        {all
-          .filter(({ id }) => ["chat", "models", "usage"].includes(id))
-          .map(({ id, path, Icon, title }) => (
-            <a key={id} href={path} className="dock-item" aria-current={id === selected.id ? "page" : undefined} onClick={() => setNavOpen(false)}>
-              <Icon size={20} aria-hidden />
-              <span>{title}</span>
-            </a>
-          ))}
-        <button className="dock-item" type="button" aria-expanded={navOpen} aria-controls="console-navigation" onClick={(event) => toggleNavigation(event.currentTarget)}>
-          <Menu size={20} aria-hidden />
-          <span>All pages</span>
-        </button>
-      </nav>
+      <MobileDock
+        items={all.filter(({ id }) => ["chat", "models", "usage"].includes(id))}
+        current={selected.id}
+        menuOpen={navOpen}
+        controls="console-navigation"
+        onNavigate={() => setNavOpen(false)}
+        onToggleMenu={nav.toggle}
+      />
       </div>
     </ShellSurface>
   );

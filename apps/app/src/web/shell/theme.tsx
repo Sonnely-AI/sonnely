@@ -1,6 +1,6 @@
-/* eslint-disable better-tailwindcss/no-unknown-classes -- shared theme control uses the migrated shell class contract */
 import { MonitorSmartphone, Moon, Sun } from "lucide-react";
 import { useSyncExternalStore } from "react";
+import { Button } from "@repo/ui";
 
 export const themeKey = "sonnely.theme";
 const legacyThemeKey = "fathom.theme";
@@ -98,24 +98,24 @@ export function ThemeSwitch({ choose = setTheme }: { choose?: (theme: Theme) => 
   const light = useSyncExternalStore(subscribeSystemLight, systemLight, () => false);
   const on = theme === "light" || (theme === "system" && light);
   return (
-    <button
-      className="theme-switch"
-      type="button"
+    <Button
+      variant="ghost"
+      data-theme-switch
       aria-label={`Color theme: ${theme}. Activate for ${nextTheme[theme]}.`}
       data-light={on}
       data-theme-pos={theme}
       onClick={() => choose(nextTheme[theme])}
     >
-      <span className="theme-switch-thumb" aria-hidden="true" />
-      <span className="theme-switch-icon theme-switch-moon" aria-hidden="true">
+      <span data-theme-thumb aria-hidden="true" />
+      <span data-theme-icon="moon" aria-hidden="true">
         <Moon size={16} />
       </span>
-      <span className="theme-switch-icon theme-switch-system" aria-hidden="true">
+      <span data-theme-icon="system" aria-hidden="true">
         <MonitorSmartphone size={15} />
       </span>
-      <span className="theme-switch-icon theme-switch-sun" aria-hidden="true">
+      <span data-theme-icon="sun" aria-hidden="true">
         <Sun size={17} />
       </span>
-    </button>
+    </Button>
   );
 }

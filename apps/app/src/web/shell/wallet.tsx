@@ -1,5 +1,5 @@
 // spec/app/session.md, "Story: Sign in with a wallet"
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { address } from "@solana/kit";
 import { supportsSignInWithOffchainMessage } from "@solana/kit-plugin-wallet";
 import { useConnectedWallet, useIsWalletReady, useWallets } from "@solana/kit-plugin-wallet/react";
@@ -14,6 +14,7 @@ import {
   type SolanaSignInOutput,
 } from "@solana/wallet-standard-features";
 import { ChevronDown, Wallet as WalletIcon } from "lucide-react";
+import { Button, Popover, PopoverContent, PopoverTrigger } from "@repo/ui";
 import { shortenWallet as shorten } from "./format.ts";
 import { canAuthenticateWallet, isMobileAdapter, mobileAdapterName, registerMobileWallet, solanaWalletClients } from "./solana-wallet.ts";
 
@@ -39,7 +40,7 @@ export function useBillingCluster() {
   useEffect(() => {
     let active = true;
     void fetch("/api/billing/config", { cache: "no-store" })
-      .then((response) => (response.ok ? response.json() : null))
+      .then((response) => (response.ok ? (response.json() as Promise<{ cluster?: string }>) : null))
       .then((config) => {
         if (active && config?.cluster === "devnet") setCluster("devnet");
       })
@@ -65,8 +66,6 @@ export function WalletControl({
   onSignOut: () => Promise<boolean>;
 }) {
   const [open, setOpen] = useState(false);
-  const panelId = useId();
-  const trigger = useRef<HTMLButtonElement>(null);
   const client = solanaWalletClients[cluster];
   const ready = useIsWalletReady(client);
   const connected = useConnectedWallet(client);
@@ -81,11 +80,6 @@ export function WalletControl({
     registerMobileWallet(`solana:${cluster}`);
   }, [cluster]);
 
-  function closeWallet() {
-    setOpen(false);
-    trigger.current?.focus();
-  }
-
   const connect = useAction(async (abortSignal, wallet: (typeof wallets)[number]) => {
     const options = { abortSignal };
     const accounts = await client.wallet.connect(wallet, options);
@@ -95,7 +89,7 @@ export function WalletControl({
       const account = chainAccounts.find((item) => item.address === signedInWallet);
       if (!account) throw new Error("Select the same account and network you used to sign in.");
       client.wallet.selectAccount(account);
-      closeWallet();
+      setOpen(false);
       return;
     }
     const account = chainAccounts[0];
@@ -140,13 +134,13 @@ export function WalletControl({
     abortSignal.throwIfAborted();
     await sessionRequest("verify", { wallet: account.address, signature, signedMessage, signedMessageFormat });
     if (!(await onSignIn(account.address))) throw new Error("The workspace session refused this wallet.");
-    closeWallet();
+    setOpen(false);
   });
 
   const disconnect = useAction(async (abortSignal) => {
     await onSignOut();
     await client.wallet.disconnect(undefined, { abortSignal }).catch(() => {});
-    closeWallet();
+    setOpen(false);
   });
   const busy = connect.isRunning || disconnect.isRunning;
   const error = disconnect.error ?? connect.error;
@@ -154,84 +148,80 @@ export function WalletControl({
   const walletLabel = signedInWallet ? shorten(signedInWallet) : checkingAccount ? "Checking wallet…" : "Connect wallet";
 
   return (
-    <div
-      className="wallet-widget"
-      onKeyDown={(event) => {
-        if (event.key !== "Escape" || !open) return;
-        event.stopPropagation();
-        closeWallet();
-      }}
-    >
-      <button
-        type="button"
-        ref={trigger}
-        className="button wallet-button"
-        aria-label={signedInWallet ? `${walletLabel}, wallet options` : walletLabel}
-        aria-controls={open ? panelId : undefined}
-        aria-expanded={open}
-        disabled={checkingAccount}
-        aria-disabled={busy || undefined}
-        onClick={() => {
-          if (busy) return;
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        if (busy) return;
+        if (next) {
           connect.reset();
           disconnect.reset();
-          setOpen(!open);
-        }}
-      >
-        <WalletIcon size={16} aria-hidden="true" />
-        <span className="wallet-button-label">{walletLabel}</span>
-        <ChevronDown size={14} className="wallet-button-chevron" aria-hidden="true" />
-      </button>
-      {open && (
-        <div id={panelId} className="wallet-pop panel">
-          <strong>{signedInWallet ? "Wallet connection" : "Solana wallets"}</strong>
-          {signedInWallet && connected?.account.address === signedInWallet && <p className="muted">Connected to {connected.wallet.name}</p>}
-          {!ready ? (
-            <p role="status">Looking for Solana wallets…</p>
-          ) : wallets.length ? (
-            wallets.map((wallet) => (
-              <button
-                className="button quiet full"
-                type="button"
-                key={wallet.name}
-                onClick={() => {
-                  disconnect.reset();
-                  connect.dispatch(wallet);
-                }}
-                disabled={busy}
-              >
-                {wallet.name === mobileAdapterName ? "Solana mobile wallet" : wallet.name}
-              </button>
-            ))
-          ) : (
-            <>
-              <p>Open this page in your Solana wallet’s browser on mobile. On Seeker, use Chrome.</p>
-              <a className="text-link" href="/docs/quickstart#set-up-your-workspace">
-                Wallet setup guide
-              </a>
-            </>
-          )}
-          {signedInWallet && (
-            <button
-              className="button quiet full"
-              type="button"
-              disabled={busy}
+        }
+        setOpen(next);
+      }}
+    >
+      <PopoverTrigger asChild>
+        <Button
+          variant="outline"
+          data-shell-wallet-trigger
+          aria-label={signedInWallet ? `${walletLabel}, wallet options` : walletLabel}
+          disabled={checkingAccount}
+          aria-disabled={busy || undefined}
+        >
+          <WalletIcon size={16} aria-hidden="true" />
+          <span data-shell-wallet-label>{walletLabel}</span>
+          <ChevronDown size={14} data-shell-wallet-chevron aria-hidden="true" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" collisionPadding={13} className="grid w-[min(245px,80vw)] gap-2.5 rounded-xl p-3.5">
+        <strong className="text-ui">{signedInWallet ? "Wallet connection" : "Solana wallets"}</strong>
+        {signedInWallet && connected?.account.address === signedInWallet && (
+          <p className="text-meta text-muted-foreground">Connected to {connected.wallet.name}</p>
+        )}
+        {!ready ? (
+          <p role="status" className="text-meta text-muted-foreground">Looking for Solana wallets…</p>
+        ) : wallets.length ? (
+          wallets.map((wallet) => (
+            <Button
+              variant="outline"
+              className="w-full justify-start"
+              key={wallet.name}
               onClick={() => {
-                connect.reset();
-                disconnect.dispatch();
+                disconnect.reset();
+                connect.dispatch(wallet);
               }}
+              disabled={busy}
             >
-              Sign out
-            </button>
-          )}
-          {busy && <p role="status">Waiting for wallet or server…</p>}
-          {failure && (
-            <p role="alert" className="error">
-              {failure}
-            </p>
-          )}
-        </div>
-      )}
-    </div>
+              {wallet.name === mobileAdapterName ? "Solana mobile wallet" : wallet.name}
+            </Button>
+          ))
+        ) : (
+          <>
+            <p className="text-meta text-muted-foreground">Open this page in your Solana wallet’s browser on mobile. On Seeker, use Chrome.</p>
+            <a className="inline-flex min-h-8 items-center gap-2 text-meta font-medium text-primary hover:underline" href="/docs/quickstart#set-up-your-workspace">
+              Wallet setup guide
+            </a>
+          </>
+        )}
+        {signedInWallet && (
+          <Button
+            variant="outline"
+            className="w-full justify-start"
+            disabled={busy}
+            onClick={() => {
+              connect.reset();
+              disconnect.dispatch();
+            }}
+          >
+            Sign out
+          </Button>
+        )}
+        {busy && <p role="status" className="text-meta text-muted-foreground">Waiting for wallet or server…</p>}
+        {failure && (
+          <p role="alert" className="text-meta text-destructive">
+            {failure}
+          </p>
+        )}
+      </PopoverContent>
+    </Popover>
   );
 }

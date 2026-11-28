@@ -5,7 +5,7 @@
   --signal-art: var(--signal-night);
   background-image: none;
 }
-.site:has(> #content > .hero) > .workspace-scene {
+.site:has(> #content > .hero) > [data-shell-scene] {
   display: none;
 }
 .site .hero {

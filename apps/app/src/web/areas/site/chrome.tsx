@@ -1,10 +1,10 @@
 // spec/app/site/index.md, "Story: Check the service status"
 import { ArrowUpRight } from "lucide-react";
-import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { CopyButton as UiCopyButton } from "@repo/ui";
+import type { ReactNode } from "react";
+import { Button, CopyButton as UiCopyButton } from "@repo/ui";
 import { Brand } from "../../shell/brand.tsx";
 import { MotionSwitch } from "../../shell/motion.tsx";
-import { MobileMenuButton } from "../../shell/navigation.tsx";
+import { MobileMenuButton, useNavDisclosure } from "../../shell/navigation.tsx";
 import { ShellSurface } from "../../shell/surface.tsx";
 import { ThemeSwitch } from "../../shell/theme.tsx";
 import { footerGroups, headerLinks } from "./content.ts";
@@ -19,36 +19,22 @@ export function SiteHeader({ current }: { current: string }) {
 }
 
 function SiteNavigation({ current }: { current: string }) {
-  const [openRoute, setOpenRoute] = useState<string | null>(null);
-  const mobileOpen = openRoute === current;
-  const menuControlRef = useRef<HTMLButtonElement>(null);
-  const closeMobile = () => setOpenRoute(null);
-  if (openRoute !== null && !mobileOpen) setOpenRoute(null);
-
-  function dismissMobile() {
-    closeMobile();
-    menuControlRef.current?.focus();
-  }
-
-  function handleEscape(event: KeyboardEvent<HTMLElement>) {
-    if (mobileOpen && event.key === "Escape") {
-      event.stopPropagation();
-      dismissMobile();
-    }
-  }
+  const nav = useNavDisclosure({ closeKey: current });
+  const mobileOpen = nav.open;
+  const closeMobile = () => nav.setOpen(false);
 
   return (
-    <div className="wrap site-nav" onKeyDown={handleEscape}>
+    <div className="wrap site-nav">
       <Brand onClick={closeMobile} />
       {mobileOpen && (
-        <button type="button" className="nav-dismiss" aria-label="Dismiss navigation" tabIndex={-1} onClick={dismissMobile} />
+        <button type="button" className="nav-dismiss" aria-label="Dismiss navigation" tabIndex={-1} onClick={nav.close} />
       )}
       <MobileMenuButton
-        buttonRef={menuControlRef}
+        buttonRef={nav.triggerRef}
         open={mobileOpen}
         controls="site-navigation"
         label="navigation"
-        onClick={() => setOpenRoute(mobileOpen ? null : current)}
+        onClick={nav.toggle}
       />
       <nav id="site-navigation" aria-label="Main navigation" data-mobile-open={mobileOpen || undefined}>
         {headerLinks.map(([href, label]) => (
@@ -67,17 +53,19 @@ function SiteNavigation({ current }: { current: string }) {
       </nav>
       <div className="site-actions">
         <ThemeSwitch />
-        <ConsoleLink />
+        <ConsoleLink className="max-[820px]:hidden" />
       </div>
     </div>
   );
 }
 
-function ConsoleLink({ onClick }: { onClick?: () => void }) {
+function ConsoleLink({ onClick, className = "" }: { onClick?: () => void; className?: string }) {
   return (
-    <a href="/console/chat" className="button accent" onClick={onClick}>
-      Open console <ArrowUpRight size={15} aria-hidden="true" />
-    </a>
+    <Button asChild className={"min-h-11 rounded-full" + (className ? " " + className : "")}>
+      <a href="/console/chat" onClick={onClick}>
+        Open console <ArrowUpRight size={15} aria-hidden="true" />
+      </a>
+    </Button>
   );
 }
 
@@ -189,5 +177,5 @@ export function CopyButton({
   label?: string;
   text?: string;
 }) {
-  return <UiCopyButton value={value} label={label} text={text} className="button quiet small" />;
+  return <UiCopyButton value={value} label={label} text={text} variant="outline" />;
 }

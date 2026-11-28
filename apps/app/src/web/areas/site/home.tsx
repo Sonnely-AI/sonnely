@@ -211,7 +211,7 @@ function RequestPath() {
           <Button
             type="button"
             variant="outline"
-            className="button quiet request-tour-button"
+            className="request-tour-button"
             disabled={!motion}
             onClick={() => setPaused(!paused)}
           >
@@ -315,7 +315,6 @@ function HomeDemo() {
                 Sample response
               </span>
               <Button
-                className="button quiet small"
                 variant="ghost"
                 size="sm"
                 type="button"
