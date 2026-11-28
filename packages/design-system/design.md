@@ -65,6 +65,19 @@ this prose into tokens. To change the design, describe it, and have the change w
 | `ok` | oklch(0.51 0.137 150.1) | oklch(0.8 0.182 151.7) |
 | `warn` | oklch(0.538 0.146 49) | oklch(0.837 0.164 84.4) |
 | `info` | oklch(0.5 0.13 255) | oklch(0.82 0.09 253) |
+| `art-route` | oklch(0.847184 0.075641 273.94) | oklch(0.710198 0.182235 25.85) |
+| `art-stage` | oklch(0.901803 0.03315 278.138) | oklch(0.189578 0.019859 355.534) |
+| `art-night` | oklch(0.125666 0.020757 303.352) | — |
+| `art-black` | oklch(0 0 0) | — |
+| `art-pure` | oklch(1 0 0) | — |
+| `art-paper` | oklch(0.979078 0.007009 303.544) | — |
+| `art-ink` | oklch(0.134895 0.024367 261.958) | — |
+| `art-overlay` | oklch(0.184068 0.012933 307.606) | — |
+| `art-halo` | oklch(0.976847 0.014284 307.931) | — |
+| `art-hover` | oklch(0.239248 0.017918 305.161) | — |
+| `error-text` | oklch(0.391894 0.120538 11.173) | oklch(0.855637 0.078905 14.94) |
+| `error-surface` | oklch(0.967496 0.016402 8.163) | oklch(0.275007 0.044562 356.741) |
+| `error-border` | oklch(0.735175 0.08138 5.321) | oklch(0.444812 0.094606 4.708) |
 
 | Token | Value |
 | --- | --- |

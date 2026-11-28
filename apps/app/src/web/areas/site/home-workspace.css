@@ -1,0 +1,197 @@
+.site .workspace-showcase {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(14px, 2.5vw, 36px);
+}
+
+.site .workspace-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  width: min(100%, 410px);
+}
+
+.site .workspace-preview {
+  min-width: 0;
+}
+
+.site .workspace-preview:not([hidden]) {
+  display: grid;
+  align-items: start;
+  gap: var(--home-collection-gap);
+}
+
+.site .workspace-visual {
+  min-width: 0;
+}
+
+.site .preview-data {
+  display: grid;
+  margin: 0;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--background) 55%, var(--card));
+}
+
+.site .preview-data figcaption {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 10px clamp(13px, 1.8vw, 20px);
+  border-bottom: 1px solid var(--border);
+  background: var(--secondary);
+  font-size: 0.875rem;
+}
+
+.site .preview-data figcaption svg,
+.site .workspace-preview-copy .text-link {
+  color: var(--ring);
+}
+
+.site .preview-data figcaption small {
+  margin-inline-start: auto;
+  color: var(--muted-foreground);
+}
+
+.site .preview-body {
+  display: grid;
+  align-content: start;
+  gap: clamp(13px, 1.8vw, 18px);
+  padding: clamp(14px, 2vw, 22px) clamp(13px, 1.8vw, 20px);
+}
+
+.site .preview-hero {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  min-width: 0;
+}
+
+.site .preview-hero strong {
+  color: var(--foreground);
+  font: 550 clamp(26px, 2.9vw, 38px) / 1.05 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.site .preview-hero span {
+  color: var(--muted-foreground);
+  font: 500 11.5px var(--font-mono);
+  letter-spacing: 0.045em;
+  text-transform: lowercase;
+}
+
+.site .preview-data dl {
+  display: grid;
+  align-content: start;
+  margin: 0;
+  font: 500 12px var(--font-mono);
+  letter-spacing: 0.02em;
+}
+
+.site .preview-data dl div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding-block: 7.5px;
+}
+
+.site .preview-data dl div + div {
+  border-top: 1px solid color-mix(in srgb, var(--border) 66%, transparent);
+}
+
+.site .preview-data dt,
+.site .workspace-preview-copy p {
+  color: var(--muted-foreground);
+}
+
+.site .preview-data dd {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  color: var(--foreground);
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.site .preview-data dd svg {
+  color: var(--ring);
+}
+
+.site .preview-usage-bar {
+  display: flex;
+  gap: 3px;
+  min-height: 6px;
+  margin-top: 12px;
+}
+
+.site .preview-usage-bar span {
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--border) 62%, transparent);
+  flex: 1;
+}
+
+.site .preview-usage-bar span:first-child {
+  flex: 0 0 87%;
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklch, var(--ring) 72%, var(--border)),
+    var(--ring)
+  );
+}
+
+.site .workspace-preview-copy h3 {
+  margin-bottom: 6px;
+  font-size: clamp(19px, 1.8vw, 25px);
+}
+
+.site .workspace-preview-copy .text-link {
+  min-height: 44px;
+}
+
+@media (width >= 741px) {
+  .site .workspace-preview:not([hidden]) {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.5fr);
+  }
+}
+
+@media (width >= 860px) {
+  .site .preview-body {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    align-items: start;
+  }
+
+  .site .preview-hero {
+    padding-block: 6px;
+  }
+}
+
+
+.site .home-faq .faq details {
+  box-shadow: inset 0 1px 0 var(--effect-rim);
+}
+
+.site .home-faq .faq details[open] {
+  border-color: color-mix(in srgb, var(--ring) 44%, var(--border));
+}
+
+.site .home-faq [data-home-faq-list] {
+  gap: 0;
+  border-top: 1px solid var(--border);
+}
+
+.site .home-faq [data-home-faq-list] details[name="home-questions"] {
+  padding: 0 8px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
