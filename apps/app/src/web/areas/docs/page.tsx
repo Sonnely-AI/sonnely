@@ -13,8 +13,7 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { flushSync } from "react-dom";
-import { Button } from "@repo/ui";
-import { SearchField } from "../../search.tsx";
+import { Button, SearchField } from "@repo/ui";
 import { docAt } from "../../../../gen/app__docs.ts";
 import {
   bodyLines,

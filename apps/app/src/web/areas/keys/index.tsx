@@ -1,13 +1,13 @@
 // spec/app/keys.md, "Story: Issue a key"
 import { ArrowUpRight, KeyRound, Plus } from "lucide-react";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Button, Input, cn } from "@repo/ui";
+import { Button, DataTable, Input, cn } from "@repo/ui";
 import type { Page } from "../../../../gen/app__nav.ts";
 import type { Key, Keys } from "../../../../gen/app__keys.ts";
 import { reconnectMachine, useRemote } from "../../remote.ts";
 import { ConsoleFrame, useWorkspaceSession } from "../console/frame.tsx";
 import { CopyButton, Empty, Failure, WorkspaceHeading, creditBalance, date, day, parseCreditAmount } from "../console/bits.tsx";
-import { DataTable, FieldLabel, StatusPill, actionRowClass, panelClass } from "../console/ops.tsx";
+import { FieldLabel, StatusPill, actionRowClass, panelClass } from "../console/ops.tsx";
 
 const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-";
 function secret() {

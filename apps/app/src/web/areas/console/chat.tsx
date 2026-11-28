@@ -21,9 +21,8 @@ import {
 } from "lucide-react";
 import { enabled, initial as chatInitial, parseEvent, step, type Chat, type Thread } from "../../../../gen/app__console__chat.ts";
 import type { Console as ConsoleSettings } from "../../../../gen/app__console.ts";
-import { Alert, Button, Checkbox, cn, Textarea } from "@repo/ui";
+import { Alert, Button, Checkbox, cn, SearchField, Textarea } from "@repo/ui";
 import { MarkdownContent } from "../../syntax.tsx";
-import { SearchField } from "../../search.tsx";
 import { useRemote, type Remote } from "../../remote.ts";
 import { useWorkspaceSession } from "./frame.tsx";
 import { readReceiptEnvelope, type ReceiptEnvelope } from "../site/receipt.ts";

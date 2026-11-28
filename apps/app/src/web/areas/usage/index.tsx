@@ -1,7 +1,7 @@
 // spec/app/usage.md, "Story: Roll usage up"
 import { ArrowUpRight, BarChart3, Download } from "lucide-react";
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { Button, SegmentedControl, SegmentedControlItem, Select } from "@repo/ui";
+import { Button, DataTable, FilterPanel, SegmentedControl, SegmentedControlItem, Select } from "@repo/ui";
 import type { Page } from "../../../../gen/app__nav.ts";
 import type { Row, Status, Usage } from "../../../../gen/app__usage.ts";
 import { catalog } from "../../../../gen/app__console__catalog.ts";
@@ -11,7 +11,6 @@ import { ConsoleFrame, useWorkspaceSession } from "../console/frame.tsx";
 import {
   CopyButton,
   Failure,
-  FilterPanel,
   WorkspaceHeading,
   creditBalance,
   creditDecimal,
@@ -20,7 +19,7 @@ import {
   shortDate,
 } from "../console/bits.tsx";
 import { providerIds, providerNames } from "../console/logs-shared.tsx";
-import { DataTable, FieldLabel, Stat, panelClass } from "../console/ops.tsx";
+import { FieldLabel, Stat, panelClass } from "../console/ops.tsx";
 
 const usageCount = new Intl.NumberFormat("en-US");
 const usagePercent = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 1 });

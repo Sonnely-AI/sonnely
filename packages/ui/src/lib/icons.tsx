@@ -19,6 +19,14 @@ export function chevronDownIcon({ className, ...props }: IconProps = {}) {
   );
 }
 
+export function chevronDownControlIcon({ className, ...props }: IconProps = {}) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cn("size-4", className)} {...props}>
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  );
+}
+
 export function copyIcon({ className, ...props }: IconProps = {}) {
   return (
     <svg aria-hidden viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={cn("size-4", className)} {...props}>
@@ -33,6 +41,31 @@ export function searchIcon({ className, ...props }: IconProps = {}) {
     <svg aria-hidden viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className={cn("size-4", className)} {...props}>
       <circle cx="7" cy="7" r="4" />
       <path d="m10.5 10.5 2.5 2.5" />
+    </svg>
+  );
+}
+
+export function searchControlIcon({ className, ...props }: IconProps = {}) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cn("size-4", className)} {...props}>
+      <path d="m21 21-4.34-4.34" />
+      <circle cx="11" cy="11" r="8" />
+    </svg>
+  );
+}
+
+export function slidersHorizontalIcon({ className, ...props }: IconProps = {}) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cn("size-4", className)} {...props}>
+      <path d="M10 5H3" />
+      <path d="M12 19H3" />
+      <path d="M14 3v4" />
+      <path d="M16 17v4" />
+      <path d="M21 12h-9" />
+      <path d="M21 19h-5" />
+      <path d="M21 5h-7" />
+      <path d="M8 10v4" />
+      <path d="M8 12H3" />
     </svg>
   );
 }
