@@ -1,157 +1,136 @@
 // spec/app/console/index.md, "Story: Set up the workspace profile"; spec/app/console/index.md, "Story: Choose how this device shows the console"; spec/app/console/index.md, "Story: Choose whether the workspace keeps chat history"; spec/app/console/chat.md, "Story: Erase what the workspace keeps"; spec/app/session.md, "Story: Sign in with a wallet"
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { CircleHelp, Code2, FileText, MonitorSmartphone, Settings, Shield, Trash2 } from "lucide-react";
-import type { Console, Theme as ConsoleTheme } from "../../../../gen/app__console.ts";
+import { Button, Card, Checkbox, Input, Label } from "@repo/ui";
+import type { Console } from "../../../../gen/app__console.ts";
 import type { Chat } from "../../../../gen/app__console__chat.ts";
 import { useRemote, type Remote } from "../../remote.ts";
-import type { Theme as BrowserTheme } from "../site/chrome.tsx";
+import { ThemeSwitch } from "../site/chrome.tsx";
 import { MotionSwitch } from "../site/motion.tsx";
 import { useConsoleShell, type WorkspaceSessionRemote } from "./frame.tsx";
 import { CopyButton, Failure, WorkspaceHeading, date, shorten } from "./bits.tsx";
 
 const usernameHelp = "Use 3–24 letters, numbers, or underscores. Start with a letter.";
-const themes: { id: ConsoleTheme; label: string }[] = [
-  { id: "System", label: "system" },
-  { id: "Light", label: "light" },
-  { id: "Dark", label: "dark" },
-];
-const browserThemes: Record<ConsoleTheme, BrowserTheme> = { System: "system", Light: "light", Dark: "dark" };
+const fieldValue = (fields: FormData, name: string) => {
+  const value = fields.get(name);
+  return typeof value === "string" ? value : "";
+};
+const rowClass = "flex flex-wrap items-center justify-between gap-3 border-t border-border py-3";
+const captionClass = "text-sm text-muted-foreground";
+
+function PreferenceCopy({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="min-w-56 flex-1">
+      <strong className="text-sm font-medium">{title}</strong>
+      <p className={captionClass}>{children}</p>
+    </div>
+  );
+}
 
 function PreferencesPanel({ settings, state }: { settings: Remote<Console>; state?: Console }) {
   const shell = useConsoleShell();
   return (
-    <section className="panel stack-panel settings-panel">
-      <div className="between">
-        <h2>Preferences</h2>
-        <Code2 size={20} />
-      </div>
-      <div className="settings-row">
-        <div>
-          <strong>Appearance</strong>
-          <p>Choose the console theme.</p>
+    <Card asChild>
+      <section>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-base font-semibold">Preferences</h2>
+          <Code2 size={20} aria-hidden />
         </div>
-        <div className="segmented">
-          {themes.map(({ id, label }) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={shell.theme === browserThemes[id]}
-              onClick={() => void shell.chooseTheme(browserThemes[id])}
-            >
-              {label}
-            </button>
-          ))}
+        <div className={rowClass}>
+          <PreferenceCopy title="Appearance">Choose the console theme.</PreferenceCopy>
+          <ThemeSwitch choose={(theme) => void shell.chooseTheme(theme)} />
         </div>
-      </div>
-      <div className="settings-row">
-        <div>
-          <strong>Ambient motion</strong>
-          <p>Animate the background and the homepage request trace.</p>
+        <div className={rowClass}>
+          <PreferenceCopy title="Ambient motion">Animate the background and the homepage request trace.</PreferenceCopy>
+          <MotionSwitch />
         </div>
-        <MotionSwitch />
-      </div>
-      <div className="settings-row">
-        <div>
-          <strong>Plain writing</strong>
-          <p>Ask the chat model for concise, clear language.</p>
+        <div className={rowClass}>
+          <PreferenceCopy title="Plain writing">Ask the chat model for concise, clear language.</PreferenceCopy>
+          <Checkbox
+            aria-label="Plain writing"
+            checked={state?.plain ?? true}
+            onCheckedChange={(checked) => void settings.send({ type: "setPlain", on: checked === true })}
+          />
         </div>
-        <button
-          type="button"
-          role="switch"
-          className="toggle"
-          aria-label="Plain writing"
-          aria-checked={state?.plain ?? true}
-          onClick={() => void settings.send({ type: "setPlain", on: !(state?.plain ?? true) })}
-        >
-          <span />
-        </button>
-      </div>
-      <div className="settings-row">
-        <div>
-          <strong>Chat history</strong>
-          <p>
+        <div className={rowClass}>
+          <PreferenceCopy title="Chat history">
             Keep playground conversations server-side under your wallet, so they reopen on any device. Off, new
             conversations live in the browser session only and are never written to the server. Already-kept
             conversations stay until you clear them below.
-          </p>
+          </PreferenceCopy>
+          <Checkbox
+            aria-label="Chat history"
+            checked={state?.history ?? true}
+            onCheckedChange={(checked) => void settings.send({ type: "setHistory", on: checked === true })}
+          />
         </div>
-        <button
-          type="button"
-          role="switch"
-          className="toggle"
-          aria-label="Chat history"
-          aria-checked={state?.history ?? true}
-          onClick={() => void settings.send({ type: "setHistory", on: !(state?.history ?? true) })}
-        >
-          <span />
-        </button>
-      </div>
-    </section>
+      </section>
+    </Card>
   );
 }
 
+type ClearHistoryView =
+  | { kind: "idle"; message: string }
+  | { kind: "confirming"; message: string }
+  | { kind: "clearing" };
+
 function ClearHistoryPanel() {
   const chat = useRemote<Chat>("console__chat");
-  const [confirming, setConfirming] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const [view, setView] = useState<ClearHistoryView>({ kind: "idle", message: "" });
   const threads = chat.state?.threads.length ?? 0;
+  const busy = view.kind === "clearing";
 
   async function clear() {
-    setBusy(true);
-    setMessage("");
-    try {
-      const cleared = await chat.send({ type: "clearAll" });
-      setMessage(cleared ? "Chat history cleared from the server." : "The workspace refused to clear the history.");
-      if (cleared) setConfirming(false);
-    } finally {
-      setBusy(false);
-    }
+    setView({ kind: "clearing" });
+    const cleared = await chat.send({ type: "clearAll" });
+    setView(
+      cleared
+        ? { kind: "idle", message: "Chat history cleared from the server." }
+        : { kind: "confirming", message: "The workspace refused to clear the history." },
+    );
   }
 
   return (
-    <section className="panel stack-panel settings-panel">
-      <div className="between">
-        <h2>Chat history</h2>
-        <Trash2 size={20} />
-      </div>
-      <div className="settings-row">
-        <div>
-          <strong>Clear chat history</strong>
-          <p>
+    <Card asChild>
+      <section>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-base font-semibold">Chat history</h2>
+          <Trash2 size={20} aria-hidden />
+        </div>
+        <div className={rowClass}>
+          <PreferenceCopy title="Clear chat history">
             Erase every playground conversation the server keeps for this wallet
             {threads ? ` — currently ${threads}` : ""}. Export any transcript you want to keep first; clearing
             cannot be undone.
-          </p>
+          </PreferenceCopy>
+          {view.kind === "idle" && (
+            <Button variant="outline" disabled={!threads} onClick={() => setView({ kind: "confirming", message: "" })}>
+              Clear history
+            </Button>
+          )}
         </div>
-        {!confirming && (
-          <button className="button quiet" type="button" disabled={busy || !threads} onClick={() => setConfirming(true)}>
-            Clear history
-          </button>
+        {view.kind !== "idle" && (
+          <div className={rowClass}>
+            <PreferenceCopy title={`Erase ${threads === 1 ? "this conversation" : `all ${threads} conversations`}?`}>
+              The server forgets every prompt and answer it keeps for this wallet.
+            </PreferenceCopy>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" disabled={busy} onClick={() => setView({ kind: "idle", message: "" })}>
+                Keep history
+              </Button>
+              <Button variant="destructive" loading={busy} onClick={() => void clear()}>
+                Clear everything
+              </Button>
+            </div>
+          </div>
         )}
-      </div>
-      {confirming && (
-        <div className="settings-row">
-          <div>
-            <strong>Erase {threads === 1 ? "this conversation" : `all ${threads} conversations`}?</strong>
-            <p>The server forgets every prompt and answer it keeps for this wallet.</p>
-          </div>
-          <div className="batch-actions">
-            <button className="button quiet" type="button" disabled={busy} onClick={() => setConfirming(false)}>
-              Keep history
-            </button>
-            <button className="button accent" type="button" disabled={busy} onClick={() => void clear()}>
-              Clear everything
-            </button>
-          </div>
-        </div>
-      )}
-      {message && (
-        <p className="caption" role="status">
-          {message}
-        </p>
-      )}
-    </section>
+        {view.kind !== "clearing" && view.message && (
+          <p className={captionClass} role="status">
+            {view.message}
+          </p>
+        )}
+      </section>
+    </Card>
   );
 }
 
@@ -160,28 +139,34 @@ function SessionsPanel({ session }: { session: WorkspaceSessionRemote }) {
   const sessions = session.state?.tag === "SignedIn" ? (session.state.sessions ?? []).filter((item) => item.state === "LoginActive") : [];
 
   return (
-    <section className="panel stack-panel settings-panel">
-      <div className="between">
-        <h2>Active sessions</h2>
-        <MonitorSmartphone size={20} />
-      </div>
-      {wallet && sessions.length ? (
-        sessions.map((item) => (
-          <div className="settings-row" key={item.digest}>
-            <div>
-              <strong>{item.current ? "This session" : "Signed in " + date(item.createdAt)}</strong>
-              <p>Expires {date(item.expiresAt)} UTC</p>
+    <Card asChild>
+      <section>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-base font-semibold">Active sessions</h2>
+          <MonitorSmartphone size={20} aria-hidden />
+        </div>
+        {wallet && sessions.length ? (
+          sessions.map((item) => (
+            <div className={rowClass} key={item.digest}>
+              <div className="min-w-56 flex-1">
+                <strong className="text-sm font-medium">{item.current ? "This session" : "Signed in " + date(item.createdAt)}</strong>
+                <p className={captionClass}>Expires {date(item.expiresAt)} UTC</p>
+              </div>
+              {item.current && (
+                <span className="inline-flex rounded-full border border-border bg-secondary px-2.5 py-1 font-mono text-xs text-secondary-foreground">
+                  Current
+                </span>
+              )}
             </div>
-            {item.current && <span className="pill">Current</span>}
-          </div>
-        ))
-      ) : (
-        <p className="caption" role="status">
-          {!wallet ? "Connect a wallet to see active sessions." : "No active sessions."}
-        </p>
-      )}
-      <p className="caption">Sign out this device from the wallet control in the console header.</p>
-    </section>
+          ))
+        ) : (
+          <p className={captionClass} role="status">
+            {!wallet ? "Connect a wallet to see active sessions." : "No active sessions."}
+          </p>
+        )}
+        <p className={captionClass}>Sign out this device from the wallet control in the console header.</p>
+      </section>
+    </Card>
   );
 }
 
@@ -201,13 +186,10 @@ function SettingsContent() {
     setBusy(true);
     setError("");
     setNotice("");
-    try {
-      const ok = await shell.saveProfile(String(fields.get("name") ?? ""), String(fields.get("username") ?? ""));
-      if (ok) setNotice("Profile saved.");
-      else setError("The profile could not be saved.");
-    } finally {
-      setBusy(false);
-    }
+    const ok = await shell.saveProfile(fieldValue(fields, "name"), fieldValue(fields, "username"));
+    if (ok) setNotice("Profile saved.");
+    else setError("The profile could not be saved.");
+    setBusy(false);
   }
 
   return (
@@ -218,60 +200,70 @@ function SettingsContent() {
         description="Edit your profile and choose how this device displays the console."
       />
       <Failure message={error || settings.error || session.error || ""} />
-      <p role="status" className={notice ? "status" : "visually-hidden"}>
-        {notice}
-      </p>
-      <section className="panel stack-panel settings-panel">
-        <div className="between">
-          <h2>Workspace identity</h2>
-          <Shield size={20} />
-        </div>
-        <div className="settings-row">
-          <div>
-            <strong>Solana wallet</strong>
-            <p>{wallet ? shorten(wallet) : "Connect a wallet to manage your account."}</p>
+      {notice && (
+        <p role="status" className="text-sm text-primary">
+          {notice}
+        </p>
+      )}
+      <Card asChild>
+        <section>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-base font-semibold">Workspace identity</h2>
+            <Shield size={20} aria-hidden />
           </div>
-          {wallet && <CopyButton value={wallet} label="Copy address" />}
-        </div>
-        {wallet && (
-          <form className="settings-profile-form" onSubmit={(event) => void rename(event)} key={wallet + (state?.name ?? "") + (state?.username ?? "")}>
-            <label>
-              Display name
-              <input name="name" maxLength={60} defaultValue={state?.name ?? ""} placeholder="Your name" />
-            </label>
-            <label>
-              Username
-              <input
-                name="username"
-                aria-describedby="username-help"
-                maxLength={24}
-                pattern="[A-Za-z][A-Za-z0-9_]{2,23}"
-                title={usernameHelp}
-                defaultValue={state?.username ?? ""}
-                placeholder="your_username"
-                autoCapitalize="none"
-                spellCheck={false}
-              />
-              <span id="username-help" className="caption">
-                {usernameHelp} Shown in referral activity.
-              </span>
-            </label>
-            <button className="button quiet" type="submit" disabled={busy}>
-              Save profile
-            </button>
-          </form>
-        )}
-      </section>
+          <div className={rowClass}>
+            <PreferenceCopy title="Solana wallet">
+              {wallet ? shorten(wallet) : "Connect a wallet to manage your account."}
+            </PreferenceCopy>
+            {wallet && <CopyButton value={wallet} label="Copy address" />}
+          </div>
+          {wallet && (
+            <form className="grid gap-4" onSubmit={(event) => void rename(event)} key={wallet + (state?.name ?? "") + (state?.username ?? "")}>
+              <div className="grid gap-2">
+                <Label htmlFor="settings-name">Display name</Label>
+                <Input id="settings-name" name="name" maxLength={60} defaultValue={state?.name ?? ""} placeholder="Your name" />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="settings-username">Username</Label>
+                <Input
+                  id="settings-username"
+                  name="username"
+                  aria-describedby="username-help"
+                  maxLength={24}
+                  pattern="[A-Za-z][A-Za-z0-9_]{2,23}"
+                  title={usernameHelp}
+                  defaultValue={state?.username ?? ""}
+                  placeholder="your_username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                />
+                <p id="username-help" className={captionClass}>
+                  {usernameHelp} Shown in referral activity.
+                </p>
+              </div>
+              <div>
+                <Button type="submit" variant="outline" loading={busy}>
+                  Save profile
+                </Button>
+              </div>
+            </form>
+          )}
+        </section>
+      </Card>
       <PreferencesPanel settings={settings} state={state} />
       {wallet && <ClearHistoryPanel />}
       <SessionsPanel session={session} />
-      <div className="actions">
-        <a className="button quiet" href="/docs/attestation#data-handling">
-          <FileText size={17} /> Data handling
-        </a>
-        <a className="button quiet" href="/contact">
-          <CircleHelp size={17} /> Account support
-        </a>
+      <div className="flex flex-wrap gap-2">
+        <Button asChild variant="outline">
+          <a href="/docs/attestation#data-handling">
+            <FileText size={17} aria-hidden /> Data handling
+          </a>
+        </Button>
+        <Button asChild variant="outline">
+          <a href="/contact">
+            <CircleHelp size={17} aria-hidden /> Account support
+          </a>
+        </Button>
       </div>
     </>
   );
@@ -279,7 +271,7 @@ function SettingsContent() {
 
 export function SettingsSection() {
   return (
-    <div className="workspace-surface">
+    <div className="grid min-w-0 gap-4 pb-7">
       <SettingsContent />
     </div>
   );

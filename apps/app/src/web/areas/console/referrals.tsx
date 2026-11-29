@@ -1,123 +1,153 @@
 // spec/app/admin/referrals.md, "Story: Invite a wallet"
+import { useState } from "react";
 import { Users } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { Button, Card } from "@repo/ui";
 import { useConsoleShell } from "./frame.tsx";
-import { CopyButton, WorkspaceHeading, dateTime, shorten } from "./bits.tsx";
+import { CopyButton, Failure, WorkspaceHeading, dateTime, shorten } from "./bits.tsx";
 
 const codeChars = "abcdefghijklmnopqrstuvwxyz0123456789";
+const captionClass = "text-sm text-muted-foreground";
 
 function inviteCode() {
   const bytes = crypto.getRandomValues(new Uint8Array(10));
   return Array.from(bytes, (byte) => codeChars[byte % codeChars.length]).join("");
 }
 
+function ReferralStage({ complete, children }: { complete: boolean; children: string }) {
+  return (
+    <span
+      className={
+        complete
+          ? "inline-flex rounded-full border border-border bg-primary/10 px-2.5 py-1 font-mono text-xs text-primary"
+          : "inline-flex rounded-full border border-border bg-secondary px-2.5 py-1 font-mono text-xs text-secondary-foreground"
+      }
+    >
+      {children}
+    </span>
+  );
+}
+
 export function Referrals() {
   const shell = useConsoleShell();
   const wallet = shell.session.state?.tag === "SignedIn" ? shell.session.state.wallet : "";
   const owned = wallet ? shell.referrals.state?.codes.filter((code) => code.owner === wallet) ?? [] : [];
-  const issuing = useRef(false);
-
-  // spec/app/admin/referrals.md, "Each wallet issues one code"
-  // eslint-disable-next-line @typescript-eslint/unbound-method -- send is a stable useCallback closure held on the remote, not a this-bound method
-  const send = shell.referrals.send;
+  const [invitePending, setInvitePending] = useState(false);
   const loaded = shell.referrals.state !== undefined;
-  useEffect(() => {
-    if (!wallet || !loaded || owned.length > 0 || issuing.current) return;
-    issuing.current = true;
-    void send({ type: "issueCode", wallet, code: inviteCode() }).then(() => {
-      issuing.current = false;
-    });
-  }, [wallet, loaded, owned.length, send]);
+  const waiting = invitePending && shell.referrals.error === undefined;
+
+  async function createInvite() {
+    if (!wallet) return;
+    setInvitePending(true);
+    const issued = await shell.referrals.send({ type: "issueCode", wallet, code: inviteCode() });
+    if (!issued) setInvitePending(false);
+  }
 
   const code = owned[0]?.code ?? "";
   const url = code ? `${window.location.origin}/console?ref=${code}` : "";
   const rows = code ? shell.referrals.state?.signups.filter((signup) => signup.code === code) ?? [] : [];
-  const error = shell.referrals.error;
 
   return (
-    <>
+    <div className="grid min-w-0 gap-4 pb-7">
       <WorkspaceHeading icon={Users} title="Referrals" description="Track invitations from wallet sign-up through funding and first paid request." />
-      {error && <p className="error">{error}</p>}
-      <section className="panel callout referral-invite">
-        <div>
-          <span className="empty-icon">
-            <Users size={22} />
-          </span>
-          <h2>Your invite link</h2>
-          {wallet && code ? (
-            <>
-              <p>{shell.profile?.username ? "@" + shell.profile.username : "Add a username in Settings so referrals can recognize you."}</p>
-              <code className="secret-code">{url}</code>
-            </>
-          ) : wallet ? (
-            <p role="status">Your invite link is being prepared…</p>
-          ) : (
-            <p>Connect a Solana wallet to get your personal invite link.</p>
-          )}
-        </div>
-        {wallet && code && (
-          <div className="actions">
-            <CopyButton value={url} label="Copy invite link" />
-            <a href="/console/settings" className="button quiet">
-              {shell.profile?.username ? "Edit username" : "Set username"}
-            </a>
-          </div>
-        )}
-      </section>
-      <section className="panel breakdown">
-        <div className="between">
-          <h2>Referral activity</h2>
-        </div>
-        {!!rows.length && (
-          <>
-            <p className="caption">
-              Showing {rows.length} sign-ups · {rows.filter((row) => row.stage !== "SignedUp").length} funded ·{" "}
-              {rows.filter((row) => row.stage === "Active").length} active
-            </p>
-            <div className="table-wrap data-rows">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Account</th>
-                    <th>Joined (UTC)</th>
-                    <th>Mainnet funding</th>
-                    <th>Paid inference</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((item) => (
-                    <tr key={item.joined + ":" + item.wallet}>
-                      <th scope="row">
-                        <span className="referral-wallet">
-                          <span className="mono" title={item.wallet}>{shorten(item.wallet)}</span>
-                          <CopyButton value={item.wallet} label="Copy wallet" />
-                        </span>
-                      </th>
-                      <td data-label="Joined (UTC)">{dateTime(item.joined)}</td>
-                      <td data-label="Mainnet funding">
-                        <span className="pill referral-stage" data-complete={item.stage !== "SignedUp" || undefined}>
-                          {item.stage === "SignedUp" ? "Pending" : "Funded"}
-                        </span>
-                      </td>
-                      <td data-label="Paid inference">
-                        <span className="pill referral-stage" data-complete={item.stage === "Active" || undefined}>
-                          {item.stage === "Active" ? "Active" : "Pending"}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+      <Failure message={shell.referrals.error ?? ""} />
+      <Card asChild>
+        <section className="gap-5">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="grid min-w-64 flex-1 gap-2">
+              <span className="grid size-10 place-items-center rounded-full border border-border bg-secondary text-secondary-foreground">
+                <Users size={22} aria-hidden />
+              </span>
+              <h2 className="text-base font-semibold">Your invite link</h2>
+              {wallet && code ? (
+                <>
+                  <p className={captionClass}>
+                    {shell.profile?.username ? "@" + shell.profile.username : "Add a username in Settings so referrals can recognize you."}
+                  </p>
+                  <code className="block overflow-x-auto rounded-md border border-border bg-muted px-3 py-2 font-mono text-sm break-all whitespace-normal">
+                    {url}
+                  </code>
+                </>
+              ) : wallet ? (
+                <p className={captionClass}>{waiting ? "Preparing your invite link…" : loaded ? "Create the single invite link this wallet can share." : "Loading your invite link…"}</p>
+              ) : (
+                <p className={captionClass}>Connect a Solana wallet to get your personal invite link.</p>
+              )}
             </div>
-          </>
-        )}
-        {!rows.length && (
-          <p className="caption" role="status">
-            {!wallet ? "Sign in to view referrals." : "No verified sign-ups yet."}
-          </p>
-        )}
-        <p className="caption">An invite is recorded when a wallet signs in for the first time through your link.</p>
-      </section>
-    </>
+            {wallet && (
+              <div className="flex flex-wrap gap-2">
+                {code ? (
+                  <>
+                    <CopyButton value={url} label="Copy invite link" />
+                    <Button asChild variant="outline">
+                      <a href="/console/settings">{shell.profile?.username ? "Edit username" : "Set username"}</a>
+                    </Button>
+                  </>
+                ) : (
+                  <Button loading={waiting} disabled={!loaded} onClick={() => void createInvite()}>
+                    Create invite link
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+        </section>
+      </Card>
+      <Card asChild>
+        <section>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-base font-semibold">Referral activity</h2>
+          </div>
+          {!!rows.length && (
+            <>
+              <p className={captionClass}>
+                Showing {rows.length} sign-ups · {rows.filter((row) => row.stage !== "SignedUp").length} funded ·{" "}
+                {rows.filter((row) => row.stage === "Active").length} active
+              </p>
+              <div data-referral-rows className="w-full overflow-x-auto rounded-md border border-border">
+                <table className="w-full border-collapse text-sm">
+                  <thead className="bg-muted text-left text-muted-foreground">
+                    <tr>
+                      <th className="px-3 py-2 font-medium">Account</th>
+                      <th className="px-3 py-2 font-medium">Joined (UTC)</th>
+                      <th className="px-3 py-2 font-medium">Mainnet funding</th>
+                      <th className="px-3 py-2 font-medium">Paid inference</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((item) => (
+                      <tr className="border-t border-border" key={item.joined + ":" + item.wallet}>
+                        <th scope="row" className="px-3 py-3 text-left font-medium">
+                          <span className="flex items-center gap-2">
+                            <span className="font-mono" title={item.wallet}>{shorten(item.wallet)}</span>
+                            <CopyButton value={item.wallet} label="Copy wallet" />
+                          </span>
+                        </th>
+                        <td className="px-3 py-3" data-label="Joined (UTC)">{dateTime(item.joined)}</td>
+                        <td className="px-3 py-3" data-label="Mainnet funding">
+                          <ReferralStage complete={item.stage !== "SignedUp"}>
+                            {item.stage === "SignedUp" ? "Pending" : "Funded"}
+                          </ReferralStage>
+                        </td>
+                        <td className="px-3 py-3" data-label="Paid inference">
+                          <ReferralStage complete={item.stage === "Active"}>
+                            {item.stage === "Active" ? "Active" : "Pending"}
+                          </ReferralStage>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+          {!rows.length && (
+            <p className={captionClass} role="status">
+              {!wallet ? "Sign in to view referrals." : "No verified sign-ups yet."}
+            </p>
+          )}
+          <p className={captionClass}>An invite is recorded when a wallet signs in for the first time through your link.</p>
+        </section>
+      </Card>
+    </div>
   );
 }
