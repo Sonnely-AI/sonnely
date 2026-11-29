@@ -217,7 +217,7 @@
   color: var(--muted-foreground);
 }
 
-[data-onboarding-step] .setup-terms {
+[data-onboarding-step] [data-setup-terms] {
   margin: 0;
   padding: 0;
   background: transparent;
@@ -225,8 +225,8 @@
   box-shadow: none;
 }
 
-[data-onboarding-step] .setup-terms .terms-banner-layout,
-[data-onboarding-step] .setup-terms .terms-banner-form {
+[data-onboarding-step] [data-setup-terms] [data-terms-banner-layout],
+[data-onboarding-step] [data-setup-terms] [data-terms-banner-form] {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
@@ -280,7 +280,7 @@
   background: color-mix(in srgb, var(--ring) 14%, var(--card));
 }
 
-[data-onboarding-step] .setup-terms button {
+[data-onboarding-step] [data-setup-terms] button {
   justify-self: start;
 }
 

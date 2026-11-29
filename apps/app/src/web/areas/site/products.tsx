@@ -6,7 +6,6 @@ import { HighlightedCode } from "../../syntax.tsx";
 import { apiBasePath } from "./data.ts";
 import { entryActions, pages, platformLinks, traceStages } from "./content.ts";
 import { ProductIcon } from "./icons.tsx";
-import { textLink, wrap } from "./ui.ts";
 import styles from "./inference.module.css";
 import traceStyles from "./gateway-trace.module.css";
 
@@ -111,7 +110,7 @@ function Hero() {
               {entry.action} <ArrowRight size={15} aria-hidden="true" />
             </a>
           </Button>
-          <a href={entry.section} className={textLink} onClick={jumpToSection}>
+          <a href={entry.section} data-text-link="" onClick={jumpToSection}>
             Explore routing <ArrowDown size={16} aria-hidden="true" />
           </a>
         </div>
@@ -174,7 +173,7 @@ function Section({
         <div className={styles["inference-copy"]}>
           <h2 id={id + "-heading"}>{title}</h2>
           {children}
-          <a href={href} className={textLink}>
+          <a href={href} data-text-link="">
             {action} <ArrowUpRight size={15} aria-hidden="true" />
           </a>
         </div>
@@ -404,7 +403,7 @@ const sections = [
 export function InferencePage() {
   const entry = entryActions.inference;
   return (
-    <div className={wrap + " " + styles["inference-page"]}>
+    <div data-wrap="" className={styles["inference-page"]}>
       <Hero />
       <div>
         <nav className={styles["inference-nav"]} aria-label="On this page">
@@ -428,7 +427,7 @@ export function InferencePage() {
               {entry.action} <ArrowRight size={15} aria-hidden="true" />
             </a>
           </Button>
-          <a className={textLink} href="/console/keys">
+          <a data-text-link="" href="/console/keys">
             Create an API key <ArrowUpRight size={16} aria-hidden="true" />
           </a>
         </div>

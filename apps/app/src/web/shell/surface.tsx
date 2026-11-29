@@ -6,15 +6,14 @@ export interface ShellSurfaceProps {
   area: "site" | "console";
   skipHref: string;
   skipLabel?: string;
-  className?: string;
   children: ReactNode;
 }
 
-export function ShellSurface({ area, skipHref, skipLabel, className = "", children }: ShellSurfaceProps) {
+export function ShellSurface({ area, skipHref, skipLabel, children }: ShellSurfaceProps) {
   const theme: Theme = useTheme();
   const motion = useAmbientMotion();
   return (
-    <div data-shell="" data-area={area} data-theme={theme} data-motion={motion ? "on" : "off"} className={className || undefined}>
+    <div data-shell="" data-area={area} data-theme={theme} data-motion={motion ? "on" : "off"}>
       <a data-shell-skip href={skipHref}>
         {skipLabel ?? (area === "console" ? "Skip to workspace" : "Skip to content")}
       </a>

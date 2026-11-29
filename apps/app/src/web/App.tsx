@@ -10,16 +10,13 @@ import { NavigationContext } from "./shell/navigation.tsx";
 import { titleOf } from "./titles.ts";
 
 export interface AreaModule {
-  /** The page this area renders, or null to leave it to another area. */
   render(page: Page): React.ReactNode;
 }
 
 const areas = import.meta.glob<AreaModule>("./areas/*/index.tsx", { eager: true });
 
 export interface AppProps {
-  /** Provides the navigator: `nav` of nav.vibe over a store. */
   runtime: ManagedRuntime.ManagedRuntime<Machine, unknown>;
-  /** The path the page was opened with. */
   path: string;
 }
 
@@ -48,12 +45,6 @@ function openApplicationPath(runtime: ManagedRuntime.ManagedRuntime<Machine, unk
   void navigate(runtime, pageOf(url.pathname), url.hash);
 }
 
-/**
- * The shell: every address opens a Page, links and the console's own navigation open pages through the navigator,
- * and the browser's back button speaks for its `back`. A hash rides alongside the machine's Page and scrolls
- * to its element once the page has rendered.
- * @model spec/app/nav.md
- */
 export function App({ runtime, path }: AppProps) {
   const { state } = useMachine(runtime);
   const openedHash = useRef<string | null>(location.hash);

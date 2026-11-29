@@ -2,11 +2,8 @@ import { useCallback, useSyncExternalStore } from "react";
 import { z } from "zod";
 
 export interface Remote<T> {
-  /** The machine's state as the server last sent it; undefined until the first answer. */
   state: T | undefined;
-  /** Send one event; resolves with whether the machine's rules allowed it. */
   send(input: unknown): Promise<boolean>;
-  /** The last transport or rule failure. */
   error: string | undefined;
 }
 
@@ -74,10 +71,6 @@ function publish(frame: MachineFrame) {
   updateMachine(frame.machine, { state: frame.state });
 }
 
-// EventSource retries a dropped connection itself, but a fatal answer — a non-200 while the
-// server restarts or a proxy resets mid-deploy — closes it for good, and nothing in the browser
-// ever retries again. The reopen timers below resurrect a closed source with capped backoff so a
-// deploy or a network blip never costs the user a manual refresh.
 const reopenCap = 30_000;
 const scopedReopenTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const scopedReopenDelays = new Map<string, number>();
@@ -115,7 +108,6 @@ function openScopedStream(name: string) {
     try {
       updateMachine(name, { state: JSON.parse(String(message.data)) });
     } catch {
-      // Ignore a malformed intermediary frame; the next snapshot replaces it.
     }
   };
   next.onerror = () => {
@@ -191,10 +183,7 @@ function openStreams() {
   for (const name of machineListeners.keys()) if (scopedMachines.has(name)) openScopedStream(name);
 }
 
-// spec/app/session.md, "Only an active session can sign out": machine state and streams are bound
-// to the wallet the session names. A different wallet — sign-out included — never reuses what the
-// last one had: every open stream closes and every cached state drops before fresh streams open,
-// so nothing one wallet saw can be served to another.
+// spec/app/session.md, "Only an active session can sign out"
 let boundWallet: string | undefined;
 let walletBound = false;
 let walletEpoch = 0;
@@ -248,7 +237,6 @@ export function reconnectMachine(name: string) {
   openStream();
 }
 
-/** One spec machine kept by the server: its state, and a way to send it events. */
 export function useRemote<T>(name: string): Remote<T> {
   const subscribe = useCallback((notify: () => void) => subscribeMachine(name, notify), [name]);
   const snapshot = useSyncExternalStore(subscribe, () => machineSnapshot(name), () => emptySnapshot);

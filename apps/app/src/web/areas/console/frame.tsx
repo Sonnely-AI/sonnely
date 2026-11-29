@@ -1,5 +1,3 @@
-// spec/app/console/index.md: the frame every console section shares — the section rail, the session-aware
-// header and the sign-in state the sections gate themselves on.
 import { createContext, useContext, useRef, useState, type ReactNode } from "react";
 import { ArrowUpRight, Search, Sparkles, Wallet } from "lucide-react";
 import type { Section } from "../../../../gen/app__nav.ts";
@@ -52,7 +50,6 @@ export function useConsoleShell() {
   return shell;
 }
 
-/** The console frame: section rail on the left, session-aware header, and the section's own content. */
 export function ConsoleFrame({ section, children }: { section: Section; children: ReactNode }) {
   const session = useSession();
   const settings = useRemote<ConsoleSettings>("console");
@@ -119,8 +116,8 @@ export function ConsoleFrame({ section, children }: { section: Section; children
   const showSetup = Boolean(serviceEnabled && (setupOpen || (signedIn && crmProfile?.onboarding === "pending" && signedIn !== dismissedWallet)));
 
   return (
-    <ShellSurface area="console" skipHref="#console-content" className="console-shell">
-      <div className="console" onKeyDown={onFrameKeyDown}>
+    <ShellSurface area="console" skipHref="#console-content">
+      <div data-console="" onKeyDown={onFrameKeyDown}>
       <ConsoleRail
         panelRef={nav.panelRef}
         open={nav.open}
@@ -133,40 +130,40 @@ export function ConsoleFrame({ section, children }: { section: Section; children
         onOpenSetup={() => setSetupOpen(true)}
       />
       {nav.open && <button type="button" data-shell-scrim tabIndex={-1} aria-label="Close navigation" onClick={nav.close} />}
-      <div className="console-stage">
-        <header data-glass className="console-bar">
-          <div className="crumb">
-            <span className="compact-brand">
+      <div data-console-stage="" >
+        <header data-console-bar="" data-glass >
+          <div data-crumb="" >
+            <span data-compact-brand="" >
               <Brand />
             </span>
             <span>Workspace</span>
-            <span className="slash">/</span>
-            <strong className="crumb-page">
+            <span data-slash="" >/</span>
+            <strong data-crumb-page="" >
               <PageIcon size={15} aria-hidden="true" /> {selected.title}
             </strong>
           </div>
-          <div className="bar-controls">
+          <div data-bar-controls="" >
             {profile && (
-              <a href="/console/billing" className="console-credit">
+              <a data-console-credit="" href="/console/billing" >
                 <Wallet size={16} aria-hidden="true" />
                 <span>Credits</span>
                 <strong>{creditBalance(profile.balance)}</strong>
               </a>
             )}
-            <Button
-              variant="outline"
-              size="sm"
-              ref={paletteTriggerRef}
-              className="command-toggle"
-              onClick={() => setPalette(true)}
-              aria-label="Jump to ⌘ K"
-              aria-keyshortcuts="Meta+K Control+K"
-            >
+            <Button data-command-toggle=""
+ variant="outline"
+ size="sm"
+ ref={paletteTriggerRef}
+
+ onClick={() => setPalette(true)}
+ aria-label="Jump to ⌘ K"
+ aria-keyshortcuts="Meta+K Control+K"
+ >
               <Search size={16} />
               <span>Jump to</span>
               <kbd aria-hidden="true">⌘ K</kbd>
             </Button>
-            <span className="console-theme">
+            <span data-console-theme="" >
               <ThemeSwitch choose={(next) => void chooseTheme(next)} />
             </span>
             <WalletControl wallet={signedIn || undefined} cluster={cluster} checkingAccount={checkingAccount} onSignIn={signIn} onSignOut={signOut} />
@@ -189,16 +186,17 @@ export function ConsoleFrame({ section, children }: { section: Section; children
           inviteUrl={inviteUrl}
           returnFocusRef={paletteTriggerRef}
         />
-        <main id="console-content" tabIndex={-1} className={selected.id === "chat" ? "console-chat" : "console-content"}>
+        <main id="console-content" tabIndex={-1} data-console-chat={selected.id === "chat" ? "" : undefined}
+          data-console-content={selected.id === "chat" ? undefined : ""}>
           <ConsoleShellContext.Provider value={shell}>
             <SessionContext.Provider value={session}>
               {session.error && (
-                <p role="alert" className="error">
+                <p data-error="" role="alert" >
                   {session.error}
                 </p>
               )}
               {serviceEnabled && !profile && selected.id === "chat" && (
-                <div className="workspace-setup-invite">
+                <div data-workspace-setup-invite="" >
                   <Sparkles size={16} aria-hidden />
                   <span>New to Sonnely?</span>
                   <Button variant="ghost" size="sm" className="h-auto min-h-8 px-1 font-medium" onClick={() => setSetupOpen(true)}>
@@ -244,10 +242,8 @@ export function ConsoleFrame({ section, children }: { section: Section; children
   );
 }
 
-/** The session remote, for sections that gate or personalize on it. */
 export const SessionContext = createContext<WorkspaceSessionRemote | null>(null);
 
-/** The session remote of the frame a section renders inside. */
 export function useWorkspaceSession() {
   const session = useContext(SessionContext);
   if (!session) throw new Error("console sections render inside ConsoleFrame");

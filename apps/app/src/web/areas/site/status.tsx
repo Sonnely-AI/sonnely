@@ -8,7 +8,6 @@ import type { Registry } from "../../../../gen/app__admin.ts";
 import { useRemote } from "../../remote.ts";
 import { useSession } from "../../session.ts";
 import { CorrespondenceHero } from "./chrome.tsx";
-import { caption, textLink } from "./ui.ts";
 
 const checkExplanations: Record<string, string> = {
   "Account service": "The workspace store behind sign-in, API keys, and billing records.",
@@ -168,7 +167,7 @@ export function StatusPage() {
           </>
         )}
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-          <p className={caption}>
+          <p data-caption="">
             <Clock size={13} aria-hidden="true" />
             {receivedAt
               ? "This report reached your browser at " +
@@ -190,11 +189,11 @@ export function StatusPage() {
             </Button>
           )}
         </footer>
-        <p className={caption}>
+        <p data-caption="">
           Provider catalog checks measure connectivity with a four-second timeout. They do not
           send billable requests.
         </p>
-        {(error || refreshError) && <p className={caption}>{error || refreshError}</p>}
+        {(error || refreshError) && <p data-caption="">{error || refreshError}</p>}
       </section></Card>
 
       <section className="grid gap-6 border-t border-border pt-8" aria-labelledby="status-notes">
@@ -215,7 +214,7 @@ export function StatusPage() {
               If a check you depend on looks wrong, include the state you see and the approximate
               time in a support request.
             </p>
-            <a className={textLink} href="/contact">
+            <a data-text-link="" href="/contact">
               Report a problem <ArrowUpRight size={14} aria-hidden="true" />
             </a>
           </article>

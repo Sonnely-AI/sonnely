@@ -33,11 +33,11 @@ function observeScene(element: HTMLDivElement) {
 
 export function Scene({ variant = "banner" }: { variant?: "hero" | "banner" | "feature" }) {
   return (
-    <div ref={observeScene} className={"scene scene-" + variant} aria-hidden="true">
-      <div className="scene-image" />
-      <div className="scene-mist" />
+    <div ref={observeScene} data-scene="" data-scene-variant={variant} aria-hidden="true">
+      <div data-scene-image="" />
+      <div data-scene-mist="" />
       {variant === "hero" && (
-        <div className="scene-embers">
+        <div data-scene-embers="" >
           {[0, 1, 2, 3, 4, 5].map((index) => (
             <i key={index} />
           ))}

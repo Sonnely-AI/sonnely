@@ -1,4 +1,4 @@
-// spec/app/models.md, "Story: Filter the catalog"; spec/app/console/catalog.md, "Story: Browse the catalog"
+// spec/app/models.md, "Story: Filter the catalog"
 import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown, Terminal } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { Button, Card, CopyButton, EmptyState, cn } from "@repo/ui";

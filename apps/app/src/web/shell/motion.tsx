@@ -201,7 +201,7 @@ function startVisualizer(canvas: HTMLCanvasElement, motion: boolean, theme: Them
           }
         }
       }
-      ctx.fillStyle = light ? "#5876e2" : "#f17c68";
+      ctx.fillStyle = tint;
       ctx.globalAlpha = light ? 0.29 : 0.2;
       ctx.fill(echo);
       ctx.fillStyle = tint;

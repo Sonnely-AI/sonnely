@@ -1,5 +1,4 @@
-// spec/app/docs/index.md, "Story: Read the documentation" — the `@`-directives of a
-// body, rendered as the components they name, markdown around them.
+// spec/app/docs/index.md, "Story: Read the documentation"
 import {
   ArrowDown,
   ArrowRight,
@@ -32,17 +31,6 @@ const ICONS: Record<string, typeof Box> = {
   lifebuoy: LifeBuoy,
 };
 
-const BOX_CLASSES: Record<string, string> = {
-  overview: "docs-overview",
-  start: "docs-start",
-  guidegrid: "docs-guide-grid",
-  support: "docs-overview-support",
-  facts: "docs-guide-facts",
-  procedure: "docs-guide-procedure",
-  sequence: "docs-event-sequence",
-  next: "docs-guide-next",
-};
-
 export function Blocks({ blocks }: { blocks: Block[] }) {
   return (
     <>
@@ -58,23 +46,22 @@ function Block_({ block }: { block: Block }) {
     case "md":
       return <Markdown lines={block.lines} />;
     case "box": {
-      const cls = BOX_CLASSES[block.box] ?? `docs-box-${block.box}`;
       const content = <Blocks blocks={block.children} />;
       if (block.box === "guidegrid" || block.box === "next") {
         return (
-          <nav className={cls} aria-label={block.label}>
+          <nav data-docs-box={block.box} aria-label={block.label}>
             {content}
           </nav>
         );
       }
       if (block.box === "support") {
         return (
-          <aside className={cls} aria-label={block.label}>
+          <aside data-docs-box={block.box} aria-label={block.label}>
             {content}
           </aside>
         );
       }
-      return <div className={cls}>{content}</div>;
+      return <div data-docs-box={block.box}>{content}</div>;
     }
     case "card": {
       const Icon = ICONS[block.icon] ?? Box;
@@ -82,8 +69,8 @@ function Block_({ block }: { block: Block }) {
         <a data-start-card="" data-primary={block.primary ? "" : undefined} href={block.href}>
           <Icon data-start-icon="" size={18} aria-hidden="true" />
           <span>
-            <strong className="docs-start-card-title">{block.title}</strong>
-            <span className="docs-start-card-description">{block.description}</span>
+            <strong data-docs-start-card-title="" >{block.title}</strong>
+            <span data-docs-start-card-description="" >{block.description}</span>
           </span>
           <ArrowRight data-start-arrow="" size={17} aria-hidden="true" />
         </a>
@@ -92,7 +79,7 @@ function Block_({ block }: { block: Block }) {
     case "group": {
       const Icon = ICONS[block.icon];
       return (
-        <section className="docs-guide-group">
+        <section data-docs-guide-group="" >
           <h3 id={block.id}>
             {Icon && <Icon size={16} aria-hidden="true" />} {block.title}
           </h3>
@@ -114,11 +101,11 @@ function Block_({ block }: { block: Block }) {
       );
     case "steps":
       return (
-        <div className="fd-steps">
+        <div data-fd-steps="" >
           {block.children
             .filter((step): step is Block & { kind: "step" } => step.kind === "step")
             .map((step, i) => (
-              <div key={i} className="fd-step">
+              <div data-fd-step="" key={i} >
                 <Blocks blocks={step.children} />
               </div>
             ))}
@@ -126,7 +113,7 @@ function Block_({ block }: { block: Block }) {
       );
     case "step":
       return (
-        <div className="fd-step">
+        <div data-fd-step="" >
           <Blocks blocks={block.children} />
         </div>
       );
@@ -152,8 +139,8 @@ function Tabs({ block }: { block: Block & { kind: "tabs" } }) {
     tabRef.current[index]?.focus();
   };
   return (
-    <div className="docs-tabs">
-      <div className="docs-tabs-list" role="tablist">
+    <div data-docs-tabs="" >
+      <div data-docs-tabs-list="" role="tablist">
         {tabs.map((t, i) => (
           <Button
             key={t.label}
@@ -164,7 +151,8 @@ function Tabs({ block }: { block: Block & { kind: "tabs" } }) {
             id={tabId(i)}
             aria-selected={i === active}
             aria-controls={panelId(i)}
-            className={i === active ? "docs-tab-active h-auto whitespace-normal" : "h-auto whitespace-normal"}
+            data-docs-tab-active={i === active ? "" : undefined}
+            className="h-auto whitespace-normal"
             tabIndex={i === active ? 0 : -1}
             ref={(element) => {
               if (element) tabRef.current[i] = element;
@@ -192,13 +180,13 @@ function Tabs({ block }: { block: Block & { kind: "tabs" } }) {
         ))}
       </div>
       {tab && (
-        <div
-          className="docs-tab-panel"
-          role="tabpanel"
-          id={panelId(active)}
-          aria-labelledby={tabId(active)}
-          tabIndex={0}
-        >
+        <div data-docs-tab-panel=""
+
+ role="tabpanel"
+ id={panelId(active)}
+ aria-labelledby={tabId(active)}
+ tabIndex={0}
+ >
           <Blocks blocks={tab.children} />
         </div>
       )}
@@ -257,28 +245,28 @@ function ApiReference() {
     } catch {}
   };
   return (
-    <div className="docs-api-entry">
-      <div className="docs-api-base">
+    <div data-docs-api-entry="" >
+      <div data-docs-api-base="" >
         <div>
           <span>API base URL</span>
           <code>{baseUrl}</code>
         </div>
         <CopyBaseUrl value={baseUrl} />
       </div>
-      <div className="docs-endpoints" role="list" aria-label="API endpoints">
+      <div data-docs-endpoints="" role="list" aria-label="API endpoints">
         {rows.map((endpoint) => {
           const expanded = open === endpoint.path;
           return (
-            <div className="docs-endpoint" key={endpoint.path} data-open={expanded ? "" : undefined} role="listitem">
-              <Button
-                type="button"
-                variant="ghost"
-                className="docs-endpoint-row h-auto whitespace-normal"
-                aria-expanded={expanded}
-                aria-controls={`tryit-${endpoint.path.replaceAll("/", "-")}`}
-                onClick={() => setOpen(expanded ? "" : endpoint.path)}
-              >
-                <span className="docs-http-method" data-method={endpoint.method}>
+            <div data-docs-endpoint="" key={endpoint.path} data-open={expanded ? "" : undefined} role="listitem">
+              <Button data-docs-endpoint-row=""
+ type="button"
+ variant="ghost"
+ className="h-auto whitespace-normal"
+ aria-expanded={expanded}
+ aria-controls={`tryit-${endpoint.path.replaceAll("/", "-")}`}
+ onClick={() => setOpen(expanded ? "" : endpoint.path)}
+ >
+                <span data-docs-http-method="" data-method={endpoint.method}>
                   {endpoint.method}
                 </span>
                 <span>
@@ -359,20 +347,20 @@ function TryPanel({
   };
 
   return (
-    <div className="docs-tryit" id={`tryit-${endpoint.path.replaceAll("/", "-")}`}>
-      <div className="docs-tryit-url">
+    <div data-docs-tryit="" id={`tryit-${endpoint.path.replaceAll("/", "-")}`}>
+      <div data-docs-tryit-url="" >
         <code>
           {endpoint.method} {baseUrl + endpoint.path}
         </code>
-        <a href={endpoint.anchor} className="docs-tryit-link">
+        <a data-docs-tryit-link="" href={endpoint.anchor} >
           Reference <ArrowDown size={12} aria-hidden="true" />
         </a>
-        <a href="/console/chat" className="docs-tryit-link">
+        <a data-docs-tryit-link="" href="/console/chat" >
           Playground <ArrowUpRight size={12} aria-hidden="true" />
         </a>
       </div>
       {!isPublic && testable && (
-        <label className="docs-tryit-key">
+        <label data-docs-tryit-key="" >
           <span>API key</span>
           <Input
             type="password"
@@ -385,28 +373,28 @@ function TryPanel({
         </label>
       )}
       {example !== undefined && (
-        <label className="docs-tryit-body">
+        <label data-docs-tryit-body="" >
           <span>JSON body</span>
           <Textarea value={body} onChange={(event) => setBody(event.target.value)} rows={Math.min(12, body.split("\n").length + 1)} spellCheck={false} />
         </label>
       )}
-      {bodyError !== "" && <p className="docs-tryit-error">{bodyError}</p>}
+      {bodyError !== "" && <p data-docs-tryit-error="" >{bodyError}</p>}
       {testable ? (
-        <div className="docs-tryit-actions">
-          <Button type="button" className="docs-tryit-send h-auto whitespace-normal" size="sm" loading={sending} onClick={() => void send()}>
+        <div data-docs-tryit-actions="" >
+          <Button data-docs-tryit-send="" type="button" className="h-auto whitespace-normal" size="sm" loading={sending} onClick={() => void send()}>
             <Play size={13} aria-hidden="true" /> {sending ? "Sending…" : `Send ${endpoint.method}`}
           </Button>
           {endpoint.method !== "GET" && apiKey.trim() === "" && <small>Without a key the gateway answers 401 — itself a live response.</small>}
         </div>
       ) : (
-        <p className="docs-tryit-note">
+        <p data-docs-tryit-note="" >
           This endpoint needs {upload ?? "a file upload"}. Try it in the <a href="/console/chat">console Playground</a> with your signed-in
           workspace.
         </p>
       )}
       {result !== null && (
-        <div className="docs-tryit-result" data-ok={result.ok ? "" : undefined}>
-          <span className="docs-tryit-status" data-ok={result.ok ? "" : undefined}>
+        <div data-docs-tryit-result="" data-ok={result.ok ? "" : undefined}>
+          <span data-docs-tryit-status="" data-ok={result.ok ? "" : undefined}>
             {result.status === 0 ? "Network error" : `HTTP ${result.status}`}
           </span>
           <pre>{result.json ? <HighlightedCode source={result.text} language="json" /> : result.text}</pre>
@@ -419,23 +407,22 @@ function TryPanel({
 function CopyBaseUrl({ value }: { value: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      className="docs-copy-base"
-      onClick={() => {
-        void navigator.clipboard.writeText(value).then(() => setCopied(true));
-      }}
-      onBlur={() => setCopied(false)}
-      onPointerLeave={() => setCopied(false)}
-    >
+    <Button data-docs-copy-base=""
+ type="button"
+ variant="outline"
+ size="sm"
+
+ onClick={() => {
+ void navigator.clipboard.writeText(value).then(() => setCopied(true));
+ }}
+ onBlur={() => setCopied(false)}
+ onPointerLeave={() => setCopied(false)}
+ >
       <Copy size={14} aria-hidden="true" /> {copied ? "Copied" : "Copy base URL"}
     </Button>
   );
 }
 
-/** Markdown inline into `h2`/`h3` so their ids and the contents list agree. */
 function textOf(node: ReactNode): string {
   if (typeof node === "string") return node;
   if (typeof node === "number") return String(node);
@@ -456,9 +443,9 @@ function DocsCode(props: ComponentProps<typeof DefaultCode>) {
     return <DefaultCode {...props} />;
   }
   return (
-    <div className="docs-titled-code">
+    <div data-docs-titled-code="" >
       <DefaultCode {...props} />
-      <div className="docs-code-title">{title}</div>
+      <div data-docs-code-title="" >{title}</div>
     </div>
   );
 }
@@ -501,7 +488,7 @@ export function Markdown({ lines }: { lines: string[] }) {
   if (text === "") return null;
   const dedented = dedentMarkdown(text);
   return (
-    <div className="docs-prose">
+    <div data-docs-prose="" >
       <MarkdownContent
         components={mdComponents}
         mode="static"

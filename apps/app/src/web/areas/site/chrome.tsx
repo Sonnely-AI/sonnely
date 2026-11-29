@@ -12,7 +12,7 @@ import "./appearance.ts";
 
 export function SiteHeader({ current }: { current: string }) {
   return (
-    <header className="site-header" aria-label="Sonnely">
+    <header data-site-header="" aria-label="Sonnely">
       <SiteNavigation current={current} />
     </header>
   );
@@ -24,10 +24,10 @@ function SiteNavigation({ current }: { current: string }) {
   const closeMobile = () => nav.setOpen(false);
 
   return (
-    <div className="wrap site-nav" onKeyDown={nav.onKeyDown}>
+    <div data-wrap="" data-site-nav="" onKeyDown={nav.onKeyDown}>
       <Brand onClick={closeMobile} />
       {mobileOpen && (
-        <button type="button" className="nav-dismiss" aria-label="Dismiss navigation" tabIndex={-1} onClick={nav.close} />
+        <button data-nav-dismiss="" type="button" aria-label="Dismiss navigation" tabIndex={-1} onClick={nav.close} />
       )}
       <MobileMenuButton
         buttonRef={nav.triggerRef}
@@ -47,11 +47,11 @@ function SiteNavigation({ current }: { current: string }) {
             {label}
           </a>
         ))}
-        <div className="nav-mobile-console">
+        <div data-nav-mobile-console="" >
           <ConsoleLink onClick={closeMobile} />
         </div>
       </nav>
-      <div className="site-actions">
+      <div data-site-actions="" >
         <ThemeSwitch />
         <ConsoleLink className="max-[820px]:hidden" />
       </div>
@@ -71,18 +71,18 @@ function ConsoleLink({ onClick, className = "" }: { onClick?: () => void; classN
 
 export function SiteFooter() {
   return (
-    <footer className="site-footer">
-      <div className="wrap footer-inner">
-        <div className="footer-brand">
+    <footer data-site-footer="" >
+      <div data-wrap="" data-footer-inner="" >
+        <div data-footer-brand="" >
           <Brand />
           <p>Confidential AI inference on Solana.</p>
-          <a href="/docs/quickstart" className="text-link">
+          <a data-text-link="" href="/docs/quickstart" >
             API quickstart <ArrowUpRight size={13} aria-hidden="true" />
           </a>
         </div>
-        <nav className="footer-nav" aria-label="Footer">
+        <nav data-footer-nav="" aria-label="Footer">
           {footerGroups.map(({ title, links }) => (
-            <section className="footer-group" key={title} aria-labelledby={`footer-${title.toLowerCase()}`}>
+            <section data-footer-group="" key={title} aria-labelledby={`footer-${title.toLowerCase()}`}>
               <h2 id={`footer-${title.toLowerCase()}`}>{title}</h2>
               <ul>
                 {links.map(([href, label]) => (
@@ -94,9 +94,9 @@ export function SiteFooter() {
             </section>
           ))}
         </nav>
-        <div className="footer-meta">
+        <div data-footer-meta="" >
           <p>© Sonnely</p>
-          <div className="footer-social">
+          <div data-footer-social="" >
             <a href="https://github.com/Sonnely-AI" aria-label="Sonnely on GitHub">
               GitHub <ArrowUpRight size={13} aria-hidden="true" />
             </a>
@@ -113,7 +113,7 @@ export function SiteFooter() {
 
 export function ThemeSurface({ current, children }: { current: string; children: ReactNode }) {
   return (
-    <ShellSurface area="site" skipHref="#content" className="theme-root site">
+    <ShellSurface area="site" skipHref="#content">
       <SiteHeader current={current} />
       <main id="content" tabIndex={-1}>
         {children}
@@ -146,7 +146,7 @@ export function CorrespondenceHero({
   children: ReactNode;
 }) {
   return (
-    <header className="cor-pricing-hero">
+    <header data-cor-pricing-hero="" >
       <div>
         <span>{eyebrow}</span>
         <h1>{title}</h1>

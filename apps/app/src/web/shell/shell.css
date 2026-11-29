@@ -193,7 +193,7 @@
 [data-shell] [data-shell-skip]:focus{
   transform: none;
 }
-[data-shell] .wrap{
+[data-shell] [data-wrap]{
   width: min(var(--shell-container-max), calc(100% - var(--shell-container-gutter) - var(--shell-container-gutter)));
   margin-inline: auto;
 }
