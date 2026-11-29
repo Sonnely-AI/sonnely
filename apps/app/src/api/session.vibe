@@ -1,6 +1,8 @@
 // spec/app/session.md, "Story: Sign in with a wallet": the HTTP shell around the signing-session
 // machine. The shell creates the exact message, verifies the wallet signature, and only then sends
 // the establishing event. Session cookies bear a random token; the machine stores only its digest.
+import * as Admin from "../../gen/app__admin.effect.vibe"
+import * as Operators from "../../gen/app__admin__operators.effect.vibe"
 import * as Crm from "../../gen/app__admin__crm.effect.vibe"
 import * as Referrals from "../../gen/app__admin__referrals.effect.vibe"
 import * as Session from "../../gen/app__session.effect.vibe"
@@ -67,9 +69,16 @@ effect function authenticatedWallet() {
 
 export { authenticatedSession, authenticatedWallet }
 
-function publicSession(state: Session.Sessions, digest: string, now: number) {
+function operatorCapability(registry: Admin.Registry, wallet: string) {
+  if (wallet == "") return "member"
+  if (registry.ops.roster.length == 0) return "admin"
+  return Operators.roleOf(registry.ops, wallet)
+}
+
+function publicSession(state: Session.Sessions, registry: Admin.Registry, digest: string, now: number) {
   const wallet = Session.activeWallet(state, digest, now)
   if (wallet == "") return { tag: "SignedOut" }
+  const operatorRole = operatorCapability(registry, wallet)
   const sessions = state.logins
     .filter((login) => login.wallet == wallet)
     .map((login) => ({
@@ -79,7 +88,7 @@ function publicSession(state: Session.Sessions, digest: string, now: number) {
       state: login.state,
       current: login.digest == digest,
     }))
-  return { tag: "SignedIn", wallet, sessions }
+  return { tag: "SignedIn", wallet, operatorRole, sessions }
 }
 
 /** The session this request's cookie names, in the shape the console already understands. */
@@ -91,16 +100,25 @@ effect function getSession() {
   if (Session.canExpire(current, now)) {
     sessions.send({ type: "expire", now }) catch () => undefined
   }
-  return try reply(publicSession(try sessions.get(), tokenDigest(request.cookies["sonnely_session"]), now))
+  const admin = try Admin.Machine
+  return try reply(publicSession(try sessions.get(), try admin.get(), tokenDigest(request.cookies["sonnely_session"]), now))
 }
 
 /** A per-cookie session stream: other wallets' signing state is never projected here. */
 effect function getSessionStream() {
   const request = try HttpServerRequest.HttpServerRequest
   const sessions = try Session.Machine
+  const admin = try Admin.Machine
   const digest = tokenDigest(request.cookies["sonnely_session"])
-  const pushes = Stream.map(sessions.changes, (state) =>
-    `data: ${JSON.stringify(publicSession(state, digest, Date.now()))}\n\n`)
+  const sessionChanges = Stream.map(sessions.changes, () => undefined)
+  const operatorChanges = Stream.map(admin.changes, () => undefined)
+  const pushes = Stream.mapEffect(Stream.merge(sessionChanges, operatorChanges), () => effect {
+    const state = try sessions.get()
+    const registry = try admin.get()
+    return `data: ${JSON.stringify(publicSession(state, registry, digest, Date.now()))}
+
+`
+  })
   return sseResponse(pushes)
 }
 

@@ -1,14 +1,12 @@
 // spec/app/admin/referrals.md, "Story: Invite a wallet"
 import { Users } from "lucide-react";
-import { Button, Card, CardTitle, EmptyState } from "@repo/ui";
+import { Button, Card, CardTitle, DataTable, EmptyState } from "@repo/ui";
 import { useConsoleShell } from "./frame.tsx";
 import { CopyButton, WorkspaceHeading, dateTime, shorten } from "./bits.tsx";
 
 const codeChars = "abcdefghijklmnopqrstuvwxyz0123456789";
 const metaClass = "text-meta text-muted-foreground";
 const pillClass = "inline-flex items-center rounded-xl border px-2 py-0.5 text-micro font-medium";
-const tableHeadClass = "border-b border-border px-3 py-2 text-left text-micro font-medium uppercase tracking-micro text-muted-foreground";
-const tableCellClass = "border-b border-border px-3 py-3 align-top text-ui text-foreground last:border-b-0";
 
 function inviteCode() {
   const bytes = crypto.getRandomValues(new Uint8Array(10));
@@ -76,33 +74,25 @@ export function Referrals() {
             <p className={metaClass}>
               Showing {rows.length} sign-ups · {rows.filter((row) => row.stage !== "SignedUp").length} funded · {rows.filter((row) => row.stage === "Active").length} active
             </p>
-            <div className="overflow-x-auto rounded-lg border border-border" role="region" aria-label="Referral activity table" tabIndex={0}>
-              <table className="w-full min-w-160 border-collapse bg-card">
-                <thead>
-                  <tr>
-                    <th className={tableHeadClass}>Account</th>
-                    <th className={tableHeadClass}>Joined (UTC)</th>
-                    <th className={tableHeadClass}>Mainnet funding</th>
-                    <th className={tableHeadClass}>Paid inference</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((item) => (
-                    <tr key={item.joined + ":" + item.wallet}>
-                      <th scope="row" className={`${tableCellClass} font-medium`}>
-                        <span className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono" title={item.wallet}>{shorten(item.wallet)}</span>
-                          <CopyButton value={item.wallet} label="Copy wallet" />
-                        </span>
-                      </th>
-                      <td className={tableCellClass}>{dateTime(item.joined)}</td>
-                      <td className={tableCellClass}>{stagePill(item.stage !== "SignedUp", item.stage === "SignedUp" ? "Pending" : "Funded")}</td>
-                      <td className={tableCellClass}>{stagePill(item.stage === "Active", item.stage === "Active" ? "Active" : "Pending")}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              rows={rows}
+              rowKey={(item) => item.joined + ":" + item.wallet}
+              ariaLabel="Referral activity table"
+              columns={[
+                {
+                  label: "Account", header: true,
+                  value: (item) => (
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono" title={item.wallet}>{shorten(item.wallet)}</span>
+                      <CopyButton value={item.wallet} label="Copy wallet" />
+                    </span>
+                  ),
+                },
+                { label: "Joined (UTC)", value: (item) => dateTime(item.joined) },
+                { label: "Mainnet funding", value: (item) => stagePill(item.stage !== "SignedUp", item.stage === "SignedUp" ? "Pending" : "Funded") },
+                { label: "Paid inference", value: (item) => stagePill(item.stage === "Active", item.stage === "Active" ? "Active" : "Pending") },
+              ]}
+            />
           </>
         )}
         {!rows.length && (

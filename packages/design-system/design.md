@@ -78,6 +78,19 @@ this prose into tokens. To change the design, describe it, and have the change w
 | `error-text` | oklch(0.391894 0.120538 11.173) | oklch(0.855637 0.078905 14.94) |
 | `error-surface` | oklch(0.967496 0.016402 8.163) | oklch(0.275007 0.044562 356.741) |
 | `error-border` | oklch(0.735175 0.08138 5.321) | oklch(0.444812 0.094606 4.708) |
+| `onboarding-scene-ink` | oklch(0.292717 0.089507 266.276) | oklch(0.972973 0.013246 28.865) |
+| `onboarding-scene-muted` | oklch(0.397625 0.083667 265.376) | oklch(0.889086 0.024969 5.150) |
+| `onboarding-scene-accent` | oklch(0.448239 0.201637 266.933) | oklch(0.794252 0.118630 19.408) |
+| `onboarding-scene-rim` | oklch(0.448239 0.201637 266.933) | oklch(0.868143 0.070498 21.846) |
+| `onboarding-scene-high` | oklch(0.960416 0.018597 265.984) | oklch(0.172538 0.024301 330.048) |
+| `onboarding-scene-mid` | oklch(0.945426 0.025783 266.610) | oklch(0.172538 0.024301 330.048) |
+| `onboarding-scene-low` | oklch(0.933145 0.031744 266.166) | oklch(0.172538 0.024301 330.048) |
+| `onboarding-scene-orbit` | oklch(0.615784 0.191010 268.243) | oklch(0.625364 0.201423 15.124) |
+| `onboarding-scene-core` | oklch(0.968520 0.014848 260.730) | oklch(0.235244 0.046682 355.498) |
+| `onboarding-scene-shadow` | oklch(0.361884 0.124678 265.365) | oklch(0.180124 0.041100 353.439) |
+| `onboarding-scene-glow` | oklch(0.627600 0.188991 266.982) | oklch(0.641737 0.210841 16.492) |
+| `onboarding-scene-current` | oklch(0.879450 0.058452 267.044) | oklch(0.400789 0.109410 11.918) |
+| `onboarding-scene-core-ink` | oklch(0.448239 0.201637 266.933) | oklch(0.839507 0.088188 22.527) |
 
 | Token | Value |
 | --- | --- |

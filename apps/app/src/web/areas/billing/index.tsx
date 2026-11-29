@@ -11,7 +11,7 @@ import {
   getTransactionDecoder,
   isTransactionSendingSigner,
 } from "@solana/kit";
-import { Button, Input, Label } from "@repo/ui";
+import { Button, DataTable, Input, Label, Select } from "@repo/ui";
 import type { Deposits, Intent } from "../../../../gen/app__billing__deposits.ts";
 import { balanceOf, type Ledger } from "../../../../gen/app__billing__ledger.ts";
 import type { Page } from "../../../../gen/app__nav.ts";
@@ -461,7 +461,7 @@ function BillingConsole() {
               >
                 <Label className="grid min-w-48 flex-1 gap-2 text-ui font-medium text-foreground">
                   Source asset
-                  <select className="h-9 min-w-48 rounded-md border border-input bg-background px-3 text-ui text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                  <Select wrapperClassName="min-w-48"
                     value={fund}
                     disabled={quoting}
                     onChange={(event) => {
@@ -474,7 +474,7 @@ function BillingConsole() {
                         {asset.symbol} on {asset.network}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </Label>
                 <Label className="grid min-w-48 flex-1 gap-2 text-ui font-medium text-foreground">
                   Amount in {swapAsset.symbol}
@@ -668,108 +668,94 @@ function BillingConsole() {
             Payment history
           </h2>
           {profile && paymentHistory.length > 0 ? (
-            <div className="overflow-x-auto rounded-lg border border-border" role="region" aria-labelledby="payment-history" tabIndex={0}>
-              <table className="w-full border-collapse bg-card text-ui">
-                <thead>
-                  <tr>
-                    <th>Date (UTC)</th>
-                    <th>Network</th>
-                    <th>Credits</th>
-                    <th>Paid with</th>
-                    <th>Status</th>
-                    <th>Reference</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {paymentHistory.map(({ item }) => (
-                      <tr key={item.reference}>
-                        <td data-label="Date (UTC)">{date(item.createdAt)}</td>
-                        <td data-label="Network">{meta[item.reference]?.cluster ?? cluster}</td>
-                        <td data-label="Credits">{creditBalance(item.amount)}</td>
-                        <td data-label="Paid with">{item.asset === "SOL" ? solDecimal(item.atomic) + " SOL" : "USDC"}</td>
-                        <td data-label="Status">
-                          {item.status.tag === "Finalized" ? (
-                            <div className="flex flex-wrap items-center gap-2">
-                              <a
-                                className="inline-flex items-center gap-1 text-ui font-medium text-primary underline-offset-4 hover:underline"
-                                href={
-                                  "https://explorer.solana.com/tx/" +
-                                  item.status.signature +
-                                  ((meta[item.reference]?.cluster ?? cluster) === "devnet" ? "?cluster=devnet" : "")
-                                }
-                              >
-                                Finalized <ArrowUpRight size={13} />
-                              </a>
-                              <CopyButton
-                                value={`Sonnely ${item.asset === "SOL" ? "SOL" : "USDC"} receipt ${creditBalance(item.amount)} ${meta[item.reference]?.cluster ?? cluster} ${item.status.signature}`}
-                                label="Copy receipt"
-                              />
-                            </div>
-                          ) : archive === item.reference ? (
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-meta text-muted-foreground">Archive this payment request on this device?</span>
-                              <Button variant="ghost" size="sm"
-                                className="h-auto px-1 text-destructive underline-offset-4 hover:underline"
-                                type="button"
-                                disabled={!!pending}
-                                onClick={() => {
-                                  const archivedAt = Date.now();
-                                  const current = presentPayment(item);
-                                  const opened = { ...current, archivedAt, uri: "", qr: null };
-                                  const next = {
-                                    ...meta,
-                                    [item.reference]: { uri: "", qr: null, cluster: opened.cluster, archivedAt },
-                                  };
-                                  saveMeta(next);
-                                  if (order?.intent.reference === item.reference) setOrder(opened);
-                                  setArchive("");
-                                  setStatus("Payment request archived on this device. You can still check for a finalized transfer.");
-                                }}
-                              >
-                                Confirm archive
-                              </Button>
-                              <Button variant="ghost" size="sm" className="h-auto px-1 text-muted-foreground underline-offset-4 hover:underline" type="button" disabled={!!pending} onClick={() => setArchive("")}>
-                                Keep
-                              </Button>
-                            </div>
-                          ) : (
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-meta text-muted-foreground">
-                                {meta[item.reference]?.archivedAt !== undefined
-                                  ? "Archived"
-                                  : item.status.tag === "Expired" || isPast(item.expiresAt)
-                                    ? "Expired"
-                                    : "Awaiting payment"}
-                              </span>
-                              {item.status.tag !== "Expired" && !isPast(item.expiresAt) && (
-                                <>
-                                  <Button variant="ghost" size="sm"
-                                    className="h-auto px-1 text-primary underline-offset-4 hover:underline"
-                                    type="button"
-                                    aria-label={meta[item.reference]?.archivedAt !== undefined ? "Check archived payment" : "Resume payment"}
-                                    disabled={!!pending}
-                                    onClick={() => void run("resume", () => resumePayment(item.reference))}
-                                  >
-                                    {meta[item.reference]?.archivedAt !== undefined ? "Check status" : "Resume"}
-                                  </Button>
-                                  {meta[item.reference]?.archivedAt === undefined && (
-                                    <Button variant="ghost" size="sm" className="h-auto px-1 text-destructive underline-offset-4 hover:underline" type="button" disabled={!!pending} onClick={() => setArchive(item.reference)}>
-                                      Archive on this device
-                                    </Button>
-                                  )}
-                                </>
-                              )}
-                            </div>
+            <DataTable
+              rows={paymentHistory}
+              rowKey={({ item }) => item.reference}
+              labelledBy="payment-history"
+              columns={[
+                { label: "Date (UTC)", header: true, value: ({ item }) => date(item.createdAt) },
+                { label: "Network", value: ({ item }) => meta[item.reference]?.cluster ?? cluster },
+                { label: "Credits", value: ({ item }) => creditBalance(item.amount) },
+                { label: "Paid with", value: ({ item }) => item.asset === "SOL" ? solDecimal(item.atomic) + " SOL" : "USDC" },
+                {
+                  label: "Status", span: true,
+                  value: ({ item }) => item.status.tag === "Finalized" ? (
+                    <span className="flex flex-wrap items-center gap-2">
+                      <a
+                        className="inline-flex items-center gap-1 text-ui font-medium text-primary underline-offset-4 hover:underline"
+                        href={
+                          "https://explorer.solana.com/tx/" +
+                          item.status.signature +
+                          ((meta[item.reference]?.cluster ?? cluster) === "devnet" ? "?cluster=devnet" : "")
+                        }
+                      >
+                        Finalized <ArrowUpRight size={13} />
+                      </a>
+                      <CopyButton
+                        value={`Sonnely ${item.asset === "SOL" ? "SOL" : "USDC"} receipt ${creditBalance(item.amount)} ${meta[item.reference]?.cluster ?? cluster} ${item.status.signature}`}
+                        label="Copy receipt"
+                      />
+                    </span>
+                  ) : archive === item.reference ? (
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span className="text-meta text-muted-foreground">Archive this payment request on this device?</span>
+                      <Button variant="ghost" size="sm"
+                        className="h-auto px-1 text-destructive underline-offset-4 hover:underline"
+                        type="button"
+                        disabled={!!pending}
+                        onClick={() => {
+                          const archivedAt = Date.now();
+                          const current = presentPayment(item);
+                          const opened = { ...current, archivedAt, uri: "", qr: null };
+                          const next = {
+                            ...meta,
+                            [item.reference]: { uri: "", qr: null, cluster: opened.cluster, archivedAt },
+                          };
+                          saveMeta(next);
+                          if (order?.intent.reference === item.reference) setOrder(opened);
+                          setArchive("");
+                          setStatus("Payment request archived on this device. You can still check for a finalized transfer.");
+                        }}
+                      >
+                        Confirm archive
+                      </Button>
+                      <Button variant="ghost" size="sm" className="h-auto px-1 text-muted-foreground underline-offset-4 hover:underline" type="button" disabled={!!pending} onClick={() => setArchive("")}>
+                        Keep
+                      </Button>
+                    </span>
+                  ) : (
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span className="text-meta text-muted-foreground">
+                        {meta[item.reference]?.archivedAt !== undefined
+                          ? "Archived"
+                          : item.status.tag === "Expired" || isPast(item.expiresAt)
+                            ? "Expired"
+                            : "Awaiting payment"}
+                      </span>
+                      {item.status.tag !== "Expired" && !isPast(item.expiresAt) && (
+                        <>
+                          <Button variant="ghost" size="sm"
+                            className="h-auto px-1 text-primary underline-offset-4 hover:underline"
+                            type="button"
+                            aria-label={meta[item.reference]?.archivedAt !== undefined ? "Check archived payment" : "Resume payment"}
+                            disabled={!!pending}
+                            onClick={() => void run("resume", () => resumePayment(item.reference))}
+                          >
+                            {meta[item.reference]?.archivedAt !== undefined ? "Check status" : "Resume"}
+                          </Button>
+                          {meta[item.reference]?.archivedAt === undefined && (
+                            <Button variant="ghost" size="sm" className="h-auto px-1 text-destructive underline-offset-4 hover:underline" type="button" disabled={!!pending} onClick={() => setArchive(item.reference)}>
+                              Archive on this device
+                            </Button>
                           )}
-                        </td>
-                        <td data-label="Reference">
-                          <CopyButton value={item.reference} label="Copy payment reference" />
-                        </td>
-                      </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                        </>
+                      )}
+                    </span>
+                  ),
+                },
+                { label: "Reference", value: ({ item }) => <CopyButton value={item.reference} label="Copy payment reference" /> },
+              ]}
+            />
           ) : (
             <p className="text-meta text-muted-foreground" role="status">
               {!profile

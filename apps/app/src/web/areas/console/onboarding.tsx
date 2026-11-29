@@ -8,6 +8,7 @@ import { useOpenPath } from "../../shell/navigation.tsx";
 import { ThemeSwitch, type Theme } from "../../shell/theme.tsx";
 import { TermsAcceptance } from "./terms-acceptance.tsx";
 import { WalletControl } from "../../shell/wallet.tsx";
+import "./onboarding.css";
 
 const tour = [
   { name: "Playground", detail: "Compare models and send a private inference request.", href: "/console/chat", Icon: MessageSquare },

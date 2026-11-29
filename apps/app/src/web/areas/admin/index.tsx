@@ -1,10 +1,12 @@
 // spec/app/admin/index.md, "The admin machine"
 import type { Page } from "../../../../gen/app__nav.ts";
+import { ShieldCheck } from "lucide-react";
 import { Button } from "@repo/ui";
-import { useAdmin, useSession } from "./data.ts";
+import { useSession } from "./data.ts";
 import { adminArea, type AdminArea } from "./areas.ts";
 import { AdminWorkspace } from "./shell.tsx";
 import { ConsoleFrame } from "../console/frame.tsx";
+import { WorkspaceHeading } from "../console/bits.tsx";
 import { Panel } from "./ui.tsx";
 
 function ReferralRedirect() {
@@ -22,19 +24,26 @@ function ReferralRedirect() {
 
 export function AdminPage({ area }: { area: string }) {
   const session = useSession();
-  const admin = useAdmin();
   if (area === "referrals") return <ReferralRedirect />;
   const section: AdminArea = adminArea(area);
   const signedIn = session.state?.tag === "SignedIn" ? session.state : undefined;
   const wallet = signedIn?.wallet ?? "";
-  const roster = admin.state?.ops.roster;
-  const operator = roster?.find((row) => row.wallet === wallet);
-  const bootstrapOperator = Boolean(wallet && roster && roster.length === 0);
-  const role = operator ? operator.role.toLowerCase() : bootstrapOperator ? "admin" : "member";
+  const role = signedIn?.operatorRole ?? "member";
 
   return (
     <ConsoleFrame section="Admin">
-      <AdminWorkspace key={wallet || "signed-out"} area={section} wallet={wallet} role={role} />
+      {role === "member" ? (
+        <>
+          <WorkspaceHeading icon={ShieldCheck} title="Admin" description="Manage customers, support, request traces, and treasury operations." />
+          <Panel className="px-6 py-10 text-center">
+            <ShieldCheck size={21} aria-hidden="true" className="mx-auto text-muted-foreground" />
+            <h2 className="mt-3 text-heading font-medium tracking-heading">Administrator access required</h2>
+            <p className="mt-2 text-ui text-muted-foreground">Connect an authorized Solana wallet to view this workspace.</p>
+          </Panel>
+        </>
+      ) : (
+        <AdminWorkspace key={wallet || "signed-out"} area={section} wallet={wallet} role={role} />
+      )}
     </ConsoleFrame>
   );
 }

@@ -7,7 +7,7 @@ import type { Project, Role, Team, Teams } from "../../../../gen/app__teams.ts";
 import type { Key, Keys } from "../../../../gen/app__keys.ts";
 import type { Row, Status, Usage } from "../../../../gen/app__usage.ts";
 import { reconnectMachine, useRemote } from "../../remote.ts";
-import { Button, Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger, Input, Label, Select } from "@repo/ui";
+import { Button, DataTable, Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger, Input, Label, Select } from "@repo/ui";
 import { ConsoleFrame } from "../console/frame.tsx";
 import { CopyButton, Empty, WorkspaceHeading, creditBalance, creditDecimal, date, dateTime, day, parseCreditAmount, shorten } from "../console/bits.tsx";
 
@@ -187,37 +187,36 @@ function ProjectRequests({ requests }: { requests: Row[] }) {
           <p>Requests will appear here.</p>
         </Empty>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border" tabIndex={0} aria-label="Project request table" role="region">
-          <table className="w-full border-collapse bg-card text-ui">
-            <thead>
-              <tr>
-                <th scope="col">Request</th>
-                <th scope="col">Key</th>
-                <th scope="col">Billing</th>
-              </tr>
-            </thead>
-            <tbody>
-              {requests.map((row) => (
-                <tr key={row.id}>
-                  <th scope="row" className="min-w-48 font-medium">
-                    <div>{row.model}</div>
-                    <p className="text-meta text-muted-foreground">{dateTime(row.time)}</p>
-                    <code className="font-mono text-micro text-muted-foreground">{row.id}</code>
-                  </th>
-                  <td data-label="Key">{row.keyName}</td>
-                  <td data-label="Billing" data-span>
-                    <div className="flex flex-wrap items-center justify-end gap-2">
-                      <span className="inline-flex items-center rounded-xl border border-info/40 bg-info/10 px-2 py-0.5 text-micro font-medium text-info" data-status={row.status}>
-                        {usageStatuses[row.status]}
-                      </span>
-                      {row.status !== "Failed" && <span className="text-right font-medium tabular-nums">{creditBalance(row.cost)}</span>}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          rows={requests}
+          rowKey={(row) => row.id}
+          ariaLabel="Project request table"
+          columns={[
+            {
+              label: "Request", header: true,
+              value: (row) => (
+                <span className="grid min-w-0 gap-1">
+                  <span>{row.model}</span>
+                  <span className="text-meta text-muted-foreground">{dateTime(row.time)}</span>
+                  <code className="font-mono text-micro text-muted-foreground max-md:wrap-anywhere">{row.id}</code>
+                </span>
+              ),
+            },
+            { label: "Key", value: (row) => row.keyName },
+            {
+              label: "Billing", span: true,
+              value: (row) => (
+                <span className="flex flex-wrap items-center gap-2 md:justify-end">
+                  <span className="inline-flex items-center rounded-xl border border-info/40 bg-info/10 px-2 py-0.5 text-micro font-medium text-info" data-status={row.status}>
+                    {usageStatuses[row.status]}
+                  </span>
+                  {row.status !== "Failed" && <span className="font-medium tabular-nums md:text-right">{creditBalance(row.cost)}</span>}
+                </span>
+              ),
+            },
+          ]}
+        />
+
       )}
     </Section>
   );
@@ -397,51 +396,45 @@ function ProjectWorkspace({
               <p>Create a key to start project inference.</p>
             </Empty>
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-border" tabIndex={0} aria-label="Project key table" role="region">
-              <table className="w-full border-collapse bg-card text-ui">
-                <thead>
-                  <tr>
-                    <th scope="col">Key</th>
-                    <th scope="col">Usage</th>
-                    <th scope="col">Limits</th>
-                    {canManage && <th scope="col" className="text-right">Actions</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {projectKeys.map((key) => (
-                    <tr key={key.id}>
-                      <th scope="row">
-                        <div className="grid gap-1">
-                          <strong>{key.label}</strong>
-                          <code>{key.prefix}…</code>
-                        </div>
-                      </th>
-                      <td data-label="Used and held" className="text-right font-medium tabular-nums">
-                        {creditBalance(key.spent)}
-                      </td>
-                      <td data-label="Limits">
-                        <div className="grid gap-1 text-meta text-muted-foreground">
-                          <div>{key.cap === 0 ? "No lifetime cap" : creditBalance(key.cap) + " lifetime"}</div>
-                          {key.dailyCap !== 0 && <div>{creditBalance(key.dailyCap)} daily</div>}
-                          {key.expiresAt !== 0 && <div>Expires {date(key.expiresAt)}</div>}
-                        </div>
-                      </td>
-                      {canManage && (
-                        <td data-label="Actions" data-span className="text-right">
-                          <ConfirmAction
-                            label="Revoke key"
-                            message={`Revoke ${key.label} immediately?`}
-                            pending={pending}
-                            danger
-                            action={() => run(keysSend, { type: "revoke", id: key.id }, undefined, "Could not revoke the key.")}
-                          />
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              rows={projectKeys}
+              rowKey={(key) => key.id}
+              ariaLabel="Project key table"
+              columns={[
+                {
+                  label: "Key", header: true,
+                  value: (key) => (
+                    <span className="grid min-w-0 gap-1">
+                      <strong>{key.label}</strong>
+                      <code className="max-md:wrap-anywhere">{key.prefix}…</code>
+                    </span>
+                  ),
+                },
+                { label: "Usage", className: "md:text-right font-medium tabular-nums", value: (key) => creditBalance(key.spent) },
+                {
+                  label: "Limits",
+                  value: (key) => (
+                    <span className="grid gap-1 text-meta text-muted-foreground">
+                      <span>{key.cap === 0 ? "No lifetime cap" : creditBalance(key.cap) + " lifetime"}</span>
+                      {key.dailyCap !== 0 && <span>{creditBalance(key.dailyCap)} daily</span>}
+                      {key.expiresAt !== 0 && <span>Expires {date(key.expiresAt)}</span>}
+                    </span>
+                  ),
+                },
+                ...(canManage ? [{
+                  label: "Actions", span: true, className: "md:text-right",
+                  value: (key: Key) => (
+                    <ConfirmAction
+                      label="Revoke key"
+                      message={`Revoke ${key.label} immediately?`}
+                      pending={pending}
+                      danger
+                      action={() => run(keysSend, { type: "revoke", id: key.id }, undefined, "Could not revoke the key.")}
+                    />
+                  ),
+                }] : []),
+              ]}
+            />
           )}
         </Section>
       )}

@@ -1,7 +1,7 @@
 // spec/app/console/catalog.md, "Story: Browse the catalog"
 import { useState } from "react";
 import { Cpu } from "lucide-react";
-import { SearchField } from "@repo/ui";
+import { SearchField, SegmentedControl, SegmentedControlItem, Select } from "@repo/ui";
 import type { CatalogModel } from "../../../../gen/app__console__catalog.ts";
 import { catalog } from "../../../../gen/app__console__catalog.ts";
 import { WorkspaceHeading, formatRate } from "./bits.tsx";
@@ -190,31 +190,14 @@ export function CatalogSection() {
   const routableCount = canonicalGroups.filter((group) => !group.catalogOnly).length;
   const inventoryCount = canonicalGroups.length - routableCount;
   const filterSignature = [filter, sort, provider, workload, availability].join("|");
-  const activeSurface = "border-primary bg-primary text-primary-foreground";
-  const inactiveSurface = "border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground";
-  const selectClass = "h-9 w-full rounded-md border border-input bg-background px-2 text-ui text-foreground";
 
   return (
     <div className="flex flex-col gap-3">
       <WorkspaceHeading icon={Cpu} title="Models" description="Compare routes, context, and rates." />
-      <div className="flex flex-wrap items-center gap-2" aria-label="Catalog inventory">
-        <button
-          type="button"
-          aria-pressed={!inventory}
-          onClick={() => setAvailability("available")}
-          className={"min-h-9 rounded-full border px-3 text-ui font-medium transition-colors " + (inventory ? inactiveSurface : activeSurface)}
-        >
-          On Sonnely · {routableCount}
-        </button>
-        <button
-          type="button"
-          aria-pressed={inventory}
-          onClick={() => setAvailability("catalog")}
-          className={"min-h-9 rounded-full border px-3 text-ui font-medium transition-colors " + (inventory ? activeSurface : inactiveSurface)}
-        >
-          Provider inventory · {inventoryCount}
-        </button>
-      </div>
+      <SegmentedControl value={availability} onValueChange={(value) => setAvailability(value === "catalog" ? "catalog" : "available")} aria-label="Catalog inventory">
+        <SegmentedControlItem value="available">On Sonnely · {routableCount}</SegmentedControlItem>
+        <SegmentedControlItem value="catalog">Provider inventory · {inventoryCount}</SegmentedControlItem>
+      </SegmentedControl>
       <div className="grid grid-cols-2 gap-2 xl:grid-cols-[minmax(220px,1.4fr)_repeat(3,minmax(0,1fr))]">
         <SearchField
           className="col-span-2 self-end xl:col-span-1"
@@ -225,34 +208,34 @@ export function CatalogSection() {
         />
         <label className="grid gap-1 text-micro text-muted-foreground">
           <span>Provider</span>
-          <select className={selectClass} value={provider} onChange={(event) => setProvider(event.target.value)}>
+          <Select className="min-w-0" value={provider} onChange={(event) => setProvider(event.target.value)}>
             <option value="all">All providers</option>
             {providerIds.map((id) => (
               <option key={id} value={id}>
                 {providerNames[id]}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="grid gap-1 text-micro text-muted-foreground">
           <span>Workload</span>
-          <select className={selectClass} value={workload} onChange={(event) => setWorkload(event.target.value)}>
+          <Select className="min-w-0" value={workload} onChange={(event) => setWorkload(event.target.value)}>
             <option value="all">All workloads</option>
             {Object.entries(workloadNames).map(([id, label]) => (
               <option key={id} value={id}>
                 {label}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="grid gap-1 text-micro text-muted-foreground">
           <span>Sort models</span>
-          <select className={selectClass} value={sort} onChange={(event) => setSort(event.target.value)}>
+          <Select className="min-w-0" value={sort} onChange={(event) => setSort(event.target.value)}>
             <option value="default">Catalog order</option>
             <option value="name">Model name</option>
             <option value="input">Lowest input token rate</option>
             <option value="output">Lowest output token rate</option>
-          </select>
+          </Select>
         </label>
       </div>
       <CatalogCards groups={displayed} filterSignature={filterSignature} />
