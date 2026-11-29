@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ConfigProvider, Layer, Scheduler } from "effect";
+import { ConfigProvider, Layer, Scheduler, Schema } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as Session from "../gen/app__session.effect.vibe";
@@ -29,6 +29,25 @@ import { fleetMachineApi } from "../src/machines.vibe";
 import { fleetLive } from "../src/fleet.vibe";
 import { sessionDigest } from "../src/api/session/signin.ts";
 import { store } from "../src/serve.vibe";
+
+const decodeHeldQueue = Schema.decodeUnknownSync(Schema.Struct({
+  held: Schema.Array(Schema.Struct({ id: Schema.String })),
+  recent: Schema.Array(Schema.Struct({
+    usage: Schema.String,
+    charged: Schema.Number,
+    evidence: Schema.String,
+    admin: Schema.String,
+  })),
+}));
+const decodeCostRequest = Schema.decodeUnknownSync(Schema.Struct({
+  requestIds: Schema.Array(Schema.String),
+}));
+
+const spend = Schema.Struct({ spent: Schema.Number });
+const decodeKeySpend = Schema.decodeUnknownSync(Schema.Struct({ keys: Schema.Array(spend) }));
+const decodeProjectSpend = Schema.decodeUnknownSync(Schema.Struct({
+  teams: Schema.Array(Schema.Struct({ projects: Schema.Array(spend) })),
+}));
 
 const walletA = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
 const walletB = "DjVE6JNiYq52M37YLBjLvDSMaVG9eRQFRkPRCPwdJnn";
@@ -296,8 +315,8 @@ describe("row-level access", () => {
       body: JSON.stringify({ id, resolution: "settle", charged, evidence }),
     }));
     expect((await get(handler, path, tokenA)).status).toBe(403);
-    const queued = await (await get(handler, path, tokenAdm)).json();
-    expect(queued.held.map((row: { id: string }) => row.id)).toEqual([reviewId]);
+    const queued = decodeHeldQueue(await (await get(handler, path, tokenAdm)).json());
+    expect(queued.held.map(row => row.id)).toEqual([reviewId]);
     expect((await decide(tokenAdmOld)).status).toBe(403);
     expect((await decide(tokenFin)).status).toBe(403);
     expect((await decide(tokenAdm, youngId)).status).toBe(409);
@@ -305,20 +324,20 @@ describe("row-level access", () => {
     const repeated = await Promise.all([decide(tokenAdm), decide(tokenAdm)]);
     expect(repeated.map(response => response.status)).toEqual([200, 200]);
     expect((await decide(tokenAdm, reviewId, 36)).status).toBe(409);
-    const queue = await (await get(handler, path, tokenAdm)).json();
-    const wallet = await (await get(handler, "/api/machines/billing-ledger", tokenA)).json();
-    const keys = await (await get(handler, "/api/machines/workspace-keys", tokenA)).json();
-    const teams = await (await get(handler, "/api/machines/teams", tokenA)).json();
-    const use = await (await get(handler, "/api/machines/usage", tokenA)).json();
+    const queue = decodeHeldQueue(await (await get(handler, path, tokenAdm)).json());
+    const wallet = Ledger.parseState(await (await get(handler, "/api/machines/billing-ledger", tokenA)).json());
+    const keys = decodeKeySpend(await (await get(handler, "/api/machines/workspace-keys", tokenA)).json());
+    const teams = decodeProjectSpend(await (await get(handler, "/api/machines/teams", tokenA)).json());
+    const use = Usage.parseState(await (await get(handler, "/api/machines/usage", tokenA)).json());
     expect({
       held: queue.held,
-      decision: queue.recent.map((row: { usage: string; charged: number; evidence: string; admin: string }) =>
+      decision: queue.recent.map(row =>
         ({ id: row.usage, charged: row.charged, evidence: row.evidence, admin: row.admin })),
-      balance: wallet.balance,
-      refunds: wallet.entries.filter((row: { kind: string }) => row.kind === "Refund"),
-      key: keys.keys[0].spent,
-      project: teams.teams[0].projects[0].spent,
-      usage: use.rows.map((row: Usage.Row) => ({ id: row.id, status: row.status, cost: row.cost })),
+      balance: wallet?.balance,
+      refunds: wallet?.entries.filter(row => row.kind === "Refund"),
+      key: keys.keys[0]?.spent,
+      project: teams.teams[0]?.projects[0]?.spent,
+      usage: use?.rows.map(row => ({ id: row.id, status: row.status, cost: row.cost })),
     }).toEqual({
       held: [],
       decision: [{ id: reviewId, charged: 35, evidence, admin: walletAdm }],
@@ -334,20 +353,21 @@ describe("row-level access", () => {
     const providerKey = "fixture-provider-key";
     const { handler } = makeAppWithDir(false, [], undefined, providerKey);
     const reference = "6c727d75-712a-54ba-9ebe-5f138149e8ec";
-    const reports: string[][] = [];
+    const reports: Array<readonly string[]> = [];
     let reportedCost = 0;
     vi.stubEnv("NEAR_AI_API_KEY", providerKey);
     vi.stubEnv("SONNELY_PUBLIC_INFERENCE", "true");
-    vi.stubGlobal("fetch", async (input: unknown, options?: RequestInit) => {
-      if (String(input).endsWith("/v1/billing/costs")) {
+    vi.stubGlobal("fetch", async (input: string, options?: RequestInit) => {
+      if (input.endsWith("/v1/billing/costs")) {
         expect(new Headers(options?.headers).get("authorization")).toBe("Bearer " + providerKey);
-        reports.push(JSON.parse(String(options?.body)).requestIds);
+        const body: unknown = await new Response(options?.body).json();
+        reports.push(decodeCostRequest(body).requestIds);
         return Response.json({ requests: [
           { requestId: reference, costNanoUsd: reportedCost },
           { requestId: "11111111-1111-4111-8111-111111111111", costNanoUsd: 9 },
         ] });
       }
-      expect(String(input)).toBe("https://cloud-api.near.ai/v1/chat/completions");
+      expect(input).toBe("https://cloud-api.near.ai/v1/chat/completions");
       return Response.json({
         id: "chatcmpl-reconciliation", object: "chat.completion", created: 1,
         model: "deepseek-ai/DeepSeek-V4.1-Flash-1017",
@@ -374,9 +394,9 @@ describe("row-level access", () => {
       reportedCost = 1_250;
       expect(await (await reconcile(tokenAdm)).json()).toEqual({ count: 1 });
       expect(await (await reconcile(tokenAdm)).json()).toEqual({ count: 0 });
-      const usage = await (await get(handler, "/api/machines/usage", tokenA)).json();
+      const usage = Usage.parseState(await (await get(handler, "/api/machines/usage", tokenA)).json());
       expect(await (await get(handler, path, tokenAdm)).json()).toEqual({
-        reconciled: 1, customerMicros: usage.rows[0].cost, providerNano: 1_250, pending: 0, canReconcile: true,
+        reconciled: 1, customerMicros: usage?.rows[0]?.cost, providerNano: 1_250, pending: 0, canReconcile: true,
       });
       expect(reports).toEqual([[reference], [reference]]);
     } finally {
