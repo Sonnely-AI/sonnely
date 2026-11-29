@@ -1,3 +1,4 @@
+import { Button, Checkbox } from "@repo/ui";
 import { ArrowRight, FileCheck2 } from "lucide-react";
 import { useState } from "react";
 
@@ -9,11 +10,11 @@ export function TermsAcceptance({ accept, inSetup = false }: { accept: () => Pro
   const [error, setError] = useState("");
 
   return (
-    <section className={inSetup ? "terms-banner setup-terms" : "terms-banner"} aria-label="Review the Sonnely terms">
-      <div className="terms-banner-layout">
+    <section data-terms="banner" data-terms-setup={inSetup || undefined} aria-label="Review the Sonnely terms">
+      <div data-terms="layout">
         {!inSetup && (
-          <div className="terms-banner-intro">
-            <span className="terms-banner-icon" aria-hidden="true">
+          <div data-terms="intro">
+            <span data-terms="icon" aria-hidden="true">
               <FileCheck2 size={20} />
             </span>
             <div>
@@ -23,7 +24,7 @@ export function TermsAcceptance({ accept, inSetup = false }: { accept: () => Pro
           </div>
         )}
         <form
-          className="terms-banner-form"
+          data-terms="form"
           aria-busy={busy}
           onSubmit={async (event) => {
             event.preventDefault();
@@ -39,13 +40,13 @@ export function TermsAcceptance({ accept, inSetup = false }: { accept: () => Pro
             }
           }}
         >
-          <div className="terms-consent">
-            <label className="terms-checkbox">
-              <input
-                type="checkbox"
+          <div data-terms="consent">
+            <label data-terms="checkbox">
+              <Checkbox
+                data-terms="check-control"
                 aria-labelledby="workspace-terms-consent"
                 checked={accepted}
-                onChange={(event) => setAccepted(event.target.checked)}
+                onCheckedChange={(checked) => setAccepted(checked === true)}
                 disabled={busy}
                 required
               />
@@ -54,12 +55,12 @@ export function TermsAcceptance({ accept, inSetup = false }: { accept: () => Pro
               I agree to the <a href="/terms">Terms of Service</a> and have read the <a href="/privacy">Privacy Notice</a>.
             </p>
           </div>
-          <button type="submit" className="button accent terms-accept" disabled={!accepted || busy}>
+          <Button type="submit" data-terms="submit" disabled={!accepted || busy}>
             {busy ? "Saving…" : "Accept terms"}
             <ArrowRight size={16} aria-hidden="true" />
-          </button>
+          </Button>
           {error && (
-            <p role="alert" className="error terms-banner-error">
+            <p role="alert" data-terms="error">
               {error}
             </p>
           )}

@@ -794,8 +794,8 @@
   width: 19rem;
 }
 
-.onboarding-step .setup-terms .terms-banner-layout,
-.onboarding-step .setup-terms .terms-banner-form {
+.onboarding-step [data-terms-setup] [data-terms="layout"],
+.onboarding-step [data-terms-setup] [data-terms="form"] {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
@@ -821,7 +821,7 @@
   font-size: 0.8rem;
 }
 
-.onboarding-step .setup-terms button {
+.onboarding-step [data-terms-setup] [data-terms="submit"] {
   justify-self: start;
 }
 
@@ -1269,7 +1269,7 @@
   animation: lift 240ms ease-out both;
 }
 
-.onboarding-step .setup-terms {
+.onboarding-step [data-terms-setup] {
   margin: 0;
   padding: 0;
   background: transparent;
@@ -1657,12 +1657,12 @@
   }
 }
 
-.theme-root.site .console :is(.settings-panel, .onboarding-dialog, .terms-banner) :is(button, input, textarea, select) {
+.theme-root.site .console :is(.settings-panel, .onboarding-dialog, [data-terms="banner"]) :is(button, input, textarea, select) {
   font: inherit;
   color: inherit;
 }
 
-.theme-root.site .console :is(.settings-panel, .onboarding-dialog, .terms-banner) button {
+.theme-root.site .console :is(.settings-panel, .onboarding-dialog, [data-terms="banner"]) button {
   cursor: pointer;
 }
 
@@ -1671,28 +1671,28 @@
   cursor: default;
 }
 
-.theme-root.site .console :is(.settings-panel, .onboarding-dialog, .terms-banner) button:disabled {
+.theme-root.site .console :is(.settings-panel, .onboarding-dialog, [data-terms="banner"]) button:disabled {
   opacity: 0.48;
   cursor: not-allowed;
 }
 
-.theme-root.site .console :is(.settings-panel, .onboarding-dialog, .terms-banner) textarea {
+.theme-root.site .console :is(.settings-panel, .onboarding-dialog, [data-terms="banner"]) textarea {
   resize: vertical;
 }
 
-.theme-root.site .console :is(.settings-panel, .onboarding-dialog, .terms-banner) ::placeholder {
+.theme-root.site .console :is(.settings-panel, .onboarding-dialog, [data-terms="banner"]) ::placeholder {
   color: var(--muted);
   opacity: 1;
 }
 
-.theme-root.site .console :is(.settings-panel, .onboarding-dialog, .terms-banner) form label {
+.theme-root.site .console :is(.settings-panel, .onboarding-dialog, [data-terms="banner"]) form label {
   display: grid;
   gap: 6px;
   min-width: 0;
   font-size: 13px;
 }
 
-.theme-root.site .console :is(.settings-panel, .onboarding-dialog, .terms-banner) select {
+.theme-root.site .console :is(.settings-panel, .onboarding-dialog, [data-terms="banner"]) select {
   appearance: none;
   padding-inline-end: 34px;
 }
@@ -1701,7 +1701,7 @@
   min-width: 0;
 }
 
-.theme-root.site .console :is(.settings-panel, .onboarding-dialog, .terms-banner) :is(input:not([type="checkbox"], [type="radio"]), textarea, select) {
+.theme-root.site .console :is(.settings-panel, .onboarding-dialog, [data-terms="banner"]) :is(input:not([type="checkbox"], [type="radio"]), textarea, select) {
   width: 100%;
   border: 1px solid var(--control-edge);
   background: var(--card);

@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { act } from "react";
 import { Onboarding } from "../src/web/areas/console/onboarding.tsx";
 
-function renderOnboarding() {
+function renderOnboarding({ termsRequired = false, onAcceptTerms = () => Promise.resolve(true) } = {}) {
   const el = document.createElement("div");
   document.body.appendChild(el);
   const root = createRoot(el);
@@ -16,10 +16,11 @@ function renderOnboarding() {
         settings={undefined}
         cluster="mainnet"
         canFund={false}
+        termsRequired={termsRequired}
         onSignIn={() => Promise.resolve(true)}
         onSignOut={() => Promise.resolve(true)}
         onSaveProfile={() => Promise.resolve(true)}
-        onAcceptTerms={() => Promise.resolve(true)}
+        onAcceptTerms={onAcceptTerms}
         onFinish={() => Promise.resolve(true)}
         onChooseTheme={() => Promise.resolve(true)}
         close={() => {}}
@@ -57,6 +58,32 @@ it("moves focus to the step heading when the step changes", async () => {
     await Promise.resolve();
   });
   expect(document.activeElement).toBe(el.querySelector("#onboarding-title"));
+});
+
+it('keeps consent editable after a failed terms acceptance (spec/app/admin/crm.md, "Customer profiles are keyed by wallet")', async () => {
+  const acceptance = Promise.withResolvers<boolean>();
+  const el = renderOnboarding({ termsRequired: true, onAcceptTerms: () => acceptance.promise });
+  const checkbox = el.querySelector<HTMLButtonElement>('[role="checkbox"]');
+  const submit = el.querySelector<HTMLButtonElement>('button[type="submit"]');
+  if (!checkbox || !submit) throw new Error("Consent controls did not render.");
+
+  expect(submit.disabled).toBe(true);
+  act(() => checkbox.click());
+  expect(checkbox.getAttribute("aria-checked")).toBe("true");
+  expect(submit.disabled).toBe(false);
+
+  act(() => submit.click());
+  expect({ submitDisabled: submit.disabled, checkboxDisabled: checkbox.disabled }).toEqual({
+    submitDisabled: true,
+    checkboxDisabled: true,
+  });
+  await act(async () => acceptance.resolve(false));
+
+  expect(el.querySelector('[role="alert"]')).not.toBeNull();
+  expect({ submitDisabled: submit.disabled, checkboxDisabled: checkbox.disabled }).toEqual({
+    submitDisabled: false,
+    checkboxDisabled: false,
+  });
 });
 
 function renderOnboardingWithFinish(onFinish: () => Promise<boolean>, close: () => void) {
