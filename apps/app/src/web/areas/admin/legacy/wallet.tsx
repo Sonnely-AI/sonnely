@@ -1,86 +1,119 @@
-// @ts-nocheck — compatibility adapter from the legacy Convex admin API to the vibestack machines.
-const pageSize = 25;
-const emptyCrm = () => ({ profiles: [], activities: [], tasks: [], flags: [], segments: [], adjustments: [] });
+import { z } from "zod";
+import * as Admin from "../../../../../gen/app__admin.ts";
+import * as Crm from "../../../../../gen/app__admin__crm.ts";
+import * as Deposits from "../../../../../gen/app__billing__deposits.ts";
+import * as Ledger from "../../../../../gen/app__billing__ledger.ts";
+import * as Keys from "../../../../../gen/app__keys.ts";
+import * as Support from "../../../../../gen/app__support.ts";
+import * as Usage from "../../../../../gen/app__usage.ts";
 
-function crmOf(states: Record<string, any>) {
-  return { ...emptyCrm(), ...(states["admin-crm"] ?? {}) };
+const pageSize = 25;
+const SessionPayload = z.discriminatedUnion("tag", [
+  z.object({ tag: z.literal("SignedIn"), wallet: z.string().min(1) }),
+  z.object({ tag: z.literal("SignedOut") }),
+]);
+const OverviewPayload = z.object({
+  registry: z.unknown(), crm: z.unknown(), usage: z.unknown(), support: z.unknown(),
+  keys: z.unknown(), billing: z.unknown(), deposits: z.unknown(),
+});
+const MachineReply = z.object({ ok: z.boolean().optional(), error: z.string().optional(), state: z.unknown().optional() }).passthrough();
+const CommandInput = z.object({
+  account: z.string().optional(), id: z.string().optional(), ids: z.array(z.string()).optional(),
+  note: z.string().optional(), body: z.string().optional(), visibility: z.string().optional(),
+  assignment: z.string().optional(), assignTo: z.string().optional(), state: z.string().optional(),
+  op: z.string().optional(), title: z.string().optional(), dueAt: z.number().optional(),
+  flag: z.string().optional(), name: z.string().optional(), definition: z.string().optional(),
+  amount: z.number().optional(), delta: z.union([z.number(), z.string()]).optional(), reason: z.string().optional(),
+  suspended: z.boolean().optional(),
+}).passthrough();
+
+type AdminStates = Awaited<ReturnType<typeof readMachines>>;
+type CustomerRow = ReturnType<typeof customersFrom>[number];
+type TicketRow = ReturnType<typeof ticketRow>;
+
+function crmOf(states: AdminStates) {
+  return states["admin-crm"] ?? Crm.initial;
 }
 
-function operatorWallet(states: Record<string, any>) {
-  return states.session?.tag === "SignedIn" ? states.session.wallet : states.admin?.ops?.roster?.[0]?.wallet ?? "operator";
+function operatorWallet(states: AdminStates) {
+  return states.session?.tag === "SignedIn" ? states.session.wallet : states.admin?.ops.roster[0]?.wallet ?? "";
+}
+
+async function readSession() {
+  const response = await fetch("/api/session", { cache: "no-store" });
+  if (!response.ok) return undefined;
+  const payload = SessionPayload.safeParse(await response.json());
+  return payload.success ? payload.data : undefined;
 }
 
 async function actingOperator() {
-  const session = await readMachine("session");
-  return session?.tag === "SignedIn" ? session.wallet : "operator";
+  const session = await readSession();
+  return session?.tag === "SignedIn" ? session.wallet : "";
 }
 
-function taskRow(task: any, customers: any[]) {
+function taskRow(task: Crm.FollowUp, customers: CustomerRow[]) {
   const customer = customers.find((row) => row.id === task.account);
   return { ...task, dueAt: task.dueAt || undefined, doneAt: task.doneAt || undefined, wallet: task.account, name: customer?.name ?? "" };
 }
 
-function customerBalance(states: Record<string, any>, wallet: string) {
-  return (states["billing-ledger"]?.entries ?? []).reduce((sum: number, entry: any) => sum + (entry.wallet === wallet ? (entry.kind === "Charge" || entry.kind === "AdjustDebit" ? -entry.amount : entry.amount) : 0), 0);
+function customerBalance(states: AdminStates, wallet: string) {
+  return Ledger.balanceOf(states["billing-ledger"] ?? Ledger.initial, wallet);
 }
 
-async function readMachine(name: string) {
-  const path = name === "session" ? "/api/session" : "/api/machines/" + name;
-  const response = await fetch(path, { cache: "no-store" });
-  return response.ok ? await response.json() : undefined;
-}
-
-// spec/app/admin/index.md, "What the admin reads elsewhere": the join is the shell's
-// operator-only read over the store itself. The per-wallet machine endpoints project the
-// requesting wallet's rows, so an admin view built from them would show the operator's own
-// rows as if they were the platform's — the false data this adapter used to display.
+// spec/app/admin/index.md, "What the admin reads elsewhere"
 async function readMachines() {
-  const session = await readMachine("session");
+  const session = await readSession();
   const response = await fetch("/api/admin/overview", { cache: "no-store" });
-  if (!response.ok) return { session } as Record<string, any>;
-  const joined = await response.json();
+  const payload = response.ok ? OverviewPayload.safeParse(await response.json()) : undefined;
+  const joined = payload?.success ? payload.data : undefined;
   return {
     session,
-    admin: joined?.registry ?? undefined,
-    "admin-crm": joined?.crm ?? undefined,
-    usage: joined?.usage ?? undefined,
-    support: joined?.support ?? undefined,
-    "workspace-keys": joined?.keys ?? undefined,
-    "billing-ledger": joined?.billing ?? undefined,
-    "billing-deposits": joined?.deposits ?? undefined,
-    teams: joined?.teams ?? undefined,
-  } as Record<string, any>;
+    admin: Admin.parseState(joined?.registry),
+    "admin-crm": Crm.parseState(joined?.crm),
+    usage: Usage.parseState(joined?.usage),
+    support: Support.parseState(joined?.support),
+    "workspace-keys": Keys.parseState(joined?.keys),
+    "billing-ledger": Ledger.parseState(joined?.billing),
+    "billing-deposits": Deposits.parseState(joined?.deposits),
+  };
 }
 
-async function postMachine(name: string, event: unknown) {
-  const response = await fetch("/api/machines/" + name, {
+async function postAdminRequest(path: string, event: unknown, fallback: string) {
+  const response = await fetch(path, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(event),
   });
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok || body.ok === false) throw new Error(body.error ?? "The machine refused the event.");
-  return body.state;
+  const payload = MachineReply.safeParse(await response.json().catch(() => undefined));
+  if (!response.ok || !payload.success || payload.data.ok === false) {
+    throw new Error(payload.success ? payload.data.error ?? fallback : fallback);
+  }
+  return payload.data;
+}
+
+async function postMachine(name: string, event: unknown): Promise<unknown> {
+  return (await postAdminRequest("/api/machines/" + name, event, "The machine refused the event.")).state;
 }
 
 async function postAdmin(event: Record<string, unknown>) {
-  const session = await readMachine("session");
+  const session = await readSession();
   const wallet = session?.tag === "SignedIn" ? session.wallet : "";
   return postMachine("admin", { ...event, by: wallet });
 }
 
-function cursorPage(rows: any[], cursor?: string) {
+function cursorPage<Row extends { id: string }>(rows: Row[], cursor?: string) {
   const start = cursor ? Math.max(0, rows.findIndex((row) => row.id === cursor) + 1) : 0;
   const page = rows.slice(start, start + pageSize);
   return { page, isDone: start + pageSize >= rows.length, continueCursor: page.at(-1)?.id ?? "" };
 }
 
-const lowerTicketState = (state: string) => (state === "InProgress" ? "in_progress" : state.toLowerCase());
+const ticketStates = { Open: "open", InProgress: "in_progress", Resolved: "resolved" } as const;
+const lowerTicketState = (state: Support.TicketState) => ticketStates[state];
 const upperTicketState = (state: string) => (state === "in_progress" ? "InProgress" : state === "resolved" ? "Resolved" : "Open");
 const lowerStatus = (status: string) => status.toLowerCase();
 const providerId = (provider: string) => (provider === "NearAI" ? "near-ai" : provider.toLowerCase());
 
-function ticketRow(ticket: any, account?: string) {
+function ticketRow(ticket: Support.Ticket, account?: string) {
   return {
     id: ticket.id,
     account: account ?? ticket.wallet ?? "",
@@ -95,18 +128,18 @@ function ticketRow(ticket: any, account?: string) {
   };
 }
 
-function supportRows(support: any) {
-  return (support?.tickets ?? []).map((ticket: any) => ticketRow(ticket));
+function supportRows(support: Support.Tickets | undefined) {
+  return (support?.tickets ?? []).map(ticket => ticketRow(ticket));
 }
 
-function thread(ticket: any, customers: any[]) {
+function thread(ticket: Support.Ticket | undefined, customers: CustomerRow[]) {
   if (!ticket) return null;
   const row = ticketRow(ticket);
   const customer = customers.find((item) => item.id === row.account) ?? { id: row.account, wallet: "", name: "", username: "" };
   return {
     ...row,
     customer,
-    replies: ticket.replies.map((reply: any, index: number) => ({
+    replies: ticket.replies.map((reply, index: number) => ({
       id: ticket.id + "-reply-" + index,
       author: reply.author === "Staff" ? reply.authorWallet || "Unavailable" : reply.author,
       visibility: reply.visibility.toLowerCase(),
@@ -116,7 +149,7 @@ function thread(ticket: any, customers: any[]) {
   };
 }
 
-function traceRow(row: any, account: string) {
+function traceRow(row: Usage.Row, account: string) {
   return {
     id: row.id,
     account,
@@ -137,19 +170,16 @@ function traceRow(row: any, account: string) {
   };
 }
 
-// The registry is the account list: every wallet the shell has served registers itself there,
-// so no record is invented client-side. Usage rows and ledger entries attribute themselves by
-// wallet — a row belongs to the customer it names, never to the first record in the list.
-function customersFrom(states: Record<string, any>) {
+function customersFrom(states: AdminStates) {
   const admin = states.admin;
   const crm = crmOf(states);
   const records = [...(admin?.records ?? [])];
   for (const profile of crm.profiles) {
     if (!records.some((row) => row.id === profile.wallet)) records.push({ id: profile.wallet, subject: "User", status: "Active", usage: 0 });
   }
-  return records.map((record: any) => {
+  return records.map(record => {
     const profile = crm.profiles.find((row) => row.wallet === record.id);
-    const usageRows = (states.usage?.rows ?? []).filter((row: any) => row.wallet === record.id);
+    const usageRows = (states.usage?.rows ?? []).filter(row => row.wallet === record.id);
     const balance = customerBalance(states, record.id);
     const flags = new Set(crm.flags.filter((row) => row.account === record.id).map((row) => row.flag));
     if (record.status === "Suspended") flags.add("suspended");
@@ -163,7 +193,7 @@ function customersFrom(states: Record<string, any>) {
       balance,
       role: record.subject === "Org" ? "organization" : "owner",
       funded: balance > 0,
-      active: usageRows.some((row: any) => row.status === "Complete"),
+      active: usageRows.some(row => row.status === "Complete"),
       flags: [...flags],
       usage: record.usage,
       status: record.status,
@@ -171,22 +201,22 @@ function customersFrom(states: Record<string, any>) {
   });
 }
 
-function customerDetail(id: string, states: Record<string, any>) {
+function customerDetail(id: string, states: AdminStates) {
   const customers = customersFrom(states);
   const customer = customers.find((row) => row.id === id);
   if (!customer) return null;
   const crm = crmOf(states);
   const profile = crm.profiles.find((row) => row.wallet === id);
-  const traces = (states.usage?.rows ?? []).filter((row: any) => row.wallet === id).map((row: any) => traceRow(row, id));
-  const tickets = supportRows(states.support).filter((row: any) => row.account === id);
-  const keys = (states["workspace-keys"]?.keys ?? []).filter((key: any) => key.wallet === id).map((key: any) => ({
+  const traces = (states.usage?.rows ?? []).filter(row => row.wallet === id).map(row => traceRow(row, id));
+  const tickets = supportRows(states.support).filter(row => row.account === id);
+  const keys = (states["workspace-keys"]?.keys ?? []).filter(key => key.wallet === id).map(key => ({
     id: key.id,
     name: key.label,
     prefix: key.prefix,
     lastUsed: key.lastUsedAt || undefined,
     revoked: key.status === "Revoked",
   }));
-  const deposits = (states["billing-deposits"]?.intents ?? []).filter((item: any) => item.wallet === id).map((item: any) => ({
+  const deposits = (states["billing-deposits"]?.intents ?? []).filter(item => item.wallet === id).map(item => ({
     id: item.reference,
     reference: item.reference,
     time: item.createdAt,
@@ -196,7 +226,7 @@ function customerDetail(id: string, states: Record<string, any>) {
   }));
   const activity = crm.activities.filter((row) => row.account === id).sort((a, b) => b.time - a.time);
   const tasks = crm.tasks.filter((task) => task.account === id).map((task) => taskRow(task, customers));
-  const audit = (states.admin?.audit ?? []).filter((entry: any) => entry.target === id);
+  const audit = (states.admin?.audit ?? []).filter(entry => entry.target === id);
   const inviterRow = profile?.inviter ? customers.find((row) => row.id === profile.inviter) : undefined;
   const inviter = profile?.inviter ? inviterRow ?? { id: profile.inviter, wallet: profile.inviter, name: "", username: undefined, joined: 0, balance: 0, role: "owner", funded: false, active: false, flags: [] } : undefined;
   return {
@@ -209,8 +239,8 @@ function customerDetail(id: string, states: Record<string, any>) {
     acceptedAt: profile?.termsAcceptedAt || undefined,
     inviter,
     stats: {
-      totalSpend: traces.reduce((sum: number, row: any) => sum + row.cost, 0),
-      totalDeposits: deposits.reduce((sum: number, row: any) => sum + row.amount, 0),
+      totalSpend: traces.reduce((sum: number, row) => sum + row.cost, 0),
+      totalDeposits: deposits.reduce((sum: number, row) => sum + row.amount, 0),
       requestCount: traces.length,
       lastActiveAt: traces.at(-1)?.started,
       referredCount: 0,
@@ -224,20 +254,20 @@ function customerDetail(id: string, states: Record<string, any>) {
     tasks,
     activity,
     timeline: [
-      ...audit.map((entry: any) => ({ id: "audit-" + entry.at + entry.act, kind: entry.act, summary: entry.summary, actor: entry.actor, time: entry.at })),
-      ...activity.map((row: any) => ({ ...row, summary: row.note })),
+      ...audit.map(entry => ({ id: "audit-" + entry.at + entry.act, kind: entry.act, summary: entry.summary, actor: entry.actor, time: entry.at })),
+      ...activity.map(row => ({ ...row, summary: row.note })),
     ].sort((a, b) => b.time - a.time),
   };
 }
 
-function overview(states: Record<string, any>) {
+function overview(states: AdminStates) {
   const usage = states.usage?.rows ?? [];
-  const complete = usage.filter((row: any) => row.status === "Complete");
-  const failed = usage.filter((row: any) => row.status === "Failed");
-  const held = usage.filter((row: any) => row.status === "Pending" || row.status === "Unreported");
-  const deposits = (states["billing-deposits"]?.intents ?? []).filter((row: any) => row.status?.tag === "Finalized");
-  const spend = complete.reduce((sum: number, row: any) => sum + row.cost, 0);
-  const models: Record<string, any> = {};
+  const complete = usage.filter(row => row.status === "Complete");
+  const failed = usage.filter(row => row.status === "Failed");
+  const held = usage.filter(row => row.status === "Pending" || row.status === "Unreported");
+  const deposits = (states["billing-deposits"]?.intents ?? []).filter(row => row.status?.tag === "Finalized");
+  const spend = complete.reduce((sum: number, row) => sum + row.cost, 0);
+  const models: Record<string, { requests: number; complete: number; failed: number; held: number; spendMicros: number }> = {};
   for (const row of usage) {
     const metric = (models[row.model] ??= { requests: 0, complete: 0, failed: 0, held: 0, spendMicros: 0 });
     metric.requests += 1;
@@ -252,16 +282,16 @@ function overview(states: Record<string, any>) {
       complete: complete.length,
       failed: failed.length,
       held: held.length,
-      input: usage.reduce((sum: number, row: any) => sum + Math.max(0, row.input), 0),
-      output: usage.reduce((sum: number, row: any) => sum + Math.max(0, row.output), 0),
+      input: usage.reduce((sum: number, row) => sum + Math.max(0, row.input), 0),
+      output: usage.reduce((sum: number, row) => sum + Math.max(0, row.output), 0),
       spendMicros: spend,
     },
     deposits: deposits.length,
-    depositMicros: deposits.reduce((sum: number, row: any) => sum + row.amount, 0),
+    depositMicros: deposits.reduce((sum: number, row) => sum + row.amount, 0),
     activeWallets: customersFrom(states).filter((row) => row.active).length,
     tickets: states.support?.tickets?.length ?? 0,
     activation: { joined: customersFrom(states).length, accepted: customersFrom(states).length, finishedSetup: customersFrom(states).length, startedFunding: deposits.length, funded: customersFrom(states).filter((row) => row.funded).length, active: customersFrom(states).filter((row) => row.active).length, capped: false },
-    creditRecovery: { held: held.map((row: any) => ({ id: row.id, wallet: row.wallet, model: row.model, created: row.time, cost: row.cost, status: lowerStatus(row.status), providerRequest: undefined })), recent: [] },
+    creditRecovery: { held: held.map(row => ({ id: row.id, wallet: row.wallet, model: row.model, created: row.time, cost: row.cost, status: lowerStatus(row.status), providerRequest: undefined })), recent: [] },
     creditLiability: states["billing-ledger"]?.balance ?? 0,
     treasuryMicros: null,
     gateway: { state: "unavailable" },
@@ -273,12 +303,12 @@ function overview(states: Record<string, any>) {
 
 async function crmRead(task: string) {
   const states = await readMachines();
-  const [path, query = ""] = task.split("?");
+  const [, query = ""] = task.split("?");
   const params = new URLSearchParams(query);
   const view = params.get("view") ?? "customers";
   const customers = customersFrom(states);
   if (view === "nav-badges") {
-    const openTickets = (states.support?.tickets ?? []).filter((row: any) => row.state !== "Resolved").length;
+    const openTickets = (states.support?.tickets ?? []).filter(row => row.state !== "Resolved").length;
     const now = Date.now();
     return { openTickets, overdueTasks: crmOf(states).tasks.filter((row) => row.doneAt === 0 && row.dueAt !== 0 && row.dueAt < now).length };
   }
@@ -286,7 +316,7 @@ async function crmRead(task: string) {
   if (view === "segments") return crmOf(states).segments.filter((row) => row.admin === operatorWallet(states));
   if (view === "flags") return [...new Set(customers.flatMap((row) => row.flags))].sort();
   if (view === "operators" || view === "operator-list") {
-    return (states.admin?.ops?.roster ?? []).map((row: any) => ({
+    return (states.admin?.ops?.roster ?? []).map(row => ({
       id: row.wallet,
       wallet: row.wallet,
       name: "",
@@ -298,14 +328,14 @@ async function crmRead(task: string) {
   }
   if (view === "customer-flags") return customers.find((row) => row.id === params.get("id"))?.flags ?? [];
   if (view === "customer") return customerDetail(String(params.get("id") ?? ""), states);
-  if (view === "support-thread") return thread((states.support?.tickets ?? []).find((row: any) => row.id === params.get("id")), customers);
+  if (view === "support-thread") return thread((states.support?.tickets ?? []).find(row => row.id === params.get("id")), customers);
   if (view === "analytics") {
     const rows = states.usage?.rows ?? [];
     const days = Number(params.get("days") ?? 30);
     const daily = Array.from({ length: days }, (_, index) => {
       const day = new Date(Date.now() - (days - index - 1) * 86_400_000).toISOString().slice(0, 10);
-      const dayRows = rows.filter((row: any) => new Date(row.time).toISOString().slice(0, 10) === day);
-      return { day, requests: dayRows.length, input: dayRows.reduce((n: number, row: any) => n + Math.max(0, row.input), 0), output: dayRows.reduce((n: number, row: any) => n + Math.max(0, row.output), 0), spendMicros: dayRows.reduce((n: number, row: any) => n + row.cost, 0) };
+      const dayRows = rows.filter(row => new Date(row.time).toISOString().slice(0, 10) === day);
+      return { day, requests: dayRows.length, input: dayRows.reduce((n: number, row) => n + Math.max(0, row.input), 0), output: dayRows.reduce((n: number, row) => n + Math.max(0, row.output), 0), spendMicros: dayRows.reduce((n: number, row) => n + row.cost, 0) };
     });
     return {
       days: daily.map((row) => {
@@ -320,13 +350,13 @@ async function crmRead(task: string) {
           depositUsd: (states["billing-deposits"]?.intents ?? []).filter((item) => new Date(item.createdAt).toISOString().slice(0, 10) === row.day).reduce((sum, item) => sum + item.amount, 0),
         };
       }),
-      topModels: Object.entries(rows.reduce((groups, row) => {
+      topModels: Object.entries(rows.reduce<Record<string, { model: string; requests: number; spend: number }>>((groups, row) => {
         const group = (groups[row.model] ??= { model: row.model, requests: 0, spend: 0 });
         group.requests += 1;
         group.spend += row.cost;
         return groups;
       }, {})).map(([, row]) => row).sort((a, b) => b.spend - a.spend).slice(0, 8),
-      topCustomers: Object.entries(rows.reduce((groups, row) => {
+      topCustomers: Object.entries(rows.reduce<Record<string, { id: string; requests: number; spend: number }>>((groups, row) => {
         const id = row.wallet || "";
         if (!id) return groups;
         const group = (groups[id] ??= { id, requests: 0, spend: 0 });
@@ -337,7 +367,7 @@ async function crmRead(task: string) {
         const customer = customers.find((item) => item.id === group.id);
         return { id: group.id, wallet: customer?.wallet ?? group.id, name: customer?.name ?? "", username: customer?.username ?? "", spend: group.spend, requests: group.requests };
       }).filter((row) => row.spend > 0).sort((a, b) => b.spend - a.spend).slice(0, 8),
-      providerSplit: Object.entries(rows.reduce((groups, row) => {
+      providerSplit: Object.entries(rows.reduce<Record<string, number>>((groups, row) => {
         const provider = providerId(row.provider);
         groups[provider] = (groups[provider] ?? 0) + 1;
         return groups;
@@ -346,14 +376,14 @@ async function crmRead(task: string) {
     };
   }
   if (view === "audit") {
-    const rows = (states.admin?.audit ?? []).map((entry: any) => ({ id: entry.at + entry.act + entry.target, time: entry.at, actor: entry.actor, action: entry.act, targetKind: "account", targetId: entry.target, summary: entry.summary, meta: undefined })).reverse();
+    const rows = (states.admin?.audit ?? []).map(entry => ({ id: entry.at + entry.act + entry.target, time: entry.at, actor: entry.actor, action: entry.act, targetKind: "account", targetId: entry.target, summary: entry.summary, meta: undefined })).reverse();
     return cursorPage(rows.filter((row) => (!params.get("action") || row.action === params.get("action")) && (!params.get("actor") || row.actor.includes(String(params.get("actor")))) && row.time >= Number(params.get("since") ?? 0)), params.get("cursor") ?? undefined);
   }
   if (view === "support") {
     const search = String(params.get("search") ?? "").toLowerCase();
     const filter = params.get("filter") ?? "all";
     const stateRank = { open: 0, in_progress: 1, resolved: 2 };
-    const triage = (a, b) => {
+    const triage = (a: TicketRow, b: TicketRow) => {
       const state = (stateRank[a.state] ?? 0) - (stateRank[b.state] ?? 0);
       if (state) return state;
       if (a.state === "resolved") return b.updated - a.updated;
@@ -368,7 +398,7 @@ async function crmRead(task: string) {
     const search = String(params.get("search") ?? "").toLowerCase();
     const filter = params.get("filter") ?? "all";
     const since = Number(params.get("since") ?? 0);
-    const rows = (states.usage?.rows ?? []).map((row: any) => traceRow(row, row.wallet)).filter((row) => row.started >= since && (filter === "all" || row.status === filter) && (!params.get("model") || row.model === params.get("model")) && (!params.get("provider") || row.provider === params.get("provider")) && (!search || row.id.toLowerCase().includes(search))).sort((a, b) => b.started - a.started);
+    const rows = (states.usage?.rows ?? []).map(row => traceRow(row, row.wallet)).filter((row) => row.started >= since && (filter === "all" || row.status === filter) && (!params.get("model") || row.model === params.get("model")) && (!params.get("provider") || row.provider === params.get("provider")) && (!search || row.id.toLowerCase().includes(search))).sort((a, b) => b.started - a.started);
     return cursorPage(rows, params.get("cursor") ?? undefined);
   }
   const search = String(params.get("search") ?? "").replace(/^@/, "").toLowerCase();
@@ -381,7 +411,7 @@ async function crmRead(task: string) {
 
 export async function request<T>(task: string, data?: unknown): Promise<T> {
   if (task.startsWith("admin-crm")) return (await crmRead(task)) as T;
-  const body = (data ?? {}) as any;
+  const body = CommandInput.parse(data ?? {});
   if (task === "admin") {
     const [states, costs] = await Promise.all([
       readMachines(),
@@ -392,10 +422,7 @@ export async function request<T>(task: string, data?: unknown): Promise<T> {
     return { ...overview(states), finance } as T;
   }
   if (task === "admin-reconcile") {
-    const response = await fetch("/api/admin/provider-costs", { method: "POST" });
-    const answer = await response.json();
-    if (!response.ok) throw new Error(answer.error ?? "Provider costs could not be reconciled.");
-    return answer as T;
+    return await postAdminRequest("/api/admin/provider-costs", undefined, "Provider costs could not be reconciled.") as T;
   }
   if (task === "admin-suspend") return (await postAdmin({ type: body.suspended ? "suspend" : "reinstate", id: body.account, at: Date.now() })) as T;
   if (task === "admin-reply") {
@@ -458,23 +485,14 @@ export async function request<T>(task: string, data?: unknown): Promise<T> {
     return { ok: true } as T;
   }
   if (task === "admin-adjust-balance") {
-    const response = await fetch("/api/admin/adjust", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ id: crypto.randomUUID(), activityId: crypto.randomUUID(), account: body.account, delta: Number(body.delta), reason: String(body.reason ?? "") }),
-    });
-    const answer = await response.json().catch(() => ({}));
-    if (!response.ok || answer.ok === false) throw new Error(answer.error ?? "The adjustment was refused.");
+    await postAdminRequest("/api/admin/adjust", {
+      id: crypto.randomUUID(), activityId: crypto.randomUUID(), account: body.account,
+      delta: Number(body.delta), reason: body.reason ?? "",
+    }, "The adjustment was refused.");
     return { ok: true } as T;
   }
   if (task === "admin-reset-sessions") {
-    const response = await fetch("/api/admin/reset-sessions", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ account: body.account }),
-    });
-    const answer = await response.json().catch(() => ({}));
-    if (!response.ok || answer.ok === false) throw new Error(answer.error ?? "The session reset was refused.");
+    await postAdminRequest("/api/admin/reset-sessions", { account: body.account }, "The session reset was refused.");
     return { ok: true } as T;
   }
   if (task === "admin-resolve-credit") throw new Error("Held credit resolution is not modeled by the vibestack usage machine.");
