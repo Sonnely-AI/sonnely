@@ -4,8 +4,9 @@ import * as Crm from "../../../../../gen/app__admin__crm.ts";
 import * as Deposits from "../../../../../gen/app__billing__deposits.ts";
 import * as Ledger from "../../../../../gen/app__billing__ledger.ts";
 import * as Keys from "../../../../../gen/app__keys.ts";
-import * as Support from "../../../../../gen/app__support.ts";
+import type * as Support from "../../../../../gen/app__support.ts";
 import * as Usage from "../../../../../gen/app__usage.ts";
+import { parseSupportState } from "../../../../support-model.ts";
 
 const pageSize = 25;
 const SessionPayload = z.discriminatedUnion("tag", [
@@ -78,7 +79,7 @@ async function readMachines() {
     admin: Admin.parseState(joined?.registry),
     "admin-crm": Crm.parseState(joined?.crm),
     usage: Usage.parseState(joined?.usage),
-    support: Support.parseState(joined?.support),
+    support: parseSupportState(joined?.support),
     "workspace-keys": Keys.parseState(joined?.keys),
     "billing-ledger": Ledger.parseState(joined?.billing),
     "billing-deposits": Deposits.parseState(joined?.deposits),

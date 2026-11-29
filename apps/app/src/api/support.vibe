@@ -1,13 +1,12 @@
 // spec/app/support.md, "Story: Open a request": the queue behind the verified-session boundary.
-import { Machine, opaque, stored } from "../../gen/app__support.effect.vibe"
+import { Machine, stored } from "../../gen/app__support.effect.vibe"
 import * as Admin from "../../gen/app__admin.effect.vibe"
 import type { Tickets } from "../../gen/app__support.ts"
 import { machineRegistration, sseResponse } from "../machines.vibe"
 import { stateStore } from "../serve.vibe"
+import "../support-model.ts"
 import { operatorRequired, operatorWithRoles } from "./admin.vibe"
 import { authenticatedWallet } from "./session.vibe"
-
-opaque.textLength = (text) => text.length
 
 const noStore = { "cache-control": "no-store" }
 
