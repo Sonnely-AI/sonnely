@@ -36,6 +36,23 @@ for this walkthrough. Live inference needs an enabled provider and a funded
 account. On-chain funding needs a configured treasury and Solana RPC for the
 wallet's network.
 
+To exercise metering locally without a provider, set `SONNELY_ADMIN_WALLETS`
+to your disposable wallet before starting the server. After signing in, open
+`/console/admin/customers`, select your account and apply a small audited
+balance adjustment. Create an inference key at `/console/keys` and select a
+chat model from the local catalog at `/api/sonnely/v1/models`.
+
+```sh
+curl -N http://localhost:3010/api/sonnely/v1/chat/completions \
+  -H "Authorization: Bearer $SONNELY_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"MODEL_ID","messages":[{"role":"user","content":"Hello"}],"stream":true}'
+```
+
+Set `SONNELY_KEY` to the key you just created and replace `MODEL_ID`. With
+no provider configured, the local server emits a deterministic staging
+response. Open `/console/usage` to find the request and its charge.
+
 For frontend hot reload, keep the app server on port 3010 and run
 `pnpm -C apps/app dev` in a second terminal. Vite prints the UI address and
 proxies `/api` to port 3010. Use the same browser hostname throughout a wallet
