@@ -215,7 +215,7 @@ type SecurityAction = ResetSessions | RevokeKey({ keyId: str })
 pure val operationValues = Set(ResetSessions, RevokeKey({ keyId: "key-a" }))
 
 pure def canRecordAccountSecurityAction(a: Registry, by: str, id: str, at: int, operation: SecurityAction): bool =
-  O::roleOf(a.ops, by) == "admin" and at >= 0
+  isOperator(a, by) and O::roleOf(a.ops, by) == "admin" and at >= 0
   and a.records.some(r => r.id == id and r.subject == User)
   and match operation { | ResetSessions => true | RevokeKey(x) => x.keyId != "" }
 
