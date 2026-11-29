@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ConfigProvider, Layer, Scheduler, Schema } from "effect";
+import { ConfigProvider, Effect, Layer, Scheduler, Schema } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as Session from "../gen/app__session.effect.vibe";
@@ -949,18 +949,24 @@ describe("row-level access", () => {
     }).toEqual({ registered: true, suspendStatus: 200, during: "Suspended", reinstateStatus: 200, after: "Active" });
   });
 
+  function withDeadline<Value, Fallback>(read: () => Promise<Value>, ms: number, fallback: Fallback) {
+    return Effect.runPromise(Effect.timeoutOrElse(Effect.promise(read), {
+      duration: ms,
+      orElse: () => Effect.succeed(fallback),
+    }));
+  }
+
   function readToEnd(reader: ReadableStreamDefaultReader<Uint8Array>, ms: number) {
     const collected: string[] = [];
     const decoder = new TextDecoder();
-    const reading = (async () => {
+    const reading = async () => {
       for (;;) {
         const chunk = await reader.read();
         if (chunk.done) return "done";
         collected.push(decoder.decode(chunk.value, { stream: true }));
       }
-    })();
-    const expiry = new Promise<"timeout">((resolve) => setTimeout(() => resolve("timeout"), ms));
-    return Promise.race([reading, expiry]).then((outcome) => ({ outcome, text: collected.join("") }));
+    };
+    return withDeadline(reading, ms, "timeout").then(outcome => ({ outcome, text: collected.join("") }));
   }
 
   // spec/app/session.md, "Only an active session can sign out"
@@ -969,7 +975,7 @@ describe("row-level access", () => {
     const stream = await get(handler, "/api/machines/console__chat/stream", tokenA);
     expect(stream.status).toBe(200);
     const reader = stream.body!.getReader();
-    const first = await Promise.race([reader.read(), new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000))]);
+    const first = await withDeadline(() => reader.read(), 5000, null);
     const opening = first && !first.done ? new TextDecoder().decode(first.value) : "";
     await handler(new Request("http://localhost/api/session/signout", {
       method: "POST",
@@ -1023,13 +1029,15 @@ describe("row-level access", () => {
 
   // spec/app/session.md, "Expiry closes open challenges and active sessions"
   it("ends delivery on a stream whose session expires while open", async () => {
-    const { handler } = makeAppWithDir(false, [], 900);
+    const lifetime = 900;
+    const { handler } = makeAppWithDir(false, [], lifetime);
+    const expiresBy = Date.now() + lifetime;
     const stream = await get(handler, "/api/machines/stream", tokenA);
     expect(stream.status).toBe(200);
     const reader = stream.body!.getReader();
-    const first = await Promise.race([reader.read(), new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000))]);
+    const first = await withDeadline(() => reader.read(), 5000, null);
     const opening = first && !first.done ? new TextDecoder().decode(first.value) : "";
-    await new Promise((resolve) => setTimeout(resolve, 1400));
+    await vi.waitUntil(() => Date.now() >= expiresBy, { timeout: 5000 });
     await postMachine(handler, "teams", { type: "createTeam", id: "team-b-expiry", name: "B expiry team", actor: walletB, now: 70 }, tokenB);
     const rest = await readToEnd(reader, 5000);
     expect({
