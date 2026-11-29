@@ -615,8 +615,8 @@ export const billingApi = Layer.unwrap(effect {
     HttpRouter.add("POST", "/api/billing/deposits", provideService(openDeposit(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
     HttpRouter.add("POST", "/api/billing/deposits/prepare", provideService(prepareDeposit(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
     HttpRouter.add("POST", "/api/billing/intents/quote", provideService(quoteIntent(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
-    HttpRouter.add("POST", "/api/billing/deposits/confirm", provideService(confirmDeposit(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
-    paymentVerifier,
+    HttpRouter.add("POST", "/api/billing/deposits/confirm", provideService(confirmDeposit(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256)))
+      .pipe(HttpRouter.provideRequest(paymentVerifier)),
   )
 })
 

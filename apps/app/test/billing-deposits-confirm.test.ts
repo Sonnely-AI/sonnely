@@ -1,7 +1,8 @@
 // spec/app/billing/deposits.md, "An expired intent is closed to new payments, not to timely ones"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Layer, Scheduler } from "effect";
+import { Layer, ManagedRuntime } from "effect";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { HttpRouter, HttpServer } from "effect/http";
 import bs58 from "bs58";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -12,7 +13,7 @@ import * as Deposits from "../gen/app__billing__deposits.effect.vibe";
 import * as Referrals from "../gen/app__admin__referrals.effect.vibe";
 import { billingApi } from "../src/api/billing.vibe";
 import { sessionDigest } from "../src/api/session/signin.ts";
-import { store } from "../src/serve.vibe";
+import { listening, store } from "../src/serve.vibe";
 import { mints } from "../src/api/billing/solana.ts";
 
 const payer = "11111111111111111111111111111112";
@@ -23,6 +24,7 @@ const destination = "11111111111111111111111111111116";
 const paymentSignature = bs58.encode(new Uint8Array(64).fill(17));
 const genesis = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d";
 const token = "deposits-confirm-session";
+const fetchLocal = globalThis.fetch;
 const cleanups: Array<() => void | Promise<void>> = [];
 
 let chainBlockTime = 0;
@@ -62,7 +64,7 @@ function stubChain() {
   });
 }
 
-function makeApp(status: { tag: string; signature?: string }, expiresAt: number) {
+async function makeApp(status: { tag: string; signature?: string }, expiresAt: number) {
   const dir = mkdtempSync(join(process.cwd(), ".tmp-deposits-confirm-"));
   cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
   writeFileSync(join(dir, "session"), JSON.stringify({
@@ -74,26 +76,28 @@ function makeApp(status: { tag: string; signature?: string }, expiresAt: number)
     intents: [{ reference, wallet: payer, asset: "USDC", amount: 5, atomic: 5_000_000, createdAt: expiresAt - 24 * 3_600_000, expiresAt, status }],
   }));
   writeFileSync(join(dir, "admin-referrals"), JSON.stringify({ codes: [], signups: [] }));
-  const scheduler = Layer.succeed(Scheduler.Scheduler, new Scheduler.MixedScheduler("sync"));
   const state = Layer.provideMerge(
     Layer.mergeAll(Ledger.stored("billing-ledger"), Deposits.stored("billing-deposits"), Session.stored("session"), Referrals.stored("admin-referrals")),
     store(dir),
   );
-  const appLayer = Layer.provideMerge(Layer.provideMerge(billingApi, state), state).pipe(
-    Layer.provide(HttpServer.layerServices),
-    Layer.provideMerge(scheduler),
+  const runtime = ManagedRuntime.make(
+    HttpRouter.serve(billingApi, { disableLogger: true, disableListenLog: true }).pipe(
+      Layer.provideMerge(Layer.mergeAll(state, listening(0))),
+      Layer.provide(NodeServices.layer),
+    ),
   );
-  const app = HttpRouter.toWebHandler(appLayer);
-  cleanups.push(() => app.dispose());
-  return { handler: app.handler, dir };
+  cleanups.push(() => runtime.dispose());
+  const { address } = await runtime.runPromise(HttpServer.HttpServer);
+  if (!("port" in address)) throw new Error("Expected a loopback HTTP server");
+  return { origin: `http://127.0.0.1:${address.port}`, dir };
 }
 
-function confirm(handler: (request: Request) => Promise<Response>) {
-  return handler(new Request("http://localhost/api/billing/deposits/confirm", {
+function confirm(origin: string) {
+  return fetchLocal(origin + "/api/billing/deposits/confirm", {
     method: "POST",
     headers: { "content-type": "application/json", cookie: "sonnely_session=" + token },
     body: JSON.stringify({ reference, signature: paymentSignature }),
-  }));
+  });
 }
 
 function readOut(dir: string) {
@@ -116,8 +120,8 @@ describe("deposit confirmation by chain time", () => {
     const expiresAt = Date.now() - 3_600_000;
     chainBlockTime = Math.floor((expiresAt - 60_000) / 1000);
     stubChain();
-    const { handler, dir } = makeApp({ tag: "Pending" }, expiresAt);
-    const response = await confirm(handler);
+    const { origin, dir } = await makeApp({ tag: "Pending" }, expiresAt);
+    const response = await confirm(origin);
     const body = await response.json() as { ok?: boolean; signature?: string };
     expect({ status: response.status, ok: body.ok, signature: body.signature, ...readOut(dir) }).toEqual({
       status: 200,
@@ -135,8 +139,8 @@ describe("deposit confirmation by chain time", () => {
     const expiresAt = Date.now() - 3_600_000;
     chainBlockTime = Math.floor((expiresAt - 60_000) / 1000);
     stubChain();
-    const { handler, dir } = makeApp({ tag: "Expired" }, expiresAt);
-    const response = await confirm(handler);
+    const { origin, dir } = await makeApp({ tag: "Expired" }, expiresAt);
+    const response = await confirm(origin);
     const body = await response.json() as { ok?: boolean };
     expect({ status: response.status, ok: body.ok, ...readOut(dir) }).toEqual({ status: 200, ok: true, tag: "Finalized", credited: true });
   });
@@ -148,8 +152,8 @@ describe("deposit confirmation by chain time", () => {
     const expiresAt = Date.now() - 3_600_000;
     chainBlockTime = Math.floor((expiresAt + 120_000) / 1000);
     stubChain();
-    const { handler, dir } = makeApp({ tag: "Pending" }, expiresAt);
-    const response = await confirm(handler);
+    const { origin, dir } = await makeApp({ tag: "Pending" }, expiresAt);
+    const response = await confirm(origin);
     const body = await response.json() as { ok?: boolean; expired?: boolean };
     expect({ status: response.status, ok: body.ok, expired: body.expired, ...readOut(dir) }).toEqual({
       status: 410,
