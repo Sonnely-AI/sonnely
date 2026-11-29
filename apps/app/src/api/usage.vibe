@@ -1,6 +1,4 @@
 // spec/app/usage.md, "Story: Meter a request": the usage meter behind the verified-session
-// boundary. Reads project the requesting wallet's rows plus project rows of teams it belongs to,
-// and every write's trusted sender is that wallet — never a wallet or sender supplied by the client.
 import * as Usage from "../../gen/app__usage.effect.vibe"
 import { sessionBoundSse } from "../machines.vibe"
 import { stateStore } from "../serve.vibe"
@@ -34,9 +32,6 @@ effect function getStream(usage: Usage.Machine.Shape) {
   return try sessionBoundSse(pushes, wallet, session.digest)
 }
 
-// The UsageMax export is a download of the settled rows the console already shows the wallet,
-// including team project rows, as a JSON file. Rows settle complete; the export covers the
-// requested number of days and at most the 100 most recent of them.
 function exportDays(raw: unknown) {
   const days = typeof raw == "string" ? Number(raw) : typeof raw == "number" ? raw : 30
   if (!Number.isSafeInteger(days) || days < 1) return 30
@@ -76,10 +71,8 @@ export const usageApi = Layer.unwrap(effect {
   )
 })
 
-/** The meter machine, kept under "usage". */
 export const usage = Usage.stored("usage")
 
-/** An event from anywhere untrusted, decoded before the rules see it. */
 export effect function dispatch(input: unknown, by: unknown) {
   const machine = try Usage.Machine
   return try machine.receive(input, try Usage.decodeSender(by))

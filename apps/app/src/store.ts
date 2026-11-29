@@ -28,9 +28,6 @@ function productionEnvironment() {
   return process.env.VERCEL_ENV === "production" || process.env.NODE_ENV === "production";
 }
 
-/** Once PostgreSQL has taken over, the files are frozen pre-migration state: booting against them
- * silently rolls production back, so the cutover marker refuses the boot instead. Outside
- * production the fallback stays available for local scratch data. */
 function guardCutover(dir: string) {
   if (!productionEnvironment() || !existsSync(join(dir, cutoverMarkerName))) return;
   throw new Error(

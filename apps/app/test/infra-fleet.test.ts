@@ -1,6 +1,4 @@
 // spec/app/console/index.md, "Story: Choose how this device shows the console": the fleet cache
-// evicts the longest-untouched machines past its bound, and an evicted machine reloads from the
-// store with its state intact — but never while a stream subscriber still listens.
 import { Effect, Fiber, Layer, Stream } from "effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import { describe, expect, it } from "vitest";

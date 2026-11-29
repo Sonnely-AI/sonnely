@@ -183,8 +183,6 @@ function specializedFallback(endpoint: string) {
 }
 
 // spec/app/console/chat.md, "Story: Converse with a model": the deterministic playground shapes are
-// a staging convenience — unmetered and invented. Production never fake-serves: as the gateway does,
-// anything but staging falls through to inferSpecialized, which refuses honestly when no provider is live.
 effect function playgroundJson(endpoint: string) {
   const request = try HttpServerRequest.HttpServerRequest
   const wallet = try authenticatedWallet()

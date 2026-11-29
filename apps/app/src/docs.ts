@@ -1,14 +1,11 @@
 // spec/app/docs/index.md — the catalog the pages, the search endpoint and the
-// markdown feeds all read.
 import { apiEndpoints, bodyAt, docAt, docs, docsIn, isDoc, sections } from "../gen/app__docs.ts";
 
 export const apiOrigin = "https://sonnely.com";
 export const apiBasePath = "/api/sonnely/v1";
 
-/** Quint strings hold no escapes: a body writes `§` for a backslash and `‖` for a double quote. */
 export const decode = (line: string): string => line.replaceAll("§", "\\").replaceAll("‖", '"');
 
-/** A doc's markdown lines, decoded. */
 export const bodyLines = (slug: string): string[] => bodyAt(slug).map(decode);
 
 export function docBefore(slug: string): string {
@@ -36,7 +33,6 @@ export type Block =
 const DIRECTIVE = /^@([a-z]+)(?:\s+(\{.*\}))?\s*$/;
 const PUSH: Record<string, true> = { box: true, group: true, steps: true, step: true, tabs: true, tab: true };
 
-/** A body as nested blocks: `@`-directives become structure, the rest markdown. */
 export function parseBlocks(lines: string[]): Block[] {
   const root: Block[] = [];
   const stack: { children: Block[] }[] = [{ children: root }];
@@ -99,7 +95,6 @@ export function parseBlocks(lines: string[]): Block[] {
   return root;
 }
 
-// ---- The same body as plain markdown, for the feeds ----
 
 function* markdownOfBlocks(blocks: Block[]): Generator<string> {
   for (const block of blocks) {
@@ -140,7 +135,6 @@ function* markdownOfBlocks(blocks: Block[]): Generator<string> {
   }
 }
 
-/** The body's markdown, with the directives written out as markdown. */
 export function markdownOf(slug: string): string[] {
   const out = [...markdownOfBlocks(parseBlocks(bodyLines(slug)))];
   while (out.length > 0 && out[0] === "") out.shift();
@@ -148,24 +142,20 @@ export function markdownOf(slug: string): string[] {
   return out;
 }
 
-/** A doc's page as one markdown document, as `/llms.mdx/docs/<slug>/content.md` serves it. */
 export function pageMarkdown(slug: string): string {
   const doc = docAt(slug);
   return `# ${doc.title}\n\n${markdownOf(slug).join("\n")}`;
 }
 
-/** A doc's canonical markdown link. */
 export function markdownUrl(slug: string): string {
   return slug === "index" ? "/llms.mdx/docs/content.md" : `/llms.mdx/docs/${slug}/content.md`;
 }
 
-/** `/llms.txt`: one line per guide. */
 export function llmsIndex(origin = apiOrigin): string {
   const lines = docs.map((d) => `- [${d.title}](${origin}${markdownUrl(d.slug)}): ${d.description}`);
   return ["# Sonnely documentation", "", ...lines, ""].join("\n");
 }
 
-/** `/llms-full.txt`: the whole catalog as one document. */
 export function llmsFull(): string {
   return docs.map((d) => `# ${d.title}\n\n${markdownOf(d.slug).join("\n")}`).join("\n\n---\n\n");
 }
@@ -177,7 +167,6 @@ export interface SearchResult {
   content: string;
 }
 
-/** The guides whose title, description or markdown mentions the query, pages first. */
 export function searchDocs(query: string): { success: boolean; results: SearchResult[] } {
   const needle = query.trim().toLowerCase();
   if (needle === "") return { success: true, results: [] };
@@ -203,7 +192,6 @@ export function slugify(text: string): string {
     .replace(/[\s-]+/g, "-");
 }
 
-/** Heading lines a table of contents lists: the id slugify gives `h2`/`h3`. */
 export function tocOf(lines: string[]): { id: string; title: string; depth: 2 | 3 }[] {
   const out: { id: string; title: string; depth: 2 | 3 }[] = [];
   let fence = "";

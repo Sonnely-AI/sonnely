@@ -26,13 +26,10 @@ export function consoleState(dir: string) {
   return Layer.provide(fleetLive, stateStore(dir))
 }
 
-/** The settings machine's store, for tests and drivers. */
 export const consoleStore = stored("console")
 
-/** The factory settings, for tests and drivers. */
 export { initial }
 
-/** An untrusted input, decoded and applied to the settings machine. */
 export effect function dispatch(input: unknown) {
   const machine = try Machine
   return try machine.receive(input)

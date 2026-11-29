@@ -12,9 +12,6 @@ interface Bucket {
   walletAware: boolean
 }
 
-/** The abuse-sensitive write endpoints and how many posts a minute one client may make to each.
- * Machine writes carry the console's event traffic, so their budget is generous; the session and
- * deposit endpoints are strict because they cost verification work or money movement. */
 function bucketFor(method: string, path: string): Bucket | undefined {
   if (method != "POST") return undefined
   if (path == "/api/session/challenge") return { name: "session-challenge", attempts: sessionAttempts, walletAware: false }
@@ -25,9 +22,6 @@ function bucketFor(method: string, path: string): Bucket | undefined {
   return undefined
 }
 
-/** The deployment sits behind one trusted edge proxy that appends the peer it truly connected
- * from to x-forwarded-for, so the LAST hop is the only one the client cannot spoof: anything
- * earlier in the chain is client-controlled bytes. With no header the direct peer answers. */
 function clientIp(headers: Record<string, string | undefined>, remote: Option.Option<string>): string {
   const forwarded = headers["x-forwarded-for"]
   if (forwarded != undefined && forwarded.trim() != "") {
@@ -43,9 +37,6 @@ interface Window {
   count: number
 }
 
-/** Fixed-window counters bounded to maxEntries: expired windows prune first, then the
- * longest-held entries evict, so an attacker rotating source addresses cannot grow the map
- * without bound — at worst they evict honest counters, which simply start a fresh window. */
 function throttle(windows: Map<string, Window>, key: string, now: number) {
   const current = windows.get(key)
   if (current == undefined || now - current.start >= windowMs) {

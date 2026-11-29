@@ -1,5 +1,4 @@
 // spec/app/teams.md, "Story: Form a team"; spec/app/keys.md, "Story: Issue a key": teams, members and roles,
-// invitations, project budgets, project-scoped keys and the project request table.
 import { Activity, KeyRound, UsersRound } from "lucide-react";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { Page } from "../../../../gen/app__nav.ts";

@@ -1,8 +1,3 @@
-// A domain area (spec/app/<area>.md -> gen/app__<area>.ts) mounts `machineApi("<area>", try Machine)`
-// in its src/api/<area>.vibe, stored server-side as `Layer.provide(stored("<area>"), stateStore(dir))`.
-// Every write over HTTP passes the verified-session boundary: the event type must be one a user may
-// originate, identity fields are forced to the session wallet, and the machine's trusted sender is
-// the session wallet — never anything the client supplied.
 import * as Admin from "../gen/app__admin.effect.vibe"
 import * as Session from "../gen/app__session.effect.vibe"
 import * as Schedule from "effect/Schedule"
@@ -16,13 +11,9 @@ export interface MachineLike {
   changes: Stream.Stream<unknown>
 }
 
-/** Which events a signed-in user may send one machine over HTTP, and how identity binds to the session. */
 export interface WritePolicy {
-  /** Event types a user may originate; anything else is refused before the machine sees it. */
   events: readonly string[]
-  /** Event fields forced to the session wallet (actor-in-event machines); internal sends are unaffected. */
   bind?: readonly string[]
-  /** Pass the session wallet as the machine's trusted sender (keys/usage-family machines). */
   sender?: boolean
 }
 
@@ -30,12 +21,8 @@ export interface MachineReader {
   changes: Stream.Stream<unknown>
 }
 
-/** Row-level access for one machine: a projection keeps the state's shape but holds only what
- * the wallet may see. Operator machines never register here — they answer scoped endpoints only. */
 export interface Scoping {
-  /** "public" serves anonymous readers; "user" requires a verified session. */
   visibility: "public" | "user"
-  /** Shape-preserving per-wallet row filter, applied on every read and stream frame. */
   project?: (state: any, wallet: string) => unknown
 }
 
@@ -80,9 +67,6 @@ export function machineRegistration(name: string, machine: MachineReader, scopin
 const noStore = { "cache-control": "no-store" }
 
 // spec/app/admin/index.md, "Accounts are registered once": the first time the shell serves a
-// wallet it reports the sighting to the admin machine, so moderation — suspend and reinstate —
-// has a registered account to act on. Best-effort: a composition without the admin machine, or a
-// registry already holding the account, simply skips it.
 effect function observeFirstSeen(wallet: string) {
   if (wallet == "") return
   const found = try Effect.serviceOption(Admin.Machine)
@@ -99,9 +83,6 @@ effect function getState(m: MachineLike, scoping: Scoping) {
   return try HttpServerResponse.json(scoped, { headers: noStore })
 }
 
-// A write answers as a read does: the scoping projection of the state the event led to, or the
-// refusal's reason alone. The machine's raw state never crosses the boundary, inside a Rejected
-// failure least of all: it holds every row the projection exists to keep from the wallet.
 effect function postEvent(m: MachineLike, policy: WritePolicy, scoping: Scoping) {
   const request = try HttpServerRequest.HttpServerRequest
   if (!request.headers["content-type"]?.startsWith("application/json")) {
@@ -129,11 +110,6 @@ effect function postEvent(m: MachineLike, policy: WritePolicy, scoping: Scoping)
 }
 
 // spec/app/session.md, "Only an active session can sign out": a stream opened for one session is
-// bound to it for life. Every frame is revalidated against the live signing state, so no frame
-// crosses after the session ends — sign-out or wall-clock expiry alike. The connection itself is
-// interrupted as soon as the session machine publishes a state in which the credential is no
-// longer active; a quiet server publishes nothing, so an idle connection can stay open past
-// expiry, but nothing crosses it in either case.
 function sessionBound<A>(frames: Stream.Stream<A>, sessions: Session.Machine.Shape, digest: string): Stream.Stream<A> {
   const revocation = effect {
     for try (const state of sessions.changes) {
@@ -148,22 +124,16 @@ function sessionBound<A>(frames: Stream.Stream<A>, sessions: Session.Machine.Sha
   )
 }
 
-/** Frames revalidated against the session they were opened with, for every wallet-scoped stream endpoint. */
 export effect function sessionBoundFrames<A>(frames: Stream.Stream<A>, wallet: string, digest: string) {
   if (wallet == "") return frames
   const sessions = try Session.Machine
   return sessionBound(frames, sessions, digest)
 }
 
-// SSE comment frames never surface as message events in the browser; they exist so an idle
-// connection still carries bytes — intermediaries drop silent connections, and a dropped one
-// otherwise goes unnoticed until the next frame. Merged inside the session binding, each
-// heartbeat is also a revalidation point, so a quiet connection cannot linger past expiry.
 function heartbeats(): Stream.Stream<string> {
   return Stream.map(Stream.fromSchedule(Schedule.spaced("20 seconds")), () => ": hb\n\n")
 }
 
-/** One text/event-stream response carrying encoded frames plus heartbeat comments. */
 export function sseResponse(pushes: Stream.Stream<string>) {
   return HttpServerResponse.stream(Stream.encodeText(Stream.merge(pushes, heartbeats())), {
     contentType: "text/event-stream",
@@ -171,7 +141,6 @@ export function sseResponse(pushes: Stream.Stream<string>) {
   })
 }
 
-/** sseResponse with every frame — heartbeats included — bound to the opening session. */
 export effect function sessionBoundSse(pushes: Stream.Stream<string>, wallet: string, digest: string) {
   const bound = try sessionBoundFrames(Stream.merge(pushes, heartbeats()), wallet, digest)
   return HttpServerResponse.stream(Stream.encodeText(bound), {
@@ -236,7 +205,6 @@ effect function postFleetEvent(fleet: Fleet.Shape, name: string, policy: WritePo
   return try HttpServerResponse.json({ ok: true, state: sent }, { headers: noStore })
 }
 
-/** state, event and stream endpoints over the requesting wallet's own instance of a per-wallet machine. */
 export function fleetMachineApi(name: string, policy: WritePolicy = { events: [] }) {
   return Layer.unwrap(effect {
     const fleet = try Fleet
@@ -276,7 +244,6 @@ const multiplexedMachines = Layer.provideMerge(
   machineRegistry,
 )
 
-/** state and stream endpoints over one spec machine whose writes have a guarded route elsewhere. */
 export function machineReadApi(name: string, m: MachineLike, scoping: Scoping = { visibility: "user" }) {
   return Layer.mergeAll(
     HttpRouter.add("GET", `/api/machines/${name}`, getState(m, scoping)),
@@ -286,7 +253,6 @@ export function machineReadApi(name: string, m: MachineLike, scoping: Scoping = 
   )
 }
 
-/** state, event and stream endpoints over one spec machine, mounted at /api/machines/<name>. */
 export function machineApi(name: string, m: MachineLike, policy: WritePolicy = { events: [] }, scoping: Scoping = { visibility: "user" }) {
   return Layer.mergeAll(
     HttpRouter.add("GET", `/api/machines/${name}`, getState(m, scoping)),

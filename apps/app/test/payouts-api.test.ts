@@ -229,8 +229,6 @@ describe("admin payout API", () => {
   });
 
   // spec/app/billing/payouts.md, "A prepared payout can be cancelled only once its transaction can never land":
-  // the prepared transaction's blockhash is valid through height 123, so cancellation is refused at
-  // height 123 — a signed copy could still land — and allowed once the chain passes it.
   it("refuses cancellation before the prepared blockhash expires and allows it after", async () => {
     stubRpc({ finalized: false, blockHeight: 123 });
     const { handler } = makeApi();

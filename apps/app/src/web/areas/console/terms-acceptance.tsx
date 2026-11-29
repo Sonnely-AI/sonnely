@@ -1,7 +1,6 @@
 import { ArrowRight, FileCheck2 } from "lucide-react";
 import { useState } from "react";
 
-// The current terms version a workspace must accept before funding or live inference, ported from legacy lib/policy.ts.
 export const termsVersion = "2026-11-21";
 
 export function TermsAcceptance({ accept, inSetup = false }: { accept: () => Promise<boolean>; inSetup?: boolean }) {

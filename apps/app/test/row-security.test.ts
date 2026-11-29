@@ -276,7 +276,6 @@ describe("row-level access", () => {
   });
 
   // spec/app/usage.md, "Every usage row belongs to the wallet that metered it": teammates read
-  // project rows together, while workspace rows stay with the wallet that metered them
   it("shows project usage to teammates without exposing workspace usage", async () => {
     const { handler } = makeAppWithDir(false, [
       usageRow("request-project", walletB, "proj-a"),
@@ -324,7 +323,6 @@ describe("row-level access", () => {
   });
 
   // spec/app/support.md, "A ticket and its replies": an operator reads the whole queue,
-  // internal staff notes included
   it("shows an operator every ticket with internal replies", async () => {
     const handler = makeApp();
     const op = await (await get(handler, "/api/machines/support", tokenOp)).json() as { tickets: { wallet: string; replies: { visibility: string }[] }[] };
@@ -375,7 +373,6 @@ describe("row-level access", () => {
   });
 
   // spec/app/support.md, "Story: Open a request": customer events are unchanged —
-  // a signed-in wallet opens and replies on its own request
   it("still lets a customer open and reply with the wallet bound to the session", async () => {
     const handler = makeApp();
     const opened = await post(handler, { type: "open", id: "ticket-b", email: "b@x.com", topic: "Billing", message: "help me", wallet: walletOp, now: 20 }, tokenB);
@@ -391,7 +388,6 @@ describe("row-level access", () => {
   });
 
   // spec/app/support.md, "A wallet opens at most five requests in a rolling day": the shell's
-  // server timestamp, never the client-supplied one, is what the window counts
   it("refuses a sixth open in the rolling day even when the client spreads the timestamps", async () => {
     const handler = makeApp();
     const clientTimes = [0, 1, 2, 3, 4, 86_400_000];
@@ -568,7 +564,6 @@ describe("row-level access", () => {
   }
 
   // spec/app/support.md, "Every ticket stays well formed and uniquely identified": a write that
-  // the rules refuse answers the refusal alone — never the raw state another wallet's rows live in
   it("answers a refused write without the machine state, however the event is shaped", async () => {
     const handler = makeApp();
     const duplicateOpen = await postMachine(handler, "support", { type: "open", id: "ticket-a", email: "b@x.com", topic: "Billing", message: "help", wallet: walletB, now: 30 }, tokenB);
@@ -583,7 +578,6 @@ describe("row-level access", () => {
   });
 
   // spec/app/teams.md, "A team, its members, invites and projects": a write that succeeds answers
-  // the same projection a read does — the wallet's own rows, never another workspace's
   it("answers an accepted write with the requesting wallet's projected rows only", async () => {
     const handler = makeApp();
     const created = await postMachine(handler, "teams", { type: "createTeam", id: "team-b", name: "B's team", actor: walletB, now: 32 }, tokenB);
@@ -601,7 +595,6 @@ describe("row-level access", () => {
   });
 
   // spec/app/admin/referrals.md, "Story: Invite a wallet"; spec/app/admin/crm.md, "Customer profiles are keyed by wallet":
-  // the customer-facing events answer the wallet's own rows even when they succeed
   it("answers referral and profile writes with the wallet's own rows only", async () => {
     const handler = makeApp();
     await postMachine(handler, "admin-referrals", { type: "issueCode", code: "code-b", wallet: walletB }, tokenB);
@@ -622,7 +615,6 @@ describe("row-level access", () => {
   });
 
   // spec/app/admin/operators.md, "Operator roles": roster membership is not a capability —
-  // support cannot grant, suspend or adjust; finance cannot grant; only the admin role moderates
   it("refuses role-crossing privileged writes while allowing each role its own", async () => {
     const handler = makeApp();
     const supportGrant = await postMachine(handler, "admin", { type: "grant", wallet: walletOp, role: "Admin", at: 40 }, tokenOp);
@@ -648,7 +640,6 @@ describe("row-level access", () => {
   });
 
   // spec/app/support.md, "The customer can reply on their request": a reply reaches only a ticket
-  // the session wallet itself opened
   it("refuses a customer reply on another wallet's ticket", async () => {
     const handler = makeApp();
     const hostile = await post(handler, { type: "reply", id: "ticket-a", body: "intruder", now: 50 }, tokenB);
@@ -662,7 +653,6 @@ describe("row-level access", () => {
   });
 
   // spec/app/keys.md, "Story: Issue a key": project keys are project resources, so an ordinary
-  // member cannot create one while an admin and the owner can
   it("lets only team owners and admins create project keys", async () => {
     const handler = makeApp();
     const inviteAdmin = await postMachine(handler, "teams", { type: "invite", teamId: "team-a", actor: walletA, wallet: walletB, role: "Admin", expiresAt: 1000, now: 1 }, tokenA);
@@ -681,7 +671,6 @@ describe("row-level access", () => {
   });
 
   // spec/app/keys.md, "Story: Revoke a key": the key owner can revoke it, and owners and admins
-  // of the project team can revoke project keys as project resources
   it("lets key owners and project team managers revoke project keys", async () => {
     const handler = makeApp();
     const inviteAdmin = await postMachine(handler, "teams", { type: "invite", teamId: "team-a", actor: walletA, wallet: walletB, role: "Admin", expiresAt: 1000, now: 1 }, tokenA);
@@ -711,7 +700,6 @@ describe("row-level access", () => {
   });
 
   // spec/app/teams.md, "Members can leave; an owner can remove anyone but an owner": removal and
-  // demotion revoke only the target wallet's keys scoped to that team's projects
   it("revokes project keys when their creator is demoted or removed", async () => {
     const handler = makeApp();
     const inviteAdmin = await postMachine(handler, "teams", { type: "invite", teamId: "team-a", actor: walletA, wallet: walletB, role: "Admin", expiresAt: 1000, now: 1 }, tokenA);
@@ -737,7 +725,6 @@ describe("row-level access", () => {
   });
 
   // spec/app/keys.md, "Story: Issue a key": a project-scoped key names only a project of a team
-  // the wallet belongs to
   it("refuses a key scoped to another workspace's project", async () => {
     const handler = makeApp();
     const hostile = await postMachine(handler, "workspace-keys", keyEvent({ id: "key-hostile", prefix: "sonnely_live_hostile", hash: "hostile-hash", project: "proj-a" }), tokenB);
@@ -747,9 +734,7 @@ describe("row-level access", () => {
   });
 
   // spec/app/admin/index.md, "Accounts are registered once": serving a wallet registers it, so an
-  // operator can suspend and reinstate the account end to end
   // spec/app/admin/index.md, "What the admin reads elsewhere": the join is the shell's
-  // operator-only read over the store itself — platform-wide rows, not the operator's own.
   it("answers the admin overview with the platform-wide join for operators only", async () => {
     const handler = makeApp();
     const customer = await get(handler, "/api/admin/overview", tokenA);
@@ -811,7 +796,6 @@ describe("row-level access", () => {
   }
 
   // spec/app/session.md, "Only an active session can sign out": signing out ends the streams the
-  // session opened — the connection closes and no further frame crosses it
   it("terminates a wallet's machine stream when its session signs out", async () => {
     const handler = makeApp();
     const stream = await get(handler, "/api/machines/console__chat/stream", tokenA);
@@ -832,7 +816,6 @@ describe("row-level access", () => {
   }, 15_000);
 
   // spec/app/session.md, "Expiry closes open challenges and active sessions": a session that
-  // expires mid-stream ends delivery — another wallet's writes never reach the expired stream
   it("ends delivery on a stream whose session expires while open", async () => {
     const { handler } = makeAppWithDir(false, [], 900);
     const stream = await get(handler, "/api/machines/stream", tokenA);

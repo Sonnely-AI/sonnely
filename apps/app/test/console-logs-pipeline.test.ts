@@ -105,7 +105,6 @@ describe("console logs pipeline", () => {
   });
 
   // spec/app/console/logs.md, "Served requests are recorded newest first": a write that dies is
-  // retried on the next scan rather than skipped until restart, and one dead row never blocks the rest.
   it("retries a row whose write died and keeps scanning past it", async () => {
     const now = Date.now();
     const other = "logs-pipeline-other-wallet";
@@ -142,7 +141,6 @@ describe("console logs pipeline", () => {
   });
 
   // spec/app/console/logs.md, "Served requests are recorded newest first": the scan window keeps
-  // the rescan bounded — rows older than seven days are dropped rather than retried forever.
   it("leaves terminal rows older than the seven-day scan window out", async () => {
     const now = Date.now();
     const program = Effect.gen(function* () {

@@ -1,5 +1,4 @@
 // spec/app/docs/index.md, "Story: Read the documentation" — the `@`-directives of a
-// body, rendered as the components they name, markdown around them.
 import {
   ArrowDown,
   ArrowUpRight,
@@ -417,7 +416,6 @@ function CopyBaseUrl({ value }: { value: string }) {
   );
 }
 
-/** Markdown inline into `h2`/`h3` so their ids and the contents list agree. */
 function textOf(node: ReactNode): string {
   if (typeof node === "string") return node;
   if (typeof node === "number") return String(node);

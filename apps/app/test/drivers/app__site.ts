@@ -1,4 +1,3 @@
-// SPEC.md, "Conformance": spec/app/site/index.md against the stored board of api/site.vibe, read through its Machine.
 import { Effect, Layer } from "effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import { effectDriver } from "vibestack/testing";

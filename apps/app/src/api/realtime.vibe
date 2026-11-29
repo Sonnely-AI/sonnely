@@ -117,7 +117,6 @@ effect function bridgeRealtime(
     for (const frame of winner.frames) {
       const event = parseRealtimeProviderFrame(frame)
       // spec/app/gateway/realtime.md, "Story: Run a metered realtime transcription": malformed upstream
-      // frames are skipped — one garbled frame never ends a metered session the provider is still serving.
       if (event == undefined) continue
       if (event.type == "transcription.delta" && event.delta != undefined) {
         if (!Realtime.canDelta(state, event.delta.length)) return providerFailure()
@@ -230,8 +229,6 @@ effect function serveRealtime(
       const charge = Realtime.proportionalCost(reserve, run.state.audioBytes)
       const settled = try settleMeter(meter, 0, 0, -1, charge, providerMs)
       // spec/app/gateway/realtime.md, "A committed session closes through exactly one proportional settlement":
-      // the meter latches only when the settlement was served — a refused settlement is retried once in
-      // the finalizer below, and if that fails the row stays pending for the reconciliation sweep.
       if (!("refused" in settled)) meterSettled = true
       if ("refused" in settled) {
         if (writer != undefined) {

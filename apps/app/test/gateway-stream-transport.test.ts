@@ -234,7 +234,6 @@ describe("gateway stream transport", () => {
   });
 
   // spec/app/billing/ledger.md, "A failed reservation releases its whole hold": a continuously generating
-  // stream dies at the total deadline, far below the reconciliation sweep's orphan threshold of 15 minutes.
   it("kills a continuously generating stream at the total deadline", async () => {
     expect(upstreamTimeouts.streamTotalMs).toBeLessThan(15 * 60 * 1000);
     vi.useFakeTimers();
@@ -283,8 +282,6 @@ describe("gateway stream transport", () => {
   });
 
   // spec/app/billing/ledger.md, "A failed reservation releases its whole hold": when the money step is
-  // refused because the sweep already settled the hold, the stream saga closes nothing — the rows stay
-  // Pending and Serving for the sweep instead of recording a charge the ledger never captured.
   it("leaves the metering rows open when the final settleHold is rejected", async () => {
     process.env.NEAR_AI_API_KEY = "test-provider-key";
     const encoder = new TextEncoder();
@@ -354,7 +351,6 @@ describe("gateway stream transport", () => {
   });
 
   // spec/app/usage.md, "A pending request can fail or go under review": an interrupted stream records
-  // tokens estimated at four characters per byte of request input, never the raw byte count.
   it("records estimated tokens rather than byte counts for an interrupted stream", async () => {
     process.env.NEAR_AI_API_KEY = "test-provider-key";
     const messages = [{ role: "user", content: "hello" }];

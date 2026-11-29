@@ -64,7 +64,6 @@ effect function readPosition() {
 }
 
 // spec/app/admin/operators.md, "Operator roles": treasury payouts are the Finance and Admin
-// roles' alone — a support operator cannot prepare, execute, cancel or even read them.
 effect function operatorAccess() {
   const operator = try authenticatedWallet()
   if (operator == "") return { error: "sign in required", status: 401 }
@@ -266,8 +265,6 @@ effect function cancelPayout() {
   if (payout.status.tag == "Cancelled") return try reply({ ok: true, status: "cancelled" })
   if (payout.status.tag != "Prepared") return try reply({ ok: false, error: "Only a prepared payout can be cancelled." }, 409)
   // spec/app/billing/payouts.md, "A prepared payout can be cancelled only once its transaction can
-  // never land": a signed copy of the prepared transaction could still be submitted while its
-  // blockhash is valid, so cancellation waits on the chain passing its last valid block height.
   const config = billingConfig() catch (e) => e
   if (config instanceof CheckoutUnavailable) return try reply({ ok: false, error: "Payout cancellation is unavailable." }, 503)
   const height = tryPromise({ try: () => solana.finalizedBlockHeight(config.rpc), catch: () => new VerificationUnavailable({ reason: "height" }) }) catch (e) => e

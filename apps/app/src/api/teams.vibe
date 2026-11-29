@@ -82,8 +82,6 @@ function withReleaseRefs(parsed: unknown) {
   return { ...(parsed as Record<string, unknown>), releaseRefs: [] }
 }
 
-/** The directory machine, kept under "teams". Directories written before releases carried
- * references decode with none recorded. */
 export const teams = Layer.effect(Machine, effect {
   const store = try KeyValueStore.KeyValueStore
   effect function load() {
@@ -95,7 +93,6 @@ export const teams = Layer.effect(Machine, effect {
   return try machineOver(load, (next) => Effect.orDie(store.set("teams", JSON.stringify(next))))
 })
 
-/** An event from anywhere untrusted, decoded before the rules see it. */
 export effect function dispatch(input: unknown) {
   const machine = try Machine
   return try machine.receive(input)

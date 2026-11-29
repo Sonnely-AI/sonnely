@@ -1,5 +1,4 @@
 // spec/app/support.md, "Story: Open a request" and "Story: Converse on a request": the customer request list,
-// its expandable public threads, replies and the new-request form.
 import { LifeBuoy } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import type { Page } from "../../../../gen/app__nav.ts";

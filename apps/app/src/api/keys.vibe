@@ -1,8 +1,4 @@
 // spec/app/keys.md, "Story: Issue a key": the workspace-key registry behind the verified-session
-// boundary. Reads project the requesting wallet's keys plus project keys of teams it manages, and
-// every write's trusted sender is derived inside the shell — never a wallet or sender supplied by
-// the client. A key scoped to a team project names only a project whose owning team the wallet owns
-// or administers: any other id is another workspace's.
 import * as Keys from "../../gen/app__keys.effect.vibe"
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import * as Teams from "../../gen/app__teams.effect.vibe"
@@ -97,8 +93,6 @@ function withRefundRefs(parsed: unknown) {
   return { ...(parsed as Record<string, unknown>), refundRefs: [] }
 }
 
-/** The registry machine, kept under "workspace-keys". Registries written before refunds carried
- * references decode with none recorded. */
 export const keys = Layer.effect(Keys.Machine, effect {
   const store = try KeyValueStore.KeyValueStore
   effect function load() {
@@ -110,7 +104,6 @@ export const keys = Layer.effect(Keys.Machine, effect {
   return try Keys.machineOver(load, (next) => Effect.orDie(store.set("workspace-keys", JSON.stringify(next))))
 })
 
-/** An event from anywhere untrusted, decoded before the rules see it. */
 export effect function dispatch(input: unknown, by: unknown) {
   const machine = try Keys.Machine
   return try machine.receive(input, try Keys.decodeSender(by))

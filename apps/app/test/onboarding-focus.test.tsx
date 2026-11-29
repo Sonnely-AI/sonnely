@@ -84,8 +84,6 @@ function renderOnboardingWithFinish(onFinish: () => Promise<boolean>, close: () 
 }
 
 // spec/app/console/index.md, "Story: Set up the workspace profile": a failed finish keeps the
-// setup open so the choice is not lost — closing early would drop the workspace back into the
-// pending onboarding state with no way to see why.
 it("stays open and surfaces the failure when finishing the setup fails", async () => {
   let closed = false;
   const el = renderOnboardingWithFinish(() => Promise.resolve(false), () => { closed = true; });

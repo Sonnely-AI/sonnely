@@ -55,7 +55,6 @@ function useSidebarCollapsed(): [boolean, (next: boolean) => void] {
     try {
       localStorage.setItem(sidebarKey, next ? "collapsed" : "expanded");
     } catch {
-      // device-local chrome state is best-effort
     }
   };
   return [collapsed, set];

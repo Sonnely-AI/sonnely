@@ -1,7 +1,3 @@
-// The console machines (settings, playground, logs, batch) and the gateway batch job are single-user by
-// shape: the server keeps one machine instance per wallet instead of one shared instance every account
-// would see and mutate. Each instance is backed by the store under "<name>:<wallet>"; the machine's own
-// load-step-keep keeps concurrent writers correct, and the cache keeps streams stable.
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import * as Console from "../gen/app__console.effect.vibe"
 import * as Chat from "../gen/app__console__chat.effect.vibe"
@@ -61,8 +57,6 @@ interface Storekv {
 }
 
 // spec/app/console/logs.md, "A request row records what ran, how it ended and what it cost":
-// rows written before the entry carried its start time have none — they decode with time 0,
-// the unknown time that keeps their frozen ageDays.
 function withEntryTimes(parsed: unknown) {
   if (parsed == undefined || typeof parsed != "object" || !Array.isArray((parsed as { entries?: unknown }).entries)) return parsed
   const state = parsed as { entries: Array<Record<string, unknown>> }
@@ -109,12 +103,6 @@ export service Fleet {
   machine(name: string, wallet: string): FleetMachine!!
 }
 
-/** The cache cannot hold every wallet's machines forever, so past maxCachedMachines the
- * longest-untouched entries evict. Eviction is safe because every machine is event-sourced:
- * machineOver applies each event to what the store holds when it is sent, so a dropped object
- * loses nothing and reloads on next access. A machine with a live changes subscriber is never
- * evicted — dropping it would strand the stream on an instance no future write reaches, since
- * writes always go through a fresh machine() lookup. */
 const maxCachedMachines = 200
 
 interface CachedMachine {

@@ -1,18 +1,13 @@
 // spec/app/console/batch.md, "Story: Prepare and run a batch": the batch machine, one instance
-// per wallet. The client drives each row through the gateway itself; there is no server-side
-// runner, so nothing here simulates row outcomes.
 import { Machine, stored, initial } from "../../../gen/app__console__batch.effect.vibe"
 import { fleetMachineApi } from "../../machines.vibe"
 
 export const batchApi = fleetMachineApi("console__batch", { events: ["submit", "start", "review", "interrupt", "retry", "clear", "block", "failed", "succeed"] })
 
-/** The batch machine's store, for tests and drivers. */
 export const batchStore = stored("console__batch")
 
-/** The empty batch, for tests and drivers. */
 export { initial }
 
-/** An untrusted input, decoded and applied to the batch machine. */
 export effect function batchDispatch(input: unknown) {
   const machine = try Machine
   return try machine.receive(input)

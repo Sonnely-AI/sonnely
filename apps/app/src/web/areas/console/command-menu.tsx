@@ -57,7 +57,6 @@ export function CommandMenu({
       setRecents(next);
       localStorage.setItem(recentKey, JSON.stringify(next));
     } catch {
-      /* Navigation still works when browser storage is unavailable. */
     }
     onClose();
     window.location.assign(path);

@@ -1,5 +1,4 @@
 // spec/app/console/index.md: the frame every console section shares — the section rail, the session-aware
-// header and the sign-in state the sections gate themselves on.
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Fragment } from "react";
 import {
@@ -40,7 +39,6 @@ import "./console.css";
 
 export type { WorkspaceSession };
 
-/** The sections the rail links to, in the legacy console's groups. */
 const groups = [
   {
     label: "Inference",
@@ -86,7 +84,6 @@ function forgetInvite() {
   try {
     sessionStorage.removeItem(inviteParamKey);
   } catch {
-    // Storage can be unavailable; the machine refuses repeated sign-ups either way.
   }
 }
 
@@ -148,7 +145,6 @@ export function useConsoleShell() {
   return shell;
 }
 
-/** The console frame: section rail on the left, session-aware header, and the section's own content. */
 export function ConsoleFrame({ section, children }: { section: Section; children: ReactNode }) {
   const session = useSession();
   const settings = useRemote<ConsoleSettings>("console");
@@ -516,10 +512,8 @@ export function ConsoleFrame({ section, children }: { section: Section; children
   );
 }
 
-/** The session remote, for sections that gate or personalize on it. */
 export const SessionContext = createContext<WorkspaceSessionRemote | null>(null);
 
-/** The session remote of the frame a section renders inside. */
 export function useWorkspaceSession() {
   const session = useContext(SessionContext);
   if (!session) throw new Error("console sections render inside ConsoleFrame");

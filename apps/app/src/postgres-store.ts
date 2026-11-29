@@ -32,8 +32,6 @@ interface AcquiredPostgres {
 const tableName = "machine_state";
 const migrationTableName = "machine_migration";
 const migrationDoneKey = "file-import";
-/** Written into the data directory once PostgreSQL holds the state: a later boot that finds
- * itself without DATABASE_URL must not silently serve the stale files it left behind. */
 export const cutoverMarkerName = ".postgres-cutover";
 const archivedSuffix = ".migrated";
 const identifierPattern = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -121,9 +119,6 @@ async function migrationDone(shared: SharedPostgres) {
   return rows.length > 0;
 }
 
-/** Files import exactly once: the marker row lands in the same transaction as the import, so a key
- * deleted from PostgreSQL later never resurrects from its file, and each imported file is renamed
- * aside so even a fresh schema cannot re-import state the import already accounted for. */
 async function migrateFiles(shared: SharedPostgres) {
   if (await migrationDone(shared)) return;
   const entries = await migrationEntries(shared.migrationDir);

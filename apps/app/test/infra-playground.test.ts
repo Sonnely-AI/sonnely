@@ -1,5 +1,4 @@
 // spec/app/console/chat.md, "Story: Converse with a model": on staging a deterministic local
-// responder, in production the inference gateway — production never fake-serves.
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Layer, Scheduler } from "effect";

@@ -1,5 +1,4 @@
 // spec/app/console/index.md: the workspace sections this area renders — Chat, Catalog, Logs, Batch and
-// Settings inside the console frame; the other sections belong to their own areas.
 import type { Page } from "../../../../gen/app__nav.ts";
 import { ConsoleFrame } from "./frame.tsx";
 import { BatchSection } from "./batch.tsx";
