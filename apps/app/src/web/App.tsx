@@ -97,7 +97,9 @@ export function installNavigation(runtime: ManagedRuntime.ManagedRuntime<Machine
         else scrollTo(0, 0);
         return;
       }
-      void runtime.runPromiseExit(back());
+      void runtime.runPromiseExit(back()).then((backExit) => {
+        if (Exit.isSuccess(backExit) && location.hash) scrollWhenPresent(location.hash);
+      });
     });
   }
 
