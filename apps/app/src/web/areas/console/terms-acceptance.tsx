@@ -9,6 +9,18 @@ export function TermsAcceptance({ accept, inSetup = false }: { accept: () => Pro
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  async function save() {
+    setBusy(true);
+    setError("");
+    try {
+      if (!(await accept())) setError("Could not save acceptance.");
+    } catch {
+      setError("Could not save acceptance.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <section data-terms="banner" data-terms-setup={inSetup || undefined} aria-label="Review the Sonnely terms">
       <div data-terms="layout">
@@ -26,18 +38,9 @@ export function TermsAcceptance({ accept, inSetup = false }: { accept: () => Pro
         <form
           data-terms="form"
           aria-busy={busy}
-          onSubmit={async (event) => {
+          onSubmit={(event) => {
             event.preventDefault();
-            if (!accepted || busy) return;
-            setBusy(true);
-            setError("");
-            try {
-              if (!(await accept())) setError("Could not save acceptance.");
-            } catch {
-              setError("Could not save acceptance.");
-            } finally {
-              setBusy(false);
-            }
+            if (accepted && !busy) void save();
           }}
         >
           <div data-terms="consent">
