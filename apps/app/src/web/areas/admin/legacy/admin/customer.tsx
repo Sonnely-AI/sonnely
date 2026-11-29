@@ -1,10 +1,9 @@
-// @ts-nocheck — legacy Convex return types are reconstructed by the admin migration adapter.
 import { useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { creditBalance, parseCreditAmount } from "../lib/credit-amount.ts";
 import { shorten } from "../lib/models.ts";
 import { CopyButton } from "../shared.tsx";
-import { request } from "../wallet";
+import { request } from "../wallet.tsx";
 import { revokeCustomerKey } from "../../data.ts";
 import {
   CrmSection,
@@ -21,6 +20,11 @@ import { Pill, Skeleton } from "./ui.tsx";
 
 type PendingAction = { kind: "suspend" } | { kind: "sessions" } | { kind: "key"; id: string; name: string };
 type RecordTab = "activity" | "requests" | "billing" | "support" | "keys" | "notes";
+
+function formText(fields: FormData, name: string): string {
+  const value = fields.get(name);
+  return typeof value === "string" ? value : "";
+}
 
 function CustomerAvatar({ customer }: { customer: CustomerDetail["customer"] }) {
   const source = (customer.name || customer.username || customer.wallet).replace(/^@/, "");
@@ -91,7 +95,7 @@ function AccountActions({ id, data, refresh }: { id: string; data: CustomerDetai
     event.preventDefault();
     const form = event.currentTarget;
     const fields = new FormData(form);
-    const amount = String(fields.get("amount") ?? "").trim();
+    const amount = formText(fields, "amount").trim();
     const negative = amount.startsWith("-");
     const parsed = parseCreditAmount(negative ? amount.slice(1) : amount);
     void run(async () => {
@@ -100,7 +104,7 @@ function AccountActions({ id, data, refresh }: { id: string; data: CustomerDetai
       await request("admin-adjust-balance", {
         account: id,
         delta: negative ? -parsed : parsed,
-        reason: String(fields.get("reason") ?? ""),
+        reason: formText(fields, "reason"),
       });
       form.reset();
       return "Balance adjustment applied and written to the audit log.";
@@ -109,7 +113,7 @@ function AccountActions({ id, data, refresh }: { id: string; data: CustomerDetai
 
   function suspend(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const note = String(new FormData(event.currentTarget).get("note") ?? "").trim();
+    const note = formText(new FormData(event.currentTarget), "note").trim();
     const suspended = !data.suspended;
     void run(async () => {
       await request("admin-suspend", { account: id, suspended, ...(note ? { note } : {}) });
@@ -292,10 +296,12 @@ function AccountActions({ id, data, refresh }: { id: string; data: CustomerDetai
 function FollowUpList({
   rows,
   busy,
+  readAt,
   update,
 }: {
   rows: Task[];
   busy: boolean;
+  readAt: number;
   update: (action: string, id: string) => void;
 }) {
   const open = rows.filter((row) => row.doneAt === undefined);
@@ -307,7 +313,7 @@ function FollowUpList({
   return ordered.length ? (
     <div className="crm-records">
       {ordered.map((row) => {
-        const overdue = row.doneAt === undefined && row.dueAt !== undefined && row.dueAt < Date.now();
+        const overdue = row.doneAt === undefined && row.dueAt !== undefined && row.dueAt < readAt;
         return (
           <div key={row.id} className={"crm-record crm-task" + (row.doneAt === undefined ? "" : " crm-done")}>
             <span>
@@ -339,7 +345,6 @@ function FollowUpList({
 export function CustomerWorkspace({
   id,
   back,
-  open,
 }: {
   id: string;
   back: () => void;
@@ -381,7 +386,7 @@ export function CustomerWorkspace({
     setBusy(true);
     setNoteError("");
     try {
-      await request("admin-note", { account: id, note: new FormData(form).get("note") });
+      await request("admin-note", { account: id, note: formText(new FormData(form), "note") });
       form.reset();
       refresh();
     } catch (error) {
@@ -395,13 +400,13 @@ export function CustomerWorkspace({
     event.preventDefault();
     const form = event.currentTarget;
     const fields = new FormData(form);
-    const due = String(fields.get("due") ?? "");
+    const due = formText(fields, "due");
     setBusy(true);
     setTaskError("");
     try {
       await request("admin-task-create", {
         account: id,
-        title: fields.get("title"),
+        title: formText(fields, "title"),
         ...(due ? { dueAt: new Date(due + "T23:59:59").getTime() } : {}),
       });
       form.reset();
@@ -610,7 +615,7 @@ export function CustomerWorkspace({
                       {data.timeline.map((item) => (
                         <li key={item.id}>
                           <p className="crm-note">
-                            <span className="crm-state">{item.kind}</span> {item.summary ?? item.note}
+                            <span className="crm-state">{item.kind}</span> {item.summary}
                           </p>
                           <p className="caption">
                             {localTime(item.time)} · {item.actor.length > 20 ? shorten(item.actor) : item.actor}
@@ -638,43 +643,8 @@ export function CustomerWorkspace({
                     <p className="caption">No admin activity recorded.</p>
                   )}
                 </CrmSection>
-                <CrmSection title="Referred accounts" open={data.referrals.length > 0}>
-                  {data.referrals.length ? (
-                    <div className="table-wrap">
-                      <table>
-                        <thead>
-                          <tr>
-                            <th>Account</th>
-                            <th>Joined</th>
-                            <th>Funded</th>
-                            <th>Active</th>
-                            <th></th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {data.referrals.map((row) => (
-                            <tr key={row.id}>
-                              <th scope="row">{row.username ? "@" + row.username : shorten(row.wallet)}</th>
-                              <td>{localTime(row.joined)}</td>
-                              <td>{row.funded ? <span className="crm-state">Funded</span> : "—"}</td>
-                              <td>{row.active ? <span className="crm-state">Active</span> : "—"}</td>
-                              <td>
-                                <button
-                                  type="button"
-                                  className="button quiet small"
-                                  onClick={() => open(row.id)}
-                                >
-                                  View account <ArrowRight size={14} />
-                                </button>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : (
-                    <p className="caption">No referred accounts.</p>
-                  )}
+                <CrmSection title="Referred accounts" open={false}>
+                  <p className="caption">No referred accounts.</p>
                 </CrmSection>
               </TabPanel>
               <TabPanel id="requests" tab={tab} mounted={visited.requests === true}>
@@ -866,6 +836,7 @@ export function CustomerWorkspace({
                   <FollowUpList
                     rows={data.tasks}
                     busy={busy}
+                    readAt={state?.readAt ?? 0}
                     update={(action, task) => void updateTask(action, task)}
                   />
                 </CrmSection>

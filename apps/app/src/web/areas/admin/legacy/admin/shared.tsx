@@ -32,7 +32,7 @@ export const outcomes: Record<string, string> = {
   phala_route_mismatch: "Phala serving route mismatch",
 };
 
-type CrmRead<T> = { route: string; revision: number; data?: T; error?: string };
+type CrmRead<T> = { route: string; revision: number; data?: T; error?: string; readAt?: number };
 
 function crmReadStore<T>(route: string) {
   let snapshot: CrmRead<T> | undefined;
@@ -46,7 +46,7 @@ function crmReadStore<T>(route: string) {
         notify();
       };
       void request<T>(route).then(
-        (data) => publish({ route, revision, data }),
+        (data) => publish({ route, revision, data, readAt: Date.now() }),
         (error: unknown) => publish({ route, revision, error: error instanceof Error ? error.message : "CRM read failed" }),
       );
       return () => {
