@@ -48,6 +48,7 @@ function hrefsOf(el: Element, selector: string): (string | null)[] {
 const catalogHrefs = ["/docs", ...docs.filter((d) => d.slug !== "index").map((d) => `/docs/${d.slug}`)];
 
 for (const [index, d] of docs.entries()) {
+  // spec/app/docs/index.md, "Story: Move between guides"
   it(`renders ${d.slug} with catalog navigation`, async () => {
     const el = await renderDocs(d.slug);
     const previous = index === 0 ? null : `/docs${docs[index - 1].slug === "index" ? "" : `/${docs[index - 1].slug}`}`;
@@ -82,6 +83,7 @@ async function renderApp() {
   return { el, runtime };
 }
 
+// spec/app/docs/index.md, "Story: Read the documentation"
 it("opens a guide through real docs navigation", async () => {
   const { el, runtime } = await renderApp();
   await act(async () => {
