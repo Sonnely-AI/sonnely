@@ -101,6 +101,30 @@ it("uses browser history between public and console pages", async () => {
   await eventually(() => {
     expect(el.querySelector(".site-nav nav a[aria-current='page']")?.getAttribute("href")).toBe("/pricing");
   });
+  act(() => {
+    history.forward();
+  });
+  await eventually(() => {
+    expect(el.querySelector(".rail-nav a[aria-current='page']")?.getAttribute("href")).toBe("/console/keys");
+  });
+});
+
+// spec/app/nav.md, "Story: Move around"
+it("keeps the API reference mounted when the browser visits a section anchor", async () => {
+  const { el, runtime } = renderApp("/");
+  await act(async () => {
+    await navigate(runtime, { tag: "Doc", slug: "api" });
+  });
+  await eventually(() => {
+    expect(el.querySelector("#list-models")).not.toBeNull();
+  });
+  await act(async () => {
+    history.pushState(null, "", "#list-models");
+    dispatchEvent(new PopStateEvent("popstate"));
+    await runtime.context();
+  });
+  expect([location.pathname, location.hash, el.querySelector("#list-models")?.id])
+    .toEqual(["/docs/api", "#list-models", "list-models"]);
 });
 
 // spec/app/nav.md, "Story: Move around"

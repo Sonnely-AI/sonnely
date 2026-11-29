@@ -1,6 +1,6 @@
 // spec/app/nav.md, "Story: Move around"
 import { Exit, type ManagedRuntime } from "effect";
-import { useEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import type { Machine } from "../../gen/app__nav.effect.vibe";
 import { useMachine } from "../../gen/app__nav.react.ts";
 import type { Page } from "../../gen/app__nav.ts";
@@ -52,20 +52,23 @@ export function App({ runtime, path }: AppProps) {
     if (pendingScrollHash !== null && scrollToHash(pendingScrollHash)) pendingScrollHash = null;
   }, [state]);
 
+  const onPop = useEffectEvent(() => {
+    const target = pageOf(location.pathname);
+    const targetPath = pathOf(target);
+    if (state && pathOf(state.page) === targetPath) return;
+    pendingScrollHash = location.hash || null;
+    if (!pendingScrollHash) scrollTo(0, 0);
+    const previous = state?.back[0];
+    void runtime.runPromiseExit(previous && pathOf(previous) === targetPath ? back() : open(target));
+  });
+
   useEffect(() => {
     const redirect = redirectOf(path);
     if (redirect !== null) {
       history.replaceState(null, "", redirect + location.hash);
     }
     void runtime.runPromiseExit(open(pageOf(path)));
-    const onPop = () => {
-      if (location.hash) {
-        pendingScrollHash = location.hash;
-      } else {
-        scrollTo(0, 0);
-      }
-      void runtime.runPromiseExit(back());
-    };
+    const visitHistory = () => onPop();
     const onClick = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const anchor = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
@@ -76,10 +79,10 @@ export function App({ runtime, path }: AppProps) {
       event.preventDefault();
       void navigate(runtime, pageOf(url.pathname), url.hash);
     };
-    addEventListener("popstate", onPop);
+    addEventListener("popstate", visitHistory);
     document.addEventListener("click", onClick);
     return () => {
-      removeEventListener("popstate", onPop);
+      removeEventListener("popstate", visitHistory);
       document.removeEventListener("click", onClick);
     };
   }, [runtime, path]);
