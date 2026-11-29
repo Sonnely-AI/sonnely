@@ -104,8 +104,8 @@ by the same application machine layer that serves HTTP requests.
 
 ## Migration status
 
-The staging branch still reports JavaScript and stylesheet lint findings
-during `pnpm verify`. The build, app tests, and browser tests can also run
+The JavaScript lint gate still reports outstanding findings during
+`pnpm verify`. The build, app tests, and browser tests can also run
 individually through `pnpm build`, `pnpm -C apps/app test`, and
 `pnpm test:browser`.
 
