@@ -1,7 +1,7 @@
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { adminApi, adminState } from "./api/admin.vibe"
-import { billingApi, billingState } from "./api/billing.vibe"
+import { billingApi, billingState, billingWorkers } from "./api/billing.vibe"
 import { consoleApi, consoleState } from "./api/console.vibe"
 import { docsApi } from "./api/docs.vibe"
 import { gatewayApi, gatewayState } from "./api/gateway.vibe"
@@ -17,13 +17,27 @@ import { teamsApi, teamsState } from "./api/teams.vibe"
 import { usageApi, usageState } from "./api/usage.vibe"
 import { listening, serve, stateStore, validateStartup } from "./serve.vibe"
 
+export function applicationState(dir: string) {
+  const machines = Layer.mergeAll(
+    stateStore(dir), sessionState(dir), adminState(dir), billingState(dir),
+    payoutsState(dir), siteState(dir), gatewayState(dir), keysState(dir),
+    usageState(dir), supportState(dir), teamsState(dir), consoleState(dir),
+  )
+  return Layer.provideMerge(billingWorkers, machines)
+}
+
 effect function main() {
   try validateStartup()
   const path = try Path.Path
   const web = try path.fromFileUrl(new URL("../web", import.meta.url))
   const dir = (try path.fromFileUrl(new URL("../data", import.meta.url)))
   const port = try Config.withDefault(Config.Number("PORT"), 0)
-  const server = try Effect.try(() => serve(web, listening(port), Layer.mergeAll(ratelimitApi, healthApi, sessionApi, adminApi, billingApi, payoutsApi, siteApi, docsApi, gatewayApi, realtimeApi, keysApi, usageApi, supportApi, teamsApi, consoleApi), Layer.mergeAll(stateStore(dir), sessionState(dir), adminState(dir), billingState(dir), payoutsState(dir), siteState(dir), gatewayState(dir), keysState(dir), usageState(dir), supportState(dir), teamsState(dir), consoleState(dir))))
+  const api = Layer.mergeAll(
+    ratelimitApi, healthApi, sessionApi, adminApi, billingApi, payoutsApi,
+    siteApi, docsApi, gatewayApi, realtimeApi, keysApi, usageApi, supportApi,
+    teamsApi, consoleApi,
+  )
+  const server = try Effect.try(() => serve(web, listening(port), api, applicationState(dir)))
   provide server {
     const { address } = try HttpServer.HttpServer
     if ("port" in address) try Console.log(`http://localhost:${address.port}`)
@@ -31,4 +45,4 @@ effect function main() {
   }
 }
 
-NodeRuntime.runMain(main().pipe(Effect.provide(NodeServices.layer)))
+if (import.meta.main) NodeRuntime.runMain(main().pipe(Effect.provide(NodeServices.layer)))

@@ -553,11 +553,6 @@ effect function reconciliationLoop() {
   }
 }
 
-/** Orphaned reserves block real money without any operator action, so this worker is always on. */
-export const reconciliationWorker = Layer.effectDiscard(effect {
-  fork.detached reconciliationLoop()
-})
-
 effect function recoveryLoop() {
   const nextChecks = new Map<string, number>()
   for (;;) {
@@ -566,8 +561,9 @@ effect function recoveryLoop() {
   }
 }
 
-export const depositRecoveryWorker = Layer.effectDiscard(effect {
-  fork.detached recoveryLoop()
+export const billingWorkers = Layer.effectDiscard(effect {
+  fork.scoped reconciliationLoop()
+  fork.scoped recoveryLoop()
 })
 
 /** What the console needs to build payment links: the treasury and cluster, or nothing when checkout is off. */
@@ -623,10 +619,8 @@ export const billingApi = Layer.unwrap(effect {
 /** The billing machines' state, kept under `dir`. */
 export function billingState(dir: string) {
   const storage = stateStore(dir)
-  const machines = Layer.mergeAll(
-    Layer.provide(Ledger.stored("billing-ledger"), storage),
-    Layer.provide(Deposits.stored("billing-deposits"), storage),
+  return Layer.provideMerge(
+    Layer.mergeAll(Ledger.stored("billing-ledger"), Deposits.stored("billing-deposits")),
     storage,
   )
-  return Layer.provideMerge(depositRecoveryWorker, Layer.mergeAll(machines, reconciliationWorker))
 }

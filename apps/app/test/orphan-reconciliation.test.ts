@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Effect, Layer, Scheduler } from "effect";
+import { Effect, Layer, Scheduler, Stream } from "effect";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { afterEach, describe, expect, it } from "vitest";
 import * as Ledger from "../gen/app__billing__ledger.effect.vibe";
 import { balanceOf, heldOf } from "../gen/app__billing__ledger.ts";
@@ -10,6 +11,7 @@ import * as Teams from "../gen/app__teams.effect.vibe";
 import * as Requests from "../gen/app__gateway__requests.effect.vibe";
 import { sweepOrphanedReservations } from "../src/api/billing.vibe";
 import { store } from "../src/serve.vibe";
+import { applicationState } from "../src/main.vibe";
 
 const wallet = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
 const cleanups: Array<() => void | Promise<void>> = [];
@@ -34,7 +36,7 @@ afterEach(async () => {
 
 describe("orphan reconciliation", () => {
   // spec/app/billing/ledger.md, "A failed reservation releases its whole hold"
-  it("releases a stale pending reservation and closes its metering rows", async () => {
+  it("releases a stale pending reservation when the application starts", async () => {
     const dir = mkdtempSync(join(process.cwd(), ".tmp-orphan-"));
     cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
     const old = Date.now() - 20 * 60 * 1000;
@@ -48,15 +50,21 @@ describe("orphan reconciliation", () => {
     writeFileSync(join(dir, "usage"), JSON.stringify({
       rows: [{ id: "ref-orphan", time: old, keyName: "Console", keyId: "", project: "", wallet, model: "m", provider: "NearAI", input: 0, output: 0, cached: -1, cost: 100, providerMs: -1, status: "Pending" }],
     }));
-    const program = Effect.gen(function* () {
-      yield* sweepOrphanedReservations();
+    const result = await Effect.runPromise(Effect.gen(function* () {
+      const usage = yield* Usage.Machine;
+      const rows = yield* usage.changes.pipe(
+        Stream.filter((state) => state.rows[0]?.status === "Complete"),
+        Stream.runHead,
+        Effect.timeout("3 seconds"),
+      );
       const ledger = yield* Ledger.Machine;
       const state = yield* ledger.get();
-      const usage = yield* Usage.Machine;
-      const rows = (yield* usage.get()).rows;
-      return { held: heldOf(state, wallet, "ref-orphan"), balance: balanceOf(state, wallet), status: rows[0]?.status };
-    });
-    const result = await Effect.runPromise(Effect.provide(program, makeLayer(dir)) as Effect.Effect<{ held: number; balance: number; status: string }, never, never>);
+      return {
+        held: heldOf(state, wallet, "ref-orphan"),
+        balance: balanceOf(state, wallet),
+        status: rows._tag === "Some" ? rows.value.rows[0]?.status : undefined,
+      };
+    }).pipe(Effect.provide(applicationState(dir)), Effect.provide(NodeServices.layer)));
     expect(result).toEqual({ held: 0, balance: 5000, status: "Complete" });
   });
 
