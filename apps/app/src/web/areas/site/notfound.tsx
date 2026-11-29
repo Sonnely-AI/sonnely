@@ -14,7 +14,7 @@ const recoveryLinks = [
 
 export function NotFound() {
   return (
-    <div className="wrap cor-page cor-notfound-page">
+    <div data-container="site" className="cor-page cor-notfound-page">
       <CorrespondenceHero
         eyebrow="Lost correspondence · Sonnely"
         title="Nothing is at this address."

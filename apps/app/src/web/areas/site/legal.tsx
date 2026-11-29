@@ -22,7 +22,7 @@ function LegalPage({
   children: ReactNode;
 }) {
   return (
-    <div className="wrap cor-page cor-legal-page">
+    <div data-container="site" className="cor-page cor-legal-page">
       <CorrespondenceHero
         eyebrow={eyebrow}
         title={title}

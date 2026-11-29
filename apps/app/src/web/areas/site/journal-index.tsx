@@ -93,7 +93,7 @@ export function JournalIndex() {
 
 export function JournalPage() {
   return (
-    <div className="wrap jrn-page">
+    <div data-container="site" className="jrn-page">
       <header className="jrn-hero">
         <span className="eyebrow">Journal</span>
         <h1>Field notes, written plainly.</h1>

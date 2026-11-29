@@ -94,7 +94,7 @@ export function StatusPage() {
   const upCount = report ? services(report).filter(([, ok]) => ok).length : 0;
 
   return (
-    <div className="wrap cor-page cor-status-page">
+    <div data-container="site" className="cor-page cor-status-page">
       <CorrespondenceHero
         eyebrow="Service status · Sonnely"
         title="Live checks, on the record."

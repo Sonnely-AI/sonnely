@@ -1,25 +1,25 @@
 /* spec/app/support.md, "Story: Open a request" — the contact page in the landing and docs visual language. */
 
-.site .cx-page{
+.site [data-contact~="page"]{
   padding: clamp(34px, 5vw, 60px) 0 clamp(72px, 9vw, 110px);
 }
 
-.site .cx-page :is(h1,h2,h3,p,ul){
+.site [data-contact~="page"] :is(h1,h2,h3,p,ul){
   margin: 0;
 }
 
-.site .cx-page ul{
+.site [data-contact~="page"] ul{
   padding: 0;
 }
 
 /* ---- header ---- */
 
-.site .cx-head{
+.site [data-contact~="head"]{
   max-width: 720px;
   margin-bottom: clamp(28px, 4vw, 44px);
 }
 
-.site .cx-eyebrow{
+.site [data-contact~="eyebrow"]{
   margin-bottom: 12px;
   color: var(--accent);
   font: 550 11px var(--mono);
@@ -27,18 +27,18 @@
   text-transform: uppercase;
 }
 
-.site .cx-head h1{
+.site [data-contact~="head"] h1{
   font-size: clamp(46px, 6vw, 84px);
   font-weight: 650;
   line-height: 1.02;
   letter-spacing: -0.062em;
 }
 
-.site .cx-head h1 span{
+.site [data-contact~="head"] h1 span{
   color: var(--accent);
 }
 
-.site .cx-lede{
+.site [data-contact~="lede"]{
   max-width: 52ch;
   margin-top: 14px;
   color: var(--muted);
@@ -49,7 +49,7 @@
 
 /* ---- layout ---- */
 
-.site .cx-layout{
+.site [data-contact~="layout"]{
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(250px, 330px);
   gap: clamp(18px, 3vw, 34px);
@@ -58,7 +58,7 @@
 
 /* ---- form panel ---- */
 
-.site .cx-panel{
+.site [data-contact~="panel"]{
   display: grid;
   gap: clamp(16px, 2vw, 22px);
   padding: clamp(18px, 2.6vw, 30px);
@@ -72,14 +72,14 @@
 
 /* ---- topics ---- */
 
-.site .cx-topics{
+.site [data-contact~="topics"]{
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
 
-.site .cx-topics legend{
+.site [data-contact~="topics"] legend{
   padding: 0 0 10px;
   color: var(--muted);
   font: 550 11px var(--mono);
@@ -87,13 +87,13 @@
   text-transform: uppercase;
 }
 
-.site .cx-topic-grid{
+.site [data-contact~="topic-grid"]{
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
-.site .cx-topic{
+.site [data-contact~="topic"]{
   position: relative;
   display: flex;
   align-items: flex-start;
@@ -109,27 +109,27 @@
     background var(--duration-base) var(--ease-standard);
 }
 
-.site .cx-topic:hover{
+.site [data-contact~="topic"]:hover{
   border-color: var(--control-edge);
 }
 
-.site .cx-topic:focus-within{
+.site [data-contact~="topic"]:focus-within{
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
-.site .cx-topic[data-active="true"]{
+.site [data-contact~="topic"][data-active="true"]{
   border-color: color-mix(in oklch, var(--accent) 58%, var(--line));
   background: color-mix(in srgb, var(--active-fill) 52%, var(--card));
 }
 
-.site .cx-topic input{
+.site [data-contact~="topic"] input{
   position: absolute;
   opacity: 0;
   pointer-events: none;
 }
 
-.site .cx-topic-icon{
+.site [data-contact~="topic-icon"]{
   display: grid;
   place-items: center;
   width: 34px;
@@ -140,20 +140,20 @@
   color: var(--accent);
 }
 
-.site .cx-topic-copy{
+.site [data-contact~="topic-copy"]{
   display: grid;
   gap: 2px;
   min-width: 0;
 }
 
-.site .cx-topic-copy strong{
+.site [data-contact~="topic-copy"] strong{
   color: var(--ink);
   font-size: 0.875rem;
   font-weight: 650;
   line-height: 1.3;
 }
 
-.site .cx-topic-copy small{
+.site [data-contact~="topic-copy"] small{
   color: var(--muted);
   font-size: 12px;
   line-height: 1.4;
@@ -161,7 +161,7 @@
 
 /* ---- wallet strip ---- */
 
-.site .cx-wallet{
+.site [data-contact~="wallet"]{
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -173,23 +173,23 @@
   background: color-mix(in srgb, var(--raised) 42%, var(--card));
 }
 
-.site .cx-wallet .wallet-widget{
+.site [data-contact~="wallet"] .wallet-widget{
   flex: 0 0 auto;
 }
 
-.site .cx-wallet-copy{
+.site [data-contact~="wallet-copy"]{
   min-width: 0;
   display: grid;
   gap: 2px;
 }
 
-.site .cx-wallet-copy > span:first-child{
+.site [data-contact~="wallet-copy"] > span:first-child{
   color: var(--ink);
   font-size: 13px;
   font-weight: 650;
 }
 
-.site .cx-wallet-copy small{
+.site [data-contact~="wallet-copy"] small{
   color: var(--muted);
   font-size: 12px;
   line-height: 1.4;
@@ -197,19 +197,19 @@
 
 /* ---- fields ---- */
 
-.site .cx-field{
+.site [data-contact~="field"]{
   display: grid;
   gap: 8px;
 }
 
-.site .cx-field > span:first-child{
+.site [data-contact~="field"] > span:first-child{
   color: var(--muted);
   font: 550 11px var(--mono);
   letter-spacing: 0.095em;
   text-transform: uppercase;
 }
 
-.site .cx-field input,.site .cx-field textarea{
+.site [data-contact~="field"] input,.site [data-contact~="field"] textarea{
   width: 100%;
   min-height: 44px;
   color: var(--ink);
@@ -220,38 +220,38 @@
   transition: border-color var(--duration-base) var(--ease-standard), box-shadow var(--duration-base) var(--ease-standard);
 }
 
-.site .cx-field textarea{
+.site [data-contact~="field"] textarea{
   min-height: 168px;
   padding-block: 10px;
   resize: vertical;
   line-height: 1.6;
 }
 
-.site .cx-field input[aria-invalid="true"],.site .cx-field textarea[aria-invalid="true"]{
+.site [data-contact~="field"] input[aria-invalid="true"],.site [data-contact~="field"] textarea[aria-invalid="true"]{
   border-color: color-mix(in oklch, var(--destructive) 62%, var(--line));
 }
 
-.site .cx-field ::placeholder{
+.site [data-contact~="field"] ::placeholder{
   color: var(--muted);
   opacity: 0.75;
 }
 
-.site .cx-field input:hover,.site .cx-field textarea:hover{
+.site [data-contact~="field"] input:hover,.site [data-contact~="field"] textarea:hover{
   border-color: var(--control-edge);
 }
 
-.site .cx-field input:focus-visible,.site .cx-field textarea:focus-visible{
+.site [data-contact~="field"] input:focus-visible,.site [data-contact~="field"] textarea:focus-visible{
   border-color: var(--field-focus-edge);
   box-shadow: 0 0 0 3px var(--field-focus-glow);
 }
 
-.site .cx-safety{
+.site [data-contact~="safety"]{
   color: var(--muted);
   font-size: 12px;
   line-height: 1.45;
 }
 
-.site .cx-field-error{
+.site [data-contact~="field-error"]{
   color: var(--destructive);
   font-size: 12px;
   line-height: 1.35;
@@ -259,13 +259,13 @@
 
 /* ---- actions ---- */
 
-.site .cx-form-actions{
+.site [data-contact~="form-actions"]{
   display: flex;
   align-items: center;
   gap: 16px;
 }
 
-.site .cx-submit{
+.site [data-contact~="submit"]{
   min-height: 43px;
   padding: 9px 17px;
   border: 1px solid transparent;
@@ -280,15 +280,15 @@
   transition: background 0.18s, transform 0.18s;
 }
 
-.site .cx-submit:hover:not(:disabled){
+.site [data-contact~="submit"]:hover:not(:disabled){
   background: var(--action-hover);
 }
 
-.site .cx-submit:active:not(:disabled){
+.site [data-contact~="submit"]:active:not(:disabled){
   transform: translateY(1px);
 }
 
-.site .cx-email-link{
+.site [data-contact~="email-link"]{
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -299,18 +299,18 @@
   text-decoration: none;
 }
 
-.site .cx-email-link:hover{
+.site [data-contact~="email-link"]:hover{
   text-decoration: underline;
   text-underline-offset: 4px;
 }
 
 /* ---- aside ---- */
 
-.site .cx-aside{
+.site [data-contact~="aside"]{
   min-width: 0;
 }
 
-.site .cx-guide{
+.site [data-contact~="guide"]{
   padding: 18px 20px 9px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -318,21 +318,21 @@
   box-shadow: inset 0 1px 0 var(--rim);
 }
 
-.site .cx-aside-label{
+.site [data-contact~="aside-label"]{
   color: var(--muted);
   font: 550 11px var(--mono);
   letter-spacing: 0.095em;
   text-transform: uppercase;
 }
 
-.site .cx-guide ul{
+.site [data-contact~="guide"] ul{
   display: grid;
   gap: 12px;
   margin-top: 15px;
   list-style: none;
 }
 
-.site .cx-guide li{
+.site [data-contact~="guide"] li{
   display: grid;
   grid-template-columns: 20px minmax(0, 1fr);
   gap: 9px;
@@ -341,25 +341,25 @@
   line-height: 1.5;
 }
 
-.site .cx-guide-index{
+.site [data-contact~="guide-index"]{
   padding-top: 3px;
   color: var(--accent);
   font: 550 10.5px var(--mono);
   letter-spacing: 0.02em;
 }
 
-.site .cx-guide li strong{
+.site [data-contact~="guide"] li strong{
   color: var(--ink);
   font-weight: 600;
 }
 
-.site .cx-resources{
+.site [data-contact~="resources"]{
   display: grid;
   margin-top: 16px;
   border-top: 1px solid var(--line);
 }
 
-.site .cx-resources a{
+.site [data-contact~="resources"] a{
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -374,23 +374,23 @@
   overflow-wrap: anywhere;
 }
 
-.site .cx-resources a:last-child{
+.site [data-contact~="resources"] a:last-child{
   border-bottom: 0;
 }
 
-.site .cx-resources a svg{
+.site [data-contact~="resources"] a svg{
   flex: 0 0 auto;
   color: var(--muted);
   transition: color var(--duration-base) var(--ease-standard);
 }
 
-.site .cx-resources a:hover svg,.site .cx-resources a:focus-visible svg{
+.site [data-contact~="resources"] a:hover svg,.site [data-contact~="resources"] a:focus-visible svg{
   color: var(--accent);
 }
 
 /* ---- feedback ---- */
 
-.site .cx-error{
+.site [data-contact~="error"]{
   color: var(--destructive);
   background: color-mix(in oklch, var(--destructive) 10%, transparent);
   border: 1px solid color-mix(in oklch, var(--destructive) 34%, transparent);
@@ -401,23 +401,23 @@
   overflow-wrap: anywhere;
 }
 
-.site .cx-error p{
+.site [data-contact~="error"] p{
   font-weight: 650;
 }
 
-.site .cx-error small{
+.site [data-contact~="error"] small{
   display: block;
   margin-top: 2px;
   color: var(--muted);
 }
 
-.site .cx-error-actions{
+.site [data-contact~="error-actions"]{
   display: flex;
   gap: 8px;
   margin-top: 10px;
 }
 
-.site .cx-error-action{
+.site [data-contact~="error-action"]{
   display: inline-flex;
   align-items: center;
   min-height: 33px;
@@ -432,11 +432,11 @@
   cursor: pointer;
 }
 
-.site .cx-error-action:hover{
+.site [data-contact~="error-action"]:hover{
   background: var(--raised);
 }
 
-.site .cx-confirmation{
+.site [data-contact~="confirmation"]{
   display: grid;
   gap: 9px;
   padding: 14px;
@@ -446,20 +446,20 @@
   overflow-wrap: anywhere;
 }
 
-.site .cx-confirmation h3{
+.site [data-contact~="confirmation"] h3{
   color: var(--ok);
   font-size: 14px;
   font-weight: 650;
   letter-spacing: -0.01em;
 }
 
-.site .cx-confirmation p{
+.site [data-contact~="confirmation"] p{
   color: var(--muted);
   font-size: 13px;
   line-height: 1.5;
 }
 
-.site .cx-reference{
+.site [data-contact~="reference"]{
   display: inline-flex;
   width: fit-content;
   max-width: 100%;
@@ -476,7 +476,7 @@
 /* ---- motion ---- */
 
 @media (prefers-reduced-motion: reduce){
-  .site .cx-topic,.site .cx-submit,.site .cx-resources a svg{
+  .site [data-contact~="topic"],.site [data-contact~="submit"],.site [data-contact~="resources"] a svg{
     transition: none;
   }
 }
@@ -484,23 +484,23 @@
 /* ---- responsive ---- */
 
 @media (width <= 900px){
-  .site .cx-layout{
+  .site [data-contact~="layout"]{
     grid-template-columns: 1fr;
   }
 }
 
 @media (width <= 560px){
-  .site .cx-topic-grid{
+  .site [data-contact~="topic-grid"]{
     grid-template-columns: 1fr;
   }
 
-  .site .cx-form-actions{
+  .site [data-contact~="form-actions"]{
     flex-direction: column;
     align-items: stretch;
     gap: 10px;
   }
 
-  .site .cx-email-link{
+  .site [data-contact~="email-link"]{
     justify-content: center;
     min-height: 36px;
   }

@@ -25,7 +25,7 @@ export function PostPage({ slug }: { slug: string }) {
     typeof item === "string" ? [] : ([[sectionId(item.heading), item.heading]] as const),
   );
   return (
-    <article className="wrap jrn-post">
+    <article data-container="site" className="jrn-post">
       <nav className="jrn-return" aria-label="Journal navigation">
         <a className="text-link" href="/blog"><ArrowLeft size={14} aria-hidden="true" /> Journal</a>
       </nav>

@@ -1,7 +1,6 @@
 // spec/app/site/index.md, "Story: Check the service status"
 import type { CSSProperties } from "react";
 
-export const wrap = "wrap";
 export const caption = "caption";
 export const textLink = "text-link";
 export const button = "button";

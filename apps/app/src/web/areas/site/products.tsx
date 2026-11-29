@@ -6,7 +6,7 @@ import { apiBasePath } from "./data.ts";
 import { entryActions, pages, platformLinks, traceStages } from "./content.ts";
 import { ProductIcon } from "./icons.tsx";
 import { Scene } from "./scene.tsx";
-import { buttonAccent, buttonQuiet, sectionHead, textLink, wrap } from "./ui.ts";
+import { buttonAccent, buttonQuiet, sectionHead, textLink } from "./ui.ts";
 import "./inference.css";
 
 export function PlatformLinks({ compact = false, className = "" }: { compact?: boolean; className?: string }) {
@@ -496,7 +496,7 @@ const sections = [
 
 export function InferencePage() {
   return (
-    <div className={wrap + " inference-page"}>
+    <div data-container="site" className="inference-page">
       <Hero />
       <nav className="inference-nav" aria-label="On this page">
         <span className="inference-nav-path" aria-hidden="true">

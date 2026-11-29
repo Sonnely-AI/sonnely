@@ -120,7 +120,7 @@ html[data-initial-theme="light"] .theme-root{
   transform: none;
 }
 
-.site .wrap{
+.site [data-container="site"]{
   width: min(1320px, calc(100% - 96px));
   margin-inline: auto;
 }

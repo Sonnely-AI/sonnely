@@ -393,7 +393,7 @@ function ReceiptInspector() {
 
 export function VerifyPage() {
   return (
-    <div className="wrap cor-page cor-verify-page">
+    <div data-container="site" className="cor-page cor-verify-page">
       <CorrespondenceHero
         eyebrow="Receipt verification · Sonnely"
         title="Check the evidence yourself."

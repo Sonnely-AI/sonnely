@@ -22,7 +22,7 @@ import {
   workloadNames,
 } from "./data.ts";
 import { modelApiExample } from "./content.ts";
-import { buttonAccent, buttonQuiet, eyebrow, textLink, wrap } from "./ui.ts";
+import { buttonAccent, buttonQuiet, eyebrow, textLink } from "./ui.ts";
 import "./models.css";
 import { cleanModelName, groupCatalog } from "./catalog-groups.ts";
 import { availabilityStatus, useLiveAvailability, type LiveAvailability } from "./catalog-data.ts";
@@ -270,7 +270,7 @@ export function ModelPage({ provider, model }: { provider: string; model: string
     : `${providerName} catalog entry with no routed Sonnely endpoint.`);
 
   return (
-    <div className={wrap + " model-page"}>
+    <div data-container="site" className="model-page">
       <nav className="model-breadcrumb" aria-label="Model navigation">
         <a href="/models" className={textLink}>
           <ArrowLeft size={14} aria-hidden="true" /> Models

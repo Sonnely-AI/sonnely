@@ -341,7 +341,7 @@ html:has(.site-header) { scroll-padding-block-start: var(--site-mobile-header-he
 }
 
 @media (width <= 1120px) {
-.site .wrap { width: calc(100% - 64px) }
+.site [data-container="site"] { width: calc(100% - 64px) }
 }
 
 @media (width <= 930px) {
@@ -369,7 +369,7 @@ html:has(.site-header) { scroll-padding-block-start: var(--site-mobile-header-he
 }
 
 @media (width <= 720px) {
-.site .wrap { width: calc(100% - 34px) }
+.site [data-container="site"] { width: calc(100% - 34px) }
 }
 
 @media (width <= 720px) {

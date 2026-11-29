@@ -156,7 +156,7 @@ export function Brand({ href = "/" }: { href?: string }) {
 export function SiteHeader({ current }: { current: string }) {
   return (
     <header className="site-header" aria-label="Sonnely">
-      <div className="wrap site-nav glass">
+      <div data-container="site" className="site-nav glass">
         <Brand />
         <SiteNavigation current={current} />
       </div>
@@ -217,7 +217,7 @@ function SiteNavigation({ current }: { current: string }) {
 export function SiteFooter() {
   return (
     <footer className="site-footer">
-      <div className="wrap footer-inner">
+      <div data-container="site" className="footer-inner">
         <div className="footer-proof">
           <div className="footer-proof-readout" aria-hidden="true">
             <span className="footer-proof-segment">

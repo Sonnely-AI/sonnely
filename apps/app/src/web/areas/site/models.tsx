@@ -31,7 +31,6 @@ import {
   buttonQuiet,
   eyebrow,
   textLink,
-  wrap,
 } from "./ui.ts";
 import "./models.css";
 import type { CanonicalModel } from "./catalog-groups.ts";
@@ -284,7 +283,7 @@ export function ModelsPage() {
   const sonnelyModels = canonicalGroups.filter((group) => !group.catalogOnly).length;
   const inventoryModels = canonicalGroups.length - sonnelyModels;
   return (
-    <div className={wrap + " models-page"}>
+    <div data-container="site" className="models-page">
       <header className="models-hero">
         <div className="models-hero-copy">
           <p className={eyebrow}>provider routes · final rates</p>

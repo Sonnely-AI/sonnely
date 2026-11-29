@@ -256,7 +256,7 @@ function PricingQuestions() {
 
 export function PricingPage() {
   return (
-    <div className="wrap pricing-page">
+    <div data-container="site" className="pricing-page">
       <header className="pricing-hero">
         <div className="pricing-hero-copy">
           <p className={eyebrow}>Rate card · Sonnely</p>

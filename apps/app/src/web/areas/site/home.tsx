@@ -1004,7 +1004,7 @@ export function Home() {
   return (
     <>
       <section className="hero" aria-labelledby="home-hero-heading">
-        <div className="wrap hero-intro">
+        <div data-container="site" className="hero-intro">
           <h1 id="home-hero-heading">
             Private AI<span>.</span>
           </h1>
@@ -1024,7 +1024,7 @@ export function Home() {
         </div>
         <RequestPath />
       </section>
-      <div className="wrap home">
+      <div data-container="site" className="home">
         <HomeDemo />
         <nav className="home-platform" data-reveal="fade" aria-label="Platform integrations">
           <a href="/docs/billing">

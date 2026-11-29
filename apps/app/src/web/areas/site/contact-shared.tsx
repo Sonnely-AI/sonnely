@@ -223,7 +223,7 @@ export function mailtoFor(destination: ContactDestination) {
 export function WalletGate({ request, compact = false }: { request: SupportRequestController; compact?: boolean }) {
   const wallet = request.sessionState.kind === "ready" ? request.sessionState.wallet : undefined;
   return (
-    <div className={compact ? "cx-wallet cx-wallet-compact" : "cx-wallet"}>
+    <div data-contact={compact ? "wallet wallet-compact" : "wallet"}>
       <WalletControl
         wallet={wallet}
         cluster={request.cluster}
@@ -231,7 +231,7 @@ export function WalletGate({ request, compact = false }: { request: SupportReque
         onSignIn={request.signIn}
         onSignOut={request.signOut}
       />
-      <div className="cx-wallet-copy">
+      <div data-contact="wallet-copy">
         <span>
           {request.sessionState.kind === "ready"
             ? "Workspace attached"
@@ -258,7 +258,7 @@ export function ContactFields({ request, messageRows = 6 }: { request: SupportRe
   const messageHelpId = `${id}-message-help`;
   return (
     <>
-      <label className="cx-field">
+      <label data-contact="field">
         <span>Email</span>
         <Input
           name="email"
@@ -272,10 +272,10 @@ export function ContactFields({ request, messageRows = 6 }: { request: SupportRe
           onChange={(event) => request.updateEmail(event.currentTarget.value)}
         />
         {request.fieldErrors.email && (
-          <span role="alert" className="cx-field-error" id={emailErrorId}>{request.fieldErrors.email}</span>
+          <span role="alert" data-contact="field-error" id={emailErrorId}>{request.fieldErrors.email}</span>
         )}
       </label>
-      <label className="cx-field cx-message-field">
+      <label data-contact="field message-field">
         <span>Message</span>
         <Textarea
           name="message"
@@ -287,11 +287,11 @@ export function ContactFields({ request, messageRows = 6 }: { request: SupportRe
           aria-describedby={`${messageHelpId}${request.fieldErrors.message ? ` ${messageErrorId}` : ""}`}
           onChange={(event) => request.updateMessage(event.currentTarget.value)}
         />
-        <span className="cx-safety" id={messageHelpId}>
+        <span data-contact="safety" id={messageHelpId}>
           {request.destination.evidence}. Keep API keys, wallet recovery phrases and private prompt text out of the request.
         </span>
         {request.fieldErrors.message && (
-          <span role="alert" className="cx-field-error" id={messageErrorId}>{request.fieldErrors.message}</span>
+          <span role="alert" data-contact="field-error" id={messageErrorId}>{request.fieldErrors.message}</span>
         )}
       </label>
     </>
@@ -305,7 +305,7 @@ export function SubmitButton({ request, children = "Submit request" }: { request
       size="lg"
       loading={request.submission.kind === "sending"}
       disabled={request.sessionState.kind !== "ready"}
-      className="cx-submit"
+      data-contact="submit"
     >
       {request.submission.kind === "sending" ? "Sending…" : children}
     </Button>
@@ -315,28 +315,28 @@ export function SubmitButton({ request, children = "Submit request" }: { request
 export function SupportFeedback({ request }: { request: SupportRequestController }) {
   if (request.submission.kind === "failed") {
     return (
-      <div role="alert" className="cx-error">
+      <div role="alert" data-contact="error">
         <p>{request.submission.message}</p>
         <small>Nothing was lost. The message above is still editable.</small>
-        <div className="cx-error-actions">
-          <button type="button" className="cx-error-action" onClick={() => void request.submit()}>Try again</button>
-          <a className="cx-error-action" href={mailtoFor(request.destination)}>Email instead</a>
+        <div data-contact="error-actions">
+          <button type="button" data-contact="error-action" onClick={() => void request.submit()}>Try again</button>
+          <a data-contact="error-action" href={mailtoFor(request.destination)}>Email instead</a>
         </div>
       </div>
     );
   }
   if (request.submission.kind === "sent") {
     return (
-      <div role="status" className="cx-confirmation">
+      <div role="status" data-contact="confirmation">
         <h3>Request received</h3>
         <p>Save this reference. The team can use it to find the thread when you write again.</p>
-        <code className="cx-reference">{request.submission.reference}</code>
+        <code data-contact="reference">{request.submission.reference}</code>
       </div>
     );
   }
   if (request.remoteError) {
     return (
-      <div role="alert" className="cx-error">
+      <div role="alert" data-contact="error">
         <p>{request.remoteError}</p>
         <small>Use the email fallback if the support channel stays unavailable.</small>
       </div>
