@@ -30,6 +30,13 @@ const CommandInput = z.object({
 type AdminStates = Awaited<ReturnType<typeof readMachines>>;
 type CustomerRow = ReturnType<typeof customersFrom>[number];
 type TicketRow = ReturnType<typeof ticketRow>;
+export type Customer = CustomerRow;
+export type CustomerDetail = NonNullable<ReturnType<typeof customerDetail>>;
+export type Ticket = TicketRow;
+export type Thread = NonNullable<ReturnType<typeof thread>>;
+export type Trace = ReturnType<typeof traceRow>;
+export type Task = ReturnType<typeof taskRow>;
+export type OperatorOption = { id: string; wallet: string; name: string };
 
 function crmOf(states: AdminStates) {
   return states["admin-crm"] ?? Crm.initial;
