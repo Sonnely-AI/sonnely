@@ -41,6 +41,34 @@ export function managedProviderKey(provider: string): string | undefined {
 }
 export const configuredProviders = () => providerIds.filter((provider) => managedProviderKey(provider));
 
+const billingReport = z.object({
+  requests: z.array(z.object({ requestId: z.uuid(), costNanoUsd: z.number().int().nonnegative() })),
+});
+
+export async function nearBillingCosts(key: string, requestIds: readonly string[]) {
+  const response = await fetch(providerUrls["near-ai"] + "/v1/billing/costs", {
+    method: "POST",
+    cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.timeout(12_000),
+    headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+    body: JSON.stringify({ requestIds }),
+  });
+  if (!response.ok) throw new Error("NEAR billing did not return a cost report.");
+  const report = billingReport.parse(await response.json());
+  const requested = new Set(requestIds);
+  const costs = new Map<string, number>();
+  for (const row of report.requests) {
+    const id = row.requestId.toLowerCase();
+    if (!requested.has(id) || row.costNanoUsd === 0) continue;
+    const previous = costs.get(id);
+    if (previous !== undefined && previous !== row.costNanoUsd) throw new Error("NEAR billing returned conflicting costs.");
+    costs.set(id, row.costNanoUsd);
+  }
+  return costs;
+}
+
+
 const requestLimits = { bodyBytes: 36_000, messages: 32, charactersPerMessage: 12_000, defaultOutputTokens: 512, maxOutputTokens: 2_048 } as const;
 const toolName = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 const callId = z.string().min(1).max(200);
@@ -270,9 +298,14 @@ export async function parseChatCompletion(response: Response) {
 export function providerRequestReference(provider: ProviderId, response: Response, completionId: string) {
   if (provider === "near-ai") {
     const inference = response.headers.get("inference-id");
-    if (inference && z.uuid().safeParse(inference).success) return inference;
-    const digest = sha256("6ba7b810-9dad-11d1-80b4-00c04fd430c8" + completionId).replace(/-/g, "");
-    return digest.slice(0, 8) + "-" + digest.slice(8, 12) + "-" + digest.slice(12, 16) + "-" + digest.slice(16, 20) + "-" + digest.slice(20, 32);
+    if (inference && z.uuid().safeParse(inference).success) return inference.toLowerCase();
+    if (!completionId) return undefined;
+    const namespace = Buffer.from("6ba7b8109dad11d180b400c04fd430c8", "hex");
+    const digest = createHash("sha1").update(namespace).update(completionId).digest();
+    digest[6] = (digest[6]! & 15) | 80;
+    digest[8] = (digest[8]! & 63) | 128;
+    const id = digest.subarray(0, 16).toString("hex");
+    return [id.slice(0, 8), id.slice(8, 12), id.slice(12, 16), id.slice(16, 20), id.slice(20)].join("-");
   }
   if (provider === "phala") {
     const receipt = response.headers.get("x-receipt-id");

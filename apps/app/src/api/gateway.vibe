@@ -7,6 +7,7 @@ import * as Keyring from "../../gen/app__gateway__keyring.effect.vibe"
 import * as Requests from "../../gen/app__gateway__requests.effect.vibe"
 import * as Batch from "../../gen/app__gateway__batch.effect.vibe"
 import * as WorkspaceKeys from "../../gen/app__keys.effect.vibe"
+import * as Reconciliation from "../../gen/app__billing.effect.vibe"
 import * as Ledger from "../../gen/app__billing__ledger.effect.vibe"
 import * as Usage from "../../gen/app__usage.effect.vibe"
 import * as Teams from "../../gen/app__teams.effect.vibe"
@@ -16,6 +17,8 @@ import { authenticatedWallet } from "./session.vibe"
 import { Fleet } from "../fleet.vibe"
 import { stateStore } from "../serve.vibe"
 import { type StreamFinal, cachedTokens, callChatCandidates, callSpecialized, settleUsageCost, sliceTopResults, multipartForm, multipartInput, validateMultipart, parseSpecialized, specializedInputTokens, specializedRoute, chatSseNodeResponse, configuredProviders, stagingInference, keyStatusPayload, idempotentRef, validIdempotencyKey, modelsPayload, parseChatCompletion, parseChatInput, nearEvidence, phalaEvidence, providerModelsPayload, providerRequestReference, publicUsage, selectChat, sha256, tokenCharge } from "./gateway/providers.ts"
+import { bindNearBillingId } from "./billing/reconciliation.vibe"
+
 
 module node {
   import { createHash, randomUUID } from "node:crypto"
@@ -416,6 +419,7 @@ export effect function inferChat(raw: unknown, key: WorkspaceKeys.Key | undefine
         return try inferenceFailure("Phala did not return matching evidence for the requested private route.", 502, ref)
       }
     }
+    if (candidate.provider == "near-ai") try bindNearBillingId(try Reconciliation.Machine, ref, providerReference)
     const settled = try settleMeter(meter, usage.prompt_tokens, usage.completion_tokens, cached, cost, providerMs)
     if ("refused" in settled) {
       const r = settled.refused as { error: unknown; status: number }
@@ -444,6 +448,7 @@ export effect function inferChat(raw: unknown, key: WorkspaceKeys.Key | undefine
   const keys = try WorkspaceKeys.Machine
   const teams = try Teams.Machine
   const referrals = try Referrals.Machine
+  const reconciliation = try Reconciliation.Machine
   const rememberId = (_id: string) => undefined
   const settleStream = (final: StreamFinal | undefined, _observedFirstTokenAt: number | undefined, servedOutputChars: number) =>
     runPromise(effect {
@@ -484,6 +489,8 @@ export effect function inferChat(raw: unknown, key: WorkspaceKeys.Key | undefine
         usageMachine.send({ type: "unreported", id: ref, input: inputTokens, output: outputTokens, cost }, wallet) catch () => undefined
         return undefined
       }
+      const providerReference = try Effect.try(() => providerRequestReference(candidate.provider, response, final.id))
+      if (candidate.provider == "near-ai") try bindNearBillingId(reconciliation, ref, providerReference)
       const cached = try Effect.try(() => cachedTokens(final.usage))
       const cost = try Effect.try(() => tokenCharge(candidate.rate, final.usage.prompt_tokens, cached, final.usage.completion_tokens))
       const charge = Math.min(meter.reserve, cost)
@@ -502,7 +509,7 @@ export effect function inferChat(raw: unknown, key: WorkspaceKeys.Key | undefine
       requestMachine.send({ type: "finish", ref, cost: charge }) catch () => undefined
       usageMachine.send({ type: "charge", id: ref, input: final.usage.prompt_tokens, output: final.usage.completion_tokens, cached, cost: charge, providerMs }, wallet) catch () => undefined
       if (withReceipt !== true) return undefined
-      return try receiptFor(selection.input, candidate, final.id, final.reportedModel, requestBody, final.responseHash, charge, cached, (try Effect.try(() => providerRequestReference(candidate.provider, response, final.id))), upstream.evidence)
+      return try receiptFor(selection.input, candidate, final.id, final.reportedModel, requestBody, final.responseHash, charge, cached, providerReference, upstream.evidence)
     })
   const stream = try Effect.try(() => chatSseNodeResponse({
     upstream: response.body!,

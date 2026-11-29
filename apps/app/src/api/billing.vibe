@@ -3,6 +3,7 @@
 // bind and credit a transfer only after the configured cluster finalized it; the machines' own
 // guards decide what each event may do.
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
+import * as Reconciliation from "../../gen/app__billing.effect.vibe"
 import * as Ledger from "../../gen/app__billing__ledger.effect.vibe"
 import * as Deposits from "../../gen/app__billing__deposits.effect.vibe"
 import * as Usage from "../../gen/app__usage.effect.vibe"
@@ -620,7 +621,7 @@ export const billingApi = Layer.unwrap(effect {
 export function billingState(dir: string) {
   const storage = stateStore(dir)
   return Layer.provideMerge(
-    Layer.mergeAll(Ledger.stored("billing-ledger"), Deposits.stored("billing-deposits")),
+    Layer.mergeAll(Ledger.stored("billing-ledger"), Deposits.stored("billing-deposits"), Reconciliation.stored("billing-provider-reconciliation")),
     storage,
   )
 }

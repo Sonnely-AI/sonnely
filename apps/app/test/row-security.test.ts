@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Layer, Scheduler } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import * as Session from "../gen/app__session.effect.vibe";
 import * as Admin from "../gen/app__admin.effect.vibe";
 import * as Crm from "../gen/app__admin__crm.effect.vibe";
@@ -11,12 +11,14 @@ import * as Ledger from "../gen/app__billing__ledger.effect.vibe";
 import * as Deposits from "../gen/app__billing__deposits.effect.vibe";
 import * as Teams from "../gen/app__teams.effect.vibe";
 import * as Support from "../gen/app__support.effect.vibe";
+import * as Reconciliation from "../gen/app__billing.effect.vibe";
 import * as Requests from "../gen/app__gateway__requests.effect.vibe";
 import * as Referrals from "../gen/app__admin__referrals.effect.vibe";
 import * as WorkspaceKeys from "../gen/app__keys.effect.vibe";
 import * as Usage from "../gen/app__usage.effect.vibe";
 import { adminApi } from "../src/api/admin.vibe";
 import { billingApi } from "../src/api/billing.vibe";
+import { providerReconciliationApi } from "../src/api/billing/reconciliation.vibe";
 import { keysApi } from "../src/api/keys.vibe";
 import { teamsApi } from "../src/api/teams.vibe";
 import { usageApi } from "../src/api/usage.vibe";
@@ -172,6 +174,7 @@ function makeAppWithDir(finalizedDeposit = false, usageRows: Usage.Row[] = [], a
   const apis = Layer.mergeAll(
     adminApi,
     billingApi,
+    providerReconciliationApi,
     keysApi,
     teamsApi,
     usageApi,
@@ -187,6 +190,7 @@ function makeAppWithDir(finalizedDeposit = false, usageRows: Usage.Row[] = [], a
       Teams.stored("teams"),
       Support.stored("support"),
       Session.stored("session"),
+      Reconciliation.stored("billing-provider-reconciliation"),
       Requests.stored("gateway-requests"),
       WorkspaceKeys.stored("workspace-keys"),
       Usage.stored("usage"),
@@ -252,6 +256,61 @@ describe("row-level access", () => {
     const b = await (await get(handler, "/api/machines/billing-deposits", tokenB)).json() as { intents: unknown[] };
     expect({ a: a.intents.length, b: b.intents.length }).toEqual({ a: 1, b: 0 });
   });
+
+  it('reconciles a live billed request once when NEAR reports its cost (spec/app/billing/index.md, "Story: Reconcile provider costs")', async () => {
+    const { handler } = makeAppWithDir();
+    const reference = "6c727d75-712a-54ba-9ebe-5f138149e8ec";
+    const reports: string[][] = [];
+    let reportedCost = 0;
+    vi.stubEnv("NEAR_AI_API_KEY", "fixture-provider-key");
+    vi.stubEnv("SONNELY_PUBLIC_INFERENCE", "true");
+    vi.stubGlobal("fetch", async (input: unknown, options?: RequestInit) => {
+      if (String(input).endsWith("/v1/billing/costs")) {
+        expect(new Headers(options?.headers).get("authorization")).toBe("Bearer fixture-provider-key");
+        reports.push(JSON.parse(String(options?.body)).requestIds);
+        return Response.json({ requests: [
+          { requestId: reference, costNanoUsd: reportedCost },
+          { requestId: "11111111-1111-4111-8111-111111111111", costNanoUsd: 9 },
+        ] });
+      }
+      expect(String(input)).toBe("https://cloud-api.near.ai/v1/chat/completions");
+      return Response.json({
+        id: "chatcmpl-reconciliation", object: "chat.completion", created: 1,
+        model: "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        choices: [{ index: 0, message: { role: "assistant", content: "ready" }, finish_reason: "stop" }],
+        usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+      }, { headers: { "x-request-id": "11111111-1111-4111-8111-111111111111" } });
+    });
+    try {
+      const inference = await handler(new Request("http://localhost/api/sonnely/v1/chat/completions", {
+        method: "POST", headers: { authorization: "Bearer " + apiTokenA, "content-type": "application/json" },
+        body: JSON.stringify({ model: "deepseek-ai/DeepSeek-V4.1-Flash-1017", messages: [{ role: "user", content: "hello" }], max_tokens: 32 }),
+      }));
+      expect(inference.status).toBe(200);
+      const path = "/api/admin/provider-costs";
+      const reconcile = (token: string) => handler(new Request("http://localhost" + path, {
+        method: "POST", headers: { cookie: "sonnely_session=" + token },
+      }));
+      expect((await get(handler, path, tokenA)).status).toBe(403);
+      expect((await reconcile(tokenFin)).status).toBe(403);
+      expect(await (await reconcile(tokenAdm)).json()).toEqual({ count: 0 });
+      expect(await (await get(handler, path, tokenFin)).json()).toEqual({
+        reconciled: 0, customerMicros: 0, providerNano: 0, pending: 1, canReconcile: false,
+      });
+      reportedCost = 1_250;
+      expect(await (await reconcile(tokenAdm)).json()).toEqual({ count: 1 });
+      expect(await (await reconcile(tokenAdm)).json()).toEqual({ count: 0 });
+      const usage = await (await get(handler, "/api/machines/usage", tokenA)).json();
+      expect(await (await get(handler, path, tokenAdm)).json()).toEqual({
+        reconciled: 1, customerMicros: usage.rows[0].cost, providerNano: 1_250, pending: 0, canReconcile: true,
+      });
+      expect(reports).toEqual([[reference], [reference]]);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+
 
   // spec/app/admin/referrals.md, "A referral's reward only moves forward"; spec/app/billing/deposits.md, "Story: Finalize a paid intent"
   it("marks a referred wallet funded when its finalized deposit is credited", async () => {

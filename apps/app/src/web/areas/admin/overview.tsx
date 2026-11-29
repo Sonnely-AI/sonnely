@@ -82,16 +82,15 @@ export type AdminOverviewData = {
     latestReceiptUrl?: string;
   };
   payouts: Payout[];
-  finance: {
+  finance?: {
     reconciled: number;
     customerMicros: number;
     providerNano: number;
-    availableMicros: number;
-    paidMicros: number;
+    pending: number;
+    canReconcile: boolean;
   };
   models: Record<string, ModelMetric | undefined>;
   truncated: boolean;
-  hasUnreconciled: boolean;
 };
 
 export type NavBadges = { openTickets: number; overdueTasks: number };
@@ -557,32 +556,40 @@ export function AdminOverview({ wallet, badges }: { wallet: string; badges: NavB
               <dt>Credits and open reservations</dt>
               <dd>{data.creditLiability === null ? "—" : creditBalance(data.creditLiability)}</dd>
             </div>
-            <div>
-              <dt>Reconciled requests</dt>
-              <dd>{data.finance.reconciled.toLocaleString()}</dd>
-            </div>
-            <div>
-              <dt>Reconciled charges</dt>
-              <dd>{creditBalance(data.finance.customerMicros)}</dd>
-            </div>
-            <div>
-              <dt>Verified NEAR cost</dt>
-              <dd>${(data.finance.providerNano / 1e9).toFixed(9).replace(/0{1,7}$/, "")}</dd>
-            </div>
-            <div>
-              <dt>Available margin</dt>
-              <dd>{creditBalance(data.finance.availableMicros)}</dd>
-            </div>
-            <div>
-              <dt>Profit paid</dt>
-              <dd>{creditBalance(data.finance.paidMicros)}</dd>
-            </div>
+            {data.finance && (
+              <>
+                <div>
+                  <dt>Pending cost reports</dt>
+                  <dd>{data.finance.pending.toLocaleString()}</dd>
+                </div>
+                <div>
+                  <dt>Reconciled requests</dt>
+                  <dd>{data.finance.reconciled.toLocaleString()}</dd>
+                </div>
+                <div>
+                  <dt>Reconciled charges</dt>
+                  <dd>{creditBalance(data.finance.customerMicros)}</dd>
+                </div>
+                <div>
+                  <dt>Verified NEAR cost</dt>
+                  <dd>${(data.finance.providerNano / 1e9).toFixed(9)}</dd>
+                </div>
+              </>
+            )}
           </dl>
-          <p className="caption">
-            Provider cost reconciliation is not modeled in this shell, so only customer-side ledger
-            figures are shown. Payouts are prepared and verified on the payouts surface.
-          </p>
           <div className="actions">
+            {data.finance?.canReconcile && (
+              <button
+                className="button"
+                disabled={busy || data.finance.pending === 0}
+                onClick={() => void act(async () => {
+                  const { count } = await request<{ count: number }>("admin-reconcile");
+                  return `${count.toLocaleString()} provider cost reports recorded.`;
+                })}
+              >
+                Reconcile NEAR costs
+              </button>
+            )}
             <a className="button accent" href="/console/admin/payouts">
               Open payouts
             </a>

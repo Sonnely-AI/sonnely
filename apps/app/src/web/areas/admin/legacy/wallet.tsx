@@ -266,10 +266,8 @@ function overview(states: Record<string, any>) {
     treasuryMicros: null,
     gateway: { state: "unavailable" },
     payouts: [],
-    finance: { reconciled: complete.length, customerMicros: spend, providerNano: 0, availableMicros: 0, paidMicros: 0 },
     models,
     truncated: false,
-    hasUnreconciled: false,
   };
 }
 
@@ -384,8 +382,21 @@ async function crmRead(task: string) {
 export async function request<T>(task: string, data?: unknown): Promise<T> {
   if (task.startsWith("admin-crm")) return (await crmRead(task)) as T;
   const body = (data ?? {}) as any;
-  if (task === "admin") return (await overview(await readMachines())) as T;
-  if (task === "admin-reconcile") throw new Error("Provider cost reconciliation is not modeled by the vibestack staging shell.");
+  if (task === "admin") {
+    const [states, costs] = await Promise.all([
+      readMachines(),
+      fetch("/api/admin/provider-costs", { cache: "no-store" }),
+    ]);
+    if (!costs.ok && costs.status !== 403) throw new Error("Provider cost reports are unavailable.");
+    const finance: unknown = costs.ok ? await costs.json() : undefined;
+    return { ...overview(states), finance } as T;
+  }
+  if (task === "admin-reconcile") {
+    const response = await fetch("/api/admin/provider-costs", { method: "POST" });
+    const answer = await response.json();
+    if (!response.ok) throw new Error(answer.error ?? "Provider costs could not be reconciled.");
+    return answer as T;
+  }
   if (task === "admin-suspend") return (await postAdmin({ type: body.suspended ? "suspend" : "reinstate", id: body.account, at: Date.now() })) as T;
   if (task === "admin-reply") {
     const author = await actingOperator();

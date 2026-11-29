@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as Admin from "../gen/app__admin.effect.vibe";
 import * as Ledger from "../gen/app__billing__ledger.effect.vibe";
 import * as WorkspaceKeys from "../gen/app__keys.effect.vibe";
+import * as Reconciliation from "../gen/app__billing.effect.vibe";
 import * as Requests from "../gen/app__gateway__requests.effect.vibe";
 import * as Referrals from "../gen/app__admin__referrals.effect.vibe";
 import * as Teams from "../gen/app__teams.effect.vibe";
@@ -21,6 +22,7 @@ const stateLayer = () =>
       Teams.stored("inference-test-teams"),
       Ledger.stored("inference-test-ledger"),
       Usage.stored("inference-test-usage"),
+      Reconciliation.stored("billing-provider-reconciliation"),
       Requests.stored("inference-test-requests"),
       Admin.stored("inference-test-admin"),
       Referrals.stored("inference-test-referrals"),

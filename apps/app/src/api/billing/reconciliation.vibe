@@ -1,0 +1,77 @@
+// spec/app/billing/index.md, "Story: Reconcile provider costs"
+import * as Admin from "../../../gen/app__admin.effect.vibe"
+import * as Reconciliation from "../../../gen/app__billing.effect.vibe"
+import * as Usage from "../../../gen/app__usage.effect.vibe"
+import { operatorRole, operatorWithRoles } from "../admin.vibe"
+import { nearBillingCosts } from "../gateway/providers.ts"
+
+error ProviderCostUnavailable
+
+const noStore = { "cache-control": "no-store" }
+
+effect function reply(value: unknown, status = 200) {
+  return try HttpServerResponse.json(value, { status, headers: noStore })
+}
+
+export effect function bindNearBillingId(machine: Reconciliation.Machine.Shape, reference: string, inferenceId: string | undefined) {
+  if (inferenceId == undefined) return
+  machine.send({ type: "bindProviderRequest", reference, inferenceId }) catch () => undefined
+}
+
+effect function report() {
+  const admin = try Admin.Machine
+  const role = try operatorRole(admin)
+  if (role != "admin" && role != "finance") {
+    return try reply({ error: "finance or administrator access required" }, 403)
+  }
+  const machine = try Reconciliation.Machine
+  const usage = try Usage.Machine
+  const state = try machine.get()
+  const complete = new Map((try usage.get()).rows.filter(row => row.status == "Complete").map(row => [row.id, row.cost] as const))
+  const bindings = new Map(state.bindings.map(binding => [binding.inferenceId, binding.reference] as const))
+  let reconciled = 0
+  let customerMicros = 0
+  let providerNano = 0
+  for (const cost of state.costs) {
+    const reference = bindings.get(cost.inferenceId)
+    const customer = reference == undefined ? undefined : complete.get(reference)
+    if (customer == undefined) continue
+    reconciled += 1
+    customerMicros += customer
+    providerNano += cost.nanoUsd
+  }
+  const pending = Reconciliation.pendingProviderRequests(state).filter(binding => complete.has(binding.reference)).length
+  return try reply({ reconciled, customerMicros, providerNano, pending, canReconcile: role == "admin" })
+}
+
+effect function reconcile() {
+  const admin = try Admin.Machine
+  if ((try operatorWithRoles(admin, ["admin"])) == "") {
+    return try reply({ error: "administrator access required" }, 403)
+  }
+  const machine = try Reconciliation.Machine
+  const usage = try Usage.Machine
+  const completed = new Set((try usage.get()).rows.filter(row => row.status == "Complete").map(row => row.id))
+  const pending = Reconciliation.pendingProviderRequests(try machine.get())
+    .filter(binding => completed.has(binding.reference))
+    .slice(0, 100)
+    .map(binding => binding.inferenceId)
+  if (pending.length == 0) return try reply({ count: 0 })
+  const key = try Config.withDefault(Config.String("NEAR_AI_API_KEY"), "")
+  if (key.trim() == "") return try reply({ error: "NEAR AI billing is unavailable." }, 503)
+  const costs = tryPromise({ try: () => nearBillingCosts(key, pending), catch: () => new ProviderCostUnavailable() }) catch error => error
+  if (costs instanceof ProviderCostUnavailable) {
+    return try reply({ error: "NEAR AI billing did not return a usable cost report." }, 502)
+  }
+  let count = 0
+  for (const [inferenceId, nanoUsd] of costs) {
+    const sent = machine.send({ type: "recordProviderCost", inferenceId, nanoUsd }) catch error => error
+    if (!(sent instanceof Reconciliation.Rejected)) count += 1
+  }
+  return try reply({ count })
+}
+
+export const providerReconciliationApi = Layer.mergeAll(
+  HttpRouter.add("GET", "/api/admin/provider-costs", report()),
+  HttpRouter.add("POST", "/api/admin/provider-costs", reconcile()),
+)

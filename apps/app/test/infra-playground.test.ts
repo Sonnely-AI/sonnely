@@ -8,6 +8,7 @@ import * as Session from "../gen/app__session.effect.vibe";
 import * as Admin from "../gen/app__admin.effect.vibe";
 import * as Ledger from "../gen/app__billing__ledger.effect.vibe";
 import * as WorkspaceKeys from "../gen/app__keys.effect.vibe";
+import * as Reconciliation from "../gen/app__billing.effect.vibe";
 import * as Requests from "../gen/app__gateway__requests.effect.vibe";
 import * as Referrals from "../gen/app__admin__referrals.effect.vibe";
 import * as Teams from "../gen/app__teams.effect.vibe";
@@ -40,6 +41,7 @@ function makeApp(seed?: (dir: string) => void) {
       Teams.stored("playground-teams"),
       Ledger.stored("playground-ledger"),
       Usage.stored("playground-usage"),
+      Reconciliation.stored("billing-provider-reconciliation"),
       Requests.stored("playground-requests"),
       Admin.stored("playground-admin"),
       Referrals.stored("playground-referrals"),
