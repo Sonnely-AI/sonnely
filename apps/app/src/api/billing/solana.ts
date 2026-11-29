@@ -109,6 +109,7 @@ export function solDecimal(lamports: number) {
   return fraction ? whole + "." + fraction : whole.toString();
 }
 
+/** @throws {never} */
 export function solAtomic(creditMicros: number, priceUsd: string): number | null {
   const m = /^(\d{1,10})(?:\.(\d{1,9}))?$/.exec(priceUsd.trim());
   if (!m) return null;
@@ -118,6 +119,7 @@ export function solAtomic(creditMicros: number, priceUsd: string): number | null
   return Number.isSafeInteger(lamports) && lamports > 0 ? lamports : null;
 }
 
+/** @throws {never} */
 export function paymentUri(order: PaymentOrder): string {
   const payment = new URLSearchParams({
     amount: order.asset === "SOL" ? solDecimal(order.atomic) : creditDecimal(order.atomic),
