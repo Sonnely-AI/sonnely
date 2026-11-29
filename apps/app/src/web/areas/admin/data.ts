@@ -10,7 +10,6 @@ import type { Tickets } from "../../../../gen/app__support.ts";
 import type { Teams } from "../../../../gen/app__teams.ts";
 import type { Row as UsageRow, Usage } from "../../../../gen/app__usage.ts";
 import { useSession as useCookieSession } from "../../session.ts";
-import { useRemote } from "../../remote.ts";
 
 export type { Account, Audit, Crm, CustomerProfile, Deposits, FollowUp, Keys, Ledger, Registry, Teams, Tickets, Usage, UsageRow };
 
@@ -111,10 +110,6 @@ export function useAdminJoin() {
 
 export function useSession() {
   return useCookieSession();
-}
-
-export function useAdmin() {
-  return useRemote<Registry>("admin");
 }
 
 export async function postMachine(name: string, event: unknown) {

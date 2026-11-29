@@ -1,94 +1,29 @@
 // spec/app/console/index.md: the frame every console section shares — the section rail, the session-aware
 // header and the sign-in state the sections gate themselves on.
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Fragment } from "react";
-import {
-  Activity,
-  ArrowUpRight,
-  BookOpen,
-  CircleHelp,
-  Cpu,
-  Files,
-  KeyRound,
-  LifeBuoy,
-  List,
-  MessageSquare,
-  Search,
-  Settings,
-  ShieldCheck,
-  Sparkles,
-  Users,
-  Wallet,
-} from "lucide-react";
+import { createContext, useContext, useRef, useState, type ReactNode } from "react";
+import { ArrowUpRight, Search, Sparkles, Wallet } from "lucide-react";
 import type { Section } from "../../../../gen/app__nav.ts";
-import type { Console as ConsoleSettings, Theme as ConsoleTheme } from "../../../../gen/app__console.ts";
-import { balanceOf, type Ledger } from "../../../../gen/app__billing__ledger.ts";
+import type { Console as ConsoleSettings } from "../../../../gen/app__console.ts";
+import type { Ledger } from "../../../../gen/app__billing__ledger.ts";
 import type { Referrals as ReferralState } from "../../../../gen/app__admin__referrals.ts";
-import type { Registry as AdminRegistry } from "../../../../gen/app__admin.ts";
 import type { Crm } from "../../../../gen/app__admin__crm.ts";
 import { useRemote, type Remote } from "../../remote.ts";
-import { useSession, type SessionSnapshot, type WorkspaceSession } from "../../session.ts";
+import { useSession, type SessionSnapshot } from "../../session.ts";
 import { Button } from "@repo/ui";
 import { Brand } from "../../shell/brand.tsx";
 import { CommandMenu } from "../../shell/command-menu.tsx";
 import { MobileDock } from "../../shell/dock.tsx";
 import { MobileMenuButton, useNavDisclosure } from "../../shell/navigation.tsx";
 import { ShellSurface } from "../../shell/surface.tsx";
-import { setTheme as applyTheme, ThemeSwitch, useTheme, type Theme } from "../../shell/theme.tsx";
+import { ThemeSwitch, useTheme, type Theme } from "../../shell/theme.tsx";
 import { useBillingCluster, WalletControl } from "../../shell/wallet.tsx";
-import { creditBalance, shorten } from "./bits.tsx";
+import { creditBalance, walletBalance } from "./bits.tsx";
+import { all, ConsoleRail, groups, type ConsoleProfile } from "./rail.tsx";
+import { useConsoleActions } from "./use-console-actions.ts";
 import { Onboarding } from "./onboarding.tsx";
 import { TermsAcceptance, termsVersion } from "./terms-acceptance.tsx";
 import "./console.css";
 
-export type { WorkspaceSession };
-
-/** The sections the rail links to, in the legacy console's groups. */
-const groups = [
-  {
-    label: "Inference",
-    items: [
-      { section: "Chat" as Section, id: "chat", title: "Playground", path: "/console/chat", Icon: MessageSquare },
-      { section: "Catalog" as Section, id: "models", title: "Models", path: "/console/models", Icon: Cpu },
-      { section: "Keys" as Section, id: "keys", title: "API keys", path: "/console/keys", Icon: KeyRound },
-      { section: "Usage" as Section, id: "usage", title: "Usage", path: "/console/usage", Icon: Activity },
-      { section: "Logs" as Section, id: "logs", title: "Request logs", path: "/console/logs", Icon: List },
-      { section: "Batch" as Section, id: "batch", title: "Batch", path: "/console/batch", Icon: Files },
-    ],
-  },
-  {
-    label: "Workspace",
-    items: [
-      { section: "Billing" as Section, id: "billing", title: "Billing", path: "/console/billing", Icon: Wallet },
-      { section: "Teams" as Section, id: "teams", title: "Teams", path: "/console/teams", Icon: Users },
-      { section: "Referrals" as Section, id: "referrals", title: "Referrals", path: "/console/referrals", Icon: Users },
-      { section: "Support" as Section, id: "support", title: "Support", path: "/console/support", Icon: LifeBuoy },
-      { section: "Admin" as Section, id: "admin", title: "Admin", path: "/console/admin", Icon: ShieldCheck },
-      { section: "Settings" as Section, id: "settings", title: "Settings", path: "/console/settings", Icon: Settings },
-    ],
-  },
-];
-
-const all = groups.flatMap((group) => group.items);
-
-function walletBalance(ledger: Ledger | undefined, wallet: string) {
-  return ledger ? balanceOf(ledger, wallet) : 0;
-}
-
-function machineTheme(theme: Theme): ConsoleTheme {
-  return theme === "light" ? "Light" : theme === "system" ? "System" : "Dark";
-}
-
-const operatorRoles = { Admin: "admin", Support: "support", Finance: "finance", Member: "member" } as const;
-
-export interface ConsoleProfile {
-  wallet: string;
-  name: string;
-  username: string;
-  balance: number;
-  referral: string;
-  role: "member" | "admin" | "support" | "finance";
-}
 
 export type WorkspaceSessionRemote = SessionSnapshot;
 
@@ -117,104 +52,23 @@ export function useConsoleShell() {
   return shell;
 }
 
-function ConsoleRail({
-  panelRef,
-  open,
-  profile,
-  groups: railGroups,
-  selectedId,
-  serviceEnabled,
-  onNavigate,
-  onChooseTheme,
-  onOpenSetup,
-}: {
-  panelRef: RefObject<HTMLElement | null>;
-  open: boolean;
-  profile: ConsoleProfile | null;
-  groups: typeof groups;
-  selectedId: string;
-  serviceEnabled: boolean;
-  onNavigate: () => void;
-  onChooseTheme: (next: Theme) => Promise<boolean>;
-  onOpenSetup: () => void;
-}) {
-  const sidebar = (items: typeof all) =>
-    items.map(({ id, title, path, Icon }) => (
-      <a key={id} href={path} onClick={onNavigate} aria-current={id === selectedId ? "page" : undefined}>
-        <Icon size={18} aria-hidden="true" />
-        <span>{title}</span>
-      </a>
-    ));
-  return (
-      <aside ref={panelRef} id="console-navigation" data-glass className={"rail" + (open ? " rail-open" : "")}>
-        <div className="rail-top">
-          <Brand />
-          <p className="rail-caption font-mono">Developer console</p>
-        </div>
-        <a className="rail-identity" href="/console/settings" onClick={onNavigate}>
-          <span className="rail-identity-icon">
-            <Wallet size={17} aria-hidden="true" />
-          </span>
-          <span>
-            <strong>{profile ? profile.name || shorten(profile.wallet) : "Your workspace"}</strong>
-            <small>{profile?.role === "admin" ? "Administrator" : profile ? "Solana wallet connected" : "Solana wallet access"}</small>
-          </span>
-        </a>
-        <nav aria-label="Workspace navigation" className="rail-nav">
-          {railGroups.map((group) => (
-            <Fragment key={group.label}>
-              <p className="font-mono">{group.label}</p>
-              {sidebar(group.items)}
-            </Fragment>
-          ))}
-        </nav>
-        <div className="rail-bottom">
-          <span className="rail-theme">
-            <ThemeSwitch choose={(next) => void onChooseTheme(next)} />
-          </span>
-          {serviceEnabled && (
-            <Button variant="outline" size="sm" onClick={onOpenSetup}>
-              <Sparkles size={16} aria-hidden /> Workspace setup
-            </Button>
-          )}
-          <a href="/docs">
-            <BookOpen size={17} /> Documentation <ArrowUpRight size={13} />
-          </a>
-          <a href="/contact">
-            <CircleHelp size={17} /> Contact us <ArrowUpRight size={13} />
-          </a>
-          <a className="balance" href="/console/billing">
-            <span>Credit balance</span>
-            <b>{profile ? creditBalance(profile.balance) : "—"}</b>
-          </a>
-        </div>
-      </aside>
-  );
-}
-
 /** The console frame: section rail on the left, session-aware header, and the section's own content. */
 export function ConsoleFrame({ section, children }: { section: Section; children: ReactNode }) {
   const session = useSession();
   const settings = useRemote<ConsoleSettings>("console");
   const ledger = useRemote<Ledger>("billing-ledger");
   const referrals = useRemote<ReferralState>("admin-referrals");
-  const admin = useRemote<AdminRegistry>("admin");
   const crm = useRemote<Crm>("admin-crm");
   const theme = useTheme();
   const [palette, setPalette] = useState(false);
   const nav = useNavDisclosure({ contain: true });
-  const navOpen = nav.open;
-  const setNavOpen = nav.setOpen;
   const [setupOpen, setSetupOpen] = useState(false);
   const [dismissedWallet, setDismissedWallet] = useState<string>();
   const paletteTriggerRef = useRef<HTMLButtonElement>(null);
   const selected = all.find((item) => item.section === section) ?? all[0];
   const signedIn = session.state?.tag === "SignedIn" ? session.state.wallet : "";
   const referral = signedIn ? referrals.state?.codes.find((code) => code.owner === signedIn)?.code ?? "" : "";
-  const roster = admin.state?.ops.roster;
-  const operator = signedIn ? roster?.find((row) => row.wallet === signedIn) : undefined;
-  const bootstrapOperator = Boolean(signedIn && admin.state && roster?.length === 0);
-  const role: ConsoleProfile["role"] = operator ? operatorRoles[operator.role] : bootstrapOperator ? "admin" : "member";
+  const role: ConsoleProfile["role"] = session.state?.tag === "SignedIn" ? session.state.operatorRole ?? "member" : "member";
   const crmProfile = signedIn ? crm.state?.profiles.find((row) => row.wallet === signedIn) : undefined;
   const termsRequired = Boolean(signedIn) && crm.state !== undefined && crmProfile?.termsVersion !== termsVersion;
   const profile: ConsoleProfile | null = signedIn
@@ -231,62 +85,15 @@ export function ConsoleFrame({ section, children }: { section: Section; children
   const checkingAccount = session.state === undefined && !session.error;
   const cluster = useBillingCluster();
 
-  useEffect(() => {
-    function shortcut(event: KeyboardEvent) {
-      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "k") return;
+  const actions = useConsoleActions({ session, settings, crm, signedIn, crmProfile });
+  const { signIn, signOut, saveProfile, acceptTerms, finishOnboarding, chooseTheme } = actions;
+
+  function onFrameKeyDown(event: Parameters<typeof nav.onKeyDown>[0]) {
+    nav.onKeyDown(event);
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
       event.preventDefault();
       setPalette((isOpen) => !isOpen);
     }
-    document.addEventListener("keydown", shortcut);
-    return () => document.removeEventListener("keydown", shortcut);
-  }, []);
-
-  async function signIn(wallet: string) {
-    const state = await session.refresh();
-    return state?.tag === "SignedIn" && state.wallet === wallet;
-  }
-
-  async function signOut() {
-    return session.send({ type: "signOut" });
-  }
-
-  async function saveCrmProfile(fields: Partial<{ name: string; username: string; onboarding: string; termsVersion: string; termsAcceptedAt: number }>) {
-    if (!signedIn) return false;
-    const now = Date.now();
-    return crm.send({
-      type: "saveProfile",
-      wallet: signedIn,
-      name: fields.name ?? crmProfile?.name ?? "",
-      username: fields.username ?? crmProfile?.username ?? "",
-      joined: crmProfile?.joined ?? now,
-      onboarding: fields.onboarding ?? crmProfile?.onboarding ?? "pending",
-      termsVersion: fields.termsVersion ?? crmProfile?.termsVersion ?? "",
-      termsAcceptedAt: fields.termsAcceptedAt ?? crmProfile?.termsAcceptedAt ?? 0,
-      inviter: crmProfile?.inviter ?? "",
-      now,
-    });
-  }
-
-  async function saveProfile(name: string, username: string) {
-    const deviceChanged = name !== settings.state?.name || username !== settings.state?.username;
-    if (deviceChanged && !(await settings.send({ type: "saveProfile", name, username }))) return false;
-    const crmChanged = name !== (crmProfile?.name ?? "") || username !== (crmProfile?.username ?? "");
-    return !crmChanged || saveCrmProfile({ name, username });
-  }
-
-  async function acceptTerms() {
-    if (crmProfile?.termsVersion === termsVersion) return true;
-    return saveCrmProfile({ termsVersion, termsAcceptedAt: Date.now() });
-  }
-
-  async function finishOnboarding(funding: "fund" | "later") {
-    return saveCrmProfile({ onboarding: funding });
-  }
-
-  async function chooseTheme(next: Theme) {
-    applyTheme(next);
-    const changed = settings.state?.theme !== machineTheme(next);
-    return !changed || settings.send({ type: "chooseTheme", theme: machineTheme(next) });
   }
 
   const shell: ConsoleShell = {
@@ -298,12 +105,7 @@ export function ConsoleFrame({ section, children }: { section: Section; children
     profile,
     termsRequired,
     theme,
-    signIn,
-    signOut,
-    saveProfile,
-    acceptTerms,
-    finishOnboarding,
-    chooseTheme,
+    ...actions,
   };
   const visibleGroups = groups
     .map((group) => ({
@@ -318,19 +120,19 @@ export function ConsoleFrame({ section, children }: { section: Section; children
 
   return (
     <ShellSurface area="console" skipHref="#console-content" className="console-shell">
-      <div className="console" onKeyDown={nav.onKeyDown}>
+      <div className="console" onKeyDown={onFrameKeyDown}>
       <ConsoleRail
         panelRef={nav.panelRef}
-        open={navOpen}
+        open={nav.open}
         profile={profile}
         groups={visibleGroups}
         selectedId={selected.id}
         serviceEnabled={serviceEnabled}
-        onNavigate={() => setNavOpen(false)}
+        onNavigate={() => nav.setOpen(false)}
         onChooseTheme={chooseTheme}
         onOpenSetup={() => setSetupOpen(true)}
       />
-      {navOpen && <button type="button" data-shell-scrim tabIndex={-1} aria-label="Close navigation" onClick={nav.close} />}
+      {nav.open && <button type="button" data-shell-scrim tabIndex={-1} aria-label="Close navigation" onClick={nav.close} />}
       <div className="console-stage">
         <header data-glass className="console-bar">
           <div className="crumb">
@@ -369,7 +171,7 @@ export function ConsoleFrame({ section, children }: { section: Section; children
             </span>
             <WalletControl wallet={signedIn || undefined} cluster={cluster} checkingAccount={checkingAccount} onSignIn={signIn} onSignOut={signOut} />
             <MobileMenuButton
-              open={navOpen}
+              open={nav.open}
               controls="console-navigation"
               label="workspace menu"
               onClick={nav.toggle}
@@ -432,9 +234,9 @@ export function ConsoleFrame({ section, children }: { section: Section; children
       <MobileDock
         items={all.filter(({ id }) => ["chat", "models", "usage"].includes(id))}
         current={selected.id}
-        menuOpen={navOpen}
+        menuOpen={nav.open}
         controls="console-navigation"
-        onNavigate={() => setNavOpen(false)}
+        onNavigate={() => nav.setOpen(false)}
         onToggleMenu={nav.toggle}
       />
       </div>

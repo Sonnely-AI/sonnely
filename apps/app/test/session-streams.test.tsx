@@ -296,6 +296,35 @@ describe("session-bound streams (spec/app/session.md, \"Only an active session c
       oldMultiplexedClosed: multiplexed.closed,
     }).toEqual({ sessionTag: "SignedOut", machineState: undefined, oldMultiplexedClosed: true });
   });
+  it("never opens the operator-only admin stream for a member console session", async () => {
+    stubTransport({ tag: "SignedIn", wallet: walletA, operatorRole: "member" });
+    vi.resetModules();
+    const [{ ConsoleFrame }, { NavigationContext }] = await Promise.all([
+      import("../src/web/areas/console/frame.tsx"),
+      import("../src/web/shell/navigation.tsx"),
+    ]);
+    const el = document.createElement("div");
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    cleanups.push(() => {
+      act(() => root.unmount());
+      el.remove();
+    });
+    act(() => {
+      root.render(
+        <NavigationContext value={() => undefined}>
+          <ConsoleFrame section="Usage"><div /></ConsoleFrame>
+        </NavigationContext>,
+      );
+    });
+    await settle();
+
+    expect({
+      adminStreams: machineSources("/api/machines/admin/stream").length,
+      memberWorkspaceStreams: machineSources("/api/machines/admin-crm/stream").length,
+      adminNavigation: el.querySelector('a[href="/console/admin"]') != null,
+    }).toEqual({ adminStreams: 0, memberWorkspaceStreams: 1, adminNavigation: false });
+  });
 });
 
 function sessionSnapshot(state: WorkspaceSession): SessionSnapshot {

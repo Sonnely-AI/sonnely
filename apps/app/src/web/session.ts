@@ -6,6 +6,7 @@ export type WorkspaceSession =
   | {
       tag: "SignedIn";
       wallet: string;
+      operatorRole?: "member" | "admin" | "support" | "finance";
       sessions?: Array<{ digest: string; createdAt: number; expiresAt: number; state: string; current: boolean }>;
     };
 

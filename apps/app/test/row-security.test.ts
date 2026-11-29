@@ -285,6 +285,24 @@ afterEach(async () => {
 });
 
 describe("row-level access", () => {
+  it("projects operator capability with the session without widening member access", async () => {
+    const handler = makeApp();
+    const member = await (await get(handler, "/api/session", tokenA)).json() as { operatorRole?: string };
+    const support = await (await get(handler, "/api/session", tokenOp)).json() as { operatorRole?: string };
+    const admin = await (await get(handler, "/api/session", tokenAdm)).json() as { operatorRole?: string };
+    const finance = await (await get(handler, "/api/session", tokenFin)).json() as { operatorRole?: string };
+    const memberOverview = await get(handler, "/api/admin/overview", tokenA);
+    const operatorOverview = await get(handler, "/api/admin/overview", tokenAdm);
+    expect({
+      member: member.operatorRole,
+      support: support.operatorRole,
+      admin: admin.operatorRole,
+      finance: finance.operatorRole,
+      memberOverview: memberOverview.status,
+      operatorOverview: operatorOverview.status,
+    }).toEqual({ member: "member", support: "support", admin: "admin", finance: "finance", memberOverview: 403, operatorOverview: 200 });
+  });
+
   // spec/app/billing/ledger.md, "The ledger is a balance over an append-only entry log"
   it("projects only the requesting wallet's ledger entries with their own balance", async () => {
     const handler = makeApp();

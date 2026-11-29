@@ -11,7 +11,7 @@ import { AdminOverview } from "./overview.tsx";
 import { AdminPayouts } from "./payouts.tsx";
 import { AdminSupport } from "./support.tsx";
 import { AdminTraces } from "./traces.tsx";
-import { AdminError, AdminLoading, Panel } from "./ui.tsx";
+import { AdminError, AdminLoading } from "./ui.tsx";
 
 function badgeFor(id: AdminArea, badges: { openTickets: number; overdueTasks: number }) {
   if (id === "support") return badges.openTickets;
@@ -74,19 +74,6 @@ export function AdminWorkspace({ area, wallet, role }: { area: AdminArea; wallet
         ) : (
           <AdminPayouts />
         )}
-      </>
-    );
-  }
-
-  if (role !== "admin") {
-    return (
-      <>
-        <WorkspaceHeading icon={ShieldCheck} title="Admin" description="Manage customers, support, request traces, and treasury operations." />
-        <Panel className="px-6 py-10 text-center">
-          <ShieldCheck size={21} aria-hidden="true" className="mx-auto text-muted-foreground" />
-          <h2 className="mt-3 text-heading font-medium tracking-heading">Administrator access required</h2>
-          <p className="mt-2 text-ui text-muted-foreground">Connect an authorized Solana wallet to view this workspace.</p>
-        </Panel>
       </>
     );
   }

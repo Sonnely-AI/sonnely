@@ -1,9 +1,14 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
+import { balanceOf, type Ledger } from "../../../../gen/app__billing__ledger.ts";
 import { CopyButton as UiCopyButton, EmptyState, cn } from "@repo/ui";
 import { shortenWallet } from "../../shell/format.ts";
 
 export const shorten = shortenWallet;
+
+export function walletBalance(ledger: Ledger | undefined, wallet: string) {
+  return ledger ? balanceOf(ledger, wallet) : 0;
+}
 
 export function creditDecimal(micros: number, minimumDecimals = 0) {
   const units = BigInt(Math.trunc(Math.abs(micros)));
