@@ -34,9 +34,11 @@ const walletOp = "4vMsoUT2BWatFweudnQM1xedRLKEJgM8v4z2o2o9c2d";
 const walletAdm = "5vMsoUT2BWatFweudnQM1xedRLKEJgM8v4z2o2o9c2e";
 const walletFin = "6vMsoUT2BWatFweudnQM1xedRLKEJgM8v4z2o2o9c2f";
 const tokenA = "row-security-session-a";
+const tokenAOther = "row-security-session-a-other";
 const tokenB = "row-security-session-b";
 const tokenOp = "row-security-session-op";
 const tokenAdm = "row-security-session-adm";
+const tokenAdmOld = "row-security-session-adm-old";
 const tokenFin = "row-security-session-fin";
 const apiTokenA = "row-security-api-key-a";
 const apiTokenB = "row-security-api-key-b";
@@ -83,13 +85,16 @@ function usageRow(id: string, wallet: string, project: string): Usage.Row {
 }
 
 function writeSessions(dir: string, aExpiresIn = 60_000) {
+  const now = Date.now();
   writeFileSync(join(dir, "session"), JSON.stringify({
     challenges: [],
     logins: [
       { digest: sessionDigest(tokenA), nonce: "nonce", wallet: walletA, createdAt: 1, expiresAt: Date.now() + aExpiresIn, state: "LoginActive" },
+      { digest: sessionDigest(tokenAOther), nonce: "nonce-other", wallet: walletA, createdAt: now, expiresAt: now + 60_000, state: "LoginActive" },
       { digest: sessionDigest(tokenB), nonce: "nonce", wallet: walletB, createdAt: 1, expiresAt: Date.now() + 60_000, state: "LoginActive" },
       { digest: sessionDigest(tokenOp), nonce: "nonce", wallet: walletOp, createdAt: 1, expiresAt: Date.now() + 60_000, state: "LoginActive" },
-      { digest: sessionDigest(tokenAdm), nonce: "nonce", wallet: walletAdm, createdAt: 1, expiresAt: Date.now() + 60_000, state: "LoginActive" },
+      { digest: sessionDigest(tokenAdm), nonce: "nonce", wallet: walletAdm, createdAt: now, expiresAt: now + 60_000, state: "LoginActive" },
+      { digest: sessionDigest(tokenAdmOld), nonce: "nonce-old", wallet: walletAdm, createdAt: now - 601_000, expiresAt: now + 60_000, state: "LoginActive" },
       { digest: sessionDigest(tokenFin), nonce: "nonce", wallet: walletFin, createdAt: 1, expiresAt: Date.now() + 60_000, state: "LoginActive" },
     ],
   }));
@@ -813,6 +818,42 @@ describe("row-level access", () => {
       outcome: rest.outcome,
       deliveredAfterSignOut: rest.text,
     }).toEqual({ openedLive: true, outcome: "done", deliveredAfterSignOut: "" });
+  }, 15_000);
+
+  it('audits an administrator reset and ends the target wallet’s sessions and open streams (spec/app/admin/index.md, "An administrator approves account security actions"; spec/app/session.md, "A reset ends the target wallet\'s sessions present at approval")', async () => {
+    const handler = makeApp();
+    await get(handler, "/api/machines/teams", tokenA);
+    const reset = (token: string, account: string = walletA) => handler(new Request("http://localhost/api/admin/reset-sessions", {
+      method: "POST",
+      headers: { cookie: "sonnely_session=" + token, "content-type": "application/json" },
+      body: JSON.stringify({ account }),
+    }));
+    const unauthorized = await reset(tokenOp);
+    const stale = await reset(tokenAdmOld);
+    const unregistered = await reset(tokenAdm, walletB);
+    const stream = await get(handler, "/api/machines/console__chat/stream", tokenA);
+    const reader = stream.body!.getReader();
+    const first = await reader.read();
+    const allowed = await reset(tokenAdm);
+    const rest = await readToEnd(reader, 5000);
+    const sessions = await Promise.all(
+      [tokenA, tokenAOther, tokenB, tokenAdm].map(async (token) => (await get(handler, "/api/session", token)).json()),
+    );
+    const registry = await (await get(handler, "/api/machines/admin", tokenAdm)).json() as Admin.Registry;
+    const approvals = registry.audit.filter((entry) => entry.act === "account.reset-sessions");
+    expect({
+      responses: [unauthorized.status, stale.status, unregistered.status, allowed.status],
+      openedLive: !first.done && new TextDecoder().decode(first.value).includes("secret prompt"),
+      stream: rest,
+      sessions: sessions.map((session) => session.tag),
+      approvals: approvals.map(({ actor, target }) => ({ actor, target })),
+    }).toEqual({
+      responses: [403, 403, 403, 200],
+      openedLive: true,
+      stream: { outcome: "done", text: "" },
+      sessions: ["SignedOut", "SignedOut", "SignedIn", "SignedIn"],
+      approvals: [{ actor: walletAdm, target: walletA }],
+    });
   }, 15_000);
 
   // spec/app/session.md, "Expiry closes open challenges and active sessions": a session that

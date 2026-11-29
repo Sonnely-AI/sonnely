@@ -110,6 +110,8 @@ pure def revoke(a: Registry, by: str, wallet: str, at: int): Registry =
 > As an operator, I want to suspend an account's inference access and
 > restore it later, and to see how much usage each account accrued, so that
 > abuse can be stopped without losing the record.
+> As an administrator, I want to end a customer's sessions or revoke their
+> API key with an audit trail so I can respond to an account compromise.
 
 ### Every admin change checks the sender
 
@@ -198,6 +200,32 @@ pure def accrueUsage(a: Registry, by: str, id: str, amount: int): Registry =
 
 pure def alwaysUsageIsNotNegative(a: Registry): bool =
   a.records.every(r => r.usage >= 0)
+```
+
+### An administrator approves account security actions
+
+Only a listed administrator can approve a security action for a registered
+customer. A session reset also requires the administrator to have signed in
+within ten minutes. The shell records the approval before dispatching the
+action to the machine that owns the sessions or keys.
+
+```quint
+type SecurityAction = ResetSessions | RevokeKey({ keyId: str })
+
+pure val operationValues = Set(ResetSessions, RevokeKey({ keyId: "key-a" }))
+
+pure def canRecordAccountSecurityAction(a: Registry, by: str, id: str, at: int, operation: SecurityAction): bool =
+  O::roleOf(a.ops, by) == "admin" and at >= 0
+  and a.records.some(r => r.id == id and r.subject == User)
+  and match operation { | ResetSessions => true | RevokeKey(x) => x.keyId != "" }
+
+pure def recordAccountSecurityAction(a: Registry, by: str, id: str, at: int, operation: SecurityAction): Registry =
+  val act = match operation { | ResetSessions => "account.reset-sessions" | RevokeKey(_) => "account.revoke-key" }
+  val summary = match operation {
+    | ResetSessions => "Approved signing out everywhere by operations"
+    | RevokeKey(x) => x.keyId
+  }
+  { ...a, audit: a.audit.concat(List({ at: at, actor: by, act: act, target: id, summary: summary })) }
 ```
 
 ### Suspending leaves the account reinstatable

@@ -60,6 +60,11 @@ pure def challengeWallet(challenge: List[Challenge]): str =
 pure def activeWallet(s: Sessions, digest: str, now: int): str =
   loginWithDigest(s, digest).foldl("", (wallet, login) =>
     if (login.state == LoginActive and login.expiresAt > now) login.wallet else wallet)
+
+pure def recentWallet(s: Sessions, digest: str, now: int): str =
+  loginWithDigest(s, digest).foldl("", (wallet, login) =>
+    if (login.state == LoginActive and login.createdAt <= now and login.expiresAt > now
+        and now - login.createdAt <= 600000) login.wallet else wallet)
 ```
 
 ```quint
@@ -166,6 +171,22 @@ pure def expire(s: Sessions, now: int): Sessions =
     logins: s.logins.listMap(l =>
       if (l.state == LoginActive and l.expiresAt <= now) { ...l, state: LoginExpired } else l),
   }
+```
+
+### A reset ends the target wallet's sessions present at approval
+
+An approved operator reset ends the target wallet's active sessions created
+at or before approval. Other wallets and later sign-ins keep their sessions.
+The usual session stream notices each ended credential.
+
+```quint
+pure def canResetWallet(s: Sessions, wallet: str, now: int): bool =
+  wallet != "" and now >= 0
+
+pure def resetWallet(s: Sessions, wallet: str, now: int): Sessions =
+  { ...s, logins: s.logins.listMap(l =>
+      if (l.wallet == wallet and l.createdAt <= now and l.state == LoginActive)
+      { ...l, state: LoginEnded } else l) }
 ```
 
 ### Every challenge and session is well formed

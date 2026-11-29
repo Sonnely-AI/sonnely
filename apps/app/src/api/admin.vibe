@@ -7,6 +7,7 @@ import * as Ledger from "../../gen/app__billing__ledger.effect.vibe"
 import * as Operators from "../../gen/app__admin__operators.effect.vibe"
 import * as Referrals from "../../gen/app__admin__referrals.effect.vibe"
 import * as WorkspaceKeys from "../../gen/app__keys.effect.vibe"
+import * as Session from "../../gen/app__session.effect.vibe"
 import { machineApi, sessionBoundSse } from "../machines.vibe"
 import { stateStore } from "../serve.vibe"
 import { authenticatedSession, authenticatedWallet } from "./session.vibe"
@@ -80,6 +81,45 @@ export effect function operatorWithRoles(admin: Admin.Machine.Shape, roles: read
   if (wallet == "") return ""
   const registry = try admin.get()
   return roles.includes(Operators.roleOf(registry.ops, wallet)) ? wallet : ""
+}
+
+// spec/app/admin/index.md, "An administrator approves account security actions"
+export effect function recentAdministrator(admin: Admin.Machine.Shape, now: number) {
+  const session = try authenticatedSession()
+  if (session.wallet == "") return { tag: "Denied" as const, status: 401, message: "Sign in required." }
+  const registry = try admin.get()
+  if (Operators.roleOf(registry.ops, session.wallet) != "admin") {
+    return { tag: "Denied" as const, status: 403, message: "Administrator access required." }
+  }
+  const sessions = try Session.Machine
+  if (Session.recentWallet(try sessions.get(), session.digest, now) != session.wallet) {
+    return { tag: "Denied" as const, status: 403, message: "Sign in again with your wallet before approving this action." }
+  }
+  return { tag: "Allowed" as const, wallet: session.wallet }
+}
+
+// spec/app/session.md, "A reset ends the target wallet's sessions present at approval"
+effect function postResetSessions(admin: Admin.Machine.Shape) {
+  const request = try HttpServerRequest.HttpServerRequest
+  if (!request.headers["content-type"]?.startsWith("application/json")) {
+    return try HttpServerResponse.json({ ok: false, error: "Send application/json." }, { status: 415, headers: noStore })
+  }
+  const now = try Clock.currentTimeMillis
+  const approval = try recentAdministrator(admin, now)
+  if (approval.tag == "Denied") {
+    return try HttpServerResponse.json({ ok: false, error: approval.message }, { status: approval.status, headers: noStore })
+  }
+  const input = request.json catch () => undefined
+  if (typeof input != "object" || input == null || !("account" in input) || typeof input.account != "string" || input.account == "") {
+    return try HttpServerResponse.json({ ok: false, error: "A customer account is required." }, { status: 400, headers: noStore })
+  }
+  const recorded = admin.send({ type: "recordAccountSecurityAction", id: input.account, at: now, operation: { tag: "ResetSessions" } }, approval.wallet) catch () => undefined
+  if (recorded == undefined) {
+    return try HttpServerResponse.json({ ok: false, error: "The administrator or customer account is unavailable." }, { status: 403, headers: noStore })
+  }
+  const sessions = try Session.Machine
+  try sessions.send({ type: "resetWallet", wallet: input.account, now })
+  return try HttpServerResponse.json({ ok: true }, { headers: noStore })
 }
 
 /** The session wallet is a listed operator, or the empty roster's bootstrap still holds. */
@@ -397,6 +437,7 @@ export const adminApi = Layer.unwrap(effect {
   const referrals = try Referrals.Machine
   try bootstrapOperators(admin)
   return Layer.mergeAll(
+    HttpRouter.add("POST", "/api/admin/reset-sessions", provideService(postResetSessions(admin), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(16))),
     HttpRouter.add("POST", "/api/admin/adjust", provideService(postAdjust(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(16))),
     HttpRouter.add("GET", "/api/machines/admin", getState(admin, admin)),
     HttpRouter.add("POST", "/api/machines/admin", provideService(postSender(admin), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),

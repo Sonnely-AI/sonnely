@@ -456,7 +456,16 @@ export async function request<T>(task: string, data?: unknown): Promise<T> {
     if (!response.ok || answer.ok === false) throw new Error(answer.error ?? "The adjustment was refused.");
     return { ok: true } as T;
   }
-  if (task === "admin-reset-sessions") throw new Error("Session resets are not modeled by the vibestack session machine.");
+  if (task === "admin-reset-sessions") {
+    const response = await fetch("/api/admin/reset-sessions", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ account: body.account }),
+    });
+    const answer = await response.json().catch(() => ({}));
+    if (!response.ok || answer.ok === false) throw new Error(answer.error ?? "The session reset was refused.");
+    return { ok: true } as T;
+  }
   if (task === "admin-resolve-credit") throw new Error("Held credit resolution is not modeled by the vibestack usage machine.");
   throw new Error("The vibestack staging shell does not implement " + task + " yet.");
 }
