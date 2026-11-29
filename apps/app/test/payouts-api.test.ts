@@ -8,7 +8,7 @@ import { TOKEN_PROGRAM_ADDRESS, getTransferCheckedInstructionDataEncoder } from 
 import * as Admin from "../gen/app__admin.effect.vibe";
 import * as Crm from "../gen/app__admin__crm.effect.vibe";
 import * as Referrals from "../gen/app__admin__referrals.effect.vibe";
-import * as Reconciliation from "../gen/app__billing.effect.vibe";
+import * as WorkspaceKeys from "../gen/app__keys.effect.vibe";
 import * as Ledger from "../gen/app__billing__ledger.effect.vibe";
 import * as Payouts from "../gen/app__billing__payouts.effect.vibe";
 import * as Session from "../gen/app__session.effect.vibe";
@@ -38,7 +38,7 @@ function stateLayer(dir: string) {
       Crm.stored("admin-crm"),
       Referrals.stored("admin-referrals"),
       Ledger.stored("billing-ledger"),
-      Reconciliation.stored("billing-provider-reconciliation"),
+      WorkspaceKeys.stored("workspace-keys"),
       Payouts.stored("billing-payouts"),
       Session.stored("session"),
       Usage.stored("usage"),
