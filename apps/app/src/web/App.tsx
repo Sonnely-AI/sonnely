@@ -39,12 +39,12 @@ function scrollToHash(hash: string): boolean {
  */
 export function App({ runtime, path }: AppProps) {
   const { state } = useMachine(runtime);
-  const openedHash = useRef<string | null>(location.hash);
+  const openedHashRef = useRef<string | null>(location.hash);
 
   useEffect(() => {
     if (!state) return;
-    const opened = openedHash.current;
-    openedHash.current = null;
+    const opened = openedHashRef.current;
+    openedHashRef.current = null;
     if (opened) {
       scrollToHash(opened);
       return;
@@ -58,9 +58,6 @@ export function App({ runtime, path }: AppProps) {
       history.replaceState(null, "", redirect + location.hash);
     }
     void runtime.runPromiseExit(open(pageOf(path)));
-  }, [runtime, path]);
-
-  useEffect(() => {
     const onPop = () => {
       if (location.hash) {
         pendingScrollHash = location.hash;
@@ -69,11 +66,6 @@ export function App({ runtime, path }: AppProps) {
       }
       void runtime.runPromiseExit(back());
     };
-    addEventListener("popstate", onPop);
-    return () => removeEventListener("popstate", onPop);
-  }, [runtime]);
-
-  useEffect(() => {
     const onClick = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const anchor = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
@@ -84,9 +76,13 @@ export function App({ runtime, path }: AppProps) {
       event.preventDefault();
       void navigate(runtime, pageOf(url.pathname), url.hash);
     };
+    addEventListener("popstate", onPop);
     document.addEventListener("click", onClick);
-    return () => document.removeEventListener("click", onClick);
-  }, [runtime]);
+    return () => {
+      removeEventListener("popstate", onPop);
+      document.removeEventListener("click", onClick);
+    };
+  }, [runtime, path]);
 
   if (!state) return null;
   let shown: React.ReactNode;

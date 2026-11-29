@@ -1,7 +1,7 @@
 // spec/app/nav.md, "Story: Move around"
 // @vitest-environment happy-dom
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { Layer, ManagedRuntime } from "effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import { act } from "react";
@@ -10,7 +10,34 @@ import type { Machine } from "../gen/app__nav.effect.vibe";
 import { App, navigate } from "../src/web/App.tsx";
 import { nav } from "../src/web/nav.vibe";
 
-function renderApp() {
+class StubEventSource {
+  static CLOSED = 2;
+  readonly url: string;
+  readyState = 0;
+  onopen: (() => void) | null = null;
+  onmessage: ((message: { data: string }) => void) | null = null;
+  onerror: (() => void) | null = null;
+  constructor(url: string) {
+    this.url = url;
+  }
+  close() {
+    this.readyState = StubEventSource.CLOSED;
+  }
+}
+
+vi.stubGlobal("EventSource", StubEventSource);
+vi.stubGlobal("fetch", () => Promise.resolve(new Response("not found", { status: 404 })));
+
+const mounted: Array<() => void> = [];
+
+afterEach(() => {
+  for (const unmount of mounted.splice(0)) unmount();
+  document.body.replaceChildren();
+  history.replaceState(null, "", "/");
+});
+
+function renderApp(path = location.pathname) {
+  history.replaceState(null, "", path);
   const runtime: ManagedRuntime.ManagedRuntime<Machine, unknown> = ManagedRuntime.make(
     Layer.provide(nav, KeyValueStore.layerMemory),
   );
@@ -18,9 +45,18 @@ function renderApp() {
   document.body.appendChild(el);
   const root = createRoot(el);
   act(() => {
-    root.render(<App runtime={runtime} path="/" />);
+    root.render(<App runtime={runtime} path={path} />);
+  });
+  mounted.push(() => {
+    act(() => root.unmount());
   });
   return { el, runtime };
+}
+
+async function eventually(check: () => void) {
+  await act(async () => {
+    await vi.waitFor(check);
+  });
 }
 
 // spec/app/nav.md, "Story: Move around"
@@ -35,24 +71,65 @@ it("highlights the route just opened, not the one before", async () => {
 });
 
 // spec/app/nav.md, "Story: Move around"
+it("opens a public route at entry", async () => {
+  const { el } = renderApp("/pricing");
+  await eventually(() => {
+    expect(el.querySelector(".site-nav nav a[aria-current='page']")?.getAttribute("href")).toBe("/pricing");
+  });
+});
+
+// spec/app/nav.md, "Story: Move around"
+it("opens a console route at entry", async () => {
+  const { el } = renderApp("/console/keys");
+  await eventually(() => {
+    expect(el.querySelector(".rail-nav a[aria-current='page']")?.getAttribute("href")).toBe("/console/keys");
+  });
+});
+
+// spec/app/nav.md, "Story: Move around"
+it("uses browser history between public and console pages", async () => {
+  const { el, runtime } = renderApp("/pricing");
+  await act(async () => {
+    await navigate(runtime, { tag: "Console", section: "Keys", area: "" });
+  });
+  await eventually(() => {
+    expect(el.querySelector(".rail-nav a[aria-current='page']")?.getAttribute("href")).toBe("/console/keys");
+  });
+  act(() => {
+    history.back();
+  });
+  await eventually(() => {
+    expect(el.querySelector(".site-nav nav a[aria-current='page']")?.getAttribute("href")).toBe("/pricing");
+  });
+});
+
+// spec/app/nav.md, "Story: Move around"
+it("renders the unknown route for a malformed encoded dynamic link", async () => {
+  const { el } = renderApp("/models/near-ai/%");
+  await eventually(() => {
+    expect(el.querySelector(".cor-notfound-page")).not.toBeNull();
+  });
+});
+
+// spec/app/nav.md, "Story: Move around"
 it("keeps the hash of a cross-page link and scrolls to its element", async () => {
-  const { el, runtime } = renderApp();
+  const { el } = renderApp();
   const anchor = document.createElement("a");
   anchor.href = "/inference#evidence";
   el.appendChild(anchor);
   let scrolled = "";
-  const original = Element.prototype.scrollIntoView;
-  Element.prototype.scrollIntoView = function () {
-    scrolled = (this as Element).id;
-  };
+  const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element) {
+    scrolled = this.id;
+  });
   try {
-    await act(async () => {
+    act(() => {
       anchor.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
-      await new Promise((resolve) => setTimeout(resolve, 10));
     });
-    expect([location.pathname, location.hash, scrolled]).toEqual(["/inference", "#evidence", "evidence"]);
+    await eventually(() => {
+      expect([location.pathname, location.hash, scrolled]).toEqual(["/inference", "#evidence", "evidence"]);
+    });
   } finally {
-    Element.prototype.scrollIntoView = original;
+    scrollIntoView.mockRestore();
   }
 });
 
