@@ -16,7 +16,19 @@ html[data-season="winter"] :is(.theme-root, .docs-shell){
   --feature-night: url("/winter-sanctuary-night.webp");
 }
 
-html[data-initial-theme="light"] .theme-root,.theme-root[data-theme="light"],html[data-initial-theme="light"]:not(.dark) .docs-shell{
+html[data-initial-theme="light"] .theme-root{
+  --art: var(--art-day);
+  --feature-art: var(--feature-day);
+  --brand-art: url("/brand/sonnely-blue.svg");
+}
+
+.theme-root[data-theme="light"]{
+  --art: var(--art-day);
+  --feature-art: var(--feature-day);
+  --brand-art: url("/brand/sonnely-blue.svg");
+}
+
+html[data-initial-theme="light"]:not(.dark) .docs-shell{
   --art: var(--art-day);
   --feature-art: var(--feature-day);
   --brand-art: url("/brand/sonnely-blue.svg");
@@ -47,13 +59,6 @@ html[data-initial-theme="light"] .theme-root,.theme-root[data-theme="light"],htm
   min-height: 44px;
 }
 
-.site .page-pricing .faq details{
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 13px;
-  padding-inline: 18px;
-}
-
 .site .command-dialog{
   padding: 10px;
   width: min(495px, calc(100vw - 28px));
@@ -68,21 +73,6 @@ html[data-initial-theme="light"] .theme-root,.theme-root[data-theme="light"],htm
   color: var(--muted);
   border-bottom: 1px solid var(--line);
   transition: border-color var(--duration-base) var(--ease-standard);
-}
-
-.theme-root.site .command-search input{
-  min-width: 0;
-  min-height: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  outline: none;
-  padding-inline: 0;
-}
-
-.theme-root.site .command-dialog .command-search input:focus-visible{
-  border-color: transparent;
-  box-shadow: none;
 }
 
 .site .command-search:focus-within{
@@ -144,6 +134,9 @@ html[data-initial-theme="light"] .theme-root,.theme-root[data-theme="light"],htm
 
 .site .prompts{
   width: min(100%, 670px);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-inline: auto;
 }
 
 .site .prompts .prompt{
@@ -156,35 +149,15 @@ html[data-initial-theme="light"] .theme-root,.theme-root[data-theme="light"],htm
   white-space: normal;
   min-height: 58px;
   padding: 10px 14px;
+  height: 100%;
 }
 
 .site .prompt-icon{
   color: var(--accent);
 }
 
-.site .prompts .prompt span span{
-  display: block;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.site .prompts .prompt strong{
-  display: block;
-  font-weight: 600;
-}
-
 .site .message > .button{
   margin-top: 10px;
-}
-
-.site .prompts{
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-inline: auto;
-}
-
-.site .prompts .prompt{
-  height: 100%;
 }
 
 .site .contact-form h2{
@@ -257,6 +230,13 @@ html[data-initial-theme="light"] .theme-root,.theme-root[data-theme="light"],htm
 
 .site .checkout details + details{
   border-top: 1px solid var(--line);
+}
+
+.site .page-pricing .faq details{
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  padding-inline: 18px;
 }
 
 .site .checkout .payment-qr{
@@ -431,18 +411,10 @@ html[data-initial-theme="light"] .theme-root,.theme-root[data-theme="light"],htm
   color: var(--muted);
 }
 
-.site .journal-feature:hover h2,.site .journal-list a:hover h2{
-  color: var(--accent);
-}
-
 .site .journal-list{
   list-style: none;
   margin: 0;
   padding: 0;
-}
-
-.site .journal-list li + li{
-  border-top: 1px solid var(--line);
 }
 
 .site .journal-list a{
@@ -856,7 +828,7 @@ html[data-initial-theme="light"] .theme-root,.theme-root[data-theme="light"],htm
   max-width: 100%;
 }
 
-.site .crm-identity,.site .crm-record summary > span:first-child{
+.site .crm-identity{
   display: grid;
   gap: 2px;
   min-width: 0;
@@ -944,6 +916,10 @@ html[data-initial-theme="light"] .theme-root,.theme-root[data-theme="light"],htm
   border-top: 1px solid var(--line);
 }
 
+.site .journal-list li + li{
+  border-top: 1px solid var(--line);
+}
+
 .site .crm-activity .crm-state{
   margin-inline: 0 6px;
 }
@@ -956,6 +932,19 @@ html[data-initial-theme="light"] .theme-root,.theme-root[data-theme="light"],htm
 }
 
 .site .crm-task > span:first-child{
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.site .prompts .prompt span span{
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.site .crm-record summary > span:first-child{
   display: grid;
   gap: 2px;
   min-width: 0;
@@ -983,10 +972,6 @@ html[data-initial-theme="light"] .theme-root,.theme-root[data-theme="light"],htm
   display: none;
 }
 
-.site details.stack-panel > summary.crm-section-head h2{
-  margin: 0;
-}
-
 .site details.stack-panel > summary.crm-section-head::after{
   content: "";
   width: 6px;
@@ -1010,7 +995,29 @@ html[data-initial-theme="light"] .theme-root,.theme-root[data-theme="light"],htm
   white-space: nowrap;
 }
 
-.site .crm-check input,.site .crm-controls > input[type="text"],.site .crm-controls > input[type="checkbox"],.site .table-wrap input[type="checkbox"]{
+.site .crm-check input{
+  width: auto;
+  min-height: 0;
+}
+
+.theme-root.site .command-search input{
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  padding-inline: 0;
+}
+
+.theme-root.site .command-dialog .command-search input:focus-visible{
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.site .crm-controls > input[type="text"],
+.site .crm-controls > input[type="checkbox"],
+.site .table-wrap input[type="checkbox"]{
   width: auto;
   min-height: 0;
 }
@@ -1091,6 +1098,18 @@ html[data-initial-theme="light"] .theme-root,.theme-root[data-theme="light"],htm
 
 .site .crm-head-id h2{
   overflow-wrap: anywhere;
+}
+
+.site .journal-feature:hover h2{
+  color: var(--accent);
+}
+
+.site .journal-list a:hover h2{
+  color: var(--accent);
+}
+
+.site details.stack-panel > summary.crm-section-head h2{
+  margin: 0;
 }
 
 .site .crm-head-pills{
@@ -1374,6 +1393,11 @@ html[data-initial-theme="light"] .theme-root,.theme-root[data-theme="light"],htm
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.site .prompts .prompt strong{
+  display: block;
+  font-weight: 600;
 }
 
 .site .inbox-row-meta{

@@ -1,5 +1,5 @@
-/** ---- responsive/rules completion: faithful port of legacy rules missing above (experience.css, globals.css, site-pages.css) ---- **/
-html[data-initial-theme="light"] .theme-root, .theme-root[data-theme="light"], html.light .docs-shell, html[data-initial-theme="light"]:not(.dark) .docs-shell { --art: var(--art-day);--feature-art: var(--feature-day);--brand-art: url("/brand/sonnely-blue.svg") }
+
+.theme-root[data-theme="light"] { --art: var(--art-day);--feature-art: var(--feature-day);--brand-art: url("/brand/sonnely-blue.svg") }
 html:has(.console-bar) { scroll-padding-block-start: 88px }
 
 @media (width <= 720px) {
@@ -291,14 +291,24 @@ html:has(.mobile-dock) { scroll-padding-block-end: calc(80px + env(safe-area-ins
 @media (width <= 860px) {
 .site .inbox-back { display: inline-flex;align-items: center;gap: 6px }
 }
-.theme-root, html:has(.docs-shell) { --surface: light-dark(#eef0fa, #0c0b0e);--card: light-dark(#f9faff, #19171c);--raised: light-dark(#e5e9f9, #28232b);--ink: light-dark(#141a31, #faf7f9);--muted: light-dark(#515a73, #bcb3bf);--line: light-dark(#cbd2e7, #3c343f);--accent: var(--ring);--accent-ink: var(--primary-foreground);--action: var(--primary);--action-hover: color-mix(in oklch, var(--primary) 85%, black);--active-fill: light-dark(#e0e7ff, #421e2a);--glass: light-dark(rgb(249 251 255 / 84%), rgb(28 23 30 / 82%));--glass-solid: light-dark(#f8f9ff, #211b24);--rim: light-dark(rgb(255 255 255 / 95%), rgb(255 231 239 / 13%));--shadow: light-dark(rgb(26 38 94 / 12%), rgb(0 0 0 / 42%));--haze: light-dark(rgb(169 189 249 / 26%), rgb(142 27 51 / 21%));--ease-out: cubic-bezier(0.22, 1, 0.36, 1) }
+.theme-root { --surface: light-dark(#eef0fa, #0c0b0e);--card: light-dark(#f9faff, #19171c);--raised: light-dark(#e5e9f9, #28232b);--ink: light-dark(#141a31, #faf7f9);--muted: light-dark(#515a73, #bcb3bf);--line: light-dark(#cbd2e7, #3c343f);--accent: var(--ring);--accent-ink: var(--primary-foreground);--action: var(--primary);--action-hover: color-mix(in oklch, var(--primary) 85%, black);--active-fill: light-dark(#e0e7ff, #421e2a);--glass: light-dark(rgb(249 251 255 / 84%), rgb(28 23 30 / 82%));--glass-solid: light-dark(#f8f9ff, #211b24);--rim: light-dark(rgb(255 255 255 / 95%), rgb(255 231 239 / 13%));--shadow: light-dark(rgb(26 38 94 / 12%), rgb(0 0 0 / 42%));--haze: light-dark(rgb(169 189 249 / 26%), rgb(142 27 51 / 21%));--ease-out: cubic-bezier(0.22, 1, 0.36, 1) }/** ---- responsive/rules completion: faithful port of legacy rules missing above (experience.css, globals.css, site-pages.css) ---- **/
+html[data-initial-theme="light"] .theme-root,
+html.light .docs-shell { --art: var(--art-day);--feature-art: var(--feature-day);--brand-art: url("/brand/sonnely-blue.svg") }
+html[data-initial-theme="light"]:not(.dark) .docs-shell { --art: var(--art-day);--feature-art: var(--feature-day);--brand-art: url("/brand/sonnely-blue.svg") }
+html:has(.docs-shell) { --surface: light-dark(#eef0fa, #0c0b0e);--card: light-dark(#f9faff, #19171c);--raised: light-dark(#e5e9f9, #28232b);--ink: light-dark(#141a31, #faf7f9);--muted: light-dark(#515a73, #bcb3bf);--line: light-dark(#cbd2e7, #3c343f);--accent: var(--ring);--accent-ink: var(--primary-foreground);--action: var(--primary);--action-hover: color-mix(in oklch, var(--primary) 85%, black);--active-fill: light-dark(#e0e7ff, #421e2a);--glass: light-dark(rgb(249 251 255 / 84%), rgb(28 23 30 / 82%));--glass-solid: light-dark(#f8f9ff, #211b24);--rim: light-dark(rgb(255 255 255 / 95%), rgb(255 231 239 / 13%));--shadow: light-dark(rgb(26 38 94 / 12%), rgb(0 0 0 / 42%));--haze: light-dark(rgb(169 189 249 / 26%), rgb(142 27 51 / 21%));--ease-out: cubic-bezier(0.22, 1, 0.36, 1) }
 .site h1, .site h2, .site h3, .site p, .site dl, .site dd, .site pre { margin: 0 }
 .site h1, .site h2, .site h3 { line-height: 1.12;font-weight: 570;letter-spacing: -0.035em }
 .site a { color: inherit;text-decoration: none }
 .site button, .site input, .site textarea, .site select { font: inherit;color: inherit }
-.site code, .site pre, .site .mono { font-family: var(--mono) }
+
+.site code,
+.site pre { font-family: var(--mono) }
+.site .mono { font-family: var(--mono) }
 .site img { max-width: 100% }
-.site input:not([type="checkbox"], [type="radio"]), .site textarea, .site select { width: 100%;border: 1px solid var(--control-edge);background: var(--card);border-radius: 9px;padding: 10px 12px;min-height: 42px;transition: border-color var(--duration-base) var(--ease-standard),box-shadow var(--duration-base) var(--ease-standard) }
+.site input:not([type="checkbox"], [type="radio"]) { width: 100%;border: 1px solid var(--control-edge);background: var(--card);border-radius: 9px;padding: 10px 12px;min-height: 42px;transition: border-color var(--duration-base) var(--ease-standard),box-shadow var(--duration-base) var(--ease-standard) }
+
+.site textarea,
+.site select { width: 100%;border: 1px solid var(--control-edge);background: var(--card);border-radius: 9px;padding: 10px 12px;min-height: 42px;transition: border-color var(--duration-base) var(--ease-standard),box-shadow var(--duration-base) var(--ease-standard) }
 .site textarea { resize: vertical }
 .site ::placeholder { color: var(--muted);opacity: 1 }
 .site form label { display: grid;gap: 6px;min-width: 0;font-size: 13px }
@@ -457,7 +467,8 @@ html:has(.site-header) { scroll-padding-block-start: var(--site-mobile-header-he
     opacity: 0;
   }
 }
-.site .icon-button, .site button { touch-action: manipulation }
+.site .icon-button { touch-action: manipulation }
+.site button { touch-action: manipulation }
 
 @keyframes settle-in {
   from {
@@ -558,11 +569,15 @@ html:has(.site-header) { scroll-padding-block-start: var(--site-mobile-header-he
 }
 
 @media (width <= 720px) {
-.site .wallet-button, .site .chat-tools .button { min-height: 44px }
+.site .wallet-button { min-height: 44px }
+.site .chat-tools .button { min-height: 44px }
 }
 
 @media (width <= 720px) {
-.site input,.site textarea,.site select,.site .sessions input { font-size: 16px }
+.site input,
+.site textarea,
+.site select { font-size: 16px }
+.site .sessions input { font-size: 16px }
 }
 
 @media (width <= 350px) {
@@ -586,7 +601,10 @@ html:has(.site-header) { scroll-padding-block-start: var(--site-mobile-header-he
 }
 
 @media (prefers-reduced-motion: reduce) {
-.site .scene-image, .site .scene-banner .scene-image, .site .scene-mist, .site .scene-embers { transform: none }
+.site .scene-image,
+.site .scene-mist,
+.site .scene-embers { transform: none }
+.site .scene-banner .scene-image { transform: none }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -614,7 +632,10 @@ html:has(.site-header) { scroll-padding-block-start: var(--site-mobile-header-he
 }
 
 @media (width <= 760px) {
-.site .market-lead[data-brief], .site .reader-grid, .site .estimate { grid-template-columns: minmax(0, 1fr) }
+.site .market-lead[data-brief] { grid-template-columns: minmax(0, 1fr) }
+
+.site .reader-grid,
+.site .estimate { grid-template-columns: minmax(0, 1fr) }
 }
 
 @media (width <= 760px) {
@@ -630,7 +651,8 @@ html:has(.site-header) { scroll-padding-block-start: var(--site-mobile-header-he
 }
 
 @media (width <= 760px) {
-.site .market-back, .site .reader-toc a { min-height: 44px }
+.site .market-back { min-height: 44px }
+.site .reader-toc a { min-height: 44px }
 }
 
 @media (width <= 760px) {
@@ -650,7 +672,8 @@ html:has(.site-header) { scroll-padding-block-start: var(--site-mobile-header-he
 }
 
 @media (width <= 525px) {
-.site .journal-feature, .site .market-page .journal-tiles { grid-template-columns: minmax(0, 1fr) }
+.site .journal-feature { grid-template-columns: minmax(0, 1fr) }
+.site .market-page .journal-tiles { grid-template-columns: minmax(0, 1fr) }
 }
 
 @media (width <= 525px) {
