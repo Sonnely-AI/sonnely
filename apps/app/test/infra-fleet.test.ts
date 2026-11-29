@@ -1,4 +1,4 @@
-// spec/app/console/index.md, "Story: Choose how this device shows the console": the fleet cache
+// spec/app/console/index.md, "Story: Choose how this device shows the console"
 import { Effect, Fiber, Layer, Stream } from "effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import { describe, expect, it } from "vitest";

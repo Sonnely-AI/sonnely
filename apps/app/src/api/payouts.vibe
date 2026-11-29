@@ -63,7 +63,7 @@ effect function readPosition() {
   return payoutPosition(try ledger.get(), try usage.get(), try payouts.get())
 }
 
-// spec/app/admin/operators.md, "Operator roles": treasury payouts are the Finance and Admin
+// spec/app/admin/operators.md, "Operator roles"
 effect function operatorAccess() {
   const operator = try authenticatedWallet()
   if (operator == "") return { error: "sign in required", status: 401 }

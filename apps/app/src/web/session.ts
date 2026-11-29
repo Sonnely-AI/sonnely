@@ -22,7 +22,7 @@ const listeners = new Set<() => void>();
 let source: EventSource | undefined;
 let refreshGeneration = 0;
 
-// spec/app/session.md, "Only an active session can sign out": everything the page streams is keyed
+// spec/app/session.md, "Only an active session can sign out"
 let streamWallet: string | undefined;
 let streamBound = false;
 

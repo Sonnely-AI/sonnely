@@ -1,4 +1,4 @@
-// spec/app/admin/index.md, "Story: Moderate accounts": the admin machine behind its operator
+// spec/app/admin/index.md, "Story: Moderate accounts"
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import * as Admin from "../../gen/app__admin.effect.vibe"
 import * as Crm from "../../gen/app__admin__crm.effect.vibe"
@@ -260,7 +260,7 @@ effect function postRevokeCustomerKey() {
   return try HttpServerResponse.json({ ok: true }, { headers: noStore })
 }
 
-// spec/app/billing/ledger.md, "Story: Adjust a balance": the operator's adjustment moves credit in
+// spec/app/billing/ledger.md, "Story: Adjust a balance"
 function adjustmentEntry(state: Ledger.Ledger, detail: string) {
   return state.entries.find((entry) => entry.detail == detail && (entry.kind == "AdjustCredit" || entry.kind == "AdjustDebit"))
 }
@@ -363,7 +363,7 @@ effect function postAdjust() {
   return try HttpServerResponse.json({ ok: true, balanceAfter: balanceBefore + delta }, { headers: noStore })
 }
 
-// spec/app/admin/operators.md, "Only an operator can grant access": deployment
+// spec/app/admin/operators.md, "Only an operator can grant access"
 function seededWallets(seed: string) {
   return seed.split(",").map((w) => w.trim()).filter((w) => w != "")
 }

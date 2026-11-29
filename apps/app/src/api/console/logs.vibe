@@ -1,4 +1,4 @@
-// spec/app/console/logs.md, "Story: Review request activity": the request-history machine, and the
+// spec/app/console/logs.md, "Story: Review request activity"
 import { Machine, stored, initial } from "../../../gen/app__console__logs.effect.vibe"
 import * as Usage from "../../../gen/app__usage.effect.vibe"
 import * as Requests from "../../../gen/app__gateway__requests.effect.vibe"

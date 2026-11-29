@@ -40,7 +40,7 @@ afterEach(() => {
 });
 
 describe("gateway inference", () => {
-  // spec/app/gateway/requests.md, "A served request": batch chat rows are marked apart from direct chat.
+  // spec/app/gateway/requests.md, "A served request"
   it("marks a batch chat completion in the request ledger", async () => {
     const program = Effect.gen(function* () {
       const keys = yield* WorkspaceKeys.Machine;
@@ -212,7 +212,7 @@ describe("gateway inference", () => {
     expect(state.ledgerRows.some((entry) => entry.kind === "Release" && entry.amount > 0)).toBe(true);
   });
 
-  // spec/app/usage.md, "A pending request can fail or go under review": a stream dying after serving part of its answer captures only the prorated charge, never the whole reserve.
+  // spec/app/usage.md, "A pending request can fail or go under review"
   it("captures a prorated charge under review when the stream dies after serving content", async () => {
     process.env.NEAR_AI_API_KEY = "test-provider-key";
     const encoder = new TextEncoder();
@@ -371,7 +371,7 @@ describe("gateway inference", () => {
     expect(ledgerRows.some((entry) => entry.kind === "Charge" && entry.amount > 0)).toBe(true);
   });
 
-  // spec/app/admin/index.md, "Only an active account can be suspended": suspension stops inference.
+  // spec/app/admin/index.md, "Only an active account can be suspended"
   it("refuses session-wallet inference with 403 for a suspended account and serves an active one", async () => {
     process.env.NEAR_AI_API_KEY = "test-provider-key";
     vi.stubGlobal("fetch", () => Promise.resolve(new Response(
@@ -408,7 +408,7 @@ describe("gateway inference", () => {
     expect(ledgerRows.some((entry) => entry.wallet === wallet && (entry.kind === "Reserve" || entry.kind === "Charge"))).toBe(false);
   });
 
-  // spec/app/usage.md, "Rows are never removed and settled rows never change": a repeated settlement is a no-op, never a double refund.
+  // spec/app/usage.md, "Rows are never removed and settled rows never change"
   it("settles a meter exactly once when the settlement saga is retried", async () => {
     const program = Effect.gen(function* () {
       const keys = yield* WorkspaceKeys.Machine;
@@ -442,7 +442,7 @@ describe("gateway inference", () => {
     expect(state.requests[0]).toMatchObject({ ref: "saga-ref", status: "Complete", charged: 200 });
   });
 
-  // spec/app/keys.md, "A key record and its lifetime": budgets in micro-USD with resets_at.
+  // spec/app/keys.md, "A key record and its lifetime"
   it("serializes the documented key status budgets and expiry", () => {
     const payload = keyStatusPayload(
       { label: "Production", prefix: "sonnely_live_abc", status: "Active", cap: 50_000, dailyCap: 10_000, expiresAt: 1_800_000_000_000, spent: 7_000, dayKey: "2026-01-15", daySpent: 2_000 },
@@ -460,7 +460,7 @@ describe("gateway inference", () => {
     });
   });
 
-  // spec/app/keys.md, "A key record and its lifetime": unlimited caps and their remainders are null.
+  // spec/app/keys.md, "A key record and its lifetime"
   it("serializes unlimited budgets and missing expiry as null and zeroes stale daily spend", () => {
     const payload = keyStatusPayload(
       { label: "Dev", prefix: "sonnely_live_dev", status: "Active", cap: 0, dailyCap: 0, expiresAt: 0, spent: 3_000, dayKey: "2026-01-14", daySpent: 2_000 },
@@ -473,7 +473,7 @@ describe("gateway inference", () => {
     });
   });
 
-  // spec/app/gateway/requests.md, "Story: Serve a metered completion": Responses accepts instructions with stream/store false.
+  // spec/app/gateway/requests.md, "Story: Serve a metered completion"
   it("accepts the documented Responses fields and rejects live streaming or storage", () => {
     const accepted = parseSpecialized("responses", { model: "tinfoil/gpt-oss-120b", input: "hello", instructions: "be brief", store: false, stream: false });
     const streaming = parseSpecialized("responses", { model: "tinfoil/gpt-oss-120b", input: "hello", stream: true });
@@ -481,7 +481,7 @@ describe("gateway inference", () => {
     expect([accepted.ok, streaming.ok, storing.ok]).toEqual([true, false, false]);
   });
 
-  // spec/app/gateway/requests.md, "Story: Serve a metered completion": reranking optionally accepts top_n.
+  // spec/app/gateway/requests.md, "Story: Serve a metered completion"
   it("accepts rerank top_n and slices results to it", () => {
     const parsed = parseSpecialized("rerank", { model: "Qwen/Qwen3-Reranker-0.6B", query: "q", documents: ["a", "b"], top_n: 1 });
     const sliced = sliceTopResults("rerank", { results: [{ index: 0 }, { index: 1 }], usage: { prompt_tokens: 1, completion_tokens: 0 } }, 1);

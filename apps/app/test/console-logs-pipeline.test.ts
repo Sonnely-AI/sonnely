@@ -104,7 +104,7 @@ describe("console logs pipeline", () => {
     expect(logs?.entries.filter((row) => row.id === "ref-once")).toHaveLength(1);
   });
 
-  // spec/app/console/logs.md, "Served requests are recorded newest first": a write that dies is
+  // spec/app/console/logs.md, "Served requests are recorded newest first"
   it("retries a row whose write died and keeps scanning past it", async () => {
     const now = Date.now();
     const other = "logs-pipeline-other-wallet";
@@ -140,7 +140,7 @@ describe("console logs pipeline", () => {
     });
   });
 
-  // spec/app/console/logs.md, "Served requests are recorded newest first": the scan window keeps
+  // spec/app/console/logs.md, "Served requests are recorded newest first"
   it("leaves terminal rows older than the seven-day scan window out", async () => {
     const now = Date.now();
     const program = Effect.gen(function* () {

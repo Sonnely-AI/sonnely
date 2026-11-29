@@ -1,4 +1,4 @@
-// spec/app/billing/deposits.md, "A finalized transfer is bound to wallet, asset, exact amounts and reference":
+// spec/app/billing/deposits.md, "A finalized transfer is bound to wallet, asset, exact amounts and reference"
 import { randomBytes } from "node:crypto";
 import bs58 from "bs58";
 import QRCode from "qrcode";

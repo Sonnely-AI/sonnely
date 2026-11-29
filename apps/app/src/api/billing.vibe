@@ -108,7 +108,7 @@ effect function getStream(m: ReadMachine, project: (state: any, wallet: string) 
   return sseResponse(pushes)
 }
 
-// spec/app/billing/deposits.md, "Story: Open a payment intent": a fresh reference binds the wallet,
+// spec/app/billing/deposits.md, "Story: Open a payment intent"
 // asset and exact on-chain amount of one intent; a SOL intent quotes its lamports at the live price.
 effect function openDeposit() {
   const request = try HttpServerRequest.HttpServerRequest
@@ -155,7 +155,7 @@ effect function openDeposit() {
 }
 
 
-// spec/app/billing/deposits.md, "Story: Open a payment intent": the server prepares the exact transfer
+// spec/app/billing/deposits.md, "Story: Open a payment intent"
 // once per live blockhash; the wallet signs and submits it, then finalization remains machine truth.
 effect function prepareDeposit() {
   const request = try HttpServerRequest.HttpServerRequest
@@ -239,7 +239,7 @@ effect function creditDeposit(wallet: string, detail: string, amount: number) {
   referrals.send({ type: "markFunded", wallet }) catch () => undefined
 }
 
-// spec/app/billing/deposits.md, "Story: Finalize a paid intent": only a transfer the cluster finalized,
+// spec/app/billing/deposits.md, "Story: Finalize a paid intent"
 // bound to the intent's wallet, asset, exact amount and reference, marks the intent Finalized; then the
 // ledger credits its wallet once per reference.
 effect function confirmDeposit() {
@@ -273,7 +273,7 @@ effect function confirmDeposit() {
     asset: intent.asset,
     atomic: intent.atomic,
   }
-  // spec/app/billing/deposits.md, "An expired intent is closed to new payments, not to timely ones":
+  // spec/app/billing/deposits.md, "An expired intent is closed to new payments, not to timely ones"
   // the chain is asked before expiry is ever concluded — a transfer whose chain time beat the
   // deadline finalizes the intent however late it is discovered.
   const verifier = try PaymentVerifier
@@ -320,7 +320,7 @@ effect function confirmDeposit() {
 
 
 
-// spec/app/billing/deposits.md, "Story: Open a payment intent": cross-chain funding is only a quote for USDC
+// spec/app/billing/deposits.md, "Story: Open a payment intent"
 // that later settles through the same deposit machine; prepared quotes stay server-side and mainnet-only.
 effect function quoteIntent() {
   const request = try HttpServerRequest.HttpServerRequest
@@ -354,7 +354,7 @@ effect function quoteIntent() {
   return try reply(quoted)
 }
 
-// spec/app/billing/deposits.md, "Story: Finalize a paid intent": recovery asks the finalized chain
+// spec/app/billing/deposits.md, "Story: Finalize a paid intent"
 // history for the same bound transfer, so a payment whose client never returned is still credited once.
 effect function recoverOne(config: BillingConfig, intent: Deposits.Intent, now: number, nextChecks: Map<string, number>) {
   const age = now - intent.createdAt
@@ -505,7 +505,7 @@ effect function requestCloseComplete(row: Usage.Row, charge: number) {
   return closedRequestMatches(after, charge)
 }
 
-// spec/app/billing/ledger.md, "A failed reservation releases its whole hold": a reservation whose
+// spec/app/billing/ledger.md, "A failed reservation releases its whole hold"
 // request died unsettled stays Pending until every compensation is durably confirmed, then closes
 // at the charge the ledger already reached.
 export effect function sweepOrphanedReservations(reviewed: ReadonlySet<string> = new Set()) {

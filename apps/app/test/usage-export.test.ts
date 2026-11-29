@@ -1,4 +1,4 @@
-// spec/app/usage.md, "Rows are never removed and settled rows never change": the UsageMax
+// spec/app/usage.md, "Rows are never removed and settled rows never change"
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Layer, Scheduler } from "effect";

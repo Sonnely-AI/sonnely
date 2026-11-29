@@ -1,4 +1,4 @@
-// spec/app/session.md, "Story: Sign in with a wallet": the HTTP shell around the signing-session
+// spec/app/session.md, "Story: Sign in with a wallet"
 import * as Crm from "../../gen/app__admin__crm.effect.vibe"
 import * as Session from "../../gen/app__session.effect.vibe"
 import { sseResponse } from "../machines.vibe"
@@ -165,7 +165,7 @@ effect function postVerify() {
   const digest = signin.sessionDigest(token)
   const established = sessions.send({ type: "establish", nonce: challenge.nonce, digest, wallet: challenge.wallet, now, expiresAt: now + sessionMs }) catch (e) => e
   if (established instanceof Session.Rejected) return try reply({ ok: false, error: "Start a new sign-in challenge." }, 401)
-  // spec/app/admin/crm.md, "Customer profiles are keyed by wallet": the first sign-in opens the
+  // spec/app/admin/crm.md, "Customer profiles are keyed by wallet"
   const crm = try Crm.Machine
   const profiles = (try crm.get()).profiles
   if (!profiles.some((p) => p.wallet == challenge.wallet)) {

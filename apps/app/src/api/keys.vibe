@@ -1,4 +1,4 @@
-// spec/app/keys.md, "Story: Issue a key": the workspace-key registry behind the verified-session
+// spec/app/keys.md, "Story: Issue a key"
 import * as Keys from "../../gen/app__keys.effect.vibe"
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import * as Teams from "../../gen/app__teams.effect.vibe"

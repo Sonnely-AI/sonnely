@@ -1,4 +1,4 @@
-// spec/app/support.md, "Story: Open a request": the queue behind the verified-session boundary.
+// spec/app/support.md, "Story: Open a request"
 import { Machine, stored } from "../../gen/app__support.effect.vibe"
 import * as Admin from "../../gen/app__admin.effect.vibe"
 import type { Tickets } from "../../gen/app__support.ts"

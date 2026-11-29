@@ -297,7 +297,7 @@ describe("gateway realtime", () => {
     }
   }
 
-  // spec/app/gateway/realtime.md, "Story: Run a metered realtime transcription": an upstream reset becomes a controlled error frame and a proportional settlement.
+  // spec/app/gateway/realtime.md, "Story: Run a metered realtime transcription"
   it("answers a protocol error and settles proportionally when the upstream resets after commit", async () => {
     const run = await runCommittedSession((socket) => socket.terminate());
     expect(run.closeCode).toBe(1_011);
@@ -307,7 +307,7 @@ describe("gateway realtime", () => {
     expect(run.ledgerRows.filter((entry) => entry.kind === "Charge")).toHaveLength(1);
   }, 10_000);
 
-  // spec/app/gateway/realtime.md, "Story: Run a metered realtime transcription": an upstream close before transcription.done never completes the transcript but still settles proportionally.
+  // spec/app/gateway/realtime.md, "Story: Run a metered realtime transcription"
   it("answers a protocol error and settles proportionally when the upstream closes before done", async () => {
     const run = await runCommittedSession((socket) => socket.close(1_000));
     expect(run.closeCode).toBe(1_011);
@@ -317,7 +317,7 @@ describe("gateway realtime", () => {
     expect(run.ledgerRows.filter((entry) => entry.kind === "Charge")).toHaveLength(1);
   }, 10_000);
 
-  // spec/app/gateway/realtime.md, "Story: Run a metered realtime transcription": malformed upstream frames are skipped without ending the session.
+  // spec/app/gateway/realtime.md, "Story: Run a metered realtime transcription"
   it("completes the transcription despite malformed upstream frames", async () => {
     const run = await runCommittedSession((socket) => {
       socket.send("this is not json");

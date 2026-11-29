@@ -230,7 +230,7 @@ describe("admin payout API", () => {
     });
   });
 
-  // spec/app/billing/payouts.md, "A prepared payout can be cancelled only once its transaction can never land":
+  // spec/app/billing/payouts.md, "A prepared payout can be cancelled only once its transaction can never land"
   it("refuses cancellation before the prepared blockhash expires and allows it after", async () => {
     stubRpc({ finalized: false, blockHeight: 123 });
     const { handler } = makeApi();

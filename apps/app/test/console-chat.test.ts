@@ -59,7 +59,7 @@ afterEach(async () => {
 });
 
 describe("console chat turns", () => {
-  // spec/app/console/chat.md, "Sending takes one turn at a time": the answer to a send can die
+  // spec/app/console/chat.md, "Sending takes one turn at a time"
   it("re-asks an unanswered turn instead of deadlocking the thread", async () => {
     const handler = makeApp();
     const first = await post(handler, { type: "send", id: "thread-x", model: "m", text: "hello" });
@@ -92,7 +92,7 @@ describe("console chat turns", () => {
     });
   });
 
-  // spec/app/console/chat.md, "An earlier user message can be edited and sent again":
+  // spec/app/console/chat.md, "An earlier user message can be edited and sent again"
   it("keeps alternation when an edit re-asks the last user message", async () => {
     const handler = makeApp();
     await post(handler, { type: "send", id: "thread-x", model: "m", text: "hello" });

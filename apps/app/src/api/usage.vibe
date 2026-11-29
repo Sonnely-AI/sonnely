@@ -1,4 +1,4 @@
-// spec/app/usage.md, "Story: Meter a request": the usage meter behind the verified-session
+// spec/app/usage.md, "Story: Meter a request"
 import * as Usage from "../../gen/app__usage.effect.vibe"
 import { sessionBoundSse } from "../machines.vibe"
 import { stateStore } from "../serve.vibe"

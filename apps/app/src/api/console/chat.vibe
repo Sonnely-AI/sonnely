@@ -182,7 +182,7 @@ function specializedFallback(endpoint: string) {
   return ""
 }
 
-// spec/app/console/chat.md, "Story: Converse with a model": the deterministic playground shapes are
+// spec/app/console/chat.md, "Story: Converse with a model"
 effect function playgroundJson(endpoint: string) {
   const request = try HttpServerRequest.HttpServerRequest
   const wallet = try authenticatedWallet()

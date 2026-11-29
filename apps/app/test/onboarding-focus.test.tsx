@@ -83,7 +83,7 @@ function renderOnboardingWithFinish(onFinish: () => Promise<boolean>, close: () 
   return el;
 }
 
-// spec/app/console/index.md, "Story: Set up the workspace profile": a failed finish keeps the
+// spec/app/console/index.md, "Story: Set up the workspace profile"
 it("stays open and surfaces the failure when finishing the setup fails", async () => {
   let closed = false;
   const el = renderOnboardingWithFinish(() => Promise.resolve(false), () => { closed = true; });

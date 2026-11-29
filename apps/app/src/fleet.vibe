@@ -56,7 +56,7 @@ interface Storekv {
   set(key: string, value: string): void!any
 }
 
-// spec/app/console/logs.md, "A request row records what ran, how it ended and what it cost":
+// spec/app/console/logs.md, "A request row records what ran, how it ended and what it cost"
 function withEntryTimes(parsed: unknown) {
   if (parsed == undefined || typeof parsed != "object" || !Array.isArray((parsed as { entries?: unknown }).entries)) return parsed
   const state = parsed as { entries: Array<Record<string, unknown>> }

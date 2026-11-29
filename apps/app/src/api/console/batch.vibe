@@ -1,4 +1,4 @@
-// spec/app/console/batch.md, "Story: Prepare and run a batch": the batch machine, one instance
+// spec/app/console/batch.md, "Story: Prepare and run a batch"
 import { Machine, stored, initial } from "../../../gen/app__console__batch.effect.vibe"
 import { fleetMachineApi } from "../../machines.vibe"
 

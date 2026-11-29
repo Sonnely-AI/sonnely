@@ -1,4 +1,4 @@
-// spec/app/console/chat.md, "Story: Converse with a model": on staging a deterministic local
+// spec/app/console/chat.md, "Story: Converse with a model"
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Layer, Scheduler } from "effect";

@@ -116,7 +116,7 @@ effect function bridgeRealtime(
     if (winner.source == "client") return invalidFrameFailure()
     for (const frame of winner.frames) {
       const event = parseRealtimeProviderFrame(frame)
-      // spec/app/gateway/realtime.md, "Story: Run a metered realtime transcription": malformed upstream
+      // spec/app/gateway/realtime.md, "Story: Run a metered realtime transcription"
       if (event == undefined) continue
       if (event.type == "transcription.delta" && event.delta != undefined) {
         if (!Realtime.canDelta(state, event.delta.length)) return providerFailure()
@@ -228,7 +228,7 @@ effect function serveRealtime(
 
       const charge = Realtime.proportionalCost(reserve, run.state.audioBytes)
       const settled = try settleMeter(meter, 0, 0, -1, charge, providerMs)
-      // spec/app/gateway/realtime.md, "A committed session closes through exactly one proportional settlement":
+      // spec/app/gateway/realtime.md, "A committed session closes through exactly one proportional settlement"
       if (!("refused" in settled)) meterSettled = true
       if ("refused" in settled) {
         if (writer != undefined) {
