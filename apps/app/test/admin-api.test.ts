@@ -138,7 +138,7 @@ describe("admin API", () => {
   it("lets an administrator revoke the selected customer's key once", async () => {
     const { handler, dir } = makeAdminApi();
     const path = "/api/admin/revoke-key";
-    const denied = await post(handler, path, { account, id: "customer-key" });
+    const denied = await post(handler, path, { account, id: "customer-key" }, false);
     await grantOperator(handler);
     await post(handler, "/api/machines/admin", { type: "register", id: account, subject: "User", at: Date.now() });
     const customerKey = {
@@ -146,7 +146,7 @@ describe("admin API", () => {
       project: "", scopes: ["inference"], cap: 0, dailyCap: 0, expiresAt: 0, status: "Active",
       createdAt: 1, lastUsedAt: 0, spent: 0, dayKey: "", daySpent: 0,
     };
-    const operatorKey = { ...customerKey, id: "operator-key", hash: "operator-hash", wallet: operator };
+    const operatorKey = { ...customerKey, id: "operator-key", prefix: "sonnely_live_operator", hash: "operator-hash", wallet: operator };
     writeFileSync(join(dir, "workspace-keys"), JSON.stringify({ keys: [customerKey, operatorKey], refundRefs: [] }));
     const payload = { account, id: customerKey.id };
     const wrongOwner = await post(handler, path, { ...payload, id: operatorKey.id });
