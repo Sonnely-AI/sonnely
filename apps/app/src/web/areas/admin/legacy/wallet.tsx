@@ -387,7 +387,6 @@ export async function request<T>(task: string, data?: unknown): Promise<T> {
   if (task === "admin") return (await overview(await readMachines())) as T;
   if (task === "admin-reconcile") throw new Error("Provider cost reconciliation is not modeled by the vibestack staging shell.");
   if (task === "admin-suspend") return (await postAdmin({ type: body.suspended ? "suspend" : "reinstate", id: body.account, at: Date.now() })) as T;
-  if (task === "admin-revoke-key") return (await postMachine("workspace-keys", { type: "revoke", id: body.id })) as T;
   if (task === "admin-reply") {
     const author = await actingOperator();
     return (await postMachine("support", { type: "staffReply", id: body.id, body: String(body.body ?? ""), visibility: body.visibility === "internal" ? "Internal" : "Public", author, now: Date.now() })) as T;

@@ -5,6 +5,7 @@ import { creditBalance, parseCreditAmount } from "../lib/credit-amount.ts";
 import { shorten } from "../lib/models.ts";
 import { CopyButton } from "../shared.tsx";
 import { request } from "../wallet";
+import { revokeCustomerKey } from "../../data.ts";
 import {
   CrmSection,
   Identity,
@@ -271,7 +272,7 @@ function AccountActions({ id, data, refresh }: { id: string; data: CustomerDetai
               disabled={busy}
               onClick={() =>
                 void run(async () => {
-                  await request("admin-revoke-key", { id: pending.id });
+                  await revokeCustomerKey({ account: id, id: pending.id });
                   return "API key " + pending.name + " revoked.";
                 })
               }

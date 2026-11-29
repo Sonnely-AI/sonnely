@@ -11,3 +11,15 @@ export function useAdmin() {
 export function useSession() {
   return useCookieSession();
 }
+
+export async function revokeCustomerKey(command: { account: string; id: string }): Promise<void> {
+  const response = await fetch("/api/admin/revoke-key", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(command),
+  });
+  if (response.ok) return;
+  const body: unknown = await response.json().catch(() => undefined);
+  const reason = typeof body === "object" && body !== null && "error" in body ? body.error : undefined;
+  throw new Error(typeof reason === "string" ? reason : "The key could not be revoked.");
+}

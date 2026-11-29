@@ -6,6 +6,7 @@ import * as Crm from "../../gen/app__admin__crm.effect.vibe"
 import * as Ledger from "../../gen/app__billing__ledger.effect.vibe"
 import * as Operators from "../../gen/app__admin__operators.effect.vibe"
 import * as Referrals from "../../gen/app__admin__referrals.effect.vibe"
+import * as WorkspaceKeys from "../../gen/app__keys.effect.vibe"
 import { machineApi, sessionBoundSse } from "../machines.vibe"
 import { stateStore } from "../serve.vibe"
 import { authenticatedSession, authenticatedWallet } from "./session.vibe"
@@ -197,6 +198,49 @@ effect function overview(admin: Admin.Machine.Shape) {
   return try HttpServerResponse.json(states, { headers: noStore })
 }
 
+// spec/app/keys.md, "Only an active key can be revoked"
+const RevokeCustomerKey = Schema.Struct({
+  account: Schema.NonEmptyString,
+  id: Schema.NonEmptyString,
+})
+
+effect function postRevokeCustomerKey() {
+  const request = try HttpServerRequest.HttpServerRequest
+  if (!request.headers["content-type"]?.startsWith("application/json")) {
+    return try HttpServerResponse.json({ error: "send application/json" }, { status: 415, headers: noStore })
+  }
+  const admin = try Admin.Machine
+  const operator = try operatorWithRoles(admin, ["admin"])
+  if (operator == "") {
+    return try HttpServerResponse.json({ error: "Administrator access required." }, { status: 403, headers: noStore })
+  }
+  const now = try Clock.currentTimeMillis
+  const raw = request.json catch () => undefined
+  const parsed = Schema.decodeUnknownOption(RevokeCustomerKey)(raw)
+  if (Option.isNone(parsed)) {
+    return try HttpServerResponse.json({ error: "An account and key ID are required." }, { status: 400, headers: noStore })
+  }
+  const { account, id } = parsed.value
+  const keys = try WorkspaceKeys.Machine
+  const key = (try keys.get()).keys.find((candidate) => candidate.id == id && candidate.wallet == account)
+  if (key == undefined || !Admin.registered(try admin.get(), account)) {
+    return try HttpServerResponse.json({ error: "Key unavailable." }, { status: 404, headers: noStore })
+  }
+  if (key.status == "Revoked") return try HttpServerResponse.json({ ok: true }, { headers: noStore })
+  const audited = try Effect.exit(admin.send({
+    type: "recordAccountSecurityAction", id: account, at: now, operation: { tag: "RevokeKey", keyId: id },
+  }, operator))
+  if (Exit.isFailure(audited)) {
+    return try HttpServerResponse.json({ error: "The key revocation could not be audited." }, { status: 409, headers: noStore })
+  }
+  const revoked = try Effect.exit(keys.send({ type: "revoke", id }, account))
+  if (Exit.isFailure(revoked) && !(try keys.get()).keys.some((candidate) =>
+    candidate.id == id && candidate.wallet == account && candidate.status == "Revoked")) {
+    return try HttpServerResponse.json({ error: "The key could not be revoked." }, { status: 409, headers: noStore })
+  }
+  return try HttpServerResponse.json({ ok: true }, { headers: noStore })
+}
+
 // spec/app/billing/ledger.md, "Story: Adjust a balance": the operator's adjustment moves credit in
 // the ledger itself and is recorded in the CRM, both naming the one adjustment record — so the
 // audited record and the balance never disagree. The operator is the session wallet, checked
@@ -358,6 +402,7 @@ export const adminApi = Layer.unwrap(effect {
     HttpRouter.add("POST", "/api/machines/admin", provideService(postSender(admin), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
     HttpRouter.add("GET", "/api/machines/admin/stream", getStream(admin, admin)),
     HttpRouter.add("GET", "/api/admin/overview", overview(admin)),
+    HttpRouter.add("POST", "/api/admin/revoke-key", provideService(postRevokeCustomerKey(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(16))),
     HttpRouter.add("GET", "/api/machines/admin-crm", getScopedState(admin, crm, projectCrm)),
     HttpRouter.add("POST", "/api/machines/admin-crm", provideService(postOperatorEvent(admin, crm, projectCrm), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
     HttpRouter.add("GET", "/api/machines/admin-crm/stream", getScopedStream(admin, crm, projectCrm)),
