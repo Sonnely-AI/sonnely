@@ -296,18 +296,8 @@ export function AdminOverview({ wallet, badges }: { wallet: string; badges: NavB
             anchor: "admin-payouts",
           }
         : null,
-      data.hasUnreconciled
-        ? {
-            Icon: RefreshCw,
-            label: "Usage records awaiting reconciliation",
-            run: () =>
-              void act(async () => {
-                const { count } = await request<{ count: number }>("admin-reconcile", {});
-                return count
-                  ? "Reconciled " + count + " requests."
-                  : "NEAR has no new finalized cost records yet.";
-              }),
-          }
+      data.finance?.pending
+        ? { Icon: RefreshCw, label: "Provider costs awaiting reconciliation", anchor: "admin-treasury" }
         : null,
       heldRequests
         ? {
@@ -545,7 +535,7 @@ export function AdminOverview({ wallet, badges }: { wallet: string; badges: NavB
             )}
           </section>
         )}
-        <section className="panel stack-panel">
+        <section className="panel stack-panel" id="admin-treasury">
           <h2>Treasury</h2>
           <dl className="admin-metrics">
             <div>
