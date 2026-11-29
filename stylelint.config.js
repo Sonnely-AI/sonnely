@@ -80,6 +80,7 @@ export default {
   rules: {
     "at-rule-no-unknown": [true, { ignoreAtRules: ["source"] }],
     "import-notation": "string",
+    "selector-pseudo-class-no-unknown": [true, { ignorePseudoClasses: ["global"] }],
     "at-rule-empty-line-before": [
       "always",
       {

@@ -1,3 +1,4 @@
+import { Effect, Fiber } from "effect";
 import { useCallback, useSyncExternalStore } from "react";
 import { z } from "zod";
 
@@ -74,9 +75,9 @@ function publish(frame: MachineFrame) {
 }
 
 const reopenCap = 30_000;
-const scopedReopenTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const scopedReopenTimers = new Map<string, Parameters<typeof Fiber.interrupt>[0]>();
 const scopedReopenDelays = new Map<string, number>();
-let streamReopenTimer: ReturnType<typeof setTimeout> | undefined;
+let streamReopenTimer: Parameters<typeof Fiber.interrupt>[0] | undefined;
 let streamReopenDelay = 0;
 
 function reopenDelayAfter(previous: number) {
@@ -89,10 +90,16 @@ function scheduleScopedReopen(name: string) {
   scopedReopenDelays.set(name, delay);
   scopedReopenTimers.set(
     name,
-    setTimeout(() => {
-      scopedReopenTimers.delete(name);
-      if (machineListeners.has(name) && !scopedSources.has(name)) openScopedStream(name);
-    }, delay),
+    Effect.runFork(
+      Effect.sleep(`${delay} millis`).pipe(
+        Effect.andThen(
+          Effect.sync(() => {
+            scopedReopenTimers.delete(name);
+            if (machineListeners.has(name) && !scopedSources.has(name)) openScopedStream(name);
+          }),
+        ),
+      ),
+    ),
   );
 }
 
@@ -126,7 +133,7 @@ function openScopedStream(name: string) {
 function closeScopedStream(name: string) {
   const timer = scopedReopenTimers.get(name);
   if (timer !== undefined) {
-    clearTimeout(timer);
+    Effect.runFork(Fiber.interrupt(timer));
     scopedReopenTimers.delete(name);
   }
   const closing = scopedSources.get(name);
@@ -155,10 +162,17 @@ function openStream() {
       source = undefined;
       if (streamReopenTimer === undefined) {
         streamReopenDelay = reopenDelayAfter(streamReopenDelay);
-        streamReopenTimer = setTimeout(() => {
-          streamReopenTimer = undefined;
-          if ([...machineListeners.keys()].some((name) => !scopedMachines.has(name))) openStream();
-        }, streamReopenDelay);
+        const reopenDelay = streamReopenDelay;
+        streamReopenTimer = Effect.runFork(
+          Effect.sleep(`${reopenDelay} millis`).pipe(
+            Effect.andThen(
+              Effect.sync(() => {
+                streamReopenTimer = undefined;
+                if ([...machineListeners.keys()].some((name) => !scopedMachines.has(name))) openStream();
+              }),
+            ),
+          ),
+        );
       }
     }
   };
@@ -166,7 +180,7 @@ function openStream() {
 
 function closeStream() {
   if (streamReopenTimer !== undefined) {
-    clearTimeout(streamReopenTimer);
+    Effect.runFork(Fiber.interrupt(streamReopenTimer));
     streamReopenTimer = undefined;
   }
   const closing = source;

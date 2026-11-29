@@ -38,11 +38,11 @@ export function isMobileAdapter(name: string) {
   return name === mobileAdapterName || name === "Remote Mobile Wallet Adapter";
 }
 
-let mobileRegistration: Promise<void> | undefined;
+const mobileRegistrations = new Map<string, Promise<void>>();
 
 export function registerMobileWallet(chain: "solana:mainnet" | "solana:devnet") {
   if (!window.isSecureContext || !/Android/i.test(navigator.userAgent)) return;
-  mobileRegistration ??= import("@solana-mobile/wallet-standard-mobile")
+  mobileRegistrations.set(chain, mobileRegistrations.get(chain) ?? import("@solana-mobile/wallet-standard-mobile")
     .then(({ registerMwa, createDefaultAuthorizationCache, createDefaultChainSelector }) => {
       registerMwa({
         appIdentity: { name: "Sonnely", uri: window.location.origin, icon: "/brand/sonnely-crimson-192.png" },
@@ -52,6 +52,11 @@ export function registerMobileWallet(chain: "solana:mainnet" | "solana:devnet") 
       });
     })
     .catch(() => {
-      mobileRegistration = undefined;
-    });
+      mobileRegistrations.delete(chain);
+    }));
+}
+
+if (typeof window !== "undefined") {
+  registerMobileWallet("solana:mainnet");
+  registerMobileWallet("solana:devnet");
 }

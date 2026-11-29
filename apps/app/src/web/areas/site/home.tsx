@@ -11,7 +11,7 @@ import {
   Plus,
   Wallet,
 } from "lucide-react";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { Button, CopyButton, SegmentedControl, SegmentedControlItem, Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui";
 import traceStyles from "./gateway-trace.module.css";
 import { catalog } from "../../../../gen/app__models.ts";
@@ -64,46 +64,15 @@ function RequestPath() {
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
   const motion = useAmbientMotion();
-  const mapRef = useRef<HTMLElement>(null);
   const looping = motion && !paused;
-  const previousRef = useRef(0);
   const pulseRef = useRef<HTMLSpanElement>(null);
+  const pulseAnimationRef = useRef<Animation | undefined>(undefined);
   const step = requestPathSteps[active];
   const [x, y] = requestPathPoints[step.point];
 
-  useEffect(() => {
-    const element = mapRef.current;
-    if (!looping || !element) return;
-    let visible = false;
-    let timer = 0;
-
-    function sync() {
-      window.clearInterval(timer);
-      if (visible && !document.hidden) {
-        timer = window.setInterval(
-          () => setActive((step) => (step + 1) % requestPathSteps.length),
-          3600,
-        );
-      }
-    }
-
-    const observer = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
-      sync();
-    });
-    observer.observe(element);
-    document.addEventListener("visibilitychange", sync);
-    return () => {
-      observer.disconnect();
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", sync);
-    };
-  }, [looping]);
-
-  useEffect(() => {
-    const from = requestPathSteps[previousRef.current].point;
-    const to = requestPathSteps[active].point;
-    previousRef.current = active;
+  function travel(fromIndex: number, toIndex: number) {
+    const from = requestPathSteps[fromIndex].point;
+    const to = requestPathSteps[toIndex].point;
     if (!motion || from === to) return;
     const path =
       from < to
@@ -112,78 +81,82 @@ function RequestPath() {
     const frames = path.map(([x, y]) => ({ left: `${x}%`, top: `${y}%`, opacity: 1 }));
     frames[0].opacity = 0;
     frames[frames.length - 1].opacity = 0;
-    const animation = pulseRef.current?.animate(frames, {
+    pulseAnimationRef.current?.cancel();
+    pulseAnimationRef.current = pulseRef.current?.animate(frames, {
       duration: 185 * Math.abs(to - from),
       easing: "linear",
     });
-    return () => animation?.cancel();
-  }, [active, motion]);
+  }
 
-  function select(index: number) {
-    setPaused(true);
+  function activate(index: number, pause = true) {
+    if (index === active) return;
+    travel(active, index);
+    if (pause) setPaused(true);
     setActive(index);
   }
 
   return (
-    <section data-request-landscape=""
- ref={mapRef}
-
- id="request-path"
- aria-labelledby="request-path-title"
- >
-      <div data-request-stage=""
-
- data-step={active}
- style={
- {
- "--route-shape": track,
- "--track-remaining": `${100 - x}%`,
- "--station-x": `${x}%`,
- "--station-y": `${y}%`,
- } as CSSProperties
- }
- >
+    <section data-request-landscape="" id="request-path" aria-labelledby="request-path-title">
+      {looping && (
+        <span
+          data-request-ticker=""
+          aria-hidden="true"
+          onAnimationIteration={() => activate((active + 1) % requestPathSteps.length, false)}
+        />
+      )}
+      <div
+        data-request-stage=""
+        data-step={active}
+        style={
+          {
+            "--route-shape": track,
+            "--track-remaining": `${100 - x}%`,
+            "--station-x": `${x}%`,
+            "--station-y": `${y}%`,
+          } as CSSProperties
+        }
+      >
         <div role="img" aria-label="Illustration of a Japanese forest village">
           <Scene variant="hero" />
         </div>
         <div data-request-track="" aria-hidden="true">
           <div data-request-track-line="" />
-          <div data-request-track-progress="" >
+          <div data-request-track-progress="">
             <div data-request-track-line="" />
           </div>
           <span data-request-pulse="" ref={pulseRef} />
         </div>
         <div data-request-stations="" role="group" aria-labelledby="request-path-title">
           {requestPathSteps.map(({ point, label, short, icon }, index) => (
-            <Button data-request-station=""
- variant="ghost"
-
- key={label}
- style={{
- left: `${requestPathPoints[point][0]}%`,
- top: `${requestPathPoints[point][1]}%`,
- }}
- aria-label={`${short}: ${label}`}
- aria-pressed={active === index}
- aria-controls="request-path-detail"
- onClick={() => select(index)}
- >
-              <span data-request-station-icon="" >
+            <Button
+              data-request-station=""
+              variant="ghost"
+              key={label}
+              style={{
+                left: `${requestPathPoints[point][0]}%`,
+                top: `${requestPathPoints[point][1]}%`,
+              }}
+              aria-label={`${short}: ${label}`}
+              aria-pressed={active === index}
+              aria-controls="request-path-detail"
+              onClick={() => activate(index)}
+            >
+              <span data-request-station-icon="">
                 <ProductIcon name={icon} size={16} />
               </span>
-              <span data-request-station-label="" >{short}</span>
+              <span data-request-station-label="">{short}</span>
             </Button>
           ))}
         </div>
       </div>
-      <div data-request-caption="" >
-        <div data-request-caption-heading="" >
+      <div data-request-caption="">
+        <div data-request-caption-heading="">
           <h2 id="request-path-title">Explore the request path</h2>
-          <span data-request-step-count="" >
+          <span data-request-step-count="">
             Step {active + 1} of {requestPathSteps.length}
           </span>
         </div>
-        <div data-request-caption-copy="" >
+        <div data-request-caption-copy="">
           <div data-request-caption-measure="" aria-hidden="true">
             {requestPathSteps.map(({ label, description }) => (
               <p key={label}>
@@ -197,17 +170,11 @@ function RequestPath() {
             </p>
           </div>
         </div>
-        <div data-request-caption-actions="" >
-          <a data-text-link="" href={step.link} >
+        <div data-request-caption-actions="">
+          <a data-text-link="" href={step.link}>
             <span>{step.action}</span> <ArrowUpRight size={15} />
           </a>
-          <Button data-request-tour-button=""
- type="button"
- variant="outline"
-
- disabled={!motion}
- onClick={() => setPaused(!paused)}
- >
+          <Button data-request-tour-button="" type="button" variant="outline" disabled={!motion} onClick={() => setPaused(!paused)}>
             {looping ? <Pause size={15} /> : <Play size={15} />}
             {!motion ? "Motion off" : looping ? "Pause trace" : "Resume trace"}
           </Button>

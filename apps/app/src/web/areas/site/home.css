@@ -93,20 +93,6 @@
   margin-bottom: clamp(16px, 2.2vw, 28px);
 }
 
-[data-shell][data-area="site"] [data-home] :is([data-section-head], [data-home-section-intro]) h2 {
-  font-size: var(--home-title);
-  font-weight: 580;
-  line-height: 1.05;
-  letter-spacing: -0.04em;
-  text-wrap: balance;
-}
-
-[data-shell][data-area="site"] [data-home] [data-section-head] > [data-text-link] {
-  min-height: 36px;
-  flex: 0 0 auto;
-  color: var(--ring);
-}
-
 [data-shell][data-area="site"] [data-home-split] {
   display: grid;
   grid-template-columns: minmax(245px, 0.85fr) minmax(0, 1.9fr);
@@ -117,6 +103,12 @@
 [data-shell][data-area="site"] [data-home-section-intro] > [data-text-link] {
   margin-top: 8px;
   min-height: 40px;
+  color: var(--ring);
+}
+
+[data-shell][data-area="site"] [data-home] [data-section-head] > [data-text-link] {
+  min-height: 36px;
+  flex: 0 0 auto;
   color: var(--ring);
 }
 
@@ -320,10 +312,6 @@
   outline-offset: -2px;
 }
 
-[data-shell][data-area="site"] [data-resource-row]:hover > svg {
-  color: var(--ring);
-}
-
 [data-shell][data-area="site"] [data-home-faq] [data-faq] {
   max-width: none;
   margin: 0;
@@ -345,6 +333,10 @@
 [data-shell][data-area="site"] [data-home-faq] summary > svg {
   color: var(--muted-foreground);
   flex: 0 0 auto;
+}
+
+[data-shell][data-area="site"] [data-resource-row]:hover > svg {
+  color: var(--ring);
 }
 
 [data-shell][data-area="site"] [data-home-faq] details[open] summary > svg {
@@ -376,6 +368,14 @@
 
 [data-shell][data-area="site"] [data-home-closing] h2 {
   font-size: var(--home-title);
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+
+[data-shell][data-area="site"] [data-home] :is([data-section-head], [data-home-section-intro]) h2 {
+  font-size: var(--home-title);
+  font-weight: 580;
   line-height: 1.05;
   letter-spacing: -0.04em;
   text-wrap: balance;

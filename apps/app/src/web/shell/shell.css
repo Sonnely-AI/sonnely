@@ -266,8 +266,38 @@
   inset: 0;
   width: 100%;
   height: 100dvh;
+  overflow: hidden;
   color: var(--primary);
   pointer-events: none;
+}
+
+[data-shell] [data-shell-visualizer] span{
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+
+[data-shell] [data-shell-visualizer][data-motion="on"] [data-visualizer-ribbon]{
+  opacity: 0.32;
+  background-image: radial-gradient(circle, currentcolor 0.9px, transparent 1.25px);
+  background-size: 7px 7px;
+  mask-image: linear-gradient(180deg, var(--art-black), transparent 68%);
+  animation: visualizer-ribbon 9s linear infinite;
+}
+
+[data-shell] [data-shell-visualizer][data-motion="on"] [data-visualizer-edges]{
+  opacity: 0.18;
+  background-image: radial-gradient(circle, currentcolor 1px, transparent 1.35px);
+  background-size: 7px 7px;
+  mask-image: linear-gradient(90deg, var(--art-black), transparent 16%, transparent 84%, var(--art-black));
+  animation: visualizer-edge-drift 7s ease-in-out infinite alternate;
+}
+
+[data-shell] [data-shell-visualizer][data-motion="on"] [data-visualizer-floor]{
+  opacity: 0.18;
+  background-image: repeating-linear-gradient(90deg, currentcolor 0 2px, transparent 2px 9px);
+  mask-image: linear-gradient(0deg, var(--art-black), transparent 24%);
+  animation: visualizer-floor-wave 5.8s ease-in-out infinite alternate;
 }
 
 [data-shell][data-area="console"] [data-shell-visualizer]{
@@ -447,6 +477,21 @@ html.light [data-shell]{
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+@keyframes visualizer-ribbon {
+  from { transform: translateY(-8%) }
+  to { transform: translateY(8%) }
+}
+
+@keyframes visualizer-edge-drift {
+  from { transform: translateX(-1.5%) }
+  to { transform: translateX(1.5%) }
+}
+
+@keyframes visualizer-floor-wave {
+  from { transform: scaleY(0.72); transform-origin: bottom }
+  to { transform: scaleY(1); transform-origin: bottom }
 }
 
 @keyframes workspace-scene-in {

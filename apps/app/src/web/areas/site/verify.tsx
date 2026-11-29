@@ -126,6 +126,57 @@ function Comparison({ name, digest, match }: { name: string; digest: string; mat
   );
 }
 
+function ReceiptGuide() {
+  return (
+    <div className="grid gap-5">
+      <div className="border-t border-border pt-5 first:border-t-0 first:pt-0">
+        <h3 className="text-ui font-medium">Get a receipt in three steps</h3>
+        <ol className="mt-2 grid list-decimal gap-2 pl-5 text-meta text-muted-foreground marker:text-primary">
+          <li>
+            Enable <strong className="text-foreground">Include verification receipt</strong>{" "}
+            in Playground, or send <code className="font-mono">X-Sonnely-Receipt: v1</code>{" "}
+            with an API Chat Completions request.
+          </li>
+          <li>
+            Copy the <code className="font-mono">sonnely_receipt</code> object from the JSON
+            completion, save the response, or keep the stream events.
+          </li>
+          <li>Paste it or choose the file here. Inspection runs entirely in this browser.</li>
+        </ol>
+        <a data-text-link="" className="mt-2" href="/docs/attestation#completion-receipts">
+          Read the receipt guide <ArrowUpRight size={15} aria-hidden="true" />
+        </a>
+      </div>
+      <div className="border-t border-border pt-5 first:border-t-0 first:pt-0">
+        <h3 className="text-ui font-medium">What inspection checks</h3>
+        <ul className="mt-2 grid list-disc gap-2 pl-5 text-meta text-muted-foreground marker:text-primary">
+          <li>The receipt is a supported Sonnely v1 receipt for a known provider route.</li>
+          <li>
+            NEAR AI signatures are verified locally against the declared signer and the
+            request and response hashes.
+          </li>
+          <li>
+            Phala and Tinfoil evidence identifies the verified router release or session the
+            route reported.
+          </li>
+          <li>
+            Optional upstream files are hashed in this browser and compared with the receipt
+            digests.
+          </li>
+        </ul>
+      </div>
+      <div className="border-t border-border pt-5 first:border-t-0 first:pt-0">
+        <h3 className="text-ui font-medium">Gateway boundary</h3>
+        <p className="mt-1 text-ui text-muted-foreground">
+          Sonnely reads the request at its HTTPS gateway. The provider’s trusted execution
+          environment serves the model. A receipt is evidence about the route, not proof of
+          end-to-end encryption.
+        </p>
+      </div>
+    </div>
+  );
+}
+
 function ReceiptInspector() {
   const [receiptText, setReceiptText] = useState("");
   const [receiptFile, setReceiptFile] = useState<File | undefined>();
@@ -342,52 +393,7 @@ function ReceiptInspector() {
             </div>
           </>
         ) : (
-          <div className="grid gap-5">
-            <div className="border-t border-border pt-5 first:border-t-0 first:pt-0">
-              <h3 className="text-ui font-medium">Get a receipt in three steps</h3>
-              <ol className="mt-2 grid list-decimal gap-2 pl-5 text-meta text-muted-foreground marker:text-primary">
-                <li>
-                  Enable <strong className="text-foreground">Include verification receipt</strong>{" "}
-                  in Playground, or send <code className="font-mono">X-Sonnely-Receipt: v1</code>{" "}
-                  with an API Chat Completions request.
-                </li>
-                <li>
-                  Copy the <code className="font-mono">sonnely_receipt</code> object from the JSON
-                  completion, save the response, or keep the stream events.
-                </li>
-                <li>Paste it or choose the file here. Inspection runs entirely in this browser.</li>
-              </ol>
-              <a data-text-link="" className="mt-2" href="/docs/attestation#completion-receipts">
-                Read the receipt guide <ArrowUpRight size={15} aria-hidden="true" />
-              </a>
-            </div>
-            <div className="border-t border-border pt-5 first:border-t-0 first:pt-0">
-              <h3 className="text-ui font-medium">What inspection checks</h3>
-              <ul className="mt-2 grid list-disc gap-2 pl-5 text-meta text-muted-foreground marker:text-primary">
-                <li>The receipt is a supported Sonnely v1 receipt for a known provider route.</li>
-                <li>
-                  NEAR AI signatures are verified locally against the declared signer and the
-                  request and response hashes.
-                </li>
-                <li>
-                  Phala and Tinfoil evidence identifies the verified router release or session the
-                  route reported.
-                </li>
-                <li>
-                  Optional upstream files are hashed in this browser and compared with the receipt
-                  digests.
-                </li>
-              </ul>
-            </div>
-            <div className="border-t border-border pt-5 first:border-t-0 first:pt-0">
-              <h3 className="text-ui font-medium">Gateway boundary</h3>
-              <p className="mt-1 text-ui text-muted-foreground">
-                Sonnely reads the request at its HTTPS gateway. The provider’s trusted execution
-                environment serves the model. A receipt is evidence about the route, not proof of
-                end-to-end encryption.
-              </p>
-            </div>
-          </div>
+          <ReceiptGuide />
         )}
       </section></Card>
     </div>
