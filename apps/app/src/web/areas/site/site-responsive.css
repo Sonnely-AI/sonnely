@@ -293,9 +293,9 @@ html:has(.mobile-dock) { scroll-padding-block-end: calc(80px + env(safe-area-ins
 }
 .theme-root { --surface: light-dark(#eef0fa, #0c0b0e);--card: light-dark(#f9faff, #19171c);--raised: light-dark(#e5e9f9, #28232b);--ink: light-dark(#141a31, #faf7f9);--muted: light-dark(#515a73, #bcb3bf);--line: light-dark(#cbd2e7, #3c343f);--accent: var(--ring);--accent-ink: var(--primary-foreground);--action: var(--primary);--action-hover: color-mix(in oklch, var(--primary) 85%, black);--active-fill: light-dark(#e0e7ff, #421e2a);--glass: light-dark(rgb(249 251 255 / 84%), rgb(28 23 30 / 82%));--glass-solid: light-dark(#f8f9ff, #211b24);--rim: light-dark(rgb(255 255 255 / 95%), rgb(255 231 239 / 13%));--shadow: light-dark(rgb(26 38 94 / 12%), rgb(0 0 0 / 42%));--haze: light-dark(rgb(169 189 249 / 26%), rgb(142 27 51 / 21%));--ease-out: cubic-bezier(0.22, 1, 0.36, 1) }/** ---- responsive/rules completion: faithful port of legacy rules missing above (experience.css, globals.css, site-pages.css) ---- **/
 html[data-initial-theme="light"] .theme-root,
-html.light .docs-shell { --art: var(--art-day);--feature-art: var(--feature-day);--brand-art: url("/brand/sonnely-blue.svg") }
-html[data-initial-theme="light"]:not(.dark) .docs-shell { --art: var(--art-day);--feature-art: var(--feature-day);--brand-art: url("/brand/sonnely-blue.svg") }
-html:has(.docs-shell) { --surface: light-dark(#eef0fa, #0c0b0e);--card: light-dark(#f9faff, #19171c);--raised: light-dark(#e5e9f9, #28232b);--ink: light-dark(#141a31, #faf7f9);--muted: light-dark(#515a73, #bcb3bf);--line: light-dark(#cbd2e7, #3c343f);--accent: var(--ring);--accent-ink: var(--primary-foreground);--action: var(--primary);--action-hover: color-mix(in oklch, var(--primary) 85%, black);--active-fill: light-dark(#e0e7ff, #421e2a);--glass: light-dark(rgb(249 251 255 / 84%), rgb(28 23 30 / 82%));--glass-solid: light-dark(#f8f9ff, #211b24);--rim: light-dark(rgb(255 255 255 / 95%), rgb(255 231 239 / 13%));--shadow: light-dark(rgb(26 38 94 / 12%), rgb(0 0 0 / 42%));--haze: light-dark(rgb(169 189 249 / 26%), rgb(142 27 51 / 21%));--ease-out: cubic-bezier(0.22, 1, 0.36, 1) }
+html.light [data-docs-part="shell"] { --art: var(--art-day);--feature-art: var(--feature-day);--brand-art: url("/brand/sonnely-blue.svg") }
+html[data-initial-theme="light"]:not(.dark) [data-docs-part="shell"] { --art: var(--art-day);--feature-art: var(--feature-day);--brand-art: url("/brand/sonnely-blue.svg") }
+html:has([data-docs-part="shell"]) { --surface: light-dark(#eef0fa, #0c0b0e);--card: light-dark(#f9faff, #19171c);--raised: light-dark(#e5e9f9, #28232b);--ink: light-dark(#141a31, #faf7f9);--muted: light-dark(#515a73, #bcb3bf);--line: light-dark(#cbd2e7, #3c343f);--accent: var(--ring);--accent-ink: var(--primary-foreground);--action: var(--primary);--action-hover: color-mix(in oklch, var(--primary) 85%, black);--active-fill: light-dark(#e0e7ff, #421e2a);--glass: light-dark(rgb(249 251 255 / 84%), rgb(28 23 30 / 82%));--glass-solid: light-dark(#f8f9ff, #211b24);--rim: light-dark(rgb(255 255 255 / 95%), rgb(255 231 239 / 13%));--shadow: light-dark(rgb(26 38 94 / 12%), rgb(0 0 0 / 42%));--haze: light-dark(rgb(169 189 249 / 26%), rgb(142 27 51 / 21%));--ease-out: cubic-bezier(0.22, 1, 0.36, 1) }
 .site h1, .site h2, .site h3, .site p, .site dl, .site dd, .site pre { margin: 0 }
 .site h1, .site h2, .site h3 { line-height: 1.12;font-weight: 570;letter-spacing: -0.035em }
 .site a { color: inherit;text-decoration: none }
@@ -565,7 +565,7 @@ html:has(.site-header) { scroll-padding-block-start: var(--site-mobile-header-he
 }
 
 @media (width <= 720px) {
-.site .workspace-scene { background-position: 64% 22% }
+.site :is(.workspace-scene, [data-docs-part="scene"]) { background-position: 64% 22% }
 }
 
 @media (width <= 720px) {
@@ -593,7 +593,7 @@ html:has(.site-header) { scroll-padding-block-start: var(--site-mobile-header-he
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-.site .workspace-scene { display: none }
+.site :is(.workspace-scene, [data-docs-part="scene"]) { display: none }
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {

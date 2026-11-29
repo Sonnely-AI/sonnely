@@ -104,7 +104,7 @@ html[data-initial-theme="light"] .theme-root{
   font-family: var(--mono);
 }
 
-.site .skip{
+.site :is(.skip, [data-docs-part="skip-link"]){
   position: fixed;
   left: 15px;
   top: 15px;
@@ -116,7 +116,7 @@ html[data-initial-theme="light"] .theme-root{
   border-radius: 8px;
 }
 
-.site .skip:focus{
+.site :is(.skip, [data-docs-part="skip-link"]):focus{
   transform: none;
 }
 
@@ -1637,7 +1637,7 @@ html[data-initial-theme="light"] .theme-root{
   min-width: 0;
 }
 
-.site .workspace-scene{
+.site :is(.workspace-scene, [data-docs-part="scene"]){
   position: fixed;
   z-index: -1;
   inset: 0;
@@ -1647,11 +1647,11 @@ html[data-initial-theme="light"] .theme-root{
   mask-image: radial-gradient(ellipse 78% 60% at 83% 5%, #000 13%, transparent 85%);
 }
 
-:is(.theme-root, .docs-backdrop)[data-motion="on"] .workspace-scene{
+:is(.theme-root, [data-docs-part="backdrop"])[data-motion="on"] :is(.workspace-scene, [data-docs-part="scene"]){
   animation: workspace-scene-in 760ms var(--ease-out) both;
 }
 
-.site .workspace-scene::after{
+.site :is(.workspace-scene, [data-docs-part="scene"])::after{
   content: "";
   position: absolute;
   inset: 0;

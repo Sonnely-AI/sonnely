@@ -35,7 +35,7 @@ watch(page, "light");
 await page.goto("http://localhost:3119/docs/quickstart", { waitUntil: "networkidle" });
 await page.waitForTimeout(500);
 await page.screenshot({ path: `${shots}/collapse-6-collapsed-desktop-light.png` });
-await page.locator(".docs-sidebar-pill button").nth(0).click();
+await page.locator("[data-docs-part='sidebar-pill'] button").nth(0).click();
 await page.waitForTimeout(600);
 await page.screenshot({ path: `${shots}/collapse-7-expanded-desktop-light.png` });
 await ctx.close();
@@ -49,27 +49,27 @@ await page.goto("http://localhost:3119/docs/quickstart", { waitUntil: "networkid
 await page.waitForTimeout(500);
 await page.screenshot({ path: `${shots}/collapse-8-mobile-dark.png` });
 const mob = await page.evaluate(() => ({
-  pillDisplay: getComputedStyle(document.querySelector(".docs-sidebar-pill")).display,
-  articleTop: Math.round(document.querySelector(".docs-article").getBoundingClientRect().top),
-  toggleVisible: getComputedStyle(document.querySelector(".docs-nav-toggle")).display,
+  pillDisplay: getComputedStyle(document.querySelector("[data-docs-part='sidebar-pill']")).display,
+  articleTop: Math.round(document.querySelector("[data-docs-part='article']").getBoundingClientRect().top),
+  toggleVisible: getComputedStyle(document.querySelector("[data-docs-part='nav-toggle']")).display,
 }));
 console.log("mobile-collapsed-persisted:", JSON.stringify(mob));
-await page.locator(".docs-nav-toggle").click();
+await page.locator("[data-docs-part='nav-toggle']").click();
 await page.waitForTimeout(250);
-const navOpen = await page.evaluate(() => getComputedStyle(document.querySelector(".docs-sidebar-nav")).display);
+const navOpen = await page.evaluate(() => getComputedStyle(document.querySelector("[data-docs-part='sidebar-nav']")).display);
 console.log("mobile-nav-toggle-opens:", navOpen);
 await page.screenshot({ path: `${shots}/collapse-9-mobile-navopen-dark.png` });
 // minitoc exists and opens
-await page.locator(".docs-nav-toggle").click();
-const minitocCount = await page.locator(".docs-minitoc").count();
-await page.locator(".docs-minitoc summary").click();
+await page.locator("[data-docs-part='nav-toggle']").click();
+const minitocCount = await page.locator("[data-docs-part='minitoc']").count();
+await page.locator("[data-docs-part='minitoc'] summary").click();
 await page.waitForTimeout(250);
-const minitocOpen = await page.evaluate(() => document.querySelector(".docs-minitoc").open);
+const minitocOpen = await page.evaluate(() => document.querySelector("[data-docs-part='minitoc']").open);
 console.log("minitoc:", minitocCount, "opens:", minitocOpen);
 // link nav still works inside disclosure
-await page.locator(".docs-nav-toggle").click();
+await page.locator("[data-docs-part='nav-toggle']").click();
 await page.waitForTimeout(200);
-await page.locator(".docs-sidebar-nav a").nth(2).click();
+await page.locator("[data-docs-part='sidebar-nav'] a").nth(2).click();
 await page.waitForTimeout(600);
 console.log("mobile-nav-navigation:", page.url());
 await ctx.close();

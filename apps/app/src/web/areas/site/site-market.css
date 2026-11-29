@@ -27,7 +27,7 @@
     scroll-behavior: smooth;
   }
 
-  html:has(.site .skip:focus) {
+  html:has(.site :is(.skip, [data-docs-part="skip-link"]):focus) {
     scroll-behavior: auto;
   }
 
