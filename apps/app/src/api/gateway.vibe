@@ -1,9 +1,5 @@
-// spec/app/gateway/index.md — the staging gateway: bearer-key authorization against the workspace
-// keys, metered reservations on the billing ledger, project and key budgets, the usage meter, the
-// served-request ledger under "gateway-requests" and the per-wallet batch job under "gateway-batch:<wallet>".
-// There is no upstream provider here: each endpoint answers a deterministic completion in the OpenAI
-// wire shape after the machines rule on the request.
-import * as Keyring from "../../gen/app__gateway__keyring.effect.vibe"
+// spec/app/gateway/requests.md, "Story: Serve a metered completion"
+import type * as Keyring from "../../gen/app__gateway__keyring.effect.vibe"
 import * as Requests from "../../gen/app__gateway__requests.effect.vibe"
 import * as Batch from "../../gen/app__gateway__batch.effect.vibe"
 import * as WorkspaceKeys from "../../gen/app__keys.effect.vibe"
@@ -21,11 +17,9 @@ import { bindNearBillingId } from "./billing/reconciliation.vibe"
 
 module node {
   import { createHash, randomUUID } from "node:crypto"
-  /** The workspace key hash a bearer token resolves to: the record never holds the token itself. */
   export function hashToken(token: string) {
     return createHash("sha256").update(token).digest("hex")
   }
-  /** A fresh request reference. */
   export function newRef() {
     return randomUUID()
   }
@@ -40,12 +34,10 @@ effect function reply(value: unknown, status: number = 200) {
   return try HttpServerResponse.json(value, { status, headers: noStore })
 }
 
-/** An error in the OpenAI shape. */
 effect function oops(message: string, status: number, type: string = "invalid_request_error") {
   return try reply({ error: { message, type, param: null, code: null } }, status)
 }
 
-/** A meter or authorization refusal in the OpenAI shape, carrying the request reference when there is one. */
 effect function refusalReply(refused: { error: unknown; status: number }, ref: string) {
   const inner = refused.error as { message: string; type: string }
   const response = try reply({ error: { message: inner.message, type: inner.type, param: null, code: null } }, refused.status)
@@ -53,14 +45,12 @@ effect function refusalReply(refused: { error: unknown; status: number }, ref: s
   return HttpServerResponse.setHeaders(response, { "X-Sonnely-Request-Id": ref })
 }
 
-/** The id the bearer token resolves to, or "" when none was sent. */
 function bearerId(request: { headers: Record<string, string | undefined> }): string {
   const auth = request.headers["authorization"] ?? ""
   return auth.startsWith("Bearer ") ? hashToken(auth.slice(7)) : ""
 }
 
-// spec/app/admin/index.md, "Only an active account can be suspended": suspension stops inference
-// for the account, whichever credential the request arrives on.
+// spec/app/admin/index.md, "Only an active account can be suspended"
 effect function suspendedAccount(wallet: string) {
   if (wallet == "") return false
   const admin = try Admin.Machine
@@ -68,7 +58,6 @@ effect function suspendedAccount(wallet: string) {
   return registry.records.some((record) => record.id == wallet && record.status == "Suspended")
 }
 
-/** The key the request's bearer names for a canonical route, or the refusal in the OpenAI shape. */
 export effect function bearerKey(route: string) {
   const request = try HttpServerRequest.HttpServerRequest
   const id = bearerId(request)
@@ -101,16 +90,10 @@ effect function authorized(endpoint: Requests.Endpoint, model: string, route: st
   return auth
 }
 
-/** What one deterministic answer costs: one micro-USD per hundred input bytes, at least one. */
 function stagedCost(bytes: number): number {
   return Math.max(1, Math.ceil(bytes / 100))
 }
 
-/**
- * Record the served request and its charge: reserve the wallet's credits, hold project and key budget,
- * write the pending usage row, open the served-request ledger, then settle the hold and usage exactly
- * once. Every refusal before completion releases what the reservation took.
- */
 function providerOfModel(model: string): Usage.Provider {
   if (model.startsWith("phala/")) return "Phala"
   if (model.startsWith("tinfoil/")) return "Tinfoil"
@@ -241,9 +224,7 @@ export effect function settleMeter(meter: MeterOpen, input: number, output: numb
     return { refused: { error: { message: "The charge could not be recorded.", type: "insufficient_quota" }, status: 402 } }
   }
   if (row.status != "Pending") {
-    // spec/app/usage.md, "Rows are never removed and settled rows never change": the usage row is the
-    // settlement saga's commit point — it closes only after every compensation is durably sent, so a
-    // repeated settlement of a closed row is a no-op and no compensation can be applied twice.
+    // spec/app/usage.md, "Rows are never removed and settled rows never change"
     if (row.status == "Complete") return { served: true, charged: row.cost }
     return { refused: { error: { message: "The charge could not be recorded.", type: "insufficient_quota" }, status: 402 } }
   }
@@ -270,9 +251,7 @@ export effect function settleMeter(meter: MeterOpen, input: number, output: numb
   return { served: true, charged: charge }
 }
 
-// spec/app/usage.md, "A pending request can fail or go under review": the usage row closes last, after
-// the money step and every compensation, so a row still pending always means the saga is incomplete
-// and the reconciliation sweep can finish it.
+// spec/app/usage.md, "A pending request can fail or go under review"
 export effect function failMeter(meter: MeterOpen, unreported: boolean) {
   const ledger = try Ledger.Machine
   const usage = try Usage.Machine
@@ -463,22 +442,15 @@ export effect function inferChat(raw: unknown, key: WorkspaceKeys.Key | undefine
           usageMachine.send({ type: "release", id: ref }, wallet) catch () => undefined
           return undefined
         }
-        // spec/app/usage.md, "A pending request can fail or go under review": the stream died after
-        // serving part of its answer, so the capture is the served part estimated from the characters
-        // the client received plus the input the provider processed, never more than the reserve.
+        // spec/app/usage.md, "A pending request can fail or go under review"
         const outputTokens = Math.ceil(servedOutputChars / 4)
-        // spec/app/usage.md, "A pending request can fail or go under review": bytes are not tokens —
-        // the input is estimated at four characters per token, the same conservative factor the
-        // specialized endpoints use, plus the request framing overhead the reserve estimated.
+        // spec/app/usage.md, "A pending request can fail or go under review"
         const inputTokens = Math.ceil((selection.bytes + 256) / 4)
         const prorated = try Effect.try(() => tokenCharge(candidate.rate, inputTokens, 0, outputTokens))
         const cost = Math.min(meter.reserve, prorated)
         const refund = meter.reserve - cost
         const settledMoney = ledger.send({ type: "settleHold", wallet, detail: ref, amount: cost }) catch (e) => e
-        // spec/app/billing/ledger.md, "A failed reservation releases its whole hold": when the money
-        // step is refused the saga stops here — closing rows as charged would record a capture that
-        // never happened, and any refund keyed to this reference would pre-empt the reconciliation
-        // sweep's own compensation. The row stays Pending and the sweep finishes it from ledger truth.
+        // spec/app/billing/ledger.md, "A failed reservation releases its whole hold"
         if (settledMoney instanceof Ledger.Rejected) return undefined
         if (key != undefined && refund > 0) {
           keys.send({ type: "refundUse", id: key.id, amount: refund, day: meter.day, ref }, wallet) catch () => undefined
@@ -500,9 +472,7 @@ export effect function inferChat(raw: unknown, key: WorkspaceKeys.Key | undefine
       const charge = Math.min(meter.reserve, cost)
       const refund = meter.reserve - charge
       const settledMoney = ledger.send({ type: "settleHold", wallet, detail: ref, amount: charge }) catch (e) => e
-      // spec/app/billing/ledger.md, "A failed reservation releases its whole hold": a refused money
-      // step ends the saga without closing anything — the row stays Pending for the reconciliation
-      // sweep rather than recording a charge the ledger never captured.
+      // spec/app/billing/ledger.md, "A failed reservation releases its whole hold"
       if (settledMoney instanceof Ledger.Rejected) return undefined
       if (key != undefined && refund > 0) {
         keys.send({ type: "refundUse", id: key.id, amount: refund, day: meter.day, ref }, wallet) catch () => undefined
@@ -580,8 +550,7 @@ effect function getStream(m: ReadMachine) {
   })
 }
 
-// spec/app/gateway/requests.md, "Story: Serve a metered completion": a chat completion opens on a live
-// key and a registered model, emits only while it streams, then settles exactly one charge.
+// spec/app/gateway/requests.md, "Story: Serve a metered completion"
 effect function chatCompletions() {
   const request = try HttpServerRequest.HttpServerRequest
   if (!request.headers["content-type"]?.startsWith("application/json")) return try oops("send application/json", 415)
@@ -627,20 +596,18 @@ effect function chatCompletions() {
   })
 }
 
-// spec/app/gateway/index.md — every other v1 endpoint shares the same lifecycle: a live key, a
-// registered model, one open and one settled charge; only the wire shape differs.
-const endpoints: { path: string; endpoint: Requests.Endpoint; model: (input: unknown) => string; shape: (ref: string, model: string, cost: number) => unknown }[] = [
-  { path: "embeddings", endpoint: "Embeddings", model: (i) => (i as any)?.model ?? "", shape: (ref, model) => ({ object: "list", data: [{ object: "embedding", embedding: [0.5, 0.5], index: 0 }], model, usage: { prompt_tokens: 0, total_tokens: 0 }, sonnely_request_id: ref }) },
-  { path: "rerank", endpoint: "Rerank", model: (i) => (i as any)?.model ?? "", shape: (ref, model) => ({ object: "list", results: [{ index: 0, relevance_score: 0.5, document: { text: staged } }], model, sonnely_request_id: ref }) },
-  { path: "responses", endpoint: "ResponsesApi", model: (i) => (i as any)?.model ?? "", shape: (ref, model) => ({ id: `resp-${ref}`, object: "response", created: 0, model, output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: staged }] }], status: "completed", sonnely_request_id: ref }) },
-  { path: "redact", endpoint: "Redact", model: (i) => (i as any)?.model ?? "pii-filter", shape: (ref) => ({ redacted: staged, sonnely_request_id: ref }) },
-  { path: "systemone", endpoint: "Systemone", model: (i) => (i as any)?.model ?? "levanto/sage-2", shape: (ref, model) => ({ id: `sys1-${ref}`, object: "systemone.completion", created: 0, model, output_text: staged, sonnely_request_id: ref }) },
-  { path: "images/generations", endpoint: "ImageGenerations", model: (i) => (i as any)?.model ?? "black-forest-labs/FLUX.2-klein-4B", shape: (ref) => ({ created: 0, data: [{ b64_json: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==" }], sonnely_request_id: ref }) },
-  { path: "images/edits", endpoint: "ImageEdits", model: (i) => (i as any)?.model ?? "black-forest-labs/FLUX.2-klein-4B", shape: (ref) => ({ created: 0, data: [{ b64_json: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==" }], sonnely_request_id: ref }) },
-  { path: "audio/speech", endpoint: "AudioSpeech", model: (i) => (i as any)?.model ?? "", shape: (ref) => ({ audio: staged, format: "wav", sonnely_request_id: ref }) },
-  { path: "audio/transcriptions", endpoint: "AudioTranscriptions", model: (i) => (i as any)?.model ?? "whisper-large-v3-turbo", shape: (ref) => ({ text: staged, sonnely_request_id: ref }) },
-  { path: "audio/translations", endpoint: "AudioTranslations", model: (i) => (i as any)?.model ?? "voxtral-small-24b", shape: (ref) => ({ text: staged, sonnely_request_id: ref }) },
-  { path: "convert/file", endpoint: "ConvertFile", model: (i) => (i as any)?.model ?? "doc-upload", shape: (ref) => ({ text: staged, sonnely_request_id: ref }) },
+const endpoints: { path: string; endpoint: Requests.Endpoint; defaultModel: string; shape: (ref: string, model: string, cost: number) => unknown }[] = [
+  { path: "embeddings", endpoint: "Embeddings", defaultModel: "", shape: (ref, model) => ({ object: "list", data: [{ object: "embedding", embedding: [0.5, 0.5], index: 0 }], model, usage: { prompt_tokens: 0, total_tokens: 0 }, sonnely_request_id: ref }) },
+  { path: "rerank", endpoint: "Rerank", defaultModel: "", shape: (ref, model) => ({ object: "list", results: [{ index: 0, relevance_score: 0.5, document: { text: staged } }], model, sonnely_request_id: ref }) },
+  { path: "responses", endpoint: "ResponsesApi", defaultModel: "", shape: (ref, model) => ({ id: `resp-${ref}`, object: "response", created: 0, model, output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: staged }] }], status: "completed", sonnely_request_id: ref }) },
+  { path: "redact", endpoint: "Redact", defaultModel: "pii-filter", shape: (ref) => ({ redacted: staged, sonnely_request_id: ref }) },
+  { path: "systemone", endpoint: "Systemone", defaultModel: "levanto/sage-2", shape: (ref, model) => ({ id: `sys1-${ref}`, object: "systemone.completion", created: 0, model, output_text: staged, sonnely_request_id: ref }) },
+  { path: "images/generations", endpoint: "ImageGenerations", defaultModel: "black-forest-labs/FLUX.2-klein-4B", shape: (ref) => ({ created: 0, data: [{ b64_json: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==" }], sonnely_request_id: ref }) },
+  { path: "images/edits", endpoint: "ImageEdits", defaultModel: "black-forest-labs/FLUX.2-klein-4B", shape: (ref) => ({ created: 0, data: [{ b64_json: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==" }], sonnely_request_id: ref }) },
+  { path: "audio/speech", endpoint: "AudioSpeech", defaultModel: "", shape: (ref) => ({ audio: staged, format: "wav", sonnely_request_id: ref }) },
+  { path: "audio/transcriptions", endpoint: "AudioTranscriptions", defaultModel: "whisper-large-v3-turbo", shape: (ref) => ({ text: staged, sonnely_request_id: ref }) },
+  { path: "audio/translations", endpoint: "AudioTranslations", defaultModel: "voxtral-small-24b", shape: (ref) => ({ text: staged, sonnely_request_id: ref }) },
+  { path: "convert/file", endpoint: "ConvertFile", defaultModel: "doc-upload", shape: (ref) => ({ text: staged, sonnely_request_id: ref }) },
 ]
 
 export effect function inferSpecialized(path: string, endpoint: Requests.Endpoint, fallbackModel: string, raw: unknown, key: WorkspaceKeys.Key | undefined, wallet: string, ref: string) {
@@ -694,15 +661,13 @@ export effect function inferSpecialized(path: string, endpoint: Requests.Endpoin
   const upstream = tryPromise(() => callSpecialized(path, selected, form ?? fields)) catch () => undefined
   const providerMs = try Clock.currentTimeMillis - providerAt
   if (upstream == undefined) {
-    // spec/app/gateway/requests.md, "A request that cannot be served fails without a charge": the
-    // transport failed before any response, so nothing was served and the reservation releases.
+    // spec/app/gateway/requests.md, "A request that cannot be served fails without a charge"
     try failMeter(meter, false)
     return try inferenceFailure("The provider did not respond. Nothing was served, so nothing was charged.", 502, servingRef)
   }
   const response = upstream.response
   if (!response.ok) {
-    // spec/app/gateway/requests.md, "A request that cannot be served fails without a charge": the
-    // provider refused or failed the request before serving anything, so the reservation releases.
+    // spec/app/gateway/requests.md, "A request that cannot be served fails without a charge"
     try failMeter(meter, false)
     return try inferenceFailure("The provider could not complete this request. Nothing was served, so nothing was charged.", 502, servingRef)
   }
@@ -729,9 +694,7 @@ export effect function inferSpecialized(path: string, endpoint: Requests.Endpoin
   }
   const decision = try Effect.try(() => settleUsageCost(selected.route, selected.reserve, path, output))
   if (decision.kind == "unmeasured") {
-    // spec/app/usage.md, "A pending request can fail or go under review": a token-priced route whose
-    // usage the provider did not meter can never complete at zero cost — the capture is the whole
-    // reservation under review, and the served result still reaches the client below.
+    // spec/app/usage.md, "A pending request can fail or go under review"
     try failMeter(meter, true)
   } else {
     const settled = try settleMeter(meter, decision.input, decision.output, -1, decision.cost, providerMs)
@@ -746,7 +709,7 @@ export effect function inferSpecialized(path: string, endpoint: Requests.Endpoin
   return HttpServerResponse.setHeaders(answered, { "X-Sonnely-Request-Id": servingRef, "X-Sonnely-Provider": selected.provider })
 }
 
-function endpointRoute({ path, endpoint, model, shape }: (typeof endpoints)[number]) {
+function endpointRoute({ path, endpoint, defaultModel, shape }: (typeof endpoints)[number]) {
   const handler = effect {
     const request = try HttpServerRequest.HttpServerRequest
     const multipart = path == "images/edits" || path == "audio/transcriptions" || path == "audio/translations" || path == "convert/file"
@@ -755,9 +718,10 @@ function endpointRoute({ path, endpoint, model, shape }: (typeof endpoints)[numb
     const liveProviders = try Effect.try(() => configuredProviders())
     if (liveProviders.length > 0 || !(try Effect.try(() => stagingInference()))) {
       const ref = try Effect.try(() => newRef())
-      return try inferSpecialized(path, endpoint, model({}), raw, undefined, "", ref)
+      return try inferSpecialized(path, endpoint, defaultModel, raw, undefined, "", ref)
     }
-    const named = model(raw)
+    const requestedModel = typeof raw == "object" && raw != null && "model" in raw ? raw.model : undefined
+    const named = typeof requestedModel == "string" ? requestedModel : requestedModel == null ? defaultModel : ""
     const auth = try authorized(endpoint, named, path)
     if ("refused" in auth) {
       const r = auth.refused as { error: unknown; status: number }
@@ -779,17 +743,14 @@ function endpointRoute({ path, endpoint, model, shape }: (typeof endpoints)[numb
   return HttpRouter.add("POST", `/api/sonnely/v1/${path}`, provideService(handler, HttpServerRequest.MaxBodySize, ByteSize.kibibytes(3072)))
 }
 
-/** The model catalog in the OpenAI list shape. */
 effect function listModels() {
   return try reply(try Effect.try(() => modelsPayload()))
 }
 
-/** The provider inventory staging routes over. */
 effect function providerModels() {
   return try reply(try Effect.try(() => providerModelsPayload()))
 }
 
-/** The authenticated key's own status. */
 effect function keyStatus() {
   const request = try HttpServerRequest.HttpServerRequest
   const id = bearerId(request)
@@ -801,8 +762,7 @@ effect function keyStatus() {
   return try reply({ data: try Effect.try(() => keyStatusPayload(key, now)) })
 }
 
-// spec/app/gateway/batch.md, "Story: Run a resumable batch": the job is created once, sent row by row
-// and cleared by the wallet that owns it — one job per wallet, a fleet instance under "gateway-batch:<wallet>".
+// spec/app/gateway/batch.md, "Story: Run a resumable batch"
 interface BatchMachine {
   get(): unknown!!
   send(event: unknown): unknown!unknown
@@ -876,15 +836,13 @@ effect function batchInterrupt() {
     return try refusalReply(r, "")
   }
   const raw = request.json catch () => undefined
-  const customId = typeof (raw as any)?.customId == "string" ? (raw as any).customId : ""
+  const customId = typeof raw == "object" && raw != null && "customId" in raw && typeof raw.customId == "string" ? raw.customId : ""
   const batch = try batchInstance(owner.wallet)
   const cut = batch.send({ type: "interrupt", customId }) catch (e) => e
   if (cut instanceof Batch.Rejected) return try oops("That row is not in flight.", 409)
   return try reply({ ok: true })
 }
 
-// spec/app/gateway/batch.md — one row of the job: begun, served as a non-streaming chat completion,
-// resolved Succeeded; a repeated row resolves Review rather than charging twice.
 effect function batchChat() {
   const request = try HttpServerRequest.HttpServerRequest
   if (!request.headers["content-type"]?.startsWith("application/json")) return try oops("send application/json", 415)
@@ -915,35 +873,28 @@ effect function batchChat() {
   return HttpServerResponse.setHeaders(response, { "X-Sonnely-Request-Id": ref, "X-Sonnely-Provider": "staging" })
 }
 
-/** /api/v1 is retired: every method answers 410. */
 effect function gone() {
   return try reply({ error: { message: "/api/v1 is retired; use /api/sonnely/v1.", type: "gone" } }, 410)
 }
 
-/** The request ledger, stored under "gateway-requests". */
 export function requestsMachine() {
   return Requests.stored("gateway-requests")
 }
 
-/** The batch machine over one stored instance, for tests and drivers. */
 export function batchMachine() {
   return Batch.stored("gateway-batch")
 }
 
-/** An event from anywhere untrusted, decoded before the ledger's rules see it. */
 export effect function dispatchRequests(input: unknown) {
   const machine = try Requests.Machine
   return try machine.receive(input)
 }
 
-/** An event from anywhere untrusted, decoded before the batch rules see it. */
 export effect function dispatchBatch(input: unknown) {
   const machine = try Batch.Machine
   return try machine.receive(input)
 }
 
-// spec/app/gateway/index.md — the API surface: machine state and streams are read-only; every write
-// goes through the guards above.
 export const gatewayApi = Layer.unwrap(effect {
   const requests = try Requests.Machine
   return Layer.mergeAll(
@@ -967,7 +918,6 @@ export const gatewayApi = Layer.unwrap(effect {
   )
 })
 
-/** The gateway machines' state, kept under `dir`; each wallet's batch job is a fleet instance over the same store. */
 export function gatewayState(dir: string) {
   return Layer.mergeAll(
     Layer.provide(Requests.stored("gateway-requests"), stateStore(dir)),

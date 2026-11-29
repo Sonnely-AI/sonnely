@@ -260,10 +260,12 @@ describe("gateway inference", () => {
   });
 
   // spec/app/gateway/requests.md, "A request that cannot be served fails without a charge"
-  it("aborts a chat candidate that never sends response headers", async () => {
+  it("aborts only chat candidates that miss the response header deadline", async () => {
     vi.useFakeTimers();
     try {
+      let providerSignal: RequestInit["signal"];
       vi.stubGlobal("fetch", (_input: RequestInfo | URL, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+        providerSignal = init?.signal;
         init?.signal?.addEventListener("abort", () => reject(new DOMException("The operation was aborted.", "AbortError")));
       }));
       const route: ChatRoute = {
@@ -278,6 +280,16 @@ describe("gateway inference", () => {
       const rejection = expect(attempt).rejects.toThrow();
       await vi.advanceTimersByTimeAsync(upstreamTimeouts.headersMs);
       await rejection;
+      expect(providerSignal?.aborted).toBe(true);
+
+      vi.stubGlobal("fetch", async (_input: RequestInfo | URL, init?: RequestInit) => {
+        providerSignal = init?.signal;
+        return new Response("stream", { headers: { "content-type": "text/event-stream" } });
+      });
+      const response = await callChatCandidates({ model: "deepseek-ai/DeepSeek-V4.1-Flash-1017", messages: [{ role: "user", content: "hello" }], stream: true }, [route], "secret");
+      await vi.advanceTimersByTimeAsync(upstreamTimeouts.headersMs);
+      expect(providerSignal?.aborted).toBe(false);
+      expect(await response.response.text()).toBe("stream");
     } finally {
       vi.useRealTimers();
     }

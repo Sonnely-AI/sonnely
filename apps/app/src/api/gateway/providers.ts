@@ -5,6 +5,7 @@ import { verifyMessage } from "ethers";
 import { SecureClient } from "tinfoil";
 import { z } from "zod";
 import { catalog, type CatalogModel, type ModelRoute } from "../../../gen/app__console__catalog.ts";
+import { withinDeadline } from "./deadline.vibe";
 
 export type ProviderId = "near-ai" | "phala" | "tinfoil";
 export type ProviderKey = { provider: ProviderId; key: string };
@@ -14,7 +15,6 @@ export type Result<T> = { ok: true; value: T } | ({ ok: false } & GatewayProblem
 const ok = <T>(value: T): Result<T> => ({ ok: true, value });
 const bad = (status: number, message: string, retryAfter = false): Result<never> => ({ ok: false, status, message, retryAfter });
 export const sha256 = (bytes: Uint8Array | string) => createHash("sha256").update(bytes).digest("hex");
-/** spec/app/gateway/requests.md, "Every request reference is unique": one reference per wallet, credential and key. */
 export const validIdempotencyKey = (header: string) => /^[a-zA-Z0-9_.:-]{8,128}$/.test(header);
 export const idempotentRef = (wallet: string, keyId: string, header: string) => "idem" + sha256(wallet + ":" + keyId + ":" + header).slice(0, 32);
 export const providerIds = ["near-ai", "phala", "tinfoil"] as const;
@@ -31,7 +31,6 @@ const providerUrls: Record<ProviderId, string> = {
 
 const production = () => process.env.VERCEL_ENV === "production" || process.env.NODE_ENV === "production";
 export const publicInference = () => !production() || process.env.SONNELY_PUBLIC_INFERENCE === "true";
-/** Deterministic staging answers are a development convenience; serving them for real money in production is not. */
 export const stagingInference = () => !production();
 const pausedProviders = () => new Set((process.env.SONNELY_PAUSED_PROVIDERS ?? "").split(",").map((provider) => provider.trim()).filter(Boolean));
 export function managedProviderKey(provider: string): string | undefined {
@@ -67,7 +66,6 @@ export async function nearBillingCosts(key: string, requestIds: readonly string[
   }
   return costs;
 }
-
 
 const requestLimits = { bodyBytes: 36_000, messages: 32, charactersPerMessage: 12_000, defaultOutputTokens: 512, maxOutputTokens: 2_048 } as const;
 const toolName = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
@@ -224,19 +222,18 @@ export async function openRealtimeUpstream(selection: RealtimeSelection) {
 export type UpstreamCall = { response: Response; evidence?: { status: "attested_router"; config_repo: string; release_digest: string } };
 export type ChatAttempt = UpstreamCall & { candidate: ChatRoute; body: string };
 
-/**
- * Upstream deadlines: a hung provider must never hold a credit reserve open. A stream's total
- * lifetime stays safely below the reconciliation sweep's orphan threshold (15 minutes), so a live
- * stream's reserve can never be settled out from under it.
- */
 export const upstreamTimeouts = { headersMs: 30_000, totalMs: 120_000, streamIdleMs: 60_000, streamTotalMs: 600_000 } as const;
 
-function deadlineSignal(stream: boolean, signal: AbortSignal | undefined) {
-  const headers = new AbortController();
-  const timer = setTimeout(() => headers.abort(), upstreamTimeouts.headersMs);
-  timer.unref?.();
-  const signals = [headers.signal, ...(stream ? [] : [AbortSignal.timeout(upstreamTimeouts.totalMs)]), ...(signal ? [signal] : [])];
-  return { signal: AbortSignal.any(signals), headersReceived: () => clearTimeout(timer) };
+function untilProviderHeaders<T>(start: (signal: AbortSignal) => Promise<T>, stream: boolean, parent?: AbortSignal) {
+  const signals = [
+    ...(stream ? [] : [AbortSignal.timeout(upstreamTimeouts.totalMs)]),
+    ...(parent ? [parent] : []),
+  ];
+  return withinDeadline(
+    (signal) => start(AbortSignal.any([signal, ...signals])),
+    upstreamTimeouts.headersMs,
+    () => "The provider did not return headers before its deadline.",
+  );
 }
 
 export async function callChatCandidates(input: ChatInput, candidates: ChatRoute[], cacheSecret: string, signal?: AbortSignal): Promise<ChatAttempt> {
@@ -256,19 +253,16 @@ export async function callChatCandidates(input: ChatInput, candidates: ChatRoute
   throw new Error("No chat candidate was available.");
 }
 export async function callChat(candidate: ChatRoute, body: string, stream = false, signal?: AbortSignal): Promise<UpstreamCall> {
-  const deadline = deadlineSignal(stream, signal);
-  const init = {
-    method: "POST",
-    headers: { Authorization: "Bearer " + candidate.key, "Content-Type": "application/json" },
-    body,
-    signal: deadline.signal,
-  } satisfies RequestInit;
-  try {
-    if (candidate.provider === "tinfoil") return await fetchTinfoil(init);
+  return untilProviderHeaders(async (requestSignal) => {
+    const init = {
+      method: "POST",
+      headers: { Authorization: "Bearer " + candidate.key, "Content-Type": "application/json" },
+      body,
+      signal: requestSignal,
+    } satisfies RequestInit;
+    if (candidate.provider === "tinfoil") return fetchTinfoil(init);
     return { response: await fetch(providerUrls[candidate.provider] + "/v1/chat/completions", init) };
-  } finally {
-    deadline.headersReceived();
-  }
+  }, stream, signal);
 }
 
 const usageSchema = z.object({
@@ -302,8 +296,8 @@ export function providerRequestReference(provider: ProviderId, response: Respons
     if (!completionId) return undefined;
     const namespace = Buffer.from("6ba7b8109dad11d180b400c04fd430c8", "hex");
     const digest = createHash("sha1").update(namespace).update(completionId).digest();
-    digest[6] = (digest[6]! & 15) | 80;
-    digest[8] = (digest[8]! & 63) | 128;
+    digest[6] = (digest[6] & 15) | 80;
+    digest[8] = (digest[8] & 63) | 128;
     const id = digest.subarray(0, 16).toString("hex");
     return [id.slice(0, 8), id.slice(8, 12), id.slice(12, 16), id.slice(16, 20), id.slice(20)].join("-");
   }
@@ -406,30 +400,15 @@ function readSse(body: ReadableStream<Uint8Array>, onBytes?: (bytes: Uint8Array)
   let ended = false;
   const events = (async function* () {
     const readWithIdleDeadline = async () => {
-      let idle: ReturnType<typeof setTimeout> | undefined;
       const totalRemaining = upstreamTimeouts.streamTotalMs - (Date.now() - startedAt);
       if (totalRemaining <= 0) throw new Error("The provider stream exceeded its total stream deadline.");
-      try {
-        return await Promise.race([
-          reader.read(),
-          new Promise<never>((_resolve, reject) => {
-            idle = setTimeout(
-              () =>
-                reject(
-                  new Error(
-                    Date.now() - startedAt >= upstreamTimeouts.streamTotalMs
-                      ? "The provider stream exceeded its total stream deadline."
-                      : "The provider stream sent no data for 60 seconds.",
-                  ),
-                ),
-              Math.min(upstreamTimeouts.streamIdleMs, totalRemaining),
-            );
-            idle.unref?.();
-          }),
-        ]);
-      } finally {
-        if (idle) clearTimeout(idle);
-      }
+      return withinDeadline(
+        () => reader.read(),
+        Math.min(upstreamTimeouts.streamIdleMs, totalRemaining),
+        () => Date.now() - startedAt >= upstreamTimeouts.streamTotalMs
+          ? "The provider stream exceeded its total stream deadline."
+          : "The provider stream sent no data for 60 seconds.",
+      );
     };
     try {
       for (;;) {
@@ -642,7 +621,6 @@ const keyBudget = (cap: number, used: number) => ({
   remaining_microusd: cap === 0 ? null : Math.max(0, cap - used),
 });
 
-/** spec/app/keys.md, "A key record and its lifetime": name, expiry, and both budgets in micro-USD. */
 export function keyStatusPayload(key: { label: string; prefix: string; status: string; cap: number; dailyCap: number; expiresAt: number; spent: number; dayKey: string; daySpent: number }, now: number) {
   const day = new Date(now).toISOString().slice(0, 10);
   const midnightUtcMs = new Date(day + "T00:00:00.000Z").getTime();
@@ -738,7 +716,6 @@ export function formModel(form: FormData, fallback: string) {
   const model = form.get("model");
   return typeof model === "string" && model ? model : fallback;
 }
-/** Multipart forms carry the same cost ceiling as JSON bodies; an unparsable ceiling rejects the request. */
 export function multipartInput(form: FormData, fallbackModel: string): Result<Record<string, unknown>> {
   const input: Record<string, unknown> = { model: formModel(form, fallbackModel) };
   const raw = form.get("max_cost_microusd");
@@ -750,11 +727,6 @@ export function multipartInput(form: FormData, fallbackModel: string): Result<Re
   return ok(input);
 }
 
-/**
- * Per-endpoint multipart ceilings. Every file stays under 2 MiB — inside the router's 3 MiB body cap —
- * which for audio bounds the duration the upstream can be asked to process to minutes at speech
- * bitrates, and document conversion to one small PDF per request.
- */
 export const multipartLimits = { fileBytes: 2 * 1024 * 1024, textCharacters: 4_096, textFields: 12, editImages: 4 } as const;
 const audioMimeTypes = new Set(["audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav", "audio/wave", "audio/mp4", "audio/x-m4a", "audio/m4a", "audio/webm", "audio/ogg", "audio/flac", "audio/x-flac", "audio/aac", "audio/opus"]);
 const audioExtensions = [".mp3", ".wav", ".m4a", ".mp4", ".webm", ".ogg", ".oga", ".flac", ".aac", ".opus"];
@@ -774,12 +746,6 @@ function fileTypeAccepted(file: File, rule: MultipartRule): boolean {
   return rule.extensions.some((extension) => name.endsWith(extension));
 }
 
-/**
- * The endpoint-specific multipart contract, enforced before anything is proxied upstream: the files
- * the endpoint expects, their types and byte ceilings, and bounded text fields. Anything else the
- * form carries — extra files, wrong types, oversize parts — rejects the request rather than
- * travelling upstream at the customer's reservation.
- */
 export function validateMultipart(endpoint: string, form: FormData): Result<true> {
   const rule = multipartRules[endpoint];
   if (!rule) return ok(true);
@@ -815,20 +781,16 @@ export async function callSpecialized(endpoint: string, selection: SpecializedSe
     headers["content-type"] = "application/json";
     body = JSON.stringify({ ...input, model: selection.upstreamModel, max_cost_microusd: undefined });
   }
-  const deadline = deadlineSignal(false, undefined);
-  try {
-    if (selection.provider === "tinfoil") return await fetchTinfoil({ method: "POST", headers, body, signal: deadline.signal }, providerPath as "/redact" | `/v1/${string}`);
-    return { response: await fetch(providerUrls[selection.provider] + providerPath, { method: "POST", headers, body, signal: deadline.signal }) };
-  } finally {
-    deadline.headersReceived();
-  }
+  return untilProviderHeaders(async (signal) => {
+    const init = { method: "POST", headers, body, signal };
+    if (selection.provider === "tinfoil") return fetchTinfoil(init, providerPath as "/redact" | `/v1/${string}`);
+    return { response: await fetch(providerUrls[selection.provider] + providerPath, init) };
+  }, false);
 }
-/** Reranking honors top_n whether or not the upstream does. */
 export function sliceTopResults(endpoint: string, body: Record<string, unknown>, topN: unknown): Record<string, unknown> {
   if (endpoint !== "rerank" || typeof topN !== "number" || !Array.isArray(body.results)) return body;
   return { ...body, results: body.results.slice(0, topN) };
 }
-/** Input-only usage: embeddings and rerank responses commonly report prompt tokens with no completion field. */
 const inputOnlyUsageSchema = z.object({
   prompt_tokens: z.int().nonnegative(),
   completion_tokens: z.int().nonnegative().nullish(),
@@ -840,11 +802,6 @@ const responsesUsageSchema = z.object({
 
 export type ExtractedUsage = { input: number | undefined; output: number | undefined };
 
-/**
- * The usage a specialized endpoint reported, or undefined when the response carries no recognizable
- * usage at all. A field is undefined when the provider did not meter it: token-priced routes must
- * treat an unmeasured priced field as unreported rather than as zero usage.
- */
 export function extractUsage(endpoint: string, value: unknown): ExtractedUsage | undefined {
   if (typeof value !== "object" || value === null || !("usage" in value)) return undefined;
   const usage = (value as { usage?: unknown }).usage;
@@ -861,7 +818,6 @@ export function extractUsage(endpoint: string, value: unknown): ExtractedUsage |
   return undefined;
 }
 
-/** Whether the extraction meters every field the route prices: an unmeasured priced field can never settle as a zero-cost completion. */
 export function usageIsPriced(route: ModelRoute, usage: ExtractedUsage | undefined): boolean {
   if (usage === undefined) return false;
   if (route.input >= 0 && usage.input === undefined) return false;
@@ -871,13 +827,6 @@ export function usageIsPriced(route: ModelRoute, usage: ExtractedUsage | undefin
 
 export type UsageSettlement = { kind: "measured"; input: number; output: number; cost: number } | { kind: "unmeasured" };
 
-/**
- * What one specialized response settles for. Fixed-price routes cost their reservation regardless of
- * reported tokens; redact adds its request charge to metered input tokens. Other token-priced routes
- * cost their metered usage capped at the reservation; when the
- * provider omits or garbles a priced field the settlement is unmeasured and must go under review at
- * the reservation rather than completing at zero cost.
- */
 export function settleUsageCost(route: ModelRoute, reserve: number, endpoint: string, output: unknown): UsageSettlement {
   const usage = extractUsage(endpoint, output);
   if (route.request >= 0 && endpoint !== "redact") return { kind: "measured", input: usage?.input ?? 0, output: usage?.output ?? 0, cost: reserve };
