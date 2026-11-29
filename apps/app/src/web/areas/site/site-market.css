@@ -1,0 +1,759 @@
+/** ---- app/(site)/site-pages.css ---- **/
+.site{
+  --site-section-gap: clamp(46px, 7vw, 100px);
+  --site-anchor-offset: 24px;
+  --market-paper: light-dark(#f8faff, #191319);
+  --market-inset: clamp(15px, 2.5vw, 32px);
+  --workspace-scene-opacity: 0.46;
+}
+
+.site > .workspace-scene{
+  mask-image: radial-gradient(ellipse 94% 78% at 77% 10%, #000 16%, transparent 90%);
+}
+
+.site :where(#content [id]){
+  scroll-margin-block-start: var(--site-anchor-offset);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.site[data-motion="on"]) {
+    scroll-behavior: smooth;
+  }
+
+  html:has(.site .skip:focus) {
+    scroll-behavior: auto;
+  }
+
+  @supports (animation-timeline: view()) {
+    .site[data-motion="on"] :is(.section-head, [data-reveal]) {
+      animation: site-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 76%;
+    }
+
+    .site[data-motion="on"] [data-reveal="fade"] {
+      --site-reveal-shift: 0px;
+    }
+
+    .site[data-motion="on"] :is(.gateway-tile, .workload-card, .resource-row):nth-child(2n) {
+      animation-range: entry 6% entry 88%;
+    }
+
+    .site[data-motion="on"] :is(.section-head, [data-reveal]):focus-within {
+      animation: none;
+    }
+
+    @keyframes site-reveal {
+      from {
+        opacity: 0.78;
+        translate: 0 var(--site-reveal-shift, 12px);
+      }
+
+      to {
+        opacity: 1;
+        translate: 0 0;
+      }
+    }
+  }
+}
+
+.site .market-lead{
+  display: grid;
+  align-items: center;
+  justify-content: stretch;
+  gap: clamp(20px, 4vw, 65px);
+  min-height: clamp(228px, 25vw, 368px);
+  margin-bottom: clamp(30px, 4.5vw, 68px);
+  padding: clamp(20px, 4vw, 58px);
+  border-radius: clamp(16px, 2vw, 27px);
+  background: var(--market-paper);
+}
+
+.site .market-lead[data-brief]{
+  grid-template-columns: minmax(0, 1.24fr) minmax(0, 0.76fr);
+}
+
+.site .market-lead-copy{
+  min-width: 0;
+}
+
+.site .market-lead-nav{
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  margin-bottom: clamp(10px, 1.6vw, 22px);
+}
+
+.site .market-back,.site .market-status{
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  font-size: 12px;
+  font-weight: 630;
+}
+
+.site .market-back{
+  min-height: 34px;
+  color: var(--muted);
+}
+
+.site .market-back:hover{
+  color: var(--ink);
+}
+
+.site .market-status{
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--active-fill);
+  color: var(--accent);
+}
+
+.site .market-lead h1{
+  max-width: 13ch;
+  margin: 0 0 clamp(9px, 1.5vw, 17px);
+  font-size: clamp(37px, 5.4vw, 80px);
+  line-height: 0.98;
+  letter-spacing: -0.064em;
+  text-wrap: balance;
+}
+
+.site .market-lead p{
+  max-width: 50ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: clamp(15px, 1.45vw, 19px);
+  line-height: 1.55;
+}
+
+.site .market-lead .scene{
+  inset-inline-start: 25%;
+}
+
+.site .market-lead .scene-image{
+  background-image: var(--market-art, url("/homepage/quickstart.webp"));
+}
+
+.site .page-pricing{
+  --market-art: url("/homepage/funding.webp");
+}
+
+.site .market-lead::after{
+  background:
+    radial-gradient(ellipse at 90% 100%, var(--haze), transparent 58%),
+    linear-gradient(
+      100deg,
+      var(--market-paper) 23%,
+      color-mix(in srgb, var(--market-paper) 91%, transparent) 49%,
+      color-mix(in srgb, var(--market-paper) 38%, transparent)
+    );
+}
+
+.site .market-brief{
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--glass-solid) 96%, transparent);
+  box-shadow:
+    inset 0 1px 0 var(--rim),
+    0 16px 40px -24px var(--shadow);
+}
+
+.site .market-brief figcaption{
+  padding: 14px var(--market-inset);
+  background: var(--active-fill);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  font: 600 12px var(--mono);
+}
+
+.site .market-brief dl{
+  margin: 0;
+  padding: 5px var(--market-inset);
+}
+
+.site .market-brief dl > div{
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  align-items: baseline;
+  gap: 8px;
+  padding-block: 12px;
+}
+
+.site .market-brief dl > div + div{
+  border-top: 1px solid var(--line);
+}
+
+.site .market-brief dt{
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.site .market-brief dd{
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.site .market-page > :is(.contact-grid, .journal-index) + section{
+  margin-top: var(--site-section-gap);
+}
+
+.site .market-page .journal-index{
+  gap: clamp(12px, 2vw, 23px);
+}
+
+.site .page-pricing{
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(34px, 5.2vw, 76px);
+}
+
+.site .page-pricing > .market-lead{
+  margin-bottom: 0;
+}
+
+.site .page-pricing .price-cards{
+  gap: clamp(12px, 1.55vw, 22px);
+}
+
+.site .page-pricing .price-cards > .benefit{
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  padding: clamp(18px, 2.35vw, 32px);
+}
+
+.site .page-pricing .price-cards p{
+  margin-bottom: 12px;
+}
+
+.site .page-pricing .price-cards .text-link{
+  min-height: 44px;
+  margin-top: auto;
+}
+
+.site .page-pricing .faq details + details{
+  margin-top: 8px;
+}
+
+.site .estimate{
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(218px, 0.66fr);
+  gap: clamp(16px, 3vw, 34px);
+  padding: var(--market-inset);
+  background: linear-gradient(140deg, var(--market-paper), var(--card));
+}
+
+.site .estimate header,.site .estimate footer{
+  grid-column: 1 / -1;
+}
+
+.site .estimate header{
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.site .estimate-icon{
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  color: var(--accent);
+  background: var(--active-fill);
+}
+
+.site .estimate h2{
+  margin: 2px 0 6px;
+  font-size: clamp(24px, 3.4vw, 40px);
+}
+
+.site .estimate p{
+  color: var(--muted);
+}
+
+.site .estimate-inputs{
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: center;
+  gap: 15px 12px;
+}
+
+.site .estimate-inputs label{
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.site .estimate-inputs label:first-child{
+  grid-column: 1 / -1;
+}
+
+.site .estimate-inputs :is(input, select){
+  min-height: 44px;
+  width: 100%;
+}
+
+.site .estimate-summary{
+  min-width: 0;
+  display: grid;
+  align-content: center;
+  gap: 7px;
+  padding: clamp(14px, 2.2vw, 26px);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: radial-gradient(ellipse at top right, var(--active-fill), transparent 78%), var(--card);
+}
+
+.site .estimate-summary dl{
+  margin-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.site .estimate-summary dl > div{
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 3px 12px;
+  padding-top: 9px;
+  font-size: 13px;
+}
+
+.site .estimate-summary dt{
+  color: var(--muted);
+}
+
+.site .estimate-summary dd{
+  font: 580 0.85rem var(--mono);
+}
+
+.site .estimate-inputs input[aria-invalid="true"]{
+  border-color: var(--accent);
+}
+
+.site .estimate-summary output{
+  font: 630 clamp(20px, 3.4vw, 45px) var(--mono);
+  letter-spacing: -0.05em;
+  overflow-wrap: anywhere;
+}
+
+.site .estimate footer{
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 15px;
+  padding-top: 7px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.site .estimate footer a{
+  min-height: 44px;
+  color: var(--accent);
+}
+
+.site .reader-grid{
+  display: grid;
+  grid-template-columns: minmax(150px, 0.3fr) minmax(0, 1.7fr);
+  align-items: start;
+  gap: clamp(14px, 2.4vw, 34px);
+}
+
+.site .reader-toc{
+  display: grid;
+  gap: 5px;
+  position: sticky;
+  top: 104px;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--glass-solid);
+}
+
+.site .reader-toc strong{
+  padding: 3px 8px;
+  font-size: 12px;
+}
+
+.site .reader-toc a{
+  display: flex;
+  align-items: center;
+  min-height: 37px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.site .reader-toc a:is(:hover, :focus-visible){
+  color: var(--ink);
+  background: var(--active-fill);
+}
+
+.site .reader-body{
+  min-width: 0;
+  display: grid;
+  gap: clamp(12px, 2vw, 23px);
+  padding: clamp(16px, 3vw, 34px);
+}
+
+.site .reader-body :is(p, li){
+  max-width: 74ch;
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+.site .reader-body h2{
+  font-size: clamp(19px, 2.3vw, 29px);
+}
+
+.site .reader-body section > p{
+  margin-top: 9px;
+}
+
+.site .reader-body p a{
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.site .market-page .journal-tools{
+  align-items: center;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--glass);
+}
+
+.site .market-page .journal-filters button{
+  min-height: 39px;
+}
+
+.site .market-page .journal-search{
+  min-height: 44px;
+}
+
+.site .journal-feature{
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.site .journal-feature > div{
+  align-content: center;
+  padding: clamp(16px, 3.4vw, 46px);
+}
+
+.site .journal-feature > img{
+  width: 100%;
+  height: 100%;
+  min-height: 215px;
+  object-fit: cover;
+}
+
+.site .market-page .journal-tiles{
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.site .market-page .journal-tiles li{
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.site .market-page .journal-tiles a{
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  align-content: start;
+  gap: 12px;
+  height: 100%;
+  padding: clamp(13px, 2vw, 24px);
+  border-radius: inherit;
+}
+
+.site .market-page .journal-tiles a:is(:hover, :focus-visible){
+  background: var(--glass-solid);
+}
+
+.site .journal-tiles a .text-link{
+  color: var(--accent);
+}
+
+.site .contact-guide{
+  align-self: start;
+  display: grid;
+  gap: 14px;
+  padding: clamp(13px, 2vw, 24px);
+}
+
+.site .contact-guide h2{
+  font-size: 1.5em;
+}
+
+.site .contact-resources h3{
+  font-size: 1.17em;
+}
+
+.site .contact-topics{
+  display: grid;
+  gap: 6px;
+}
+
+.site .contact-topic{
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 11px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: start;
+}
+
+.site .contact-topic[aria-pressed="true"]{
+  background: var(--active-fill);
+  border-color: var(--line);
+}
+
+.site .contact-topic svg:first-child,.site .contact-form > div:first-child > svg{
+  color: var(--accent);
+}
+
+.site .contact-form > div:first-child > svg{
+  display: inline;
+}
+
+.site .contact-topic strong,.site .contact-topic span > span{
+  display: block;
+}
+
+.site .contact-topic span > span{
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.site .contact-guide .contact-resources{
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.site .contact-guide .contact-resources a{
+  min-height: 35px;
+}
+
+.site .contact-form > .wallet-widget{
+  justify-self: start;
+}
+
+.site .status-board{
+  display: grid;
+  gap: 13px;
+  padding: clamp(14px, 3vw, 32px);
+}
+
+.site .status-board > header{
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 7px 15px;
+}
+
+.site .status-board dl{
+  margin: 0;
+}
+
+.site .status-board dl > div{
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  min-height: 46px;
+  border-bottom: 1px solid var(--line);
+}
+
+.site .status-board dd{
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.site .status-board dd > svg{
+  color: var(--accent);
+}
+
+.site .site-footer .footer-brand > a{
+  width: fit-content;
+}
+
+.site .footer-group a{
+  min-height: 31px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.site .footer-group a:focus-visible{
+  border-radius: 4px;
+}
+
+.site .market-page :is(.section-head h2, .pricing-questions h2){
+  font-size: clamp(25px, 3.5vw, 46px);
+  letter-spacing: -0.047em;
+}
+
+.site .market-page .journal-search{
+  background: var(--card);
+}
+
+.site .pricing-essentials .benefit{
+  border-radius: var(--radius);
+  background: linear-gradient(150deg, var(--market-paper), var(--glass-solid));
+}
+
+.site .pricing-essentials .benefit h3{
+  margin-block: 9px 6px;
+  font-size: clamp(19px, 2.1vw, 27px);
+}
+
+.site .pricing-essentials .benefit > svg{
+  color: var(--accent);
+}
+
+.site .pricing-questions{
+  display: grid;
+  grid-template-columns: minmax(0, 0.65fr) minmax(0, 1.35fr);
+  align-items: start;
+  gap: clamp(12px, 3.4vw, 48px);
+}
+
+.site .pricing-questions header a{
+  min-height: 44px;
+  color: var(--accent);
+}
+
+.site .pricing-questions .faq{
+  margin: 0;
+  max-width: none;
+}
+
+.site .pricing-questions .faq details{
+  border-radius: 12px;
+  background: var(--market-paper);
+}
+
+.site .pricing-questions .faq summary{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  gap: 10px;
+  padding-block: 10px;
+  list-style: none;
+}
+
+.site .pricing-questions summary::-webkit-details-marker{
+  display: none;
+}
+
+.site .pricing-questions summary::after{
+  content: "";
+  flex: 0 0 12px;
+  width: 12px;
+  height: 12px;
+  background:
+    linear-gradient(var(--accent), var(--accent)) center / 100% 2px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) center / 2px 100% no-repeat;
+}
+
+.site .pricing-questions details[open] summary::after{
+  background-size:
+    100% 2px,
+    2px 0;
+}
+
+.site .pricing-questions .faq details[open]{
+  background: var(--glass-solid);
+}
+
+.site .market-page .journal-tools,.site .market-page .journal-tiles li,.site .market-page :is(.contact-guide, .contact-form, .status-board, .reader-body){
+  background: var(--market-paper);
+}
+
+.site .market-page .journal-tiles{
+  gap: clamp(11px, 1.6vw, 21px);
+}
+
+.site .market-page .journal-tiles a{
+  padding-block: var(--market-inset);
+}
+
+.site .market-page .contact-grid{
+  gap: clamp(16px, 2.5vw, 35px);
+}
+
+.site .market-page .contact-guide{
+  padding: var(--market-inset);
+}
+
+.site .market-page .contact-topic{
+  min-height: 52px;
+}
+
+.site .market-page .reader-body{
+  padding: clamp(18px, 3vw, 42px);
+}
+
+.site .market-page .reader-body > :is(h2:not(:first-child), section + section){
+  padding-top: clamp(12px, 2vw, 26px);
+}
+
+.site .market-page .status-board dl > div{
+  padding-inline: 10px;
+}
+
+.site .market-page .status-board dl > div:nth-child(odd){
+  background: color-mix(in srgb, var(--active-fill) 30%, transparent);
+}
+
+
+/* base typography from legacy body rule, scoped to the site root */
+.site {
+  margin: 0;
+  font-family: var(--font);
+  color: var(--ink);
+  background: var(--surface);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+@media (prefers-color-scheme: light) {
+  html[data-initial-theme="system"] .theme-root,
+  .theme-root[data-theme="system"] {
+    --art: var(--art-day);
+    --feature-art: var(--feature-day);
+    --brand-art: url("/brand/sonnely-blue.svg");
+  }
+}

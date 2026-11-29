@@ -1,0 +1,28 @@
+.site {
+.nav-mobile-console {
+  display: none;
+}
+
+@media (width <= 820px) {
+  .site-nav nav > a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 6px 11px;
+    border-radius: 9px;
+    font-size: 0.94rem;
+  }
+
+  .nav-mobile-console {
+    display: block;
+    margin-top: 4px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+
+  .nav-mobile-console a {
+    width: 100%;
+    min-height: 44px;
+  }
+}
+}
