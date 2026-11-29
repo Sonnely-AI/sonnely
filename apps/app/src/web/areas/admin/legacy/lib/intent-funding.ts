@@ -12,7 +12,6 @@ export function intentsEmbedUrl(value: string | undefined) {
     )
       return url.href;
   } catch {
-    // An invalid configuration leaves the server-backed quote flow available.
   }
 }
 

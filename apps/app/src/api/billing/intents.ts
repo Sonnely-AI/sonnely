@@ -46,7 +46,6 @@ function fundingAtomic(value: string, decimals: number) {
   return atomic > 0n ? atomic.toString() : null;
 }
 
-/** A validated NEAR Intents quote, prepared server-side so the browser never holds the API credential. */
 export async function quoteIntentFunding(
   wallet: string,
   input: { asset: IntentFund; amount: string; refundTo?: string; prepare?: boolean },

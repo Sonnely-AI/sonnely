@@ -1,5 +1,4 @@
 // spec/app/admin/index.md: the operations overview — what needs action first, then the
-// work queues, then the passive analytics an operator consults once the queue is clear.
 import { useCallback, useEffect, useState } from "react";
 import {
   ArrowRight,

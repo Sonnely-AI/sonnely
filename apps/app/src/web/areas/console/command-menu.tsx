@@ -121,7 +121,6 @@ export function CommandMenu({
             .slice(0, 5),
         );
     } catch {
-      /* Recent pages are optional when browser storage is unavailable. */
     }
   }, [open]);
 

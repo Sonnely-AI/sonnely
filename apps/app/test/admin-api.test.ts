@@ -82,7 +82,6 @@ afterEach(async () => {
 
 describe("admin API", () => {
   // spec/app/admin/operators.md, "Only an operator can grant access": the deployment
-  // environment names the first operators, each role through its own variable
   it("bootstraps the role-specific operator wallets from the deployment environment", async () => {
     const support = "4vMsoUT2BWatFweudnQM1xedRLKEJgM8v4z2o2o9c2d";
     const finance = "7vMsoUT2BWatFweudnQM1xedRLKEJgM8v4z2o2o9c2e";

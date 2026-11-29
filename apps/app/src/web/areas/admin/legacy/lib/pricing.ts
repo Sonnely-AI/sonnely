@@ -1,7 +1,6 @@
 // @ts-nocheck — legacy Convex return types are reconstructed by the admin migration adapter.
 export const markupPercent = 10;
 
-// Rates are listed in dollars per million tokens and stored as nano-USD per token.
 type Rates = { input: number; cache: number; output: number };
 
 export function markedUpRates(rates: Rates) {

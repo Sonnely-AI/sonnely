@@ -1,5 +1,4 @@
 // spec/app/admin/index.md, "Story: Moderate accounts": the admin machine behind its operator
-// boundary, the referrals machine, and the joined read the admin views make over shared state.
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import * as Admin from "../../gen/app__admin.effect.vibe"
 import * as Crm from "../../gen/app__admin__crm.effect.vibe"
@@ -59,14 +58,8 @@ effect function getState(admin: Admin.Machine.Shape, m: SenderMachine) {
   return try HttpServerResponse.json(try m.get(), { headers: noStore })
 }
 
-// The machine's POST derives the trusted sender from the verified session — never from anything
-// the client supplied. Metering events like accrueUsage are internal and never cross HTTP.
 const adminUserEvents = ["grant", "revoke", "suspend", "reinstate", "register"]
 
-/** The session wallet's operator role as the directory holds it: "admin", "support" or "finance",
- * and "" when the wallet is signed out or a customer. The capability matrix every privileged
- * endpoint checks: moderation and roster changes are the Admin role's, treasury and adjustments
- * the Finance role's, the support queue the Support role's. */
 export effect function operatorRole(admin: Admin.Machine.Shape) {
   const wallet = try authenticatedWallet()
   if (wallet == "") return ""
@@ -75,7 +68,6 @@ export effect function operatorRole(admin: Admin.Machine.Shape) {
   return role == "member" ? "" : role
 }
 
-/** The session wallet when it holds one of the named roles, else the empty string. */
 export effect function operatorWithRoles(admin: Admin.Machine.Shape, roles: readonly string[]) {
   const wallet = try authenticatedWallet()
   if (wallet == "") return ""
@@ -122,7 +114,6 @@ effect function postResetSessions(admin: Admin.Machine.Shape) {
   return try HttpServerResponse.json({ ok: true }, { headers: noStore })
 }
 
-/** The session wallet is a listed operator, or the empty roster's bootstrap still holds. */
 export effect function operatorRequired(admin: Admin.Machine.Shape) {
   const operator = try authenticatedWallet()
   if (operator == "") return ""
@@ -131,10 +122,6 @@ export effect function operatorRequired(admin: Admin.Machine.Shape) {
   return operator
 }
 
-// Granting, revoking and moderating are the Admin role's alone: a support or finance operator
-// cannot self-grant admin or suspend an account. The one exception is the machine's own bootstrap:
-// an empty roster appoints the first operator from whoever asks, and only a grant may be sent then.
-// Answers carry the registry only to a listed operator; a refusal never carries state at all.
 effect function postSender(m: SenderMachine) {
   const request = try HttpServerRequest.HttpServerRequest
   if (!request.headers["content-type"]?.startsWith("application/json")) {
@@ -166,10 +153,6 @@ effect function postSender(m: SenderMachine) {
   return try HttpServerResponse.json(listed ? { ok: true, state: sent } : { ok: true }, { headers: noStore })
 }
 
-// Operator-only machines (CRM, referrals): a customer's own events — issuing an invite code,
-// signing up through one, saving one's own profile — bind their identity fields to the session
-// and answer with the wallet's projected rows. Every other write is the Admin role's alone, and a
-// refusal never carries state: the raw machine holds every customer's rows.
 effect function postOperatorEvent(admin: Admin.Machine.Shape, m: SenderMachine, project: (state: any, wallet: string) => unknown) {
   const request = try HttpServerRequest.HttpServerRequest
   if (!request.headers["content-type"]?.startsWith("application/json")) {
@@ -216,10 +199,6 @@ effect function getStream(admin: Admin.Machine.Shape, m: SenderMachine) {
   return try sessionBoundSse(pushes, operator, session.digest)
 }
 
-/** The shared state the admin views join, held only for a listed operator. This is the read the
- * spec's join means: the store itself, not the per-wallet machine endpoints — those project the
- * requesting wallet's rows, so a view built from them would show the operator's own rows as the
- * platform's. The registry the machine owns rides along under its own name. */
 effect function overview(admin: Admin.Machine.Shape) {
   const operator = try operatorRequired(admin)
   if (operator == "") {
@@ -282,9 +261,6 @@ effect function postRevokeCustomerKey() {
 }
 
 // spec/app/billing/ledger.md, "Story: Adjust a balance": the operator's adjustment moves credit in
-// the ledger itself and is recorded in the CRM, both naming the one adjustment record — so the
-// audited record and the balance never disagree. The operator is the session wallet, checked
-// against the roster; an empty roster is the bootstrap every staging shell starts from.
 function adjustmentEntry(state: Ledger.Ledger, detail: string) {
   return state.entries.find((entry) => entry.detail == detail && (entry.kind == "AdjustCredit" || entry.kind == "AdjustDebit"))
 }
@@ -388,12 +364,6 @@ effect function postAdjust() {
 }
 
 // spec/app/admin/operators.md, "Only an operator can grant access": deployment
-// configuration names the first operators so a fresh or reset store still opens to the people
-// who run the surface. The machine's own rule validates every grant — this only asks.
-// SONNELY_ADMIN_WALLETS, SONNELY_SUPPORT_WALLETS and SONNELY_FINANCE_WALLETS list the
-// comma-separated wallets for each role; SONNELY_OPERATORS names further Admin wallets.
-// The first listed wallet sends every grant: the empty roster appoints it, and its own
-// membership authorises the rest.
 function seededWallets(seed: string) {
   return seed.split(",").map((w) => w.trim()).filter((w) => w != "")
 }
@@ -461,19 +431,15 @@ export function adminState(dir: string) {
   )
 }
 
-/** The admin machine kept in the shared store under `admin`. */
 export const admin = Admin.stored("admin")
 
-/** The referrals machine kept in the shared store under `admin-referrals`. */
 export const referrals = Referrals.stored("admin-referrals")
 
-/** An event for the admin machine from anywhere untrusted, decoded before the rules see it. */
 export effect function dispatch(input: unknown, by: unknown) {
   const machine = try Admin.Machine
   return try machine.receive(input, try Admin.decodeSender(by))
 }
 
-/** An event for the referrals machine from anywhere untrusted. */
 export effect function dispatchReferral(input: unknown) {
   const machine = try Referrals.Machine
   return try machine.receive(input)

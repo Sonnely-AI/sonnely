@@ -7,11 +7,6 @@ import { adminAreas, type AdminArea } from "./legacy/admin-areas.ts";
 import { AdminWorkspace } from "./shell.tsx";
 import { ConsoleFrame } from "../console/frame.tsx";
 
-/**
- * `/console/admin/referrals` was an orphan duplicate of the personal referrals page.
- * The personal page at `/console/referrals` is the canonical surface; this sends
- * operators there with a declarative refresh and a visible fallback link.
- */
 function ReferralRedirect() {
   return (
     <ConsoleFrame section="Admin">
@@ -38,8 +33,6 @@ export function AdminPage({ area }: { area: string }) {
   const wallet = signedIn?.wallet ?? "";
   const roster = admin.state?.ops.roster;
   const operator = roster?.find((row) => row.wallet === wallet);
-  // Only a roster read back as empty opens the bootstrap: an unreadable admin state
-  // (still loading, or refused) never turns a wallet into an administrator.
   const bootstrapOperator = Boolean(wallet && roster && roster.length === 0);
   const role = operator ? operator.role.toLowerCase() : bootstrapOperator ? "admin" : "member";
 

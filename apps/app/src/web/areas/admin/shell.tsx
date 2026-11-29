@@ -1,5 +1,4 @@
 // spec/app/admin/index.md: the admin workspace chrome — one heading, one horizontal section
-// navigation inside the modern console shell, and the area the operator opened.
 import { ShieldCheck } from "lucide-react";
 import { WorkspaceHeading } from "../console/bits.tsx";
 import { adminTabs, type AdminTab } from "./legacy/admin-tabs.tsx";

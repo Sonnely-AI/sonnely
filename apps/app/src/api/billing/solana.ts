@@ -1,6 +1,4 @@
 // spec/app/billing/deposits.md, "A finalized transfer is bound to wallet, asset, exact amounts and reference":
-// the Solana edge of billing. Verification reads the configured cluster at finalized commitment and binds
-// recipient, reference, asset and the exact amount, as the repo's Solana rule requires.
 import { randomBytes } from "node:crypto";
 import bs58 from "bs58";
 import QRCode from "qrcode";
@@ -111,7 +109,6 @@ export function solDecimal(lamports: number) {
   return fraction ? whole + "." + fraction : whole.toString();
 }
 
-/** The lamports a USD credit amount buys at `priceUsd`. @throws {never} */
 export function solAtomic(creditMicros: number, priceUsd: string): number | null {
   const m = /^(\d{1,10})(?:\.(\d{1,9}))?$/.exec(priceUsd.trim());
   if (!m) return null;
@@ -121,7 +118,6 @@ export function solAtomic(creditMicros: number, priceUsd: string): number | null
   return Number.isSafeInteger(lamports) && lamports > 0 ? lamports : null;
 }
 
-/** The Solana Pay link for an open intent (legacy `paymentDraft`). @throws {never} */
 export function paymentUri(order: PaymentOrder): string {
   const payment = new URLSearchParams({
     amount: order.asset === "SOL" ? solDecimal(order.atomic) : creditDecimal(order.atomic),
@@ -246,7 +242,6 @@ function getPaymentTransactionVersion(encoded: string) {
   }
 }
 
-/** The saved envelope only when it has the wallet's transaction version. */
 export function paymentEnvelopeResponse(transaction: string, version: PaymentTransactionVersion) {
   if (getPaymentTransactionVersion(transaction) !== version)
     throw new PaymentPreparationRejected(
@@ -289,7 +284,6 @@ async function paymentInstructions(order: PaymentOrder, payer: NoopSigner) {
   return [createRecipient, { ...transfer, accounts: [...transfer.accounts, reference] }];
 }
 
-/** Build and simulate the unsigned v0/v1 deposit transaction the connected wallet signs and sends. */
 export async function preparePaymentEnvelope(
   rpcUrl: string,
   wallet: string,
@@ -360,7 +354,6 @@ export async function preparePaymentEnvelope(
   }
 }
 
-/** The cluster's finalized block height, bounded to a safe integer. */
 export async function finalizedBlockHeight(rpc: string) {
   const height = await readRpc(createSolanaRpc(rpc).getBlockHeight({ commitment: "finalized" }));
   if (typeof height !== "bigint" || height < 0n || height > BigInt(Number.MAX_SAFE_INTEGER))
@@ -449,7 +442,6 @@ function verifyTransfer(result: z.infer<typeof transaction>, wallet: string, ord
     );
   const sourceBalances = tokenBalances(pre ?? [], wallet);
   const recipientBalances = tokenBalances(post ?? [], order.recipient);
-  // A wallet may append unrelated instructions after the Solana Pay transfer.
   const matches = instructions.filter(({ programIdIndex, accounts, data }) => {
     if (accounts.at(-1) !== ref) return false;
     try {
@@ -515,7 +507,6 @@ function verifyTransfer(result: z.infer<typeof transaction>, wallet: string, ord
     throw new PaymentRejected("The finalized USDC transfer does not match the requested amount.");
 }
 
-/** A verified payment: its signature and the chain time of its finalized block, in unix seconds. */
 export type VerifiedPayment = { signature: string; blockTime: number };
 
 export async function verifyPayment(
@@ -585,7 +576,6 @@ export async function findPaymentSignatures(rpc: string, reference: string, comm
   return parsed.data.filter((entry) => entry.err === null).map((entry) => entry.signature);
 }
 
-/** The finalized payment for `order`, with its chain time, or null when none was found yet. */
 export async function findPayment(
   rpc: string,
   wallet: string,
@@ -619,7 +609,6 @@ export async function findPayment(
   return null;
 }
 
-/** The finalized payment for `order`, with its chain time, or null when none was found yet. */
 export async function findFinalizedPayment(
   rpc: string,
   wallet: string,
@@ -632,7 +621,6 @@ export async function findFinalizedPayment(
 
 const ticker = z.object({ price: z.string().max(26), time: z.iso.datetime() });
 
-/** A fresh SOL/USD quote for `creditMicros`, or null when no live price is available. */
 export async function quoteSolPayment(
   creditMicros: number,
 ): Promise<{ atomic: number; expiresAt: number; priceUsd: string } | null> {
