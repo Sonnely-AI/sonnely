@@ -57,7 +57,7 @@ function historyScrollY() {
 
 function rememberScrollPosition() {
   const state = (history.state ?? {}) as Record<string, unknown>;
-  history.replaceState({ ...state, sonnelyScrollY: scrollY }, "", location.pathname + location.hash);
+  history.replaceState({ ...state, sonnelyScrollY: scrollY }, "");
 }
 
 function scrollPositionWhenPresent(y: number) {
