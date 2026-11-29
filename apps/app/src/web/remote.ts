@@ -3,17 +3,19 @@ import { z } from "zod";
 
 export interface Remote<T> {
   state: T | undefined;
+  receivedAt?: number | undefined;
   send(input: unknown): Promise<boolean>;
   error: string | undefined;
 }
 
 interface MachineSnapshot {
   state: unknown;
+  receivedAt: number | undefined;
   error: string | undefined;
 }
 
 const base = (name: string) => `/api/machines/${name}`;
-const emptySnapshot: MachineSnapshot = { state: undefined, error: undefined };
+const emptySnapshot: MachineSnapshot = { state: undefined, receivedAt: undefined, error: undefined };
 
 const frameSchema = z.object({
   machine: z.string(),
@@ -50,10 +52,11 @@ function machineSnapshot(name: string): MachineSnapshot {
   return machineSnapshots.get(name) ?? emptySnapshot;
 }
 
-function updateMachine(name: string, update: Partial<MachineSnapshot>) {
+function updateMachine(name: string, update: Partial<Pick<MachineSnapshot, "state" | "error">>) {
   const current = machineSnapshot(name);
   const next = { ...current, ...update };
   if (next.state === current.state && next.error === current.error) return;
+  if (next.state !== current.state) next.receivedAt = next.state === undefined ? undefined : Date.now();
   machineSnapshots.set(name, next);
   for (const notify of machineListeners.get(name) ?? []) notify();
 }
@@ -257,5 +260,5 @@ export function useRemote<T>(name: string): Remote<T> {
     [name],
   );
 
-  return { state: snapshot.state as T | undefined, send, error: snapshot.error };
+  return { state: snapshot.state as T | undefined, receivedAt: snapshot.receivedAt, send, error: snapshot.error };
 }

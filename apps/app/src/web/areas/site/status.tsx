@@ -55,25 +55,14 @@ const checkedAtFormat = new Intl.DateTimeFormat("en-US", {
   timeZoneName: "short",
 });
 
-function useReceivedAt(report: Report | undefined) {
-  const [stamp, setStamp] = useState<{ report: Report; at: number } | undefined>(undefined);
-  if (report && stamp?.report !== report) {
-    const at = Date.now();
-    setStamp({ report, at });
-    return at;
-  }
-  return report ? stamp?.at : undefined;
-}
-
 export function StatusPage() {
-  const { state, error } = useRemote<Board>("site");
+  const { state, error, receivedAt } = useRemote<Board>("site");
   const session = useSession();
   const admin = useRemote<Registry>("admin");
   const wallet = session.state?.tag === "SignedIn" ? session.state.wallet : "";
   const isOperator = Boolean(wallet && admin.state?.ops.roster.some((row) => row.wallet === wallet));
   const report = state?.tag === "Live" ? state.report : undefined;
   const healthy = report ? overall(report) === "Healthy" : undefined;
-  const receivedAt = useReceivedAt(report);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState("");
 
@@ -94,7 +83,7 @@ export function StatusPage() {
   const upCount = report ? services(report).filter(([, ok]) => ok).length : 0;
 
   return (
-    <div data-container="site" className="cor-page cor-status-page">
+    <div data-container="site" data-cor-page="">
       <CorrespondenceHero
         eyebrow="Service status · Sonnely"
         title="Live checks, on the record."
@@ -118,15 +107,15 @@ export function StatusPage() {
         </a>
       </CorrespondenceHero>
 
-      <section className="cor-sheet cor-status-board" aria-labelledby="status-checks">
-        <header className="cor-sheet-head">
+      <section data-cor-sheet="" data-cor-status-board="" aria-labelledby="status-checks">
+        <header data-cor-sheet-head="">
           <div>
             <span>Workspace checks</span>
             <h2 id="status-checks">What the board measures</h2>
           </div>
-          <span className="cor-stamp" aria-hidden="true"><Activity size={20} /></span>
+          <span data-cor-stamp="" aria-hidden="true"><Activity size={20} /></span>
         </header>
-        <dl className="status-checks">
+        <dl>
           {(report ? services(report) : []).map(([name, ok, ready, unavailable]) => (
             <div key={name}>
               <dt>
@@ -146,18 +135,18 @@ export function StatusPage() {
         </dl>
         {report && (
           <>
-            <h3 className="status-subhead">Provider connectivity</h3>
-            <ul className="status-probes" role="list" aria-label="Provider connectivity">
+            <h3 data-status-subhead="">Provider connectivity</h3>
+            <ul data-status-probes="" role="list" aria-label="Provider connectivity">
               {report.probes.map((probe) => (
-                <li key={probe.provider} data-state={probe.state} className="status-probe">
+                <li key={probe.provider} data-state={probe.state} data-status-probe="">
                   {probe.label} · {probe.state === "Ok" ? "Reachable" : probe.state}
                 </li>
               ))}
             </ul>
-            <ul className="status-legend" role="list" aria-label="What the provider states mean">
+            <ul data-status-legend="" role="list" aria-label="What the provider states mean">
               {(Object.keys(stateExplanations) as ProbeState[]).map((state) => (
                 <li key={state}>
-                  <span data-state={state} className="status-probe">
+                  <span data-state={state} data-status-probe="">
                     {stateExplanations[state][0]}
                   </span>
                   <p>{stateExplanations[state][1]}</p>
@@ -166,10 +155,10 @@ export function StatusPage() {
             </ul>
           </>
         )}
-        <footer className="status-meta">
+        <footer data-status-meta="">
           <p className={caption}>
             <Clock size={13} aria-hidden="true" />
-            {receivedAt
+            {report && receivedAt !== undefined
               ? "This report reached your browser at " +
                 checkedAtFormat.format(new Date(receivedAt)) +
                 ". The board shows the most recent check the gateway recorded."
@@ -178,7 +167,9 @@ export function StatusPage() {
           {isOperator && (
             <button
               type="button"
-              className="button quiet small"
+              data-status-refresh=""
+              data-variant="quiet"
+              data-size="small"
               disabled={refreshing}
               onClick={() => void runCheck()}
             >
@@ -194,7 +185,7 @@ export function StatusPage() {
         {(error || refreshError) && <p className={caption}>{error || refreshError}</p>}
       </section>
 
-      <section className="cor-terms" aria-labelledby="status-notes">
+      <section data-cor-terms="" aria-labelledby="status-notes">
         <header>
           <span>Reading this page</span>
           <h2 id="status-notes">Notes on checks</h2>

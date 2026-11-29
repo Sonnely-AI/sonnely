@@ -125,7 +125,7 @@ html[data-initial-theme="light"] .theme-root{
   margin-inline: auto;
 }
 
-.site .button{
+.site :is(.button, [data-status-refresh]){
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -157,16 +157,16 @@ html[data-initial-theme="light"] .theme-root{
   background: var(--action-hover);
 }
 
-.site .button.quiet{
+.site :is(.button.quiet, [data-status-refresh][data-variant="quiet"]){
   background: var(--card);
   border-color: var(--line);
 }
 
-.site .button.quiet:hover{
+.site :is(.button.quiet, [data-status-refresh][data-variant="quiet"]):hover{
   background: var(--raised);
 }
 
-.site .button.small{
+.site :is(.button.small, [data-status-refresh][data-size="small"]){
   padding: 6px 9px;
   min-height: 33px;
   font-size: 12px;
@@ -1431,7 +1431,7 @@ html[data-initial-theme="light"] .theme-root{
   border-radius: 999px;
 }
 
-.site .button:not(:disabled):active{
+.site :is(.button, [data-status-refresh]):not(:disabled):active{
   transform: translateY(1px);
 }
 
@@ -1625,7 +1625,7 @@ html[data-initial-theme="light"] .theme-root{
     0 7px 24px var(--shadow);
 }
 
-.site .icon-button:not(:disabled):active,.site .button:not(:disabled):active{
+.site .icon-button:not(:disabled):active,.site :is(.button, [data-status-refresh]):not(:disabled):active{
   transform: scale(0.97);
 }
 
