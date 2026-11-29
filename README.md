@@ -81,6 +81,14 @@ authorization and reconnect behavior. Sonnely owns that protocol in
 [the server transport](apps/app/src/machines.vibe) and
 [the React client](apps/app/src/web/remote.ts).
 
+## Migration status
+
+The admin console still uses a [compatibility adapter](apps/app/src/web/areas/admin/legacy/wallet.tsx)
+for some operator views. Provider-cost reconciliation, held-credit resolution,
+and forced session reset still need Sonnely models and shell commands. Customer
+key revocation also needs a dedicated, audited admin command. The workspace
+key endpoint is scoped to the signed-in wallet and its managed teams.
+
 ## Deployment
 
 The [Dockerfile](Dockerfile) generates the machine code, builds the app and

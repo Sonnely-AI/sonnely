@@ -11,6 +11,8 @@ One accent on quiet neutrals. Color carries meaning; position and weight carry h
   themes (WCAG 1.4.11).
 - **Meaning.** `primary` is the one accent: the main action, links, the focus `ring`. `destructive`,
   `ok`, `warn` and `info` are states, never decoration.
+  In dark mode, the accent is light enough for links on the page and raised panels.
+  Primary buttons use the dark page color for their text.
 - **Shape.** One `radius`; `rounded-sm`, `-md`, `-lg` and `-xl` derive from it. Three shadows, by elevation.
 - **Motion.** `fast` for hover and press, `base` for most changes, `slow` for entering and leaving.
 - **Dark.** Follows the system; a `.dark` or `.light` class on an ancestor overrides it.
@@ -42,8 +44,8 @@ this prose into tokens. To change the design, describe it, and have the change w
 | `card-foreground` | oklch(0.225 0.046 271.3) | oklch(0.979 0.004 337.4) |
 | `popover` | oklch(0.983 0.008 278.6) | oklch(0.233 0.019 314.4) |
 | `popover-foreground` | oklch(0.225 0.046 271.3) | oklch(0.979 0.004 337.4) |
-| `primary` | oklch(0.459 0.202 267.6) | oklch(0.58 0.225 27.9) |
-| `primary-foreground` | oklch(1 0 0) | oklch(1 0 0) |
+| `primary` | oklch(0.459 0.202 267.6) | oklch(0.627 0.225 27.9) |
+| `primary-foreground` | oklch(1 0 0) | oklch(0.152 0.007 300.8) |
 | `secondary` | oklch(0.936 0.022 274.7) | oklch(0.265 0.016 312.9) |
 | `secondary-foreground` | oklch(0.225 0.046 271.3) | oklch(0.979 0.004 337.4) |
 | `muted` | oklch(0.936 0.022 274.7) | oklch(0.265 0.016 312.9) |
