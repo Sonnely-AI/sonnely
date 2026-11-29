@@ -296,6 +296,7 @@ describe("session-bound streams (spec/app/session.md, \"Only an active session c
       oldMultiplexedClosed: multiplexed.closed,
     }).toEqual({ sessionTag: "SignedOut", machineState: undefined, oldMultiplexedClosed: true });
   });
+  // spec/app/admin/operators.md, "Operator roles": a member never reaches the operator-only admin machine
   it("never opens the operator-only admin stream for a member console session", async () => {
     stubTransport({ tag: "SignedIn", wallet: walletA, operatorRole: "member" });
     vi.resetModules();

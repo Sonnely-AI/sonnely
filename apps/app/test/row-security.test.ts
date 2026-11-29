@@ -285,6 +285,7 @@ afterEach(async () => {
 });
 
 describe("row-level access", () => {
+  // spec/app/admin/operators.md, "Operator roles"; spec/app/session.md, "Story: Sign in with a wallet"
   it("projects operator capability with the session without widening member access", async () => {
     const handler = makeApp();
     const member = await (await get(handler, "/api/session", tokenA)).json() as { operatorRole?: string };
