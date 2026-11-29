@@ -8,7 +8,6 @@ import type { Registry } from "../../../../gen/app__admin.ts";
 import { useRemote } from "../../remote.ts";
 import { useSession } from "../../session.ts";
 import { CorrespondenceHero } from "./chrome.tsx";
-import { caption, textLink } from "./ui.ts";
 
 const checkExplanations: Record<string, string> = {
   "Account service": "The workspace store behind sign-in, API keys, and billing records.",
@@ -56,25 +55,14 @@ const checkedAtFormat = new Intl.DateTimeFormat("en-US", {
   timeZoneName: "short",
 });
 
-function useReceivedAt(report: Report | undefined) {
-  const [stamp, setStamp] = useState<{ report: Report; at: number } | undefined>(undefined);
-  if (report && stamp?.report !== report) {
-    const at = Date.now();
-    setStamp({ report, at });
-    return at;
-  }
-  return report ? stamp?.at : undefined;
-}
-
 export function StatusPage() {
-  const { state, error } = useRemote<Board>("site");
+  const { state, error, receivedAt } = useRemote<Board>("site");
   const session = useSession();
   const admin = useRemote<Registry>("admin");
   const wallet = session.state?.tag === "SignedIn" ? session.state.wallet : "";
   const isOperator = Boolean(wallet && admin.state?.ops.roster.some((row) => row.wallet === wallet));
   const report = state?.tag === "Live" ? state.report : undefined;
   const healthy = report ? overall(report) === "Healthy" : undefined;
-  const receivedAt = useReceivedAt(report);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState("");
 
@@ -168,7 +156,7 @@ export function StatusPage() {
           </>
         )}
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-          <p className={caption}>
+          <p data-caption="">
             <Clock size={13} aria-hidden="true" />
             {receivedAt
               ? "This report reached your browser at " +
@@ -190,11 +178,11 @@ export function StatusPage() {
             </Button>
           )}
         </footer>
-        <p className={caption}>
+        <p data-caption="">
           Provider catalog checks measure connectivity with a four-second timeout. They do not
           send billable requests.
         </p>
-        {(error || refreshError) && <p className={caption}>{error || refreshError}</p>}
+        {(error || refreshError) && <p data-caption="">{error || refreshError}</p>}
       </section></Card>
 
       <section className="grid gap-6 border-t border-border pt-8" aria-labelledby="status-notes">
@@ -215,7 +203,7 @@ export function StatusPage() {
               If a check you depend on looks wrong, include the state you see and the approximate
               time in a support request.
             </p>
-            <a className={textLink} href="/contact">
+            <a data-text-link="" href="/contact">
               Report a problem <ArrowUpRight size={14} aria-hidden="true" />
             </a>
           </article>

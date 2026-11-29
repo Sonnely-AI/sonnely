@@ -39,7 +39,6 @@ export function pathOf(page: Page): string {
   }
 }
 
-/** Where an old address moved, if it did: /observability merged into /inference. */
 export function redirectOf(path: string): string | null {
   const clean = path.replace(/\/+$/, "") || "/";
   if (clean === "/observability") return "/inference";

@@ -48,7 +48,7 @@ function useSidebarCollapsed(): [boolean, (next: boolean) => void] {
     try {
       localStorage.setItem(sidebarKey, next ? "collapsed" : "expanded");
     } catch {
-      // device-local chrome state is best-effort
+      return;
     }
   };
   return [collapsed, set];
@@ -71,10 +71,10 @@ export function DocsPage({ slug }: { slug: string }) {
   };
 
   return (
-    <ShellSurface area="site" skipHref="#docs-page" skipLabel="Skip to documentation" className="theme-root site">
-      <div className="docs-shell" data-collapsed={collapsed ? "" : undefined}>
+    <ShellSurface area="site" skipHref="#docs-page" skipLabel="Skip to documentation">
+      <div data-docs-shell="" data-collapsed={collapsed ? "" : undefined}>
         <SiteHeader current={slug === "index" ? "/docs" : `/docs/${slug}`} />
-      <div className="docs-sidebar-pill" role="group" aria-label="Sidebar actions">
+      <div data-docs-sidebar-pill="" role="group" aria-label="Sidebar actions">
         <Button type="button" variant="ghost" size="icon" aria-label="Open sidebar" onClick={() => reopen("docs-sidebar-collapse")}>
           <PanelLeftOpen size={15} aria-hidden="true" />
         </Button>
@@ -82,52 +82,52 @@ export function DocsPage({ slug }: { slug: string }) {
           <Search size={15} aria-hidden="true" />
         </Button>
       </div>
-      <div className="docs-layout" data-toc={hasDesktopToc ? "" : undefined}>
+      <div data-docs-layout="" data-toc={hasDesktopToc ? "" : undefined}>
         <Sidebar slug={slug} onCollapse={() => setCollapsed(true)} />
-        <main id="docs-page" className="docs-main" tabIndex={-1}>
-          <article className="docs-article" data-docs-page={kind}>
-            <header className="docs-article-header">
+        <main data-docs-main="" id="docs-page" tabIndex={-1}>
+          <article data-docs-article="" data-docs-page={kind}>
+            <header data-docs-article-header="" >
               <h1>{doc.title}</h1>
-              <p className="docs-article-description">{doc.description}</p>
-              <div className="docs-page-actions" role="group" aria-label="Document Markdown">
+              <p data-docs-article-description="" >{doc.description}</p>
+              <div data-docs-page-actions="" role="group" aria-label="Document Markdown">
                 <CopyMarkdown slug={slug} />
-                <a className="docs-page-action" href={markdownUrl(slug)} target="_self">
+                <a data-docs-page-action="" href={markdownUrl(slug)} target="_self">
                   <FileText size={15} aria-hidden="true" /> View Markdown
                 </a>
               </div>
             </header>
             {toc.length > 1 && (
-              <details className="docs-minitoc">
+              <details data-docs-minitoc="" >
                 <summary>
                   <List size={15} aria-hidden="true" /> On this page
-                  <span className="docs-minitoc-count">{toc.length} sections</span>
+                  <span data-docs-minitoc-count="" >{toc.length} sections</span>
                 </summary>
                 <nav aria-label="On this page">
                   {toc.map((h) => (
-                    <a key={h.id} href={`#${h.id}`} className={h.depth === 3 ? "docs-toc-sub" : undefined}>
+                    <a key={h.id} href={`#${h.id}`} data-docs-toc-sub={h.depth === 3 ? "" : undefined}>
                       {h.title}
                     </a>
                   ))}
                 </nav>
               </details>
             )}
-            <div className={kind === "guide" ? "docs-guide" : undefined}>
+            <div data-docs-guide={kind === "guide" ? "" : undefined}>
               <Blocks blocks={blocks} />
             </div>
-            <footer className="docs-prev-next" data-single={before === "" || after === "" ? "" : undefined}>
+            <footer data-docs-prev-next="" data-single={before === "" || after === "" ? "" : undefined}>
               {before === "" ? (
                 <span />
               ) : (
-                <a className="docs-pager-card" href={`/docs${before === "index" ? "" : `/${before}`}`}>
-                  <span className="docs-pager-label">← Previous</span>
+                <a data-docs-pager-card="" href={`/docs${before === "index" ? "" : `/${before}`}`}>
+                  <span data-docs-pager-label="" >← Previous</span>
                   <strong>{docAt(before).title}</strong>
                 </a>
               )}
               {after === "" ? (
                 <span />
               ) : (
-                <a className="docs-pager-card" data-direction="next" href={`/docs/${after}`}>
-                  <span className="docs-pager-label">Next →</span>
+                <a data-docs-pager-card="" data-direction="next" href={`/docs/${after}`}>
+                  <span data-docs-pager-label="" >Next →</span>
                   <strong>{docAt(after).title}</strong>
                 </a>
               )}
@@ -135,11 +135,11 @@ export function DocsPage({ slug }: { slug: string }) {
           </article>
         </main>
         {hasDesktopToc && (
-          <aside className="docs-toc" aria-label="On this page">
-            <p className="docs-toc-title">On this page</p>
+          <aside data-docs-toc="" aria-label="On this page">
+            <p data-docs-toc-title="" >On this page</p>
             <nav>
               {toc.map((h) => (
-                <a key={h.id} href={`#${h.id}`} className={h.depth === 3 ? "docs-toc-sub" : undefined}>
+                <a key={h.id} href={`#${h.id}`} data-docs-toc-sub={h.depth === 3 ? "" : undefined}>
                   {h.title}
                 </a>
               ))}
@@ -161,54 +161,54 @@ function Sidebar({ slug, onCollapse }: { slug: string; onCollapse: () => void })
   }
   const close = () => setOpen(false);
   return (
-    <aside className="docs-sidebar" aria-label="Documentation sidebar" data-open={open ? "" : undefined}>
-      <div className="docs-sidebar-inner">
-        <div className="docs-sidebar-head">
-        <div className="docs-sidebar-brandrow">
-          <a href="/docs" className="docs-sidebar-brand">
+    <aside data-docs-sidebar="" aria-label="Documentation sidebar" data-open={open ? "" : undefined}>
+      <div data-docs-sidebar-inner="" >
+        <div data-docs-sidebar-head="" >
+        <div data-docs-sidebar-brandrow="" >
+          <a data-docs-sidebar-brand="" href="/docs" >
             <BookOpen size={18} /> Documentation
           </a>
-          <Button type="button" variant="ghost" size="icon" className="docs-sidebar-collapse" id="docs-sidebar-collapse" aria-label="Collapse sidebar" onClick={onCollapse}>
+          <Button data-docs-sidebar-collapse="" type="button" variant="ghost" size="icon" id="docs-sidebar-collapse" aria-label="Collapse sidebar" onClick={onCollapse}>
             <PanelLeftClose size={15} aria-hidden="true" />
           </Button>
         </div>
         <SearchDocs />
-        <Button
-          type="button"
-          variant="ghost"
-          className="docs-nav-toggle h-auto whitespace-normal"
-          aria-expanded={open}
-          aria-controls="docs-sidebar-nav"
-          onClick={() => setOpen(!open)}
-        >
+        <Button data-docs-nav-toggle=""
+ type="button"
+ variant="ghost"
+ className="h-auto whitespace-normal"
+ aria-expanded={open}
+ aria-controls="docs-sidebar-nav"
+ onClick={() => setOpen(!open)}
+ >
           <span>Browse guides</span>
           <ChevronDown size={16} aria-hidden="true" />
         </Button>
       </div>
-      <nav className="docs-sidebar-nav" id="docs-sidebar-nav" aria-label="Documentation">
-        <a href="/docs" className="docs-sidebar-link" aria-current={slug === "index" ? "page" : undefined} onClick={close}>
+      <nav data-docs-sidebar-nav="" id="docs-sidebar-nav" aria-label="Documentation">
+        <a data-docs-sidebar-link="" href="/docs" aria-current={slug === "index" ? "page" : undefined} onClick={close}>
           <span>Overview</span>
-          <ChevronRight size={14} className="docs-sidebar-chevron" aria-hidden="true" />
+          <ChevronRight data-docs-sidebar-chevron="" size={14} aria-hidden="true" />
         </a>
         {sections.map((section) => (
           <section key={section}>
-            <h2 className="docs-sidebar-section">{section}</h2>
+            <h2 data-docs-sidebar-section="" >{section}</h2>
             {docsIn(section).map((d) => (
-              <a
-                key={d.slug}
-                href={`/docs/${d.slug}`}
-                className="docs-sidebar-link"
-                aria-current={d.slug === slug ? "page" : undefined}
-                onClick={close}
-              >
+              <a data-docs-sidebar-link=""
+ key={d.slug}
+ href={`/docs/${d.slug}`}
+
+ aria-current={d.slug === slug ? "page" : undefined}
+ onClick={close}
+ >
                 <span>{d.title}</span>
-                <ChevronRight size={14} className="docs-sidebar-chevron" aria-hidden="true" />
+                <ChevronRight data-docs-sidebar-chevron="" size={14} aria-hidden="true" />
               </a>
             ))}
           </section>
         ))}
       </nav>
-        <footer className="docs-sidebar-footer">
+        <footer data-docs-sidebar-footer="" >
           <nav aria-label="Sonnely links">
             <a href="/">
               Sonnely <ArrowUpRight size={13} aria-hidden="true" />
@@ -233,15 +233,15 @@ function CopyMarkdown({ slug }: { slug: string }) {
     setCopied(true);
   };
   return (
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      className="docs-page-action"
-      onClick={() => void copy()}
-      onBlur={() => setCopied(false)}
-      onPointerLeave={() => setCopied(false)}
-    >
+    <Button data-docs-page-action=""
+ type="button"
+ variant="outline"
+ size="sm"
+
+ onClick={() => void copy()}
+ onBlur={() => setCopied(false)}
+ onPointerLeave={() => setCopied(false)}
+ >
       <Copy size={15} aria-hidden="true" /> <span aria-live="polite">{copied ? "Copied" : "Copy Markdown"}</span>
     </Button>
   );
@@ -255,14 +255,14 @@ function SearchDocs() {
   const expanded = open && query.trim() !== "";
   const activeId = expanded && active >= 0 && active < results.length ? `docs-search-option-${active}` : undefined;
   return (
-    <div
-      className="docs-search"
-      onBlur={(event) => {
-        if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
-          setOpen(false);
-        }
-      }}
-    >
+    <div data-docs-search=""
+
+ onBlur={(event) => {
+ if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
+ setOpen(false);
+ }
+ }}
+ >
       <SearchField
         id="docs-search-input"
         role="combobox"
@@ -303,13 +303,13 @@ function SearchDocs() {
         aria-activedescendant={activeId}
       />
       {query !== "" && (
-        <Button type="button" variant="ghost" size="icon" className="docs-search-clear" aria-label="Clear search" onClick={() => { setQuery(""); setActive(-1); }}>
+        <Button data-docs-search-clear="" type="button" variant="ghost" size="icon" aria-label="Clear search" onClick={() => { setQuery(""); setActive(-1); }}>
           ×
         </Button>
       )}
       {expanded && (
-        <div className="docs-search-results" id="docs-search-results" role="listbox" aria-label="Documentation search results">
-          {results.length === 0 && <p className="docs-search-empty" role="status">No results for “{query}”. Try a guide title or a shorter term.</p>}
+        <div data-docs-search-results="" id="docs-search-results" role="listbox" aria-label="Documentation search results">
+          {results.length === 0 && <p data-docs-search-empty="" role="status">No results for “{query}”. Try a guide title or a shorter term.</p>}
           {results.map((r, index) => {
             const doc = searchResultDoc(r.url);
             return (

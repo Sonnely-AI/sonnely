@@ -7,7 +7,7 @@ import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import type { Machine } from "../gen/app__nav.effect.vibe";
-import { App, navigate } from "../src/web/App.tsx";
+import { App, installNavigation, navigate } from "../src/web/App.tsx";
 import { current, nav } from "../src/web/nav.vibe";
 
 function makeRuntime(): ManagedRuntime.ManagedRuntime<Machine, unknown> {
@@ -28,10 +28,12 @@ function renderApp() {
   const el = document.createElement("div");
   document.body.appendChild(el);
   const root = createRoot(el);
+  const uninstallNavigation = installNavigation(runtime, location.pathname);
   act(() => {
-    root.render(<App runtime={runtime} path="/" />);
+    root.render(<App runtime={runtime} />);
   });
   cleanups.push(() => {
+    uninstallNavigation();
     act(() => root.unmount());
     el.remove();
   });
@@ -45,7 +47,7 @@ it("highlights the route just opened, not the one before", async () => {
     await navigate(runtime, { tag: "Pricing" });
     await navigate(runtime, { tag: "Models" });
   });
-  const current = el.querySelector(".site-nav nav a[aria-current='page']");
+  const current = el.querySelector("[data-site-nav] nav a[aria-current='page']");
   expect(current?.getAttribute("href")).toBe("/models");
 });
 
@@ -65,7 +67,7 @@ it('returns focus to the mobile navigation trigger on Escape (spec/app/nav.md, "
 it('dismisses the mobile menu on route changes and when selecting the current home link (spec/app/nav.md, "Story: Move around")', async () => {
   const { el, runtime } = renderApp();
   const trigger = el.querySelector<HTMLButtonElement>("[data-menu-button]")!;
-  const brand = el.querySelector<HTMLAnchorElement>(".site-header [data-shell-brand]")!;
+  const brand = el.querySelector<HTMLAnchorElement>("[data-site-header] [data-shell-brand]")!;
   act(() => trigger.click());
   await act(async () => { await navigate(runtime, { tag: "Models" }); });
   expect(trigger.getAttribute("aria-expanded")).toBe("false");
@@ -73,13 +75,13 @@ it('dismisses the mobile menu on route changes and when selecting the current ho
   expect(trigger.getAttribute("aria-expanded")).toBe("false");
   act(() => trigger.click());
   act(() => brand.click());
-  expect([trigger.getAttribute("aria-expanded"), el.querySelector(".nav-dismiss")]).toEqual(["false", null]);
+  expect([trigger.getAttribute("aria-expanded"), el.querySelector("[data-nav-dismiss]")]).toEqual(["false", null]);
 });
 
 it('dismisses the mobile menu from the header theme control on Escape (spec/app/nav.md, "Story: Move around")', () => {
   const { el } = renderApp();
   const trigger = el.querySelector<HTMLButtonElement>("[data-menu-button]")!;
-  const theme = el.querySelector<HTMLButtonElement>(".site-actions button")!;
+  const theme = el.querySelector<HTMLButtonElement>("[data-site-actions] button")!;
   act(() => trigger.click());
   theme.focus();
   act(() => {
@@ -90,7 +92,7 @@ it('dismisses the mobile menu from the header theme control on Escape (spec/app/
 
 it('cycles the public header theme through system, light and dark (spec/app/nav.md, "Story: Move around")', () => {
   const { el } = renderApp();
-  const theme = el.querySelector<HTMLButtonElement>(".site-actions button")!;
+  const theme = el.querySelector<HTMLButtonElement>("[data-site-actions] button")!;
   expect(theme.dataset.themePos).toBe("dark");
   for (const next of ["system", "light", "dark"]) {
     act(() => theme.click());
@@ -167,7 +169,7 @@ it("keeps the page open when a same-page hash entry appears", async () => {
   act(() => {
     window.dispatchEvent(new Event("popstate"));
   });
-  const current = el.querySelector(".site-nav nav a[aria-current='page']");
+  const current = el.querySelector("[data-site-nav] nav a[aria-current='page']");
   expect([current?.getAttribute("href"), location.hash]).toEqual(["/inference", "#evidence"]);
 });
 
@@ -289,7 +291,7 @@ it("opens command palette destinations through the navigator", async () => {
     await act(async () => {
       await navigate(runtime, { tag: "Console", section: "Chat", area: "" });
     });
-    const trigger = document.body.querySelector<HTMLButtonElement>(".command-toggle");
+    const trigger = document.body.querySelector<HTMLButtonElement>("[data-command-toggle]");
     if (!trigger) throw new Error("command palette trigger did not render");
     act(() => trigger.click());
     const command = await vi.waitFor(() => {

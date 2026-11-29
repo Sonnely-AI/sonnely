@@ -32,6 +32,35 @@ export const solanaWalletClients = {
   devnet: createWalletClient("devnet"),
 };
 
+
+export type BillingCluster = "mainnet" | "devnet";
+
+let billingCluster: BillingCluster = "mainnet";
+let billingClusterRequest: Promise<BillingCluster> | undefined;
+const billingClusterListeners = new Set<() => void>();
+
+export function getBillingCluster() {
+  return billingCluster;
+}
+
+export function loadBillingCluster() {
+  billingClusterRequest ??= fetch("/api/billing/config", { cache: "no-store" })
+    .then((response) => (response.ok ? (response.json() as Promise<{ cluster?: string }>) : null))
+    .then((config) => {
+      billingCluster = config?.cluster === "devnet" ? "devnet" : "mainnet";
+      for (const listener of billingClusterListeners) listener();
+      return billingCluster;
+    })
+    .catch(() => billingCluster);
+  return billingClusterRequest;
+}
+
+export function subscribeBillingCluster(notify: () => void) {
+  billingClusterListeners.add(notify);
+  void loadBillingCluster();
+  return () => billingClusterListeners.delete(notify);
+}
+
 export const mobileAdapterName = "Mobile Wallet Adapter";
 
 export function isMobileAdapter(name: string) {
@@ -40,18 +69,25 @@ export function isMobileAdapter(name: string) {
 
 let mobileRegistration: Promise<void> | undefined;
 
-export function registerMobileWallet(chain: "solana:mainnet" | "solana:devnet") {
+export function registerMobileWallet() {
   if (!window.isSecureContext || !/Android/i.test(navigator.userAgent)) return;
   mobileRegistration ??= import("@solana-mobile/wallet-standard-mobile")
-    .then(({ registerMwa, createDefaultAuthorizationCache, createDefaultChainSelector }) => {
+    .then(({ registerMwa, createDefaultAuthorizationCache }) => {
       registerMwa({
         appIdentity: { name: "Sonnely", uri: window.location.origin, icon: "/brand/sonnely-crimson-192.png" },
-        chains: [chain],
+        chains: ["solana:mainnet", "solana:devnet"],
         authorizationCache: createDefaultAuthorizationCache(),
-        chainSelector: createDefaultChainSelector(),
+        chainSelector: {
+          async select(chains) {
+            const preferred = `solana:${await loadBillingCluster()}`;
+            return chains.find((chain) => chain === preferred) ?? chains[0];
+          },
+        },
       });
     })
     .catch(() => {
       mobileRegistration = undefined;
     });
 }
+
+if (typeof window !== "undefined") registerMobileWallet();

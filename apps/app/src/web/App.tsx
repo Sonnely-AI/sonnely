@@ -1,29 +1,23 @@
 // spec/app/nav.md, "Story: Move around"
 import { Exit, type ManagedRuntime } from "effect";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback } from "react";
 import type { Machine } from "../../gen/app__nav.effect.vibe";
 import { useMachine } from "../../gen/app__nav.react.ts";
 import type { Page } from "../../gen/app__nav.ts";
-import { back, open } from "./nav.vibe";
+import { back, current, open } from "./nav.vibe";
 import { pageOf, pathOf, redirectOf } from "./routes.ts";
 import { NavigationContext } from "./shell/navigation.tsx";
 import { titleOf } from "./titles.ts";
 
 export interface AreaModule {
-  /** The page this area renders, or null to leave it to another area. */
   render(page: Page): React.ReactNode;
 }
 
 const areas = import.meta.glob<AreaModule>("./areas/*/index.tsx", { eager: true });
 
 export interface AppProps {
-  /** Provides the navigator: `nav` of nav.vibe over a store. */
   runtime: ManagedRuntime.ManagedRuntime<Machine, unknown>;
-  /** The path the page was opened with. */
-  path: string;
 }
-
-let pendingScrollHash: string | null = null;
 
 function scrollToHash(hash: string): boolean {
   const target = document.getElementById(hash.slice(1));
@@ -39,6 +33,44 @@ function jumpToHash(path: string, hash: string) {
   scrollToHash(hash);
 }
 
+let hashObserver: MutationObserver | undefined;
+
+function scrollWhenPresent(hash: string) {
+  if (!hash || scrollToHash(hash)) return;
+  hashObserver?.disconnect();
+  hashObserver = new MutationObserver(() => {
+    if (scrollToHash(hash)) {
+      hashObserver?.disconnect();
+      hashObserver = undefined;
+    }
+  });
+  hashObserver.observe(document.body, { childList: true, subtree: true });
+}
+
+
+let positionObserver: MutationObserver | undefined;
+
+function historyScrollY() {
+  const state = history.state as { sonnelyScrollY?: unknown } | null;
+  return typeof state?.sonnelyScrollY === "number" && state.sonnelyScrollY > 0 ? state.sonnelyScrollY : undefined;
+}
+
+function rememberScrollPosition() {
+  const state = (history.state ?? {}) as Record<string, unknown>;
+  history.replaceState({ ...state, sonnelyScrollY: scrollY }, "");
+}
+
+function scrollPositionWhenPresent(y: number) {
+  positionObserver?.disconnect();
+  positionObserver = new MutationObserver(() => {
+    scrollTo(0, y);
+    positionObserver?.disconnect();
+    positionObserver = undefined;
+  });
+  positionObserver.observe(document.body, { childList: true, subtree: true });
+  scrollTo(0, y);
+}
+
 function openApplicationPath(runtime: ManagedRuntime.ManagedRuntime<Machine, unknown>, path: string) {
   const url = new URL(path, location.href);
   if (url.origin !== location.origin || url.search) {
@@ -48,70 +80,9 @@ function openApplicationPath(runtime: ManagedRuntime.ManagedRuntime<Machine, unk
   void navigate(runtime, pageOf(url.pathname), url.hash);
 }
 
-/**
- * The shell: every address opens a Page, links and the console's own navigation open pages through the navigator,
- * and the browser's back button speaks for its `back`. A hash rides alongside the machine's Page and scrolls
- * to its element once the page has rendered.
- * @model spec/app/nav.md
- */
-export function App({ runtime, path }: AppProps) {
+export function App({ runtime }: AppProps) {
   const { state } = useMachine(runtime);
-  const openedHash = useRef<string | null>(location.hash);
   const openPath = useCallback((path: string) => openApplicationPath(runtime, path), [runtime]);
-
-  useEffect(() => {
-    if (!state) return;
-    const opened = openedHash.current;
-    openedHash.current = null;
-    if (opened) {
-      scrollToHash(opened);
-      return;
-    }
-    if (pendingScrollHash !== null && scrollToHash(pendingScrollHash)) pendingScrollHash = null;
-  }, [state]);
-
-  useEffect(() => {
-    const redirect = redirectOf(path);
-    if (redirect !== null) {
-      history.replaceState(null, "", redirect + location.hash);
-    }
-    void runtime.runPromiseExit(open(pageOf(path)));
-  }, [runtime, path]);
-
-  useEffect(() => {
-    const onPop = () => {
-      if (state && pathOf(state.page) === pathOf(pageOf(location.pathname))) {
-        if (location.hash) {
-          scrollToHash(location.hash);
-        } else {
-          scrollTo(0, 0);
-        }
-        return;
-      }
-      if (location.hash) {
-        pendingScrollHash = location.hash;
-      } else {
-        scrollTo(0, 0);
-      }
-      void runtime.runPromiseExit(back());
-    };
-    addEventListener("popstate", onPop);
-    return () => removeEventListener("popstate", onPop);
-  }, [runtime, state]);
-
-  useEffect(() => {
-    const onClick = (event: MouseEvent) => {
-      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      const anchor = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
-      if (!anchor || anchor.target || anchor.hasAttribute("download")) return;
-      const url = new URL(anchor.href, location.href);
-      if (url.origin !== location.origin || url.search) return;
-      event.preventDefault();
-      openApplicationPath(runtime, anchor.href);
-    };
-    document.addEventListener("click", onClick);
-    return () => document.removeEventListener("click", onClick);
-  }, [runtime]);
 
   if (!state) return null;
   let shown: React.ReactNode;
@@ -135,6 +106,52 @@ export function App({ runtime, path }: AppProps) {
   );
 }
 
+export function installNavigation(runtime: ManagedRuntime.ManagedRuntime<Machine, unknown>, path: string) {
+  const redirect = redirectOf(path);
+  if (redirect !== null) history.replaceState(null, "", redirect + location.hash);
+  void runtime.runPromiseExit(open(pageOf(location.pathname))).then((exit) => {
+    if (Exit.isSuccess(exit) && location.hash) scrollWhenPresent(location.hash);
+  });
+
+  function onPopState() {
+    void runtime.runPromiseExit(current()).then((exit) => {
+      const state = Exit.isSuccess(exit) ? exit.value : undefined;
+      if (state && pathOf(state.page) === pathOf(pageOf(location.pathname))) {
+        if (location.hash) scrollWhenPresent(location.hash);
+        else scrollTo(0, 0);
+        return;
+      }
+      void runtime.runPromiseExit(back()).then((backExit) => {
+        if (!Exit.isSuccess(backExit)) return;
+        const savedScrollY = historyScrollY();
+        if (savedScrollY !== undefined) scrollPositionWhenPresent(savedScrollY);
+        else if (location.hash) scrollWhenPresent(location.hash);
+      });
+    });
+  }
+
+  function onClick(event: MouseEvent) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const anchor = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
+    if (!anchor || anchor.target || anchor.hasAttribute("download")) return;
+    const url = new URL(anchor.href, location.href);
+    if (url.origin !== location.origin || url.search) return;
+    event.preventDefault();
+    openApplicationPath(runtime, anchor.href);
+  }
+
+  addEventListener("popstate", onPopState);
+  document.addEventListener("click", onClick);
+  return () => {
+    removeEventListener("popstate", onPopState);
+    document.removeEventListener("click", onClick);
+    hashObserver?.disconnect();
+    hashObserver = undefined;
+    positionObserver?.disconnect();
+    positionObserver = undefined;
+  };
+}
+
 export async function navigate(runtime: ManagedRuntime.ManagedRuntime<Machine, unknown>, page: Page, hash = "") {
   const path = pathOf(page);
   if (path === pathOf(pageOf(location.pathname))) {
@@ -146,13 +163,12 @@ export async function navigate(runtime: ManagedRuntime.ManagedRuntime<Machine, u
     }
     return Exit.succeed(undefined);
   }
-  pendingScrollHash = hash === "" ? null : hash;
   const exit = await runtime.runPromiseExit(open(page));
   if (Exit.isSuccess(exit)) {
+    rememberScrollPosition();
     history.pushState(null, "", path + hash);
-    if (!hash) scrollTo(0, 0);
-  } else {
-    pendingScrollHash = null;
+    if (hash) scrollWhenPresent(hash);
+    else scrollTo(0, 0);
   }
   return exit;
 }

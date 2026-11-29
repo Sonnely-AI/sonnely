@@ -1,4 +1,4 @@
-// spec/app/teams.md, "Story: Form a team"; spec/app/keys.md, "Story: Issue a key"
+// spec/app/teams.md, "Story: Form a team"
 import { Activity, KeyRound, UsersRound } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import type { Page } from "../../../../gen/app__nav.ts";

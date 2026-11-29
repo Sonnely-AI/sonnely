@@ -11,7 +11,6 @@ import {
 } from "./receipt.ts";
 import { creditBalance, providerNames, providerOfSlug } from "./data.ts";
 import { CorrespondenceHero } from "./chrome.tsx";
-import { monoSm, textLink } from "./ui.ts";
 
 const nearDocs = "https://docs.near.ai/cloud/verification/cloud-api/response-signatures";
 const phalaDocs = "https://phala.com/confidential-ai-models/verification";
@@ -29,7 +28,7 @@ function Details({ rows }: { rows: [string, ReactNode][] }) {
       {rows.map(([label, value]) => (
         <div key={label} className="flex justify-between gap-4 text-ui">
           <dt className="text-muted-foreground">{label}</dt>
-          <dd className={monoSm + " break-all text-end"}>{value}</dd>
+          <dd className="font-mono break-all text-end">{value}</dd>
         </div>
       ))}
     </dl>
@@ -102,7 +101,7 @@ function EvidenceSummary({ receipt, evidence }: Pick<Inspection, "receipt" | "ev
         </div>
       </div>
       {details.length > 0 && <Details rows={details} />}
-      <a className={textLink} href={source}>
+      <a data-text-link="" href={source}>
         Read {provider ? providerNames[provider] : receipt.provider} verification guidance{" "}
         <ArrowUpRight size={15} aria-hidden="true" />
       </a>
@@ -115,14 +114,65 @@ function Comparison({ name, digest, match }: { name: string; digest: string; mat
     <div className="grid gap-2 rounded-md border border-border p-4">
       <div className="flex items-center justify-between">
         <strong className="text-ui font-medium">{name}</strong>
-        <span className={monoSm + " text-muted-foreground"}>SHA-256</span>
+        <span className="font-mono text-muted-foreground">SHA-256</span>
       </div>
-      <code className={monoSm + " break-all text-muted-foreground"}>{digest}</code>
+      <code className="font-mono break-all text-muted-foreground">{digest}</code>
       {match !== undefined && (
         <p data-result={match ? "match" : "mismatch"} className={match ? "text-ok text-ui" : "text-warn text-ui"}>
           {match ? "File matches the receipt hash" : "File does not match the receipt hash"}
         </p>
       )}
+    </div>
+  );
+}
+
+function ReceiptGuide() {
+  return (
+    <div className="grid gap-5">
+      <div className="border-t border-border pt-5 first:border-t-0 first:pt-0">
+        <h3 className="text-ui font-medium">Get a receipt in three steps</h3>
+        <ol className="mt-2 grid list-decimal gap-2 pl-5 text-meta text-muted-foreground marker:text-primary">
+          <li>
+            Enable <strong className="text-foreground">Include verification receipt</strong>{" "}
+            in Playground, or send <code className="font-mono">X-Sonnely-Receipt: v1</code>{" "}
+            with an API Chat Completions request.
+          </li>
+          <li>
+            Copy the <code className="font-mono">sonnely_receipt</code> object from the JSON
+            completion, save the response, or keep the stream events.
+          </li>
+          <li>Paste it or choose the file here. Inspection runs entirely in this browser.</li>
+        </ol>
+        <a data-text-link="" className="mt-2" href="/docs/attestation#completion-receipts">
+          Read the receipt guide <ArrowUpRight size={15} aria-hidden="true" />
+        </a>
+      </div>
+      <div className="border-t border-border pt-5 first:border-t-0 first:pt-0">
+        <h3 className="text-ui font-medium">What inspection checks</h3>
+        <ul className="mt-2 grid list-disc gap-2 pl-5 text-meta text-muted-foreground marker:text-primary">
+          <li>The receipt is a supported Sonnely v1 receipt for a known provider route.</li>
+          <li>
+            NEAR AI signatures are verified locally against the declared signer and the
+            request and response hashes.
+          </li>
+          <li>
+            Phala and Tinfoil evidence identifies the verified router release or session the
+            route reported.
+          </li>
+          <li>
+            Optional upstream files are hashed in this browser and compared with the receipt
+            digests.
+          </li>
+        </ul>
+      </div>
+      <div className="border-t border-border pt-5 first:border-t-0 first:pt-0">
+        <h3 className="text-ui font-medium">Gateway boundary</h3>
+        <p className="mt-1 text-ui text-muted-foreground">
+          Sonnely reads the request at its HTTPS gateway. The provider’s trusted execution
+          environment serves the model. A receipt is evidence about the route, not proof of
+          end-to-end encryption.
+        </p>
+      </div>
     </div>
   );
 }
@@ -193,7 +243,7 @@ function ReceiptInspector() {
                 clearResult();
               }}
               placeholder='{"sonnely_receipt": {…}}'
-              className={monoSm}
+              className="font-mono"
             />
           </div>
           <div className="grid gap-1.5">
@@ -315,7 +365,7 @@ function ReceiptInspector() {
                         "Sonnely request",
                         <a
                           key="request"
-                          className={textLink}
+                          data-text-link=""
                           href={
                             "/console/logs?request=" + encodeURIComponent(inspection.requestId)
                           }
@@ -343,52 +393,7 @@ function ReceiptInspector() {
             </div>
           </>
         ) : (
-          <div className="grid gap-5">
-            <div className="border-t border-border pt-5 first:border-t-0 first:pt-0">
-              <h3 className="text-ui font-medium">Get a receipt in three steps</h3>
-              <ol className="mt-2 grid list-decimal gap-2 pl-5 text-meta text-muted-foreground marker:text-primary">
-                <li>
-                  Enable <strong className="text-foreground">Include verification receipt</strong>{" "}
-                  in Playground, or send <code className={monoSm}>X-Sonnely-Receipt: v1</code>{" "}
-                  with an API Chat Completions request.
-                </li>
-                <li>
-                  Copy the <code className={monoSm}>sonnely_receipt</code> object from the JSON
-                  completion, save the response, or keep the stream events.
-                </li>
-                <li>Paste it or choose the file here. Inspection runs entirely in this browser.</li>
-              </ol>
-              <a className={textLink + " mt-2"} href="/docs/attestation#completion-receipts">
-                Read the receipt guide <ArrowUpRight size={15} aria-hidden="true" />
-              </a>
-            </div>
-            <div className="border-t border-border pt-5 first:border-t-0 first:pt-0">
-              <h3 className="text-ui font-medium">What inspection checks</h3>
-              <ul className="mt-2 grid list-disc gap-2 pl-5 text-meta text-muted-foreground marker:text-primary">
-                <li>The receipt is a supported Sonnely v1 receipt for a known provider route.</li>
-                <li>
-                  NEAR AI signatures are verified locally against the declared signer and the
-                  request and response hashes.
-                </li>
-                <li>
-                  Phala and Tinfoil evidence identifies the verified router release or session the
-                  route reported.
-                </li>
-                <li>
-                  Optional upstream files are hashed in this browser and compared with the receipt
-                  digests.
-                </li>
-              </ul>
-            </div>
-            <div className="border-t border-border pt-5 first:border-t-0 first:pt-0">
-              <h3 className="text-ui font-medium">Gateway boundary</h3>
-              <p className="mt-1 text-ui text-muted-foreground">
-                Sonnely reads the request at its HTTPS gateway. The provider’s trusted execution
-                environment serves the model. A receipt is evidence about the route, not proof of
-                end-to-end encryption.
-              </p>
-            </div>
-          </div>
+          <ReceiptGuide />
         )}
       </section></Card>
     </div>

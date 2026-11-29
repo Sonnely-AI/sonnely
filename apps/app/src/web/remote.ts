@@ -1,22 +1,22 @@
+import { Effect, Fiber } from "effect";
 import { useCallback, useSyncExternalStore } from "react";
 import { z } from "zod";
 
 export interface Remote<T> {
-  /** The machine's state as the server last sent it; undefined until the first answer. */
   state: T | undefined;
-  /** Send one event; resolves with whether the machine's rules allowed it. */
   send(input: unknown): Promise<boolean>;
-  /** The last transport or rule failure. */
   error: string | undefined;
+  receivedAt?: number | undefined;
 }
 
 interface MachineSnapshot {
   state: unknown;
   error: string | undefined;
+  receivedAt: number | undefined;
 }
 
 const base = (name: string) => `/api/machines/${name}`;
-const emptySnapshot: MachineSnapshot = { state: undefined, error: undefined };
+const emptySnapshot: MachineSnapshot = { state: undefined, error: undefined, receivedAt: undefined };
 
 const frameSchema = z.object({
   machine: z.string(),
@@ -56,7 +56,7 @@ function machineSnapshot(name: string): MachineSnapshot {
 function updateMachine(name: string, update: Partial<MachineSnapshot>) {
   const current = machineSnapshot(name);
   const next = { ...current, ...update };
-  if (next.state === current.state && next.error === current.error) return;
+  if (next.state === current.state && next.error === current.error && next.receivedAt === current.receivedAt) return;
   machineSnapshots.set(name, next);
   for (const notify of machineListeners.get(name) ?? []) notify();
 }
@@ -71,17 +71,13 @@ function setStreamError(next: string | undefined) {
 }
 
 function publish(frame: MachineFrame) {
-  updateMachine(frame.machine, { state: frame.state });
+  updateMachine(frame.machine, { state: frame.state, receivedAt: Date.now() });
 }
 
-// EventSource retries a dropped connection itself, but a fatal answer — a non-200 while the
-// server restarts or a proxy resets mid-deploy — closes it for good, and nothing in the browser
-// ever retries again. The reopen timers below resurrect a closed source with capped backoff so a
-// deploy or a network blip never costs the user a manual refresh.
 const reopenCap = 30_000;
-const scopedReopenTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const scopedReopenTimers = new Map<string, Parameters<typeof Fiber.interrupt>[0]>();
 const scopedReopenDelays = new Map<string, number>();
-let streamReopenTimer: ReturnType<typeof setTimeout> | undefined;
+let streamReopenTimer: Parameters<typeof Fiber.interrupt>[0] | undefined;
 let streamReopenDelay = 0;
 
 function reopenDelayAfter(previous: number) {
@@ -94,10 +90,16 @@ function scheduleScopedReopen(name: string) {
   scopedReopenDelays.set(name, delay);
   scopedReopenTimers.set(
     name,
-    setTimeout(() => {
-      scopedReopenTimers.delete(name);
-      if (machineListeners.has(name) && !scopedSources.has(name)) openScopedStream(name);
-    }, delay),
+    Effect.runFork(
+      Effect.sleep(`${delay} millis`).pipe(
+        Effect.andThen(
+          Effect.sync(() => {
+            scopedReopenTimers.delete(name);
+            if (machineListeners.has(name) && !scopedSources.has(name)) openScopedStream(name);
+          }),
+        ),
+      ),
+    ),
   );
 }
 
@@ -113,9 +115,9 @@ function openScopedStream(name: string) {
   next.onmessage = (message) => {
     if (scopedSources.get(name) !== next) return;
     try {
-      updateMachine(name, { state: JSON.parse(String(message.data)) });
+      updateMachine(name, { state: JSON.parse(String(message.data)), receivedAt: Date.now() });
     } catch {
-      // Ignore a malformed intermediary frame; the next snapshot replaces it.
+      return;
     }
   };
   next.onerror = () => {
@@ -131,7 +133,7 @@ function openScopedStream(name: string) {
 function closeScopedStream(name: string) {
   const timer = scopedReopenTimers.get(name);
   if (timer !== undefined) {
-    clearTimeout(timer);
+    Effect.runFork(Fiber.interrupt(timer));
     scopedReopenTimers.delete(name);
   }
   const closing = scopedSources.get(name);
@@ -160,10 +162,17 @@ function openStream() {
       source = undefined;
       if (streamReopenTimer === undefined) {
         streamReopenDelay = reopenDelayAfter(streamReopenDelay);
-        streamReopenTimer = setTimeout(() => {
-          streamReopenTimer = undefined;
-          if ([...machineListeners.keys()].some((name) => !scopedMachines.has(name))) openStream();
-        }, streamReopenDelay);
+        const reopenDelay = streamReopenDelay;
+        streamReopenTimer = Effect.runFork(
+          Effect.sleep(`${reopenDelay} millis`).pipe(
+            Effect.andThen(
+              Effect.sync(() => {
+                streamReopenTimer = undefined;
+                if ([...machineListeners.keys()].some((name) => !scopedMachines.has(name))) openStream();
+              }),
+            ),
+          ),
+        );
       }
     }
   };
@@ -171,7 +180,7 @@ function openStream() {
 
 function closeStream() {
   if (streamReopenTimer !== undefined) {
-    clearTimeout(streamReopenTimer);
+    Effect.runFork(Fiber.interrupt(streamReopenTimer));
     streamReopenTimer = undefined;
   }
   const closing = source;
@@ -191,10 +200,7 @@ function openStreams() {
   for (const name of machineListeners.keys()) if (scopedMachines.has(name)) openScopedStream(name);
 }
 
-// spec/app/session.md, "Only an active session can sign out": machine state and streams are bound
-// to the wallet the session names. A different wallet — sign-out included — never reuses what the
-// last one had: every open stream closes and every cached state drops before fresh streams open,
-// so nothing one wallet saw can be served to another.
+// spec/app/session.md, "Only an active session can sign out"
 let boundWallet: string | undefined;
 let walletBound = false;
 let walletEpoch = 0;
@@ -248,7 +254,6 @@ export function reconnectMachine(name: string) {
   openStream();
 }
 
-/** One spec machine kept by the server: its state, and a way to send it events. */
 export function useRemote<T>(name: string): Remote<T> {
   const subscribe = useCallback((notify: () => void) => subscribeMachine(name, notify), [name]);
   const snapshot = useSyncExternalStore(subscribe, () => machineSnapshot(name), () => emptySnapshot);
@@ -281,5 +286,5 @@ export function useRemote<T>(name: string): Remote<T> {
     [name],
   );
 
-  return { state: snapshot.state as T | undefined, send, error: snapshot.error };
+  return { state: snapshot.state as T | undefined, send, error: snapshot.error, receivedAt: snapshot.receivedAt };
 }

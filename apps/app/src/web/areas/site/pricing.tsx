@@ -17,7 +17,6 @@ import {
 import { creditBalance, formatRate, limits, requestCharge, routeRates } from "./data.ts";
 import { canonicalGroups, chatModels, chatModelRoute, liveStatuses, useLiveAvailability } from "./catalog-data.ts";
 import { CatalogCards } from "./catalog-cards.tsx";
-import { serif } from "./ui.ts";
 
 const tokenPriced = (group: (typeof canonicalGroups)[number]) =>
   group.entries.some((entry) =>
@@ -260,7 +259,7 @@ export function PricingPage() {
       <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] xl:gap-14">
         <header>
           <h1 className="text-title font-strong leading-title tracking-title md:text-display md:leading-display md:tracking-display">
-            Pay for <span style={serif} className="block font-regular">what you use.</span>
+            Pay for <span className="block font-regular [font-family:var(--font-serif)]">what you use.</span>
           </h1>
           <p className="mt-4 max-w-prose text-lead text-muted-foreground">
             Fund credits in USDC or SOL. Each request is charged from your balance based on reported usage.

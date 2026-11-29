@@ -23,7 +23,6 @@ import {
   workloadNames,
 } from "./data.ts";
 import { modelApiExample } from "./content.ts";
-import { serif } from "./ui.ts";
 import { cleanModelName, groupCatalog } from "./catalog-groups.ts";
 import { availabilityStatus, useLiveAvailability, type LiveAvailability } from "./catalog-data.ts";
 
@@ -416,7 +415,7 @@ export function ModelPage({ provider, model }: { provider: string; model: string
             <div>
               <p className="text-meta text-muted-foreground">api access</p>
               <h2 id="endpoint-access" className="mt-1 text-heading font-strong leading-heading tracking-heading sm:text-title sm:leading-title sm:tracking-title">
-                Endpoint access<span style={serif}>.</span>
+                Endpoint access<span className="[font-family:var(--font-serif)]">.</span>
               </h2>
               <p className="mt-2 max-w-prose text-ui text-muted-foreground">
                 API examples use a funded Sonnely API key stored as <code className="font-mono text-meta">SONNELY_API_KEY</code>. Rates are in USD.
@@ -436,7 +435,7 @@ export function ModelPage({ provider, model }: { provider: string; model: string
         <Card className="mt-12" aria-labelledby="catalog-only">
           <p className="text-meta text-muted-foreground">provider inventory</p>
           <h2 id="catalog-only" className="text-heading font-strong leading-heading tracking-heading sm:text-title sm:leading-title sm:tracking-title">
-            Provider catalog only<span style={serif}>.</span>
+            Provider catalog only<span className="[font-family:var(--font-serif)]">.</span>
           </h2>
           <p className="max-w-prose text-ui text-muted-foreground">
             This entry is visible in the upstream provider inventory, but it has no routed Sonnely endpoint or published Sonnely rate. Use the provider catalog for upstream terms, or choose one of the routable alternatives above.

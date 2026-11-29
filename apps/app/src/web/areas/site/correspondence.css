@@ -1,34 +1,34 @@
-.site :is(.cor-page, .cor-pricing-hero) {
+[data-shell][data-area="site"] :is([data-cor-page], [data-cor-pricing-hero]) {
   --cor-paper: var(--card);
   --cor-rule: color-mix(in oklch, var(--input) 58%, var(--border));
   --cor-shadow: 0 22px 48px color-mix(in oklch, var(--primary) 9%, transparent);
 }
 
-.site[data-theme="dark"] :is(.cor-page, .cor-pricing-hero) {
+[data-shell][data-area="site"][data-theme="dark"] :is([data-cor-page], [data-cor-pricing-hero]) {
   --cor-shadow:
     0 26px 60px color-mix(in oklch, var(--primary) 7%, transparent),
     0 18px 40px color-mix(in oklch, var(--foreground) 24%, transparent);
 }
 
-.site .cor-page {
+[data-shell][data-area="site"] [data-cor-page] {
   max-width: 1180px;
   margin-inline: auto;
   padding: clamp(34px, 5vw, 70px) 0 clamp(76px, 9vw, 124px);
 }
 
-.site .cor-page :is(h1, h2, h3, p, dl, dd, ol, ul) {
+[data-shell][data-area="site"] [data-cor-page] :is(h1, h2, h3, p, dl, dd, ol, ul) {
   margin: 0;
 }
 
-.site .cor-page :is(ol, ul) {
+[data-shell][data-area="site"] [data-cor-page] :is(ol, ul) {
   padding: 0;
 }
 
-.site .cor-page a {
+[data-shell][data-area="site"] [data-cor-page] a {
   color: inherit;
 }
 
-.site :is(.cor-pricing-hero > div > span, .cor-terms > header > span) {
+[data-shell][data-area="site"] :is([data-cor-pricing-hero] > div > span, [data-cor-terms] > header > span) {
   color: var(--primary);
   font-family: var(--font-mono);
   font-size: 11px;
@@ -37,7 +37,7 @@
   text-transform: uppercase;
 }
 
-.site :is(.cor-pricing-hero nav a, .cor-terms article a) {
+[data-shell][data-area="site"] :is([data-cor-pricing-hero] nav a, [data-cor-terms] article a) {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -48,25 +48,25 @@
   text-decoration: none;
 }
 
-.site :is(.cor-pricing-hero nav a:hover, .cor-terms article a:hover) {
+[data-shell][data-area="site"] :is([data-cor-pricing-hero] nav a:hover, [data-cor-terms] article a:hover) {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
 
-.site .cor-terms {
+[data-shell][data-area="site"] [data-cor-terms] {
   display: grid;
   grid-template-columns: minmax(180px, 0.32fr) minmax(0, 1fr);
   gap: clamp(20px, 4vw, 42px);
   margin-bottom: clamp(28px, 4vw, 44px);
 }
 
-.site .cor-terms > header {
+[data-shell][data-area="site"] [data-cor-terms] > header {
   display: grid;
   align-content: start;
   gap: 7px;
 }
 
-.site .cor-terms h2 {
+[data-shell][data-area="site"] [data-cor-terms] h2 {
   font-family: var(--font-serif);
   font-size: clamp(30px, 3.8vw, 48px);
   font-weight: 400;
@@ -74,13 +74,13 @@
   line-height: 1;
 }
 
-.site .cor-terms > div {
+[data-shell][data-area="site"] [data-cor-terms] > div {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
 
-.site .cor-terms article {
+[data-shell][data-area="site"] [data-cor-terms] article {
   display: grid;
   gap: 9px;
   align-content: start;
@@ -93,25 +93,25 @@
   box-shadow: var(--shadow-sm);
 }
 
-.site .cor-terms article > svg {
+[data-shell][data-area="site"] [data-cor-terms] article > svg {
   color: var(--primary);
 }
 
-.site .cor-terms h3 {
+[data-shell][data-area="site"] [data-cor-terms] h3 {
   font-family: var(--font-serif);
   font-size: 22px;
   font-weight: 400;
   letter-spacing: -0.02em;
 }
 
-.site .cor-terms p {
+[data-shell][data-area="site"] [data-cor-terms] p {
   color: var(--muted-foreground);
   font-size: 13px;
   line-height: 1.55;
 }
 
 
-.site .cor-pricing-hero {
+[data-shell][data-area="site"] [data-cor-pricing-hero] {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.65fr);
@@ -120,7 +120,7 @@
   margin-bottom: clamp(34px, 5vw, 58px);
 }
 
-.site .cor-pricing-hero::before {
+[data-shell][data-area="site"] [data-cor-pricing-hero]::before {
   content: "";
   position: absolute;
   inset: -26px 0 auto;
@@ -130,13 +130,13 @@
   pointer-events: none;
 }
 
-.site .cor-pricing-hero > div {
+[data-shell][data-area="site"] [data-cor-pricing-hero] > div {
   position: relative;
   display: grid;
   gap: 13px;
 }
 
-.site .cor-pricing-hero h1 {
+[data-shell][data-area="site"] [data-cor-pricing-hero] h1 {
   max-width: 760px;
   font-family: var(--font-serif);
   font-size: clamp(52px, 7vw, 92px);
@@ -145,7 +145,7 @@
   line-height: 0.92;
 }
 
-.site .cor-pricing-hero p {
+[data-shell][data-area="site"] [data-cor-pricing-hero] p {
   max-width: 570px;
   color: var(--muted-foreground);
   font-size: clamp(15px, 1.3vw, 17px);
@@ -153,7 +153,7 @@
   text-wrap: pretty;
 }
 
-.site .cor-pricing-hero nav {
+[data-shell][data-area="site"] [data-cor-pricing-hero] nav {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -161,7 +161,7 @@
   margin-top: 8px;
 }
 
-.site .cor-pricing-hero aside {
+[data-shell][data-area="site"] [data-cor-pricing-hero] aside {
   position: relative;
   padding: 18px;
   border: 1px solid var(--border);
@@ -174,7 +174,7 @@
   transform: rotate(0.8deg);
 }
 
-.site .cor-pricing-hero aside > span {
+[data-shell][data-area="site"] [data-cor-pricing-hero] aside > span {
   display: block;
   padding-bottom: 11px;
   border-bottom: 1px dashed var(--cor-rule);
@@ -185,11 +185,11 @@
   text-transform: uppercase;
 }
 
-.site .cor-pricing-hero dl {
+[data-shell][data-area="site"] [data-cor-pricing-hero] dl {
   display: grid;
 }
 
-.site .cor-pricing-hero dl div {
+[data-shell][data-area="site"] [data-cor-pricing-hero] dl div {
   display: flex;
   justify-content: space-between;
   gap: 16px;
@@ -197,17 +197,17 @@
   border-bottom: 1px dashed color-mix(in oklch, var(--border) 72%, transparent);
 }
 
-.site .cor-pricing-hero dl div:last-child {
+[data-shell][data-area="site"] [data-cor-pricing-hero] dl div:last-child {
   border-bottom: 0;
   padding-bottom: 0;
 }
 
-.site .cor-pricing-hero dt {
+[data-shell][data-area="site"] [data-cor-pricing-hero] dt {
   color: var(--muted-foreground);
   font-size: 12px;
 }
 
-.site .cor-pricing-hero dd {
+[data-shell][data-area="site"] [data-cor-pricing-hero] dd {
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 650;
@@ -215,34 +215,34 @@
 }
 
 @media (width <= 900px) {
-  .site :is(.cor-pricing-hero, .cor-terms) {
+  [data-shell][data-area="site"] :is([data-cor-pricing-hero], [data-cor-terms]) {
     grid-template-columns: 1fr;
   }
 
-  .site .cor-pricing-hero aside {
+  [data-shell][data-area="site"] [data-cor-pricing-hero] aside {
     transform: none;
   }
 
-  .site .cor-terms > div {
+  [data-shell][data-area="site"] [data-cor-terms] > div {
     grid-template-columns: 1fr;
   }
 }
 
 @media (width <= 620px) {
-  .site .cor-page {
+  [data-shell][data-area="site"] [data-cor-page] {
     padding-top: 28px;
   }
 
-  .site .cor-pricing-hero h1 {
+  [data-shell][data-area="site"] [data-cor-pricing-hero] h1 {
     font-size: clamp(45px, 14vw, 62px);
   }
 
-  .site .cor-pricing-hero dl div {
+  [data-shell][data-area="site"] [data-cor-pricing-hero] dl div {
     display: grid;
     gap: 2px;
   }
 
-  .site .cor-pricing-hero dd {
+  [data-shell][data-area="site"] [data-cor-pricing-hero] dd {
     text-align: left;
   }
 }

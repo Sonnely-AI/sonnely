@@ -1,4 +1,3 @@
-// spec/app/docs/index.md — the docs area renders the catalog pages.
 import type { Page } from "../../../../gen/app__nav.ts";
 import { isDoc } from "../../../docs.ts";
 import { DocsPage } from "./page.tsx";

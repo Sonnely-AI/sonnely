@@ -50,16 +50,16 @@ const page = await context.newPage();
 // 1. Nav disclosure open on quickstart
 await page.goto(base + "/docs/quickstart", { waitUntil: "networkidle" });
 await page.waitForTimeout(700);
-await page.click(".docs-nav-toggle");
+await page.click("[data-docs-nav-toggle]");
 await page.waitForTimeout(350);
 await page.screenshot({ path: `${out}/interaction-nav-open-mobile-light.png` });
-await page.click(".docs-nav-toggle");
+await page.click("[data-docs-nav-toggle]");
 await page.waitForTimeout(250);
 
 // 2. Mini-toc open on the API reference
 await page.goto(base + "/docs/api", { waitUntil: "networkidle" });
 await page.waitForTimeout(700);
-await page.click(".docs-minitoc summary");
+await page.click("[data-docs-minitoc] summary");
 await page.waitForTimeout(350);
 await page.screenshot({ path: `${out}/interaction-minitoc-open-mobile-light.png` });
 
@@ -96,9 +96,9 @@ console.log("code scroll region:", JSON.stringify(codeScroll));
 // 5. Anchor jump lands below the header
 await page.goto(base + "/docs/api", { waitUntil: "networkidle" });
 await page.waitForTimeout(500);
-await page.click(".docs-minitoc summary");
+await page.click("[data-docs-minitoc] summary");
 await page.waitForTimeout(200);
-const link = await page.$(".docs-minitoc nav a");
+const link = await page.$("[data-docs-minitoc] nav a");
 const href = await link?.getAttribute("href");
 await link?.click();
 await page.waitForTimeout(600);
@@ -115,9 +115,9 @@ await page.screenshot({ path: `${out}/interaction-anchor-jump-mobile-light.png` 
 await page.goto(base + "/docs/sdks", { waitUntil: "networkidle" });
 await page.waitForTimeout(600);
 const preamble = await page.evaluate(() => {
-  const article = document.querySelector(".docs-article-header");
-  const nav = document.querySelector(".docs-sidebar-nav");
-  const toggle = document.querySelector(".docs-nav-toggle");
+  const article = document.querySelector("[data-docs-article-header]");
+  const nav = document.querySelector("[data-docs-sidebar-nav]");
+  const toggle = document.querySelector("[data-docs-nav-toggle]");
   return {
     articleTop: Math.round(article?.getBoundingClientRect().top ?? -1),
     navVisible: nav ? getComputedStyle(nav).display !== "none" : null,

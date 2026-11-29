@@ -1,8 +1,7 @@
 import { ArrowRight, FileCheck2 } from "lucide-react";
 import { useState } from "react";
-import { Button } from "@repo/ui";
+import { Button, Checkbox } from "@repo/ui";
 
-// The current terms version a workspace must accept before funding or live inference, ported from legacy lib/policy.ts.
 export const termsVersion = "2026-11-21";
 
 export function TermsAcceptance({ accept, inSetup = false }: { accept: () => Promise<boolean>; inSetup?: boolean }) {
@@ -10,12 +9,25 @@ export function TermsAcceptance({ accept, inSetup = false }: { accept: () => Pro
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  async function submit() {
+    if (!accepted || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      if (!(await accept())) setError("Could not save acceptance.");
+    } catch {
+      setError("Could not save acceptance.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
-    <section className={inSetup ? "terms-banner setup-terms" : "terms-banner"} aria-label="Review the Sonnely terms">
-      <div className="terms-banner-layout">
+    <section data-terms-banner="" data-setup-terms={inSetup ? "" : undefined} aria-label="Review the Sonnely terms">
+      <div data-terms-banner-layout="">
         {!inSetup && (
-          <div className="terms-banner-intro">
-            <span className="terms-banner-icon" aria-hidden="true">
+          <div data-terms-banner-intro="">
+            <span data-terms-banner-icon="" aria-hidden="true">
               <FileCheck2 size={20} />
             </span>
             <div>
@@ -25,29 +37,19 @@ export function TermsAcceptance({ accept, inSetup = false }: { accept: () => Pro
           </div>
         )}
         <form
-          className="terms-banner-form"
+          data-terms-banner-form=""
           aria-busy={busy}
-          onSubmit={async (event) => {
+          onSubmit={(event) => {
             event.preventDefault();
-            if (!accepted || busy) return;
-            setBusy(true);
-            setError("");
-            try {
-              if (!(await accept())) setError("Could not save acceptance.");
-            } catch {
-              setError("Could not save acceptance.");
-            } finally {
-              setBusy(false);
-            }
+            void submit();
           }}
         >
-          <div className="terms-consent">
-            <label className="terms-checkbox">
-              <input
-                type="checkbox"
+          <div data-terms-consent="">
+            <label data-terms-checkbox="">
+              <Checkbox
                 aria-labelledby="workspace-terms-consent"
                 checked={accepted}
-                onChange={(event) => setAccepted(event.target.checked)}
+                onCheckedChange={(next) => setAccepted(next === true)}
                 disabled={busy}
                 required
               />
@@ -56,12 +58,12 @@ export function TermsAcceptance({ accept, inSetup = false }: { accept: () => Pro
               I agree to the <a href="/terms">Terms of Service</a> and have read the <a href="/privacy">Privacy Notice</a>.
             </p>
           </div>
-          <Button type="submit" className="terms-accept" disabled={!accepted || busy}>
+          <Button data-terms-accept="" type="submit" disabled={!accepted || busy}>
             {busy ? "Saving…" : "Accept terms"}
             <ArrowRight size={16} aria-hidden="true" />
           </Button>
           {error && (
-            <p role="alert" className="error terms-banner-error">
+            <p data-error="" data-terms-banner-error="" role="alert">
               {error}
             </p>
           )}

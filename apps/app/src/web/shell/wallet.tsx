@@ -1,5 +1,5 @@
 // spec/app/session.md, "Story: Sign in with a wallet"
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { address } from "@solana/kit";
 import { supportsSignInWithOffchainMessage } from "@solana/kit-plugin-wallet";
 import { useConnectedWallet, useIsWalletReady, useWallets } from "@solana/kit-plugin-wallet/react";
@@ -16,7 +16,15 @@ import {
 import { ChevronDown, Wallet as WalletIcon } from "lucide-react";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@repo/ui";
 import { shortenWallet as shorten } from "./format.ts";
-import { canAuthenticateWallet, isMobileAdapter, mobileAdapterName, registerMobileWallet, solanaWalletClients } from "./solana-wallet.ts";
+import {
+  canAuthenticateWallet,
+  getBillingCluster,
+  isMobileAdapter,
+  mobileAdapterName,
+  solanaWalletClients,
+  subscribeBillingCluster,
+  type BillingCluster,
+} from "./solana-wallet.ts";
 
 async function sessionRequest<T>(task: string, data?: unknown): Promise<T> {
   const response = await fetch(
@@ -36,20 +44,7 @@ async function sessionRequest<T>(task: string, data?: unknown): Promise<T> {
 }
 
 export function useBillingCluster() {
-  const [cluster, setCluster] = useState<"mainnet" | "devnet">("mainnet");
-  useEffect(() => {
-    let active = true;
-    void fetch("/api/billing/config", { cache: "no-store" })
-      .then((response) => (response.ok ? (response.json() as Promise<{ cluster?: string }>) : null))
-      .then((config) => {
-        if (active && config?.cluster === "devnet") setCluster("devnet");
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
-  return cluster;
+  return useSyncExternalStore<BillingCluster>(subscribeBillingCluster, getBillingCluster, () => "mainnet");
 }
 
 export function WalletControl({
@@ -75,10 +70,6 @@ export function WalletControl({
         (wallet.features.includes(SolanaSignTransaction) && wallet.features.includes(SolanaSignMessage))
       : canAuthenticateWallet(wallet),
   );
-
-  useEffect(() => {
-    registerMobileWallet(`solana:${cluster}`);
-  }, [cluster]);
 
   const connect = useAction(async (abortSignal, wallet: (typeof wallets)[number]) => {
     const options = { abortSignal };

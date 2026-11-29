@@ -59,11 +59,7 @@ let source: EventSource | undefined;
 let sessionEpoch = 0;
 let refreshSequence = 0;
 
-// spec/app/session.md, "Only an active session can sign out": everything the page streams is keyed
-// to the wallet the session names. When the wallet changes — sign-out, or a different wallet
-// signing in over the last one — the machine streams close with their cached state (remote.ts) and
-// the session stream itself reopens, because the server keyed it to the credential it connected
-// with and a signed-out or replaced credential never reports the new wallet.
+// spec/app/session.md, "Only an active session can sign out"
 let streamWallet: string | undefined;
 let streamBound = false;
 

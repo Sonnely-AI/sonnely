@@ -1,4 +1,4 @@
-// spec/app/support.md, "Story: Open a request"; spec/app/support.md, "Story: Converse on a request"
+// spec/app/support.md, "Story: Open a request"
 import { LifeBuoy } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Button, Card, EmptyState, Field, Input, Select, Textarea } from "@repo/ui";

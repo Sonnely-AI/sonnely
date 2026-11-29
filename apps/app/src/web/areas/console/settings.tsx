@@ -1,4 +1,4 @@
-// spec/app/console/index.md, "Story: Set up the workspace profile"; spec/app/console/index.md, "Story: Choose how this device shows the console"; spec/app/console/index.md, "Story: Choose whether the workspace keeps chat history"; spec/app/console/chat.md, "Story: Erase what the workspace keeps"; spec/app/session.md, "Story: Sign in with a wallet"
+// spec/app/console/index.md, "Story: Set up the workspace profile"
 import { useState, type FormEvent, type ReactNode } from "react";
 import { CircleHelp, Code2, FileText, MonitorSmartphone, Settings, Shield, Trash2 } from "lucide-react";
 import { Button, Card, CardTitle, Input, Label, SegmentedControl, SegmentedControlItem, Switch } from "@repo/ui";
