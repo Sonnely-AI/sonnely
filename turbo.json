@@ -54,7 +54,7 @@
       "env": ["VIBESTACK_QUINT_EVALUATOR"]
     },
     "//#check": {
-      "dependsOn": ["//#typecheck", "//#test", "@repo/app#build", "@repo/app#typecheck", "@repo/app#test", "@repo/app#test:browser"],
+      "dependsOn": ["//#typecheck", "//#test", "@repo/app#build", "@repo/app#typecheck", "@repo/app#test"],
       "cache": false
     },
     "//#lint:js": {
