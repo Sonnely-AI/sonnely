@@ -119,6 +119,12 @@ before settlement and resumes an approved decision after a restart.
 
 ## Deployment
 
+The [Phala staging workflow](.github/workflows/phala-image.yml) builds the
+Vibestack image from the `vibestack` branch in GitHub Actions. The existing
+Vercel `sonnely` project builds the Next.js app from `main`. A Vibestack
+deployment needs the Node 26 server below to serve both the UI and the HTTP
+API, including the wallet session and machine streams.
+
 The [Dockerfile](Dockerfile) generates the machine code, builds the app and
 serves the web assets and HTTP API from one Node process. The
 [Phala Compose configuration](deploy/phala/docker-compose.yml) forwards
