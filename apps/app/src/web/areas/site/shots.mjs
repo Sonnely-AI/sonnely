@@ -314,8 +314,8 @@ async function interactions() {
     const { context, page, errors } = await openPage(browser, { width: 1440, height: 900 }, "light");
     await settle(page, "/contact");
     results.contactForm = {
-      visible: await page.locator(".cx-co-letter").isVisible(),
-      topics: await page.locator(".cx-co-topic").count(),
+      visible: await page.locator('[data-contact~="form"]').isVisible(),
+      topics: await page.locator('[data-contact~="topic"]').count(),
       errors: [...errors],
       ...(await measure(page)),
     };
