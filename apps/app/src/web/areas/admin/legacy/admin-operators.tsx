@@ -1,23 +1,27 @@
-// @ts-nocheck — legacy Convex return types are reconstructed by the admin migration adapter.
 import { useEffect, useState } from "react";
-import type { FunctionReturnType } from "./convex-server.ts";
-import type { api } from "./convex-api.ts";
+import type { Operator } from "../../../../../gen/app__admin__operators.ts";
 import { shorten } from "./lib/models.ts";
 import { EmptyState, Pill, Skeleton } from "./admin/ui.tsx";
 import { CopyButton } from "./shared.tsx";
-import { request } from "./wallet";
+import { request } from "./wallet.tsx";
 
-type Operator = FunctionReturnType<typeof api.operators.directory>[number];
+type OperatorRow = Pick<Operator, "wallet"> & {
+  name: string;
+  role: Lowercase<Operator["role"]>;
+  lastActiveAt?: number;
+  openTickets: number;
+  openTasks: number;
+};
 const localTime = (date: number) => new Date(date).toLocaleString();
 const roleTone = (role: string): "info" | "ok" | "warn" | "muted" =>
   role === "admin" ? "info" : role === "support" ? "ok" : role === "finance" ? "warn" : "muted";
 
 export function AdminOperators() {
-  const [state, setState] = useState<{ data?: Operator[]; error?: string }>();
+  const [state, setState] = useState<{ data?: OperatorRow[]; error?: string }>();
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     let active = true;
-    void request<Operator[]>("admin-crm?view=operators")
+    void request<OperatorRow[]>("admin-crm?view=operators")
       .then((data) => {
         if (active) setState({ data });
       })

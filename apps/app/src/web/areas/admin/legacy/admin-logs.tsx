@@ -1,15 +1,20 @@
-// @ts-nocheck — legacy Convex return types are reconstructed by the admin migration adapter.
 import { useState, type FormEvent } from "react";
 import { Download, Search } from "lucide-react";
-import type { FunctionReturnType } from "./convex-server.ts";
-import type { api } from "./convex-api.ts";
+import type { Audit } from "../../../../../gen/app__admin.ts";
 import { shorten } from "./lib/models.ts";
 import { useCrm } from "./admin-crm.tsx";
 import { EmptyState, Pill, Skeleton } from "./admin/ui.tsx";
 import { CopyButton } from "./shared.tsx";
 
-type AuditPage = FunctionReturnType<typeof api.audit.auditTrail>;
-type AuditRow = AuditPage["page"][number];
+type AuditRow = Pick<Audit, "actor" | "summary"> & {
+  id: string;
+  time: Audit["at"];
+  action: Audit["act"];
+  targetKind: "account";
+  targetId: Audit["target"];
+  meta?: unknown;
+};
+type AuditPage = { page: AuditRow[]; isDone: boolean; continueCursor: string };
 
 const day = 86_400_000;
 const utc = (value: number) => new Date(value).toISOString().replace("T", " ").slice(0, 19) + " UTC";

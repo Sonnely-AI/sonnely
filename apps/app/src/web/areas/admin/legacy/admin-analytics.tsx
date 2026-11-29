@@ -1,14 +1,26 @@
-// @ts-nocheck — legacy Convex return types are reconstructed by the admin migration adapter.
 import { useEffect, useState } from "react";
-import type { FunctionReturnType } from "./convex-server.ts";
-import type { api } from "./convex-api.ts";
+import type { Customer } from "../../../../../gen/app__admin__crm.ts";
 import { models, shorten, usd } from "./lib/models.ts";
-import { providerNames } from "./lib/provider-catalog.ts";
+import { providerNames, type ProviderId } from "./lib/provider-catalog.ts";
 import { EmptyState, Skeleton } from "./admin/ui.tsx";
 import { CopyButton } from "./shared.tsx";
-import { request } from "./wallet";
+import { request } from "./wallet.tsx";
 
-type Analytics = FunctionReturnType<typeof api.analytics.daily>;
+type Spend = { requests: number; spend: number };
+type DailyActivity = Spend & {
+  day: string;
+  completed: number;
+  signups: number;
+  deposits: number;
+  depositUsd: number;
+};
+type Analytics = {
+  days: DailyActivity[];
+  topModels: (Spend & { model: string })[];
+  topCustomers: (Spend & Pick<Customer, "id" | "wallet" | "name" | "username">)[];
+  providerSplit: { provider: ProviderId; requests: number }[];
+  truncated: boolean;
+};
 type Point = { day: string; value: number };
 
 const dayLabel = (day: string) =>
