@@ -1,22 +1,4 @@
 // @ts-nocheck — compatibility adapter from the legacy Convex admin API to the vibestack machines.
-export type Session = {
-  profile: {
-    wallet: string;
-    name: string;
-    username?: string;
-    balance: number;
-    referral: string;
-    role?: "admin" | "support" | "finance" | "member";
-    onboarding?: "pending" | "fund" | "later";
-  } | null;
-  enabled: boolean;
-  termsRequired?: boolean;
-  billingEnabled: boolean;
-  paymentVerificationEnabled: boolean;
-  inferenceEnabled: boolean;
-  cluster: string;
-};
-
 const pageSize = 25;
 const emptyCrm = () => ({ profiles: [], activities: [], tasks: [], flags: [], segments: [], adjustments: [] });
 
@@ -403,21 +385,7 @@ export async function request<T>(task: string, data?: unknown): Promise<T> {
   if (task.startsWith("admin-crm")) return (await crmRead(task)) as T;
   const body = (data ?? {}) as any;
   if (task === "admin") return (await overview(await readMachines())) as T;
-  if (task === "admin-invoices") throw new Error("Provider invoices are not modeled by the vibestack staging shell.");
-  if (task.startsWith("admin-gateway")) {
-    throw new Error("UsageMax reporting is not configured in the vibestack staging shell.");
-  }
-  if (task === "confidential-payments/review" || task.startsWith("confidential-payments/review?")) {
-    throw new Error("Confidential payment review is not modeled by the vibestack admin machine.");
-  }
-  if (task === "admin-privacy-rings") throw new Error("Privacy Rings registration is not modeled by the vibestack staging shell.");
-  if (task === "admin-alert-email-test") throw new Error("Alert delivery is not configured in the vibestack staging shell.");
   if (task === "admin-reconcile") throw new Error("Provider cost reconciliation is not modeled by the vibestack staging shell.");
-  if (task === "admin-open-payout") throw new Error("Treasury payouts are not modeled by the vibestack admin machine.");
-  if (task === "admin-confirm-payout") throw new Error("Treasury payouts are not modeled by the vibestack admin machine.");
-  if (task === "admin-invoice-preview" || task === "admin-invoice-record") {
-    throw new Error("Provider invoices are not modeled by the vibestack staging shell.");
-  }
   if (task === "admin-suspend") return (await postAdmin({ type: body.suspended ? "suspend" : "reinstate", id: body.account, at: Date.now() })) as T;
   if (task === "admin-revoke-key") return (await postMachine("workspace-keys", { type: "revoke", id: body.id })) as T;
   if (task === "admin-reply") {
@@ -491,10 +459,5 @@ export async function request<T>(task: string, data?: unknown): Promise<T> {
   }
   if (task === "admin-reset-sessions") throw new Error("Session resets are not modeled by the vibestack session machine.");
   if (task === "admin-resolve-credit") throw new Error("Held credit resolution is not modeled by the vibestack usage machine.");
-  if (task.startsWith("confidential-payments/")) throw new Error("Confidential payment review is not modeled by the vibestack admin machine.");
   throw new Error("The vibestack staging shell does not implement " + task + " yet.");
-}
-
-export async function payWithWallet(): Promise<string> {
-  throw new Error("Treasury payout transactions are not modeled by the vibestack admin machine.");
 }
