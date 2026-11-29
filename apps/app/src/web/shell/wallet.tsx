@@ -16,7 +16,15 @@ import {
 import { ChevronDown, Wallet as WalletIcon } from "lucide-react";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@repo/ui";
 import { shortenWallet as shorten } from "./format.ts";
-import { canAuthenticateWallet, isMobileAdapter, mobileAdapterName, solanaWalletClients } from "./solana-wallet.ts";
+import {
+  canAuthenticateWallet,
+  getBillingCluster,
+  isMobileAdapter,
+  mobileAdapterName,
+  solanaWalletClients,
+  subscribeBillingCluster,
+  type BillingCluster,
+} from "./solana-wallet.ts";
 
 async function sessionRequest<T>(task: string, data?: unknown): Promise<T> {
   const response = await fetch(
@@ -35,28 +43,8 @@ async function sessionRequest<T>(task: string, data?: unknown): Promise<T> {
   return payload as T;
 }
 
-let billingCluster: "mainnet" | "devnet" = "mainnet";
-let billingClusterRequested = false;
-const billingClusterListeners = new Set<() => void>();
-
-function subscribeBillingCluster(notify: () => void) {
-  billingClusterListeners.add(notify);
-  if (!billingClusterRequested) {
-    billingClusterRequested = true;
-    void fetch("/api/billing/config", { cache: "no-store" })
-      .then((response) => (response.ok ? (response.json() as Promise<{ cluster?: string }>) : null))
-      .then((config) => {
-        if (config?.cluster !== "devnet") return;
-        billingCluster = "devnet";
-        for (const listener of billingClusterListeners) listener();
-      })
-      .catch(() => {});
-  }
-  return () => billingClusterListeners.delete(notify);
-}
-
 export function useBillingCluster() {
-  return useSyncExternalStore<"mainnet" | "devnet">(subscribeBillingCluster, () => billingCluster, () => "mainnet");
+  return useSyncExternalStore<BillingCluster>(subscribeBillingCluster, getBillingCluster, () => "mainnet");
 }
 
 export function WalletControl({
