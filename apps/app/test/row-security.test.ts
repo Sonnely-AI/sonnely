@@ -983,7 +983,8 @@ describe("row-level access", () => {
     }).toEqual({ openedLive: true, outcome: "done", deliveredAfterSignOut: "" });
   }, 15_000);
 
-  it('audits an administrator reset and ends the target wallet’s sessions and open streams (spec/app/admin/index.md, "An administrator approves account security actions"; spec/app/session.md, "A reset ends the target wallet\'s sessions present at approval")', async () => {
+  // spec/app/admin/index.md, "An administrator approves account security actions"; spec/app/session.md, "A reset ends the target wallet's sessions present at approval"
+  it("audits an administrator reset and ends the target wallet’s sessions and open streams", async () => {
     const handler = makeApp();
     await get(handler, "/api/machines/teams", tokenA);
     const reset = (token: string, account: string = walletA) => handler(new Request("http://localhost/api/admin/reset-sessions", {
