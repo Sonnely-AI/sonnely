@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+// spec/app/usage.md, "Story: Roll usage up"
+import { cn } from "@repo/ui";
+import { useState } from "react";
 import type { Customer } from "../../../../../gen/app__admin__crm.ts";
 import { models, shorten, usd } from "./lib/models.ts";
 import { providerNames, type ProviderId } from "./lib/provider-catalog.ts";
 import { EmptyState, Skeleton } from "./admin/ui.tsx";
+import { useCrm } from "./admin/shared.tsx";
 import { CopyButton } from "./shared.tsx";
-import { request } from "./wallet.tsx";
 
 type Spend = { requests: number; spend: number };
 type DailyActivity = Spend & {
@@ -22,7 +24,22 @@ type Analytics = {
   truncated: boolean;
 };
 type Point = { day: string; value: number };
+type AnalyticsRange = 7 | 30 | 90;
 
+const ranges: readonly { value: AnalyticsRange; label: string }[] = [
+  { value: 7, label: "Last 7 days" },
+  { value: 30, label: "Last 30 days" },
+  { value: 90, label: "Last 90 days" },
+];
+const selectClass = "h-9 rounded-md border border-input bg-background px-2 text-sm";
+const panelClass = "grid gap-4 rounded-lg border border-border bg-card p-4";
+const tableWrapClass = "overflow-x-auto rounded-md border border-border";
+
+const analyticsRange = (value: string): AnalyticsRange => {
+  if (value === "7") return 7;
+  if (value === "90") return 90;
+  return 30;
+};
 const dayLabel = (day: string) =>
   new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" }).format(
     Date.parse(day),
@@ -40,27 +57,32 @@ function Series({
 }) {
   const firstActivity = points.findIndex((point) => point.value > 0);
   const shown = firstActivity > 0 ? points.slice(firstActivity) : points;
+  if (!shown.length) return null;
   const high = Math.max(1, ...shown.map((point) => point.value));
   const peak = shown.reduce((top, point) => (point.value > top.value ? point : top), shown[0]);
   return (
-    <section className="panel chart-panel">
-      <div className="between">
+    <section className={panelClass}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <h2>{title}</h2>
-        <span className="caption">
+        <span className="text-sm text-muted-foreground">
           Peak {format(peak.value)} · {dayLabel(peak.day)}
         </span>
       </div>
-      <div className="bars" role="img" aria-label={title + " by UTC day"}>
+      <div
+        className="grid h-32 grid-flow-col auto-cols-fr items-end gap-px"
+        role="img"
+        aria-label={title + " by UTC day"}
+      >
         {shown.map((point) => (
           <span
             key={point.day}
             title={dayLabel(point.day) + " · " + format(point.value)}
-            data-empty={!point.value || undefined}
+            className={cn("block rounded-t-sm", point.value ? "bg-primary/70" : "bg-muted")}
             style={{ height: point.value ? Math.max(1, (point.value / high) * 100) + "%" : "1px" }}
           />
         ))}
       </div>
-      <div className="between caption">
+      <div className="flex flex-wrap items-start justify-between gap-3 text-sm text-muted-foreground">
         <span>{dayLabel(shown[0].day)}</span>
         {firstActivity > 0 && <span>quiet before {dayLabel(shown[0].day)}</span>}
         <span>{dayLabel(shown[shown.length - 1].day)}</span>
@@ -70,23 +92,9 @@ function Series({
 }
 
 export function AdminAnalytics() {
-  const [range, setRange] = useState(30);
-  const [state, setState] = useState<{ range: number; data?: Analytics; error?: string }>();
-  useEffect(() => {
-    let active = true;
-    void request<Analytics>("admin-crm?view=analytics&days=" + range)
-      .then((data) => {
-        if (active) setState({ range, data });
-      })
-      .catch((error: Error) => {
-        if (active) setState({ range, error: error.message });
-      });
-    return () => {
-      active = false;
-    };
-  }, [range]);
-  const current = state?.range === range ? state : undefined;
-  const data = current?.data;
+  const [range, setRange] = useState<AnalyticsRange>(30);
+  const state = useCrm<Analytics>("admin-crm?view=analytics&days=" + range, 0);
+  const data = state?.data;
   const totals = data?.days.reduce(
     (sum, day) => ({
       requests: sum.requests + day.requests,
@@ -101,30 +109,36 @@ export function AdminAnalytics() {
   const providerTotal = data?.providerSplit.reduce((sum, row) => sum + row.requests, 0) ?? 0;
   return (
     <>
-      <section className="panel stack-panel" aria-labelledby="admin-analytics-heading">
-        <div className="between">
+      <section className={panelClass} aria-labelledby="admin-analytics-heading">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 id="admin-analytics-heading">Analytics</h2>
-            <p className="caption">Platform requests, spend, signups, and deposits by UTC day.</p>
+            <p className="text-sm text-muted-foreground">Platform requests, spend, signups, and deposits by UTC day.</p>
           </div>
-          <label className="control-label">
+          <label className="grid gap-1 text-sm">
             Date range
-            <select value={range} onChange={(event) => setRange(Number(event.target.value))}>
-              <option value={7}>Last 7 days</option>
-              <option value={30}>Last 30 days</option>
-              <option value={90}>Last 90 days</option>
+            <select
+              className={selectClass}
+              value={range}
+              onChange={(event) => setRange(analyticsRange(event.target.value))}
+            >
+              {ranges.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
             </select>
           </label>
         </div>
-        {current?.error ? (
-          <p className="error" role="alert">
-            {current.error}
+        {state?.error ? (
+          <p className="text-sm text-destructive" role="alert">
+            {state.error}
           </p>
         ) : !data || !totals ? (
           <Skeleton rows={5} />
         ) : (
           <>
-            <div className="stat-grid">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               {[
                 ["Requests", totals.requests.toLocaleString()],
                 [
@@ -137,14 +151,14 @@ export function AdminAnalytics() {
                 ["Signups", totals.signups.toLocaleString()],
                 ["USDC deposited", usd(totals.depositUsd)],
               ].map(([label, value]) => (
-                <div className="panel stat" key={label}>
-                  <span>{label}</span>
-                  <strong>{value}</strong>
+                <div className="grid gap-1 rounded-md border border-border bg-background p-3" key={label}>
+                  <span className="text-sm text-muted-foreground">{label}</span>
+                  <strong className="text-xl tabular-nums">{value}</strong>
                 </div>
               ))}
             </div>
             {data.truncated && (
-              <p className="caption">
+              <p className="text-sm text-muted-foreground">
                 Totals cover the 2,000 most recent records of each type in this range.
               </p>
             )}
@@ -170,21 +184,21 @@ export function AdminAnalytics() {
             title="Deposits per day"
             points={data.days.map((day) => ({ day: day.day, value: day.deposits }))}
           />
-          <section className="panel breakdown">
+          <section className={panelClass}>
             <h2 id="analytics-top-customers">Top customers by spend</h2>
             {data.topCustomers.length ? (
               <div
-                className="table-wrap workspace-data-table"
+                className={tableWrapClass}
                 role="region"
                 aria-labelledby="analytics-top-customers"
                 tabIndex={0}
               >
-                <table>
+                <table className="w-full">
                   <thead>
                     <tr>
                       <th>Customer</th>
-                      <th className="num">Spend</th>
-                      <th className="num">Requests</th>
+                      <th className="text-right tabular-nums">Spend</th>
+                      <th className="text-right tabular-nums">Requests</th>
                       <th>Wallet</th>
                     </tr>
                   </thead>
@@ -192,18 +206,18 @@ export function AdminAnalytics() {
                     {data.topCustomers.map((row) => (
                       <tr key={row.id}>
                         <th scope="row">
-                          <span className="crm-identity" title={row.wallet}>
-                            <strong>
+                          <span className="grid min-w-0" title={row.wallet}>
+                            <strong className="truncate">
                               {row.name || (row.username ? "@" + row.username : shorten(row.wallet))}
                             </strong>
-                            <span className="caption">
+                            <span className="truncate text-sm text-muted-foreground">
                               {row.name && row.username ? "@" + row.username + " · " : ""}
                               {shorten(row.wallet)}
                             </span>
                           </span>
                         </th>
-                        <td className="num">{usd(row.spend)}</td>
-                        <td className="num">{row.requests.toLocaleString()}</td>
+                        <td className="text-right tabular-nums">{usd(row.spend)}</td>
+                        <td className="text-right tabular-nums">{row.requests.toLocaleString()}</td>
                         <td>
                           <CopyButton value={row.wallet} label="Copy customer wallet" />
                         </td>
@@ -219,29 +233,29 @@ export function AdminAnalytics() {
               />
             )}
           </section>
-          <section className="panel breakdown">
+          <section className={panelClass}>
             <h2 id="analytics-top-models">Top models by spend</h2>
             {data.topModels.length ? (
               <div
-                className="table-wrap workspace-data-table"
+                className={tableWrapClass}
                 role="region"
                 aria-labelledby="analytics-top-models"
                 tabIndex={0}
               >
-                <table>
+                <table className="w-full">
                   <thead>
                     <tr>
                       <th>Model</th>
-                      <th className="num">Spend</th>
-                      <th className="num">Requests</th>
+                      <th className="text-right tabular-nums">Spend</th>
+                      <th className="text-right tabular-nums">Requests</th>
                     </tr>
                   </thead>
                   <tbody>
                     {data.topModels.map((row) => (
                       <tr key={row.model}>
                         <th scope="row">{modelName(row.model)}</th>
-                        <td className="num">{usd(row.spend)}</td>
-                        <td className="num">{row.requests.toLocaleString()}</td>
+                        <td className="text-right tabular-nums">{usd(row.spend)}</td>
+                        <td className="text-right tabular-nums">{row.requests.toLocaleString()}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -254,29 +268,29 @@ export function AdminAnalytics() {
               />
             )}
           </section>
-          <section className="panel breakdown">
+          <section className={panelClass}>
             <h2 id="analytics-provider-split">Provider split</h2>
             {data.providerSplit.length ? (
               <div
-                className="table-wrap workspace-data-table"
+                className={tableWrapClass}
                 role="region"
                 aria-labelledby="analytics-provider-split"
                 tabIndex={0}
               >
-                <table>
+                <table className="w-full">
                   <thead>
                     <tr>
                       <th>Provider</th>
-                      <th className="num">Requests</th>
-                      <th className="num">Share</th>
+                      <th className="text-right tabular-nums">Requests</th>
+                      <th className="text-right tabular-nums">Share</th>
                     </tr>
                   </thead>
                   <tbody>
                     {data.providerSplit.map((row) => (
                       <tr key={row.provider}>
                         <th scope="row">{providerNames[row.provider] ?? row.provider}</th>
-                        <td className="num">{row.requests.toLocaleString()}</td>
-                        <td className="num">
+                        <td className="text-right tabular-nums">{row.requests.toLocaleString()}</td>
+                        <td className="text-right tabular-nums">
                           {providerTotal
                             ? Math.round((row.requests / providerTotal) * 100) + "%"
                             : "—"}

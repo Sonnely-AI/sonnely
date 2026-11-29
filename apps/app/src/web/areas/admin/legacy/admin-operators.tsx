@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+// spec/app/admin/operators.md, "Operator roles"
+import { Button } from "@repo/ui";
+import { useState, type ComponentProps } from "react";
 import type { Operator } from "../../../../../gen/app__admin__operators.ts";
 import { shorten } from "./lib/models.ts";
 import { EmptyState, Pill, Skeleton } from "./admin/ui.tsx";
+import { useCrm } from "./admin/shared.tsx";
 import { CopyButton } from "./shared.tsx";
-import { request } from "./wallet.tsx";
 
 type OperatorRow = Pick<Operator, "wallet"> & {
   name: string;
@@ -12,88 +14,91 @@ type OperatorRow = Pick<Operator, "wallet"> & {
   openTickets: number;
   openTasks: number;
 };
+type PillTone = NonNullable<ComponentProps<typeof Pill>["tone"]>;
+
 const localTime = (date: number) => new Date(date).toLocaleString();
-const roleTone = (role: string): "info" | "ok" | "warn" | "muted" =>
-  role === "admin" ? "info" : role === "support" ? "ok" : role === "finance" ? "warn" : "muted";
+const roleTones: Record<OperatorRow["role"], PillTone> = {
+  admin: "info",
+  support: "ok",
+  finance: "warn",
+  member: "muted",
+};
 
 export function AdminOperators() {
-  const [state, setState] = useState<{ data?: OperatorRow[]; error?: string }>();
   const [revision, setRevision] = useState(0);
-  useEffect(() => {
-    let active = true;
-    void request<OperatorRow[]>("admin-crm?view=operators")
-      .then((data) => {
-        if (active) setState({ data });
-      })
-      .catch((error: Error) => {
-        if (active) setState({ error: error.message });
-      });
-    return () => {
-      active = false;
-    };
-  }, [revision]);
+  const state = useCrm<OperatorRow[]>("admin-crm?view=operators", revision);
+  const rows = state?.data;
 
   return (
-    <section className="panel stack-panel" aria-labelledby="operators-heading">
-      <div className="between">
+    <section className="grid gap-4 rounded-lg border border-border bg-card p-4" aria-labelledby="operators-heading">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="operators-heading">Operators</h2>
-          <p className="caption">Admin, support, and finance wallets for this deployment.</p>
+          <p className="text-sm text-muted-foreground">Admin, support, and finance wallets for this deployment.</p>
         </div>
-        <button
+        <Button
           type="button"
-          className="button quiet small"
+          variant="outline"
+          size="sm"
           onClick={() => setRevision((value) => value + 1)}
         >
           Refresh operators
-        </button>
+        </Button>
       </div>
       {state?.error ? (
-        <p className="error" role="alert">
+        <p className="text-sm text-destructive" role="alert">
           {state.error}
         </p>
-      ) : !state?.data ? (
+      ) : !rows ? (
         <Skeleton rows={4} />
-      ) : state.data.length === 0 ? (
+      ) : rows.length === 0 ? (
         <EmptyState
           title="No operators configured"
           hint="Add wallets to SONNELY_ADMIN_WALLETS, SONNELY_SUPPORT_WALLETS, or SONNELY_FINANCE_WALLETS and redeploy. The first wallet to sign in with an empty roster becomes the bootstrap administrator."
         />
       ) : (
         <>
-          <div className="table-wrap" role="region" aria-labelledby="operators-heading" tabIndex={0}>
-            <table data-cards>
+          <div
+            data-cards-wrap
+            className="overflow-x-auto rounded-md border border-border"
+            role="region"
+            aria-labelledby="operators-heading"
+            tabIndex={0}
+          >
+            <table className="w-full" data-cards>
               <thead>
                 <tr>
                   <th>Operator</th>
                   <th>Role</th>
                   <th>Last active</th>
-                  <th className="num">Open tickets</th>
-                  <th className="num">Open tasks</th>
+                  <th className="text-right tabular-nums">Open tickets</th>
+                  <th className="text-right tabular-nums">Open tasks</th>
                 </tr>
               </thead>
               <tbody>
-                {state.data.map((row) => (
+                {rows.map((row) => (
                   <tr key={row.wallet}>
                     <th scope="row">
-                      <span className="cell-copy">
-                        <span className="crm-identity" title={row.wallet}>
-                          <strong>{row.name || shorten(row.wallet)}</strong>
-                          {row.name && <span className="caption">{shorten(row.wallet)}</span>}
+                      <span className="flex min-w-0 items-center gap-1">
+                        <span className="grid min-w-0" title={row.wallet}>
+                          <strong className="truncate">{row.name || shorten(row.wallet)}</strong>
+                          {row.name && (
+                            <span className="truncate text-sm text-muted-foreground">{shorten(row.wallet)}</span>
+                          )}
                         </span>
                         <CopyButton value={row.wallet} label="Copy operator wallet" />
                       </span>
                     </th>
                     <td data-label="Role">
-                      <Pill tone={roleTone(row.role)}>{row.role}</Pill>
+                      <Pill tone={roleTones[row.role]}>{row.role}</Pill>
                     </td>
                     <td data-label="Last active">
                       {row.lastActiveAt === undefined ? "—" : localTime(row.lastActiveAt)}
                     </td>
-                    <td className="num" data-label="Open tickets">
+                    <td className="text-right tabular-nums" data-label="Open tickets">
                       {row.openTickets.toLocaleString()}
                     </td>
-                    <td className="num" data-label="Open tasks">
+                    <td className="text-right tabular-nums" data-label="Open tasks">
                       {row.openTasks.toLocaleString()}
                     </td>
                   </tr>
@@ -101,15 +106,15 @@ export function AdminOperators() {
               </tbody>
             </table>
           </div>
-          <details className="admin-deploy-notes">
-            <summary>
+          <details className="rounded-md border border-border bg-card px-4 py-3">
+            <summary className="cursor-pointer text-sm">
               <strong>Read-only roster</strong> — manage operators through deployment configuration
             </summary>
-            <p className="caption">
+            <p className="mt-3 text-sm text-muted-foreground">
               Operator roles are sourced from environment variables at deploy time. There is no in-app grant
               or revoke flow: a wallet appears here once it is listed and has signed in.
             </p>
-            <ul className="admin-deploy-list">
+            <ul className="my-3 grid gap-2 pl-5 text-sm text-muted-foreground">
               <li>
                 <code>SONNELY_ADMIN_WALLETS</code> — full access: customers, treasury, reconciliation,
                 operators, and every workspace below.
@@ -123,13 +128,13 @@ export function AdminOperators() {
                 reconciliation.
               </li>
             </ul>
-            <p className="caption">
+            <p className="text-sm text-muted-foreground">
               Set each variable to a comma-separated list of Solana wallets, redeploy the service, and ask
               the operator to sign in once. Remove a wallet and redeploy to revoke access. When the roster
               is empty, the first wallet to sign in becomes the bootstrap administrator.
             </p>
           </details>
-          <p className="caption">Wallets that have not signed in cannot be assigned work yet.</p>
+          <p className="text-sm text-muted-foreground">Wallets that have not signed in cannot be assigned work yet.</p>
         </>
       )}
     </section>
