@@ -82,12 +82,12 @@ function useEphemeralChat(): Remote<Chat> {
     };
   }, []);
   const state = useSyncExternalStore(subscribe, () => ephemeralState, () => chatInitial);
-  const send = useCallback(async (input: unknown) => {
+  const send = useCallback((input: unknown) => {
     const event = parseEvent(input);
-    if (event == undefined || !enabled(ephemeralState, event)) return false;
+    if (event == undefined || !enabled(ephemeralState, event)) return Promise.resolve(false);
     ephemeralState = step(ephemeralState, event);
     for (const notify of ephemeralListeners) notify();
-    return true;
+    return Promise.resolve(true);
   }, []);
   return { state, send, error: undefined };
 }
