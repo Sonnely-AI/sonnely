@@ -49,6 +49,17 @@ const decodeProjectSpend = Schema.decodeUnknownSync(Schema.Struct({
   teams: Schema.Array(Schema.Struct({ projects: Schema.Array(spend) })),
 }));
 
+const decodeAdminOverview = Schema.decodeUnknownSync(Schema.Struct({
+  keys: Schema.Struct({ keys: Schema.Array(Schema.Struct({ id: Schema.String })) }),
+  billing: Schema.Struct({ entries: Schema.Array(Schema.Struct({ wallet: Schema.String })) }),
+  support: Schema.Struct({ tickets: Schema.Array(Schema.Struct({ id: Schema.String })) }),
+  registry: Schema.Struct({ ops: Schema.Struct({ roster: Schema.Array(Schema.Unknown) }) }),
+  deposits: Schema.Struct({ intents: Schema.Array(Schema.Struct({ reference: Schema.String })) }),
+}));
+const decodeSessionTag = Schema.decodeUnknownSync(Schema.Struct({
+  tag: Schema.Literals(["SignedOut", "SignedIn"]),
+}));
+
 const walletA = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
 const walletB = "DjVE6JNiYq52M37YLBjLvDSMaVG9eRQFRkPRCPwdJnn";
 const walletOp = "4vMsoUT2BWatFweudnQM1xedRLKEJgM8v4z2o2o9c2d";
@@ -433,7 +444,7 @@ describe("row-level access", () => {
     expect({ a: a.teams.length, b: b.teams.length }).toEqual({ a: 1, b: 0 });
   });
 
-  // spec/app/usage.md, "Every usage row belongs to the wallet that metered it": teammates read
+  // spec/app/usage.md, "Every usage row belongs to the wallet that metered it"
   it("shows project usage to teammates without exposing workspace usage", async () => {
     const { handler } = makeAppWithDir(false, [
       usageRow("request-project", walletB, "proj-a"),
@@ -480,7 +491,7 @@ describe("row-level access", () => {
     }).toEqual({ aTickets: 1, aReplies: ["Public"], bTickets: 0 });
   });
 
-  // spec/app/support.md, "A ticket and its replies": an operator reads the whole queue,
+  // spec/app/support.md, "A ticket and its replies"
   it("shows an operator every ticket with internal replies", async () => {
     const handler = makeApp();
     const op = await (await get(handler, "/api/machines/support", tokenOp)).json() as { tickets: { wallet: string; replies: { visibility: string }[] }[] };
@@ -510,7 +521,7 @@ describe("row-level access", () => {
   });
 
   // spec/app/support.md, "Story: Move a request through its states"
-  // spec/app/support.md, "Story: Assign ownership": the staff events are the operator's alone
+  // spec/app/support.md, "Story: Assign ownership"
   it("refuses staff events from a customer and accepts them from an operator", async () => {
     const handler = makeApp();
     const customerReply = await post(handler, { type: "staffReply", id: "ticket-a", body: "sneaky", visibility: "Public", author: walletA, now: 10 }, tokenA);
@@ -530,7 +541,7 @@ describe("row-level access", () => {
     });
   });
 
-  // spec/app/support.md, "Story: Open a request": customer events are unchanged —
+  // spec/app/support.md, "Story: Open a request"
   it("still lets a customer open and reply with the wallet bound to the session", async () => {
     const handler = makeApp();
     const opened = await post(handler, { type: "open", id: "ticket-b", email: "b@x.com", topic: "Billing", message: "help me", wallet: walletOp, now: 20 }, tokenB);
@@ -545,7 +556,7 @@ describe("row-level access", () => {
     });
   });
 
-  // spec/app/support.md, "A wallet opens at most five requests in a rolling day": the shell's
+  // spec/app/support.md, "A wallet opens at most five requests in a rolling day"
   it("refuses a sixth open in the rolling day even when the client spreads the timestamps", async () => {
     const handler = makeApp();
     const clientTimes = [0, 1, 2, 3, 4, 86_400_000];
@@ -721,7 +732,7 @@ describe("row-level access", () => {
     };
   }
 
-  // spec/app/support.md, "Every ticket stays well formed and uniquely identified": a write that
+  // spec/app/support.md, "Every ticket stays well formed and uniquely identified"
   it("answers a refused write without the machine state, however the event is shaped", async () => {
     const handler = makeApp();
     const duplicateOpen = await postMachine(handler, "support", { type: "open", id: "ticket-a", email: "b@x.com", topic: "Billing", message: "help", wallet: walletB, now: 30 }, tokenB);
@@ -735,7 +746,7 @@ describe("row-level access", () => {
     }).toEqual({ statuses: [409, 409, 409, 400], leak: false });
   });
 
-  // spec/app/teams.md, "A team, its members, invites and projects": a write that succeeds answers
+  // spec/app/teams.md, "A team, its members, invites and projects"
   it("answers an accepted write with the requesting wallet's projected rows only", async () => {
     const handler = makeApp();
     const created = await postMachine(handler, "teams", { type: "createTeam", id: "team-b", name: "B's team", actor: walletB, now: 32 }, tokenB);
@@ -772,7 +783,7 @@ describe("row-level access", () => {
     }).toEqual({ issuedStatus: 200, issuedLeak: false, issuedOwn: true, savedStatus: 200, savedLeak: false, refusedLeak: false });
   });
 
-  // spec/app/admin/operators.md, "Operator roles": roster membership is not a capability —
+  // spec/app/admin/operators.md, "Operator roles"
   it("refuses role-crossing privileged writes while allowing each role its own", async () => {
     const handler = makeApp();
     const supportGrant = await postMachine(handler, "admin", { type: "grant", wallet: walletOp, role: "Admin", at: 40 }, tokenOp);
@@ -797,7 +808,7 @@ describe("row-level access", () => {
     }).toEqual({ support: [403, 403, 403, 403], finance: [403, 200], adminNoteStatus: 200 });
   });
 
-  // spec/app/support.md, "The customer can reply on their request": a reply reaches only a ticket
+  // spec/app/support.md, "The customer can reply on their request"
   it("refuses a customer reply on another wallet's ticket", async () => {
     const handler = makeApp();
     const hostile = await post(handler, { type: "reply", id: "ticket-a", body: "intruder", now: 50 }, tokenB);
@@ -810,7 +821,7 @@ describe("row-level access", () => {
     }).toEqual({ hostileStatus: 403, ownStatus: 200, replies: 3 });
   });
 
-  // spec/app/keys.md, "Story: Issue a key": project keys are project resources, so an ordinary
+  // spec/app/keys.md, "Story: Issue a key"
   it("lets only team owners and admins create project keys", async () => {
     const handler = makeApp();
     const inviteAdmin = await postMachine(handler, "teams", { type: "invite", teamId: "team-a", actor: walletA, wallet: walletB, role: "Admin", expiresAt: 1000, now: 1 }, tokenA);
@@ -828,7 +839,7 @@ describe("row-level access", () => {
     }).toEqual({ setup: [200, 200, 200, 200], member: 403, admin: 200, owner: 200 });
   });
 
-  // spec/app/keys.md, "Story: Revoke a key": the key owner can revoke it, and owners and admins
+  // spec/app/keys.md, "Story: Revoke a key"
   it("lets key owners and project team managers revoke project keys", async () => {
     const handler = makeApp();
     const inviteAdmin = await postMachine(handler, "teams", { type: "invite", teamId: "team-a", actor: walletA, wallet: walletB, role: "Admin", expiresAt: 1000, now: 1 }, tokenA);
@@ -857,7 +868,7 @@ describe("row-level access", () => {
     });
   });
 
-  // spec/app/teams.md, "Members can leave; an owner can remove anyone but an owner": removal and
+  // spec/app/teams.md, "Members can leave; an owner can remove anyone but an owner"
   it("revokes project keys when their creator is demoted or removed", async () => {
     const handler = makeApp();
     const inviteAdmin = await postMachine(handler, "teams", { type: "invite", teamId: "team-a", actor: walletA, wallet: walletB, role: "Admin", expiresAt: 1000, now: 1 }, tokenA);
@@ -882,7 +893,7 @@ describe("row-level access", () => {
     });
   });
 
-  // spec/app/keys.md, "Story: Issue a key": a project-scoped key names only a project of a team
+  // spec/app/keys.md, "Story: Issue a key"
   it("refuses a key scoped to another workspace's project", async () => {
     const handler = makeApp();
     const hostile = await postMachine(handler, "workspace-keys", keyEvent({ id: "key-hostile", prefix: "sonnely_live_hostile", hash: "hostile-hash", project: "proj-a" }), tokenB);
@@ -891,24 +902,23 @@ describe("row-level access", () => {
     expect({ hostile: hostile.status, own: own.status, unknown: unknown.status }).toEqual({ hostile: 403, own: 200, unknown: 403 });
   });
 
-  // spec/app/admin/index.md, "Accounts are registered once": serving a wallet registers it, so an
-  // spec/app/admin/index.md, "What the admin reads elsewhere": the join is the shell's
+  // spec/app/admin/index.md, "Accounts are registered once"
+  // spec/app/admin/index.md, "What the admin reads elsewhere"
   it("answers the admin overview with the platform-wide join for operators only", async () => {
     const handler = makeApp();
     const customer = await get(handler, "/api/admin/overview", tokenA);
     const support = await get(handler, "/api/admin/overview", tokenOp);
     const admin = await get(handler, "/api/admin/overview", tokenAdm);
-    const body = await admin.text();
-    const joined = JSON.parse(body);
+    const joined = decodeAdminOverview(await admin.json());
     expect({
       customerStatus: customer.status,
       supportStatus: support.status,
       adminStatus: admin.status,
-      keysBothWallets: (joined.keys?.keys ?? []).map((row: { id: string }) => row.id).sort(),
-      ledgerCoversA: (joined.billing?.entries ?? []).some((row: { wallet: string }) => row.wallet === walletA),
-      ticketsJoined: (joined.support?.tickets ?? []).map((row: { id: string }) => row.id),
-      registryPresent: joined.registry != undefined && Array.isArray(joined.registry?.ops?.roster),
-      depositsJoined: (joined.deposits?.intents ?? []).some((row: { reference: string }) => row.reference === "ref-a"),
+      keysBothWallets: joined.keys.keys.map(row => row.id).sort(),
+      ledgerCoversA: joined.billing.entries.some(row => row.wallet === walletA),
+      ticketsJoined: joined.support.tickets.map(row => row.id),
+      registryPresent: Array.isArray(joined.registry.ops.roster),
+      depositsJoined: joined.deposits.intents.some(row => row.reference === "ref-a"),
     }).toEqual({
       customerStatus: 403,
       supportStatus: 200,
@@ -921,7 +931,7 @@ describe("row-level access", () => {
     });
   });
 
-// spec/app/admin/index.md, "Accounts are registered once": the shell registers a workspace at first sight, and moderation then works end to end.
+// spec/app/admin/index.md, "Accounts are registered once"
   it("registers a wallet the first time it is served and moderates it end to end", async () => {
     const handler = makeApp();
     await get(handler, "/api/machines/teams", tokenB);
@@ -953,7 +963,7 @@ describe("row-level access", () => {
     return Promise.race([reading, expiry]).then((outcome) => ({ outcome, text: collected.join("") }));
   }
 
-  // spec/app/session.md, "Only an active session can sign out": signing out ends the streams the
+  // spec/app/session.md, "Only an active session can sign out"
   it("terminates a wallet's machine stream when its session signs out", async () => {
     const handler = makeApp();
     const stream = await get(handler, "/api/machines/console__chat/stream", tokenA);
@@ -990,7 +1000,8 @@ describe("row-level access", () => {
     const allowed = await reset(tokenAdm);
     const rest = await readToEnd(reader, 5000);
     const sessions = await Promise.all(
-      [tokenA, tokenAOther, tokenB, tokenAdm].map(async (token) => (await get(handler, "/api/session", token)).json()),
+      [tokenA, tokenAOther, tokenB, tokenAdm].map(async token =>
+        decodeSessionTag(await (await get(handler, "/api/session", token)).json()).tag),
     );
     const registry = await (await get(handler, "/api/machines/admin", tokenAdm)).json() as Admin.Registry;
     const approvals = registry.audit.filter((entry) => entry.act === "account.reset-sessions");
@@ -998,7 +1009,7 @@ describe("row-level access", () => {
       responses: [unauthorized.status, stale.status, unregistered.status, allowed.status],
       openedLive: !first.done && new TextDecoder().decode(first.value).includes("secret prompt"),
       stream: rest,
-      sessions: sessions.map((session) => session.tag),
+      sessions,
       approvals: approvals.map(({ actor, target }) => ({ actor, target })),
     }).toEqual({
       responses: [403, 403, 403, 200],
@@ -1009,7 +1020,7 @@ describe("row-level access", () => {
     });
   }, 15_000);
 
-  // spec/app/session.md, "Expiry closes open challenges and active sessions": a session that
+  // spec/app/session.md, "Expiry closes open challenges and active sessions"
   it("ends delivery on a stream whose session expires while open", async () => {
     const { handler } = makeAppWithDir(false, [], 900);
     const stream = await get(handler, "/api/machines/stream", tokenA);
