@@ -34,8 +34,8 @@ const ICONS: Record<string, typeof Box> = {
 export function Blocks({ blocks }: { blocks: Block[] }) {
   return (
     <>
-      {blocks.map((block, i) => (
-        <Block_ key={i} block={block} />
+      {blocks.map((block) => (
+        <Block_ key={JSON.stringify(block)} block={block} />
       ))}
     </>
   );
@@ -84,8 +84,8 @@ function Block_({ block }: { block: Block }) {
             {Icon && <Icon size={16} aria-hidden="true" />} {block.title}
           </h3>
           <ul>
-            {block.children.map((child, i) => (
-              <li key={i}>
+            {block.children.map((child) => (
+              <li key={JSON.stringify(child)}>
                 <Block_ block={child} />
               </li>
             ))}
@@ -104,8 +104,8 @@ function Block_({ block }: { block: Block }) {
         <div data-fd-steps="" >
           {block.children
             .filter((step): step is Block & { kind: "step" } => step.kind === "step")
-            .map((step, i) => (
-              <div data-fd-step="" key={i} >
+            .map((step) => (
+              <div data-fd-step="" key={JSON.stringify(step)} >
                 <Blocks blocks={step.children} />
               </div>
             ))}
@@ -231,18 +231,20 @@ function ApiReference() {
   const rows: Endpoint[] = apiEndpoints;
   const baseUrl = apiOrigin + apiBasePath;
   const [open, setOpen] = useState("");
-  const [apiKey, setApiKeyState] = useState(() => {
+  const [apiKey, setApiKey] = useState(() => {
     try {
       return localStorage.getItem(TRYIT_KEY_STORAGE) ?? "";
     } catch {
       return "";
     }
   });
-  const setApiKey = (key: string) => {
-    setApiKeyState(key);
+  const saveApiKey = (key: string) => {
+    setApiKey(key);
     try {
       localStorage.setItem(TRYIT_KEY_STORAGE, key);
-    } catch {}
+    } catch {
+      return;
+    }
   };
   return (
     <div data-docs-api-entry="" >
@@ -276,7 +278,7 @@ function ApiReference() {
                 <ChevronDown size={16} aria-hidden="true" />
               </Button>
               {expanded && (
-                <TryPanel endpoint={endpoint} apiKey={apiKey} onKeyChange={setApiKey} baseUrl={baseUrl} />
+                <TryPanel endpoint={endpoint} apiKey={apiKey} onKeyChange={saveApiKey} baseUrl={baseUrl} />
               )}
             </div>
           );

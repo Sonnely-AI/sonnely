@@ -48,6 +48,7 @@ function useSidebarCollapsed(): [boolean, (next: boolean) => void] {
     try {
       localStorage.setItem(sidebarKey, next ? "collapsed" : "expanded");
     } catch {
+      return;
     }
   };
   return [collapsed, set];

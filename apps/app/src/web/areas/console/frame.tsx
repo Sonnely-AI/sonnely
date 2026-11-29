@@ -1,4 +1,4 @@
-import { createContext, useContext, useRef, useState, type ReactNode } from "react";
+import { createContext, use, useRef, useState, type ReactNode } from "react";
 import { ArrowUpRight, Search, Sparkles, Wallet } from "lucide-react";
 import type { Section } from "../../../../gen/app__nav.ts";
 import type { Console as ConsoleSettings } from "../../../../gen/app__console.ts";
@@ -45,7 +45,7 @@ export interface ConsoleShell {
 export const ConsoleShellContext = createContext<ConsoleShell | null>(null);
 
 export function useConsoleShell() {
-  const shell = useContext(ConsoleShellContext);
+  const shell = use(ConsoleShellContext);
   if (!shell) throw new Error("console shell surfaces render inside ConsoleFrame");
   return shell;
 }
@@ -188,8 +188,8 @@ export function ConsoleFrame({ section, children }: { section: Section; children
         />
         <main id="console-content" tabIndex={-1} data-console-chat={selected.id === "chat" ? "" : undefined}
           data-console-content={selected.id === "chat" ? undefined : ""}>
-          <ConsoleShellContext.Provider value={shell}>
-            <SessionContext.Provider value={session}>
+          <ConsoleShellContext value={shell}>
+            <SessionContext value={session}>
               {session.error && (
                 <p data-error="" role="alert" >
                   {session.error}
@@ -225,8 +225,8 @@ export function ConsoleFrame({ section, children }: { section: Section; children
                 />
               )}
               {children}
-            </SessionContext.Provider>
-          </ConsoleShellContext.Provider>
+            </SessionContext>
+          </ConsoleShellContext>
         </main>
       </div>
       <MobileDock
@@ -245,7 +245,7 @@ export function ConsoleFrame({ section, children }: { section: Section; children
 export const SessionContext = createContext<WorkspaceSessionRemote | null>(null);
 
 export function useWorkspaceSession() {
-  const session = useContext(SessionContext);
+  const session = use(SessionContext);
   if (!session) throw new Error("console sections render inside ConsoleFrame");
   return session;
 }

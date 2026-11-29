@@ -5,15 +5,17 @@ export interface Remote<T> {
   state: T | undefined;
   send(input: unknown): Promise<boolean>;
   error: string | undefined;
+  receivedAt?: number | undefined;
 }
 
 interface MachineSnapshot {
   state: unknown;
   error: string | undefined;
+  receivedAt: number | undefined;
 }
 
 const base = (name: string) => `/api/machines/${name}`;
-const emptySnapshot: MachineSnapshot = { state: undefined, error: undefined };
+const emptySnapshot: MachineSnapshot = { state: undefined, error: undefined, receivedAt: undefined };
 
 const frameSchema = z.object({
   machine: z.string(),
@@ -53,7 +55,7 @@ function machineSnapshot(name: string): MachineSnapshot {
 function updateMachine(name: string, update: Partial<MachineSnapshot>) {
   const current = machineSnapshot(name);
   const next = { ...current, ...update };
-  if (next.state === current.state && next.error === current.error) return;
+  if (next.state === current.state && next.error === current.error && next.receivedAt === current.receivedAt) return;
   machineSnapshots.set(name, next);
   for (const notify of machineListeners.get(name) ?? []) notify();
 }
@@ -68,7 +70,7 @@ function setStreamError(next: string | undefined) {
 }
 
 function publish(frame: MachineFrame) {
-  updateMachine(frame.machine, { state: frame.state });
+  updateMachine(frame.machine, { state: frame.state, receivedAt: Date.now() });
 }
 
 const reopenCap = 30_000;
@@ -106,8 +108,9 @@ function openScopedStream(name: string) {
   next.onmessage = (message) => {
     if (scopedSources.get(name) !== next) return;
     try {
-      updateMachine(name, { state: JSON.parse(String(message.data)) });
+      updateMachine(name, { state: JSON.parse(String(message.data)), receivedAt: Date.now() });
     } catch {
+      return;
     }
   };
   next.onerror = () => {
@@ -269,5 +272,5 @@ export function useRemote<T>(name: string): Remote<T> {
     [name],
   );
 
-  return { state: snapshot.state as T | undefined, send, error: snapshot.error };
+  return { state: snapshot.state as T | undefined, send, error: snapshot.error, receivedAt: snapshot.receivedAt };
 }

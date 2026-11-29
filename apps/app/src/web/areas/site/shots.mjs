@@ -213,7 +213,7 @@ async function openPage(browser, viewport, theme) {
 
 async function settle(page, path) {
   await page.goto(base + path, { waitUntil: "networkidle", timeout: 30000 });
-  await page.waitForSelector(".theme-root", { timeout: 10000 });
+  await page.waitForSelector("[data-shell]", { timeout: 10000 });
   await page.evaluate(() => document.fonts.ready);
   await page.addStyleTag({ content: "::-webkit-scrollbar{width:0!important;height:0!important}" });
   await page.waitForTimeout(350);

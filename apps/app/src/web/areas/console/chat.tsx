@@ -517,7 +517,7 @@ function ChatPlayground() {
             {activeSample && <p data-playground-sample-note>Sample transcript</p>}
             {messages.map((message, index) => (
               <article data-message data-message-role={message.role.toLowerCase()} key={index}>
-                <div className="font-mono">
+                <div data-message-author className="font-mono">
                   {message.role === "User" ? "You" : activeSample ? "Sonnely sample" : nameOf(message.model || current?.model || model)}
                 </div>
                 {message.role === "Assistant" ? (

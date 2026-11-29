@@ -61,7 +61,7 @@
   color: var(--muted-foreground);
 }
 
-[data-shell][data-area="site"] [data-docs-search] .search-field {
+[data-shell][data-area="site"] [data-docs-search] [data-search-field] {
   min-height: 34px;
   padding-inline-end: 32px;
   background: var(--popover);
@@ -1529,7 +1529,7 @@
     min-height: 44px;
   }
 
-  [data-shell][data-area="site"] [data-docs-search] .search-field {
+  [data-shell][data-area="site"] [data-docs-search] [data-search-field] {
     min-height: 44px;
   }
 

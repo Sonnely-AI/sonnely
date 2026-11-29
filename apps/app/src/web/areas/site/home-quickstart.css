@@ -65,7 +65,7 @@
   padding-block: clamp(16px, 2.5vw, 36px) 0;
 }
 
-[data-shell][data-area="site"] [data-home-quickstart] .section-head {
+[data-shell][data-area="site"] [data-home-quickstart] [data-section-head] {
   flex-wrap: wrap;
   align-items: end;
   gap: 12px 30px;

@@ -262,7 +262,7 @@
   background: var(--card);
 }
 
-[data-shell][data-area="console"] [data-console-playground] [data-message] .font-mono {
+[data-shell][data-area="console"] [data-console-playground] [data-message] [data-message-author] {
   margin-block-end: .4375rem;
   color: var(--muted-foreground);
   font-size: .6875rem;

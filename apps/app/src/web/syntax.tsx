@@ -110,7 +110,7 @@ export function SyntaxTokens({ line }: SyntaxTokensProps) {
       {line.map((token) => (
         <span
           key={token.offset + token.content.length + token.content}
-          className="bg-[var(--syntax-light-bg,transparent)] text-[var(--syntax-light,inherit)] dark:bg-[var(--syntax-dark-bg,var(--syntax-light-bg,transparent))] dark:text-[var(--syntax-dark,var(--syntax-light,inherit))]"
+          className="bg-[var(--syntax-light-bg,transparent)] [color:var(--syntax-light,inherit)] dark:bg-[var(--syntax-dark-bg,var(--syntax-light-bg,transparent))] dark:[color:var(--syntax-dark,var(--syntax-light,inherit))]"
           style={tokenStyle(token)}
         >
           {token.content}

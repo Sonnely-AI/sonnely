@@ -47,13 +47,13 @@ function openApplicationPath(runtime: ManagedRuntime.ManagedRuntime<Machine, unk
 
 export function App({ runtime, path }: AppProps) {
   const { state } = useMachine(runtime);
-  const openedHash = useRef<string | null>(location.hash);
+  const openedHashRef = useRef<string | null>(location.hash);
   const openPath = useCallback((path: string) => openApplicationPath(runtime, path), [runtime]);
 
   useEffect(() => {
     if (!state) return;
-    const opened = openedHash.current;
-    openedHash.current = null;
+    const opened = openedHashRef.current;
+    openedHashRef.current = null;
     if (opened) {
       scrollToHash(opened);
       return;

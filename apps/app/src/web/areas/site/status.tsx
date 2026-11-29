@@ -55,25 +55,14 @@ const checkedAtFormat = new Intl.DateTimeFormat("en-US", {
   timeZoneName: "short",
 });
 
-function useReceivedAt(report: Report | undefined) {
-  const [stamp, setStamp] = useState<{ report: Report; at: number } | undefined>(undefined);
-  if (report && stamp?.report !== report) {
-    const at = Date.now();
-    setStamp({ report, at });
-    return at;
-  }
-  return report ? stamp?.at : undefined;
-}
-
 export function StatusPage() {
-  const { state, error } = useRemote<Board>("site");
+  const { state, error, receivedAt } = useRemote<Board>("site");
   const session = useSession();
   const admin = useRemote<Registry>("admin");
   const wallet = session.state?.tag === "SignedIn" ? session.state.wallet : "";
   const isOperator = Boolean(wallet && admin.state?.ops.roster.some((row) => row.wallet === wallet));
   const report = state?.tag === "Live" ? state.report : undefined;
   const healthy = report ? overall(report) === "Healthy" : undefined;
-  const receivedAt = useReceivedAt(report);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState("");
 

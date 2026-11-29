@@ -40,11 +40,6 @@ import {
 } from "./content.ts";
 import { articles } from "./journal.ts";
 import { ProductIcon } from "./icons.tsx";
-import {
-  markColors,
-  modelMark,
-  sectionHead,
-} from "./ui.ts";
 
 const featured = (id: string): CatalogEntry | undefined =>
   catalog.find((entry) => entry.provider === "NearAI" && entry.upstreamId === id);
@@ -69,15 +64,15 @@ function RequestPath() {
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
   const motion = useAmbientMotion();
-  const map = useRef<HTMLElement>(null);
+  const mapRef = useRef<HTMLElement>(null);
   const looping = motion && !paused;
-  const previous = useRef(0);
-  const pulse = useRef<HTMLSpanElement>(null);
+  const previousRef = useRef(0);
+  const pulseRef = useRef<HTMLSpanElement>(null);
   const step = requestPathSteps[active];
   const [x, y] = requestPathPoints[step.point];
 
   useEffect(() => {
-    const element = map.current;
+    const element = mapRef.current;
     if (!looping || !element) return;
     let visible = false;
     let timer = 0;
@@ -106,9 +101,9 @@ function RequestPath() {
   }, [looping]);
 
   useEffect(() => {
-    const from = requestPathSteps[previous.current].point;
+    const from = requestPathSteps[previousRef.current].point;
     const to = requestPathSteps[active].point;
-    previous.current = active;
+    previousRef.current = active;
     if (!motion || from === to) return;
     const path =
       from < to
@@ -117,7 +112,7 @@ function RequestPath() {
     const frames = path.map(([x, y]) => ({ left: `${x}%`, top: `${y}%`, opacity: 1 }));
     frames[0].opacity = 0;
     frames[frames.length - 1].opacity = 0;
-    const animation = pulse.current?.animate(frames, {
+    const animation = pulseRef.current?.animate(frames, {
       duration: 185 * Math.abs(to - from),
       easing: "linear",
     });
@@ -131,7 +126,7 @@ function RequestPath() {
 
   return (
     <section data-request-landscape=""
- ref={map}
+ ref={mapRef}
 
  id="request-path"
  aria-labelledby="request-path-title"
@@ -156,7 +151,7 @@ function RequestPath() {
           <div data-request-track-progress="" >
             <div data-request-track-line="" />
           </div>
-          <span data-request-pulse="" ref={pulse} />
+          <span data-request-pulse="" ref={pulseRef} />
         </div>
         <div data-request-stations="" role="group" aria-labelledby="request-path-title">
           {requestPathSteps.map(({ point, label, short, icon }, index) => (
@@ -239,7 +234,7 @@ function HomeDemo() {
 
   return (
     <section data-home-quickstart="" id="quickstart" aria-labelledby="home-quickstart-heading">
-      <div className={sectionHead}>
+      <div data-section-head="">
         <h2 id="home-quickstart-heading">Send your first request.</h2>
         <div data-home-quickstart-aside="" >
           <p>
@@ -413,7 +408,7 @@ const capabilities = [
 function HomeCapabilities() {
   return (
     <section data-section="" data-home-capabilities="" aria-labelledby="capabilities-heading">
-      <header className={sectionHead}>
+      <header data-section-head="">
         <h2 id="capabilities-heading">See what happened to a request.</h2>
       </header>
       <div data-home-evidence="">
@@ -437,7 +432,7 @@ function HomeCapabilities() {
 function HomeModelList() {
   return (
     <section data-section="" data-home-models="" aria-labelledby="home-models-heading">
-      <div className={sectionHead}>
+      <div data-section-head="">
         <h2 id="home-models-heading">Compare models before you run.</h2>
         <a href="/models#available-models" data-text-link="">
           Browse all models <ArrowRight size={16} aria-hidden="true" />
@@ -463,7 +458,8 @@ function HomeModelList() {
  >
                   <div data-catalog-identity="" >
                     <span
-                      className={modelMark + " " + (markColors[model.color] ?? markColors.smoke)}
+                      data-model-mark=""
+                      data-model-color={model.color}
                       aria-hidden="true"
                     >
                       {model.mark || (model.name.match(/[a-z0-9]/i)?.[0].toUpperCase() ?? "•")}
@@ -616,7 +612,7 @@ function WorkspacePreview() {
 
   return (
     <section data-section="" data-home-workspace="" aria-labelledby="workspace-title">
-      <div className={sectionHead}>
+      <div data-section-head="">
         <h2 id="workspace-title">Control what you spend.</h2>
         <a data-text-link="" href="/pricing">
           See pricing <ArrowUpRight size={16} aria-hidden="true" />
@@ -667,7 +663,7 @@ function HomeResources() {
   return (
     <>
       <section data-section="" data-home-guides="" aria-labelledby="guides-heading">
-        <div className={sectionHead}>
+        <div data-section-head="">
           <h2 id="guides-heading">Build and verify with Sonnely.</h2>
           <a data-text-link="" href="/blog">
             Read the journal <ArrowRight size={16} aria-hidden="true" />

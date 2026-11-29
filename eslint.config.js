@@ -47,8 +47,7 @@ export default vibestackConfig({
   ],
   commented: {
     "apps/app/src/App.tsx": 5, "apps/app/src/greeter.vibe": 5, "apps/app/src/greeting.ts": 1, "apps/app/src/link.contract.ts": 2, "apps/app/src/link.ts": 3,
-    "apps/app/src/machines.vibe": 3, "apps/app/src/serve.vibe": 3, "apps/app/src/web/App.tsx": 4, "apps/app/src/web/nav.vibe": 4,
-    "apps/app/src/web/remote.ts": 4, "apps/app/src/web/areas/shell/index.tsx": 1, "apps/app/test/drivers/app__nav.ts": 4,
+    "apps/app/src/machines.vibe": 3, "apps/app/src/serve.vibe": 3, "apps/app/src/web/areas/shell/index.tsx": 1, "apps/app/test/drivers/app__nav.ts": 4,
     "apps/app/test/app.browser.test.tsx": 5, "apps/app/test/app.test.vibe": 4, "apps/app/test/bombadil.ts": 4, "apps/app/test/drivers/app.ts": 5,
     "packages/ui/.storybook/preview.ts": 1, "packages/ui/src/components/Button.meta.tsx": 4, "packages/ui/src/components/Button.tsx": 1,
     "packages/ui/src/components/Card.meta.tsx": 1, "packages/ui/src/components/Dialog.meta.tsx": 2, "packages/ui/src/components/Progress.tsx": 1,
