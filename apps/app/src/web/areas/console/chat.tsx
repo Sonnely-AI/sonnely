@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { enabled, initial as chatInitial, parseEvent, step, type Chat, type Thread } from "../../../../gen/app__console__chat.ts";
 import type { Console as ConsoleSettings } from "../../../../gen/app__console.ts";
-import { Alert, Button, Checkbox, cn, SearchField, Textarea } from "@repo/ui";
+import { Alert, Button, Checkbox, cn, Popover, PopoverContent, PopoverTrigger, SearchField, Textarea } from "@repo/ui";
 import { MarkdownContent } from "../../syntax.tsx";
 import { useRemote, type Remote } from "../../remote.ts";
 import { useWorkspaceSession } from "./frame.tsx";
@@ -188,7 +188,6 @@ function ChatPlayground() {
   const [lastReceipt, setLastReceipt] = useState<{ thread: string; envelope: ReceiptEnvelope } | null>(null);
   const [stoppedThread, setStoppedThread] = useState("");
   const composerRef = useRef<HTMLTextAreaElement>(null);
-  const historyButton = useRef<HTMLButtonElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const activeSample = sample === null ? null : samples[sample];
   const current = state?.threads.find((thread) => thread.id === state.active);
@@ -392,90 +391,7 @@ function ChatPlayground() {
   }
 
   return (
-    <div ref={noteModelHandoff} data-chat-layout data-show-sessions={showHistory || undefined}>
-      <aside
-        id="playground-history"
-        data-sessions
-        aria-label="Conversation history"
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            event.stopPropagation();
-            setShowHistory(false);
-            historyButton.current?.focus();
-          }
-        }}
-      >
-        <div className="flex items-center justify-between">
-          <strong>Conversations</strong>
-          <Button type="button" variant="ghost" size="icon" aria-label="New chat" onClick={start} disabled={busy}>
-            <Plus size={18} />
-          </Button>
-        </div>
-        <SearchField
-          aria-label="Search conversations"
-          placeholder="Search conversations"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
-        {threads.length ? (
-          threads
-            .filter((thread) => thread.messages[0]?.content.toLowerCase().includes(search.toLowerCase()))
-            .map((thread) => {
-              const title = thread.messages[0]?.content || "Untitled chat";
-              return (
-                <div data-thread-item key={thread.id}>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className={cn("h-auto w-full justify-start px-2 py-1.5 text-left", thread.id === state?.active && "bg-accent")}
-                    disabled={busy}
-                    aria-label={title}
-                    aria-current={thread.id === state?.active ? "true" : undefined}
-                    onClick={() => {
-                      void chat.send({ type: "open", id: thread.id });
-                      setSample(null);
-                      setShowHistory(false);
-                      composerRef.current?.focus();
-                      setError("");
-                      setEditIndex(null);
-                      setLive(null);
-                    }}
-                  >
-                    <span>{title}</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost" size="icon"
-                    aria-label={"Delete " + title}
-                    disabled={busy}
-                    onClick={() => void chat.send({ type: "remove", id: thread.id })}
-                  >
-                    <Trash2 size={14} />
-                  </Button>
-                </div>
-              );
-            })
-        ) : (
-          <p className="text-meta text-muted-foreground">
-            {historyOn
-              ? "Your conversations appear here. History is kept server-side in this workspace."
-              : "Your conversations appear here. With chat history off they last only for this browser session."}
-          </p>
-        )}
-        {!activeSample && !!current?.messages.length && (
-          <div data-playground-history-actions>
-            <Button variant="outline" size="sm" type="button" onClick={downloadTranscript} disabled={busy}>
-              <Download size={16} aria-hidden="true" /> Export
-            </Button>
-            <PlaygroundCopyButton value={transcript(current, "txt")} label="Copy transcript" />
-          </div>
-        )}
-        <Button asChild variant="ghost" size="sm" className="justify-start text-primary">
-          <a href="/console/keys">
-            <KeyRound size={15} /> Set up API access
-          </a>
-        </Button>
-      </aside>
+    <div ref={noteModelHandoff} data-chat-layout>
       <section data-chat-main>
         {controls.chat &&
           controls.mount &&
@@ -496,17 +412,94 @@ function ChatPlayground() {
                 }}
               />
               <div data-chat-tools>
-                <Button
-                  variant="outline" size="sm"
-                  type="button"
-                  onClick={() => setShowHistory(!showHistory)}
-                  ref={historyButton}
-                  aria-label="History"
-                  aria-expanded={showHistory}
-                  aria-controls="playground-history"
-                >
-                  <History size={16} aria-hidden="true" /> <span>History</span>
-                </Button>
+                <Popover open={showHistory} onOpenChange={setShowHistory}>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" size="sm" type="button" aria-label="History">
+                      <History size={16} aria-hidden="true" /> <span>History</span>
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent
+                    id="playground-history"
+                    align="end"
+                    collisionPadding={10}
+                    sideOffset={8}
+                    aria-label="Conversation history"
+                    className="grid max-h-[min(28rem,calc(100vh-5rem))] w-[min(19rem,calc(100vw-1.25rem))] gap-2 overflow-y-auto rounded-xl p-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <strong>Conversations</strong>
+                      <Button type="button" variant="ghost" size="icon" aria-label="New chat" onClick={start} disabled={busy}>
+                        <Plus size={18} />
+                      </Button>
+                    </div>
+                    <SearchField
+                      className="my-2"
+                      aria-label="Search conversations"
+                      placeholder="Search conversations"
+                      value={search}
+                      onChange={(event) => setSearch(event.target.value)}
+                    />
+                    {threads.length ? (
+                      threads
+                        .filter((thread) => thread.messages[0]?.content.toLowerCase().includes(search.toLowerCase()))
+                        .map((thread) => {
+                          const title = thread.messages[0]?.content || "Untitled chat";
+                          return (
+                            <div className="grid grid-cols-[minmax(0,1fr)_1.75rem] items-start gap-1" key={thread.id}>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                className={cn("h-auto w-full justify-start px-2 py-1.5 text-left", thread.id === state?.active && "bg-accent")}
+                                disabled={busy}
+                                aria-label={title}
+                                aria-current={thread.id === state?.active ? "true" : undefined}
+                                onClick={() => {
+                                  void chat.send({ type: "open", id: thread.id });
+                                  setSample(null);
+                                  setShowHistory(false);
+                                  composerRef.current?.focus();
+                                  setError("");
+                                  setEditIndex(null);
+                                  setLive(null);
+                                }}
+                              >
+                                <span className="truncate">{title}</span>
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost" size="icon"
+                                className="size-7"
+                                aria-label={"Delete " + title}
+                                disabled={busy}
+                                onClick={() => void chat.send({ type: "remove", id: thread.id })}
+                              >
+                                <Trash2 size={14} />
+                              </Button>
+                            </div>
+                          );
+                        })
+                    ) : (
+                      <p className="text-meta text-muted-foreground">
+                        {historyOn
+                          ? "Your conversations appear here. History is kept server-side in this workspace."
+                          : "Your conversations appear here. With chat history off they last only for this browser session."}
+                      </p>
+                    )}
+                    {!activeSample && !!current?.messages.length && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        <Button variant="outline" size="sm" type="button" onClick={downloadTranscript} disabled={busy}>
+                          <Download size={16} aria-hidden="true" /> Export
+                        </Button>
+                        <PlaygroundCopyButton value={transcript(current, "txt")} label="Copy transcript" />
+                      </div>
+                    )}
+                    <Button asChild variant="ghost" size="sm" className="justify-start text-primary">
+                      <a href="/console/keys">
+                        <KeyRound size={15} /> Set up API access
+                      </a>
+                    </Button>
+                  </PopoverContent>
+                </Popover>
                 <Button variant="outline" size="sm" type="button" aria-label="New chat" onClick={start} disabled={busy}>
                   <Plus size={16} aria-hidden="true" /> <span>New chat</span>
                 </Button>
@@ -601,6 +594,7 @@ function ChatPlayground() {
               onChange={(event) => setText(event.target.value)}
               maxLength={12000}
               aria-label="Message"
+              className="block min-h-21! max-h-60 rounded-none border-0 bg-transparent px-3.5! pt-[.8125rem]! pb-2! text-body! shadow-none focus-visible:ring-0"
               enterKeyHint="send"
               placeholder="Ask a question or describe a task…"
               onKeyDown={(event) => {
@@ -666,7 +660,7 @@ function ChatPlayground() {
               : "Chat history is off: this conversation lives in this browser session only and is never written to the server."}
         </p>
         {ready && (
-          <label data-playground-receipt-opt-in className="flex items-center gap-2 text-ui text-foreground">
+          <label className="flex min-h-8 w-fit items-center gap-2 text-meta text-muted-foreground">
             <Checkbox
               checked={includeReceipt}
               disabled={busy}

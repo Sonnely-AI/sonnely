@@ -87,7 +87,7 @@ export function PlaygroundRoute({
           aria-haspopup="dialog"
           onClick={openPicker}
           disabled={disabled}
-          className="h-auto max-w-full justify-start gap-2 rounded-lg px-2 py-1.5 text-left whitespace-normal"
+          className="grid h-auto max-w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center justify-start gap-2 rounded-lg px-2 py-1.5 text-left whitespace-normal"
         >
           <ModelMark>{current.mark}</ModelMark>
           <span data-playground-route-label className="grid min-w-0 flex-1 gap-0.5">
@@ -98,7 +98,7 @@ export function PlaygroundRoute({
               {available ? "" : " · unavailable"}
             </small>
           </span>
-          <ChevronDown size={15} aria-hidden="true" />
+          <ChevronDown size={15} className="ml-1 text-muted-foreground" aria-hidden="true" />
         </Button>
       </DialogTrigger>
       <DialogContent data-playground-route-dialog className="max-h-[calc(100dvh-2rem)] max-w-3xl gap-0 overflow-hidden p-0">

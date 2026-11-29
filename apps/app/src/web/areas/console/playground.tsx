@@ -39,11 +39,13 @@ export function Playground({ children, signedIn }: { children: ReactNode; signed
   return (
     <div data-playground-canvas>
       <div data-playground-request-toolbar>
-        <label data-playground-endpoint-picker>
-          <Terminal size={17} aria-hidden="true" />
+        <label data-playground-endpoint-picker className="relative flex min-w-0 max-w-full flex-none items-center">
+          <Terminal size={17} className="pointer-events-none absolute left-3 z-10 text-ring" aria-hidden="true" />
           <span className="sr-only">Endpoint</span>
           <Select
             ref={endpointPicker}
+            wrapperClassName="w-full min-w-0 sm:max-w-[19.5rem]"
+            className="h-11 pl-9!"
             value={endpoint}
             disabled={running}
             onChange={(event) => {

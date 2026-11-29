@@ -8,9 +8,6 @@
         "no-duplicate-selectors\nDuplicate selector \"[data-shell]\", first used at line ?": 1,
         "rule-empty-line-before\nExpected empty line before rule": 48
       },
-      "apps/app/src/web/areas/console/playground.css": {
-        "sonnely/no-literal-colors\nLiteral color; use a semantic design token": 8
-      },
       "apps/app/src/web/areas/docs/docs.css": {
         "no-descending-specificity\nExpected selector \".docs-sidebar-link span\" to come before selector \".docs-search-results a span\", at line ?": 1,
         "no-descending-specificity\nExpected selector \".docs-sidebar-footer a\" to come before selector \".docs-search-results a:hover\", at line ?": 1,

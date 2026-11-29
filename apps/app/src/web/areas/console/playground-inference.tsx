@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { ArrowRight, FileUp, History } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
-import { Alert, Button, Input, Select, Textarea } from "@repo/ui";
+import { Alert, Button, Input, Popover, PopoverContent, PopoverTrigger, Select, Textarea } from "@repo/ui";
 import { providerIds, providerNames, specializedRoutes } from "./playground-data.ts";
 import { PlaygroundCopyButton } from "./playground-copy.tsx";
 import { PlaygroundResultContent } from "./playground-result-content.tsx";
@@ -63,6 +63,8 @@ type Result = {
   documents?: string[];
 };
 type Run = { id: string; model: string; provider: string; at: number; title: string; result: Result };
+
+const requestTextareaClass = "min-h-24! rounded-[.625rem] font-normal";
 
 const responseSchema = z.looseObject({
   error: z.looseObject({ message: z.string().optional() }).optional(),
@@ -182,7 +184,7 @@ export function PlaygroundInference({
   const pending = useRef<AbortController | null>(null);
   const [selectedModel, setSelectedModel] = useState("");
   const runButton = useRef<HTMLButtonElement>(null);
-  const runHistory = useRef<HTMLDetailsElement>(null);
+  const [runsOpen, setRunsOpen] = useState(false);
   const [runs, setRuns] = useState<Run[]>([]);
   const [selectedRun, setSelectedRun] = useState<Run>();
   const result = selectedRun?.result;
@@ -212,10 +214,7 @@ export function PlaygroundInference({
   function openRun(run: Run) {
     setSelectedRun(run);
     setPartial("");
-    if (runHistory.current) {
-      runHistory.current.open = false;
-      runHistory.current.querySelector("summary")?.focus({ preventScroll: true });
-    }
+    setRunsOpen(false);
     setError("");
     setNotice("");
   }
@@ -317,20 +316,22 @@ export function PlaygroundInference({
       <div data-playground-editor-title data-playground-run-title>
         <h2>{workload.label}</h2>
         {runs.length > 0 && (
-          <details ref={runHistory} data-playground-run-history>
-            <summary className="inline-flex h-8 items-center gap-2 rounded-md border border-input bg-background px-3 text-ui font-medium">
-              <History size={16} aria-hidden="true" /> Recent runs
-            </summary>
-            <div data-playground-run-list>
-              <p>Available in this session</p>
+          <Popover open={runsOpen} onOpenChange={setRunsOpen}>
+            <PopoverTrigger asChild>
+              <Button type="button" variant="outline" size="sm">
+                <History size={16} aria-hidden="true" /> Recent runs
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" collisionPadding={10} sideOffset={8} className="w-64 rounded-xl p-2">
+              <p className="px-2 pb-1 text-meta text-muted-foreground">Available in this session</p>
               {runs.map((run) => (
                 <Button type="button" variant="ghost" key={run.id} disabled={busy} aria-pressed={selectedRun?.id === run.id} onClick={() => openRun(run)} className="h-auto w-full flex-col items-start gap-0.5 px-2 py-1.5 text-left">
-                  <strong>{run.title}</strong>
-                  <time dateTime={new Date(run.at).toISOString()}>{new Date(run.at).toLocaleTimeString()}</time>
+                  <strong className="max-w-full text-ui wrap-anywhere">{run.title}</strong>
+                  <time className="text-meta text-muted-foreground" dateTime={new Date(run.at).toISOString()}>{new Date(run.at).toLocaleTimeString()}</time>
                 </Button>
               ))}
-            </div>
-          </details>
+            </PopoverContent>
+          </Popover>
         )}
       </div>
       <section data-playground-pane aria-label="Request">
@@ -339,7 +340,7 @@ export function PlaygroundInference({
             <div data-playground-model-select>
               <label>
                 <span className="sr-only">Model</span>
-                <Select name="model" form={formId} value={model} disabled={busy} onChange={(event) => setSelectedModel(event.currentTarget.value)}>
+                <Select name="model" form={formId} value={model} disabled={busy} wrapperClassName="w-full min-w-0 sm:max-w-64" className="h-11" onChange={(event) => setSelectedModel(event.currentTarget.value)}>
                   {modelIds.map((id) => (
                     <option key={id}>{id}</option>
                   ))}
@@ -352,19 +353,19 @@ export function PlaygroundInference({
           {"field" in workload && (
             <label>
               {workload.field === "query" ? "Search query" : workload.field === "state" ? "State" : workload.field === "prompt" ? "Image prompt" : "Input text"}
-              <Textarea name={workload.field} rows={endpoint === "rerank" || endpoint === "systemone" ? 2 : 6} required disabled={busy} defaultValue={workload.example} />
+              <Textarea name={workload.field} rows={endpoint === "rerank" || endpoint === "systemone" ? 2 : 6} required disabled={busy} defaultValue={workload.example} className={requestTextareaClass} />
             </label>
           )}
           {endpoint === "rerank" && (
             <label>
               Documents, one per line
-              <Textarea name="documents" rows={4} required disabled={busy} defaultValue={"A guide to transaction fees\nHow to resize an image"} />
+              <Textarea name="documents" rows={4} required disabled={busy} defaultValue={"A guide to transaction fees\nHow to resize an image"} className={requestTextareaClass} />
             </label>
           )}
           {endpoint === "systemone" && (
             <label>
               Decision question
-              <Textarea name="question" rows={3} required disabled={busy} defaultValue="Does this request concern billing?" />
+              <Textarea name="question" rows={3} required disabled={busy} defaultValue="Does this request concern billing?" className={requestTextareaClass} />
             </label>
           )}
           {"upload" in workload && (
