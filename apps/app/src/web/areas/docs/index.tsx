@@ -1,4 +1,4 @@
-// spec/app/docs/index.md — the docs area renders the catalog pages.
+// spec/app/docs/index.md, "Story: Read the documentation"
 import type { Page } from "../../../../gen/app__nav.ts";
 import { isDoc } from "../../../docs.ts";
 import { DocsPage } from "./page.tsx";

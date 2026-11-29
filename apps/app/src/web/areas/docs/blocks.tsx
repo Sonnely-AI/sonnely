@@ -1,4 +1,4 @@
-// spec/app/docs/index.md, "Story: Read the documentation" — the `@`-directives of a
+// spec/app/docs/index.md, "Story: Read the documentation"
 import {
   ArrowDown,
   ArrowUpRight,
@@ -6,7 +6,6 @@ import {
   Braces,
   ChevronDown,
   Copy,
-  Cpu,
   Fingerprint,
   LifeBuoy,
   Play,
@@ -14,8 +13,9 @@ import {
   ShieldCheck,
   Terminal,
 } from "lucide-react";
-import { useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { isValidElement, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { defaultComponents, type Components } from "streamdown";
+import { Input, Textarea } from "@repo/ui";
 import { apiEndpoints, type Endpoint } from "../../../../gen/app__docs.ts";
 import { apiBasePath, apiOrigin, slugify, type Block } from "../../../docs.ts";
 import { HighlightedCode, MarkdownContent } from "../../syntax.tsx";
@@ -26,7 +26,6 @@ const ICONS: Record<string, typeof Box> = {
   fingerprint: Fingerprint,
   shieldcheck: ShieldCheck,
   rocket: Rocket,
-  cpu: Cpu,
   lifebuoy: LifeBuoy,
 };
 
@@ -44,11 +43,29 @@ const BOX_CLASSES: Record<string, string> = {
 export function Blocks({ blocks }: { blocks: Block[] }) {
   return (
     <>
-      {blocks.map((block, i) => (
-        <Block_ key={i} block={block} />
+      {keyedBlocks(blocks).map(({ key, block }) => (
+        <Block_ key={key} block={block} />
       ))}
     </>
   );
+}
+
+function keyedBlocks(blocks: Block[]): { key: string; block: Block }[] {
+  const occurrences = new Map<string, number>();
+  return blocks.map((block) => {
+    const base = `${block.kind}-${fingerprint(JSON.stringify(block))}`;
+    const occurrence = occurrences.get(base) ?? 0;
+    occurrences.set(base, occurrence + 1);
+    return { key: `${base}-${occurrence}`, block };
+  });
+}
+
+function fingerprint(text: string): string {
+  let hash = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    hash = (hash * 31 + text.charCodeAt(index)) % 1_000_000_007;
+  }
+  return hash.toString(36);
 }
 
 function Block_({ block }: { block: Block }) {
@@ -92,8 +109,8 @@ function Block_({ block }: { block: Block }) {
             {Icon && <Icon size={16} />} {block.title}
           </h3>
           <ul>
-            {block.children.map((child, i) => (
-              <li key={i}>
+            {keyedBlocks(block.children).map(({ key, block: child }) => (
+              <li key={key}>
                 <Block_ block={child} />
               </li>
             ))}
@@ -110,13 +127,7 @@ function Block_({ block }: { block: Block }) {
     case "steps":
       return (
         <div className="fd-steps">
-          {block.children
-            .filter((step): step is Block & { kind: "step" } => step.kind === "step")
-            .map((step, i) => (
-              <div key={i} className="fd-step">
-                <Blocks blocks={step.children} />
-              </div>
-            ))}
+          <Blocks blocks={block.children.filter((step): step is Block & { kind: "step" } => step.kind === "step")} />
         </div>
       );
     case "step":
@@ -225,18 +236,20 @@ function ApiReference() {
   const rows: Endpoint[] = apiEndpoints;
   const baseUrl = apiOrigin + apiBasePath;
   const [open, setOpen] = useState("");
-  const [apiKey, setApiKeyState] = useState(() => {
+  const [apiKey, setApiKey] = useState(() => {
     try {
       return localStorage.getItem(TRYIT_KEY_STORAGE) ?? "";
     } catch {
       return "";
     }
   });
-  const setApiKey = (key: string) => {
-    setApiKeyState(key);
+  const rememberApiKey = (key: string) => {
+    setApiKey(key);
     try {
       localStorage.setItem(TRYIT_KEY_STORAGE, key);
-    } catch {}
+    } catch {
+      return;
+    }
   };
   return (
     <div className="docs-api-entry">
@@ -270,9 +283,7 @@ function ApiReference() {
                 </span>
                 <ChevronDown size={16} aria-hidden="true" />
               </button>
-              {expanded && (
-                <TryPanel endpoint={endpoint} apiKey={apiKey} onKeyChange={setApiKey} baseUrl={baseUrl} />
-              )}
+              {expanded && <TryPanel endpoint={endpoint} apiKey={apiKey} onKeyChange={rememberApiKey} baseUrl={baseUrl} />}
             </div>
           );
         })}
@@ -357,7 +368,7 @@ function TryPanel({
       {!isPublic && testable && (
         <label className="docs-tryit-key">
           <span>API key</span>
-          <input
+          <Input
             type="password"
             value={apiKey}
             onChange={(event) => onKeyChange(event.target.value)}
@@ -370,7 +381,7 @@ function TryPanel({
       {example !== undefined && (
         <label className="docs-tryit-body">
           <span>JSON body</span>
-          <textarea value={body} onChange={(event) => setBody(event.target.value)} rows={Math.min(12, body.split("\n").length + 1)} spellCheck={false} />
+          <Textarea value={body} onChange={(event) => setBody(event.target.value)} rows={Math.min(12, body.split("\n").length + 1)} spellCheck={false} />
         </label>
       )}
       {bodyError !== "" && <p className="docs-tryit-error">{bodyError}</p>}
@@ -420,8 +431,8 @@ function textOf(node: ReactNode): string {
   if (typeof node === "string") return node;
   if (typeof node === "number") return String(node);
   if (Array.isArray(node)) return node.map(textOf).join("");
-  if (node && typeof node === "object" && "props" in node) {
-    return textOf((node as { props: { children?: ReactNode } }).props.children);
+  if (isValidElement<{ children?: ReactNode }>(node)) {
+    return textOf(node.props.children);
   }
   return "";
 }

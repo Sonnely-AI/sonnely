@@ -13,17 +13,14 @@ import {
   Rocket,
   Search,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { SearchField } from "../../search.tsx";
-import { docAt } from "../../../../gen/app__docs.ts";
+import { docAt, slugAfter, slugBefore } from "../../../../gen/app__docs.ts";
 import {
   bodyLines,
   markdownUrl,
   pageMarkdown,
   parseBlocks,
-  docAfter,
-  docBefore,
-  docs,
   docsIn,
   sections,
   searchDocs,
@@ -42,20 +39,27 @@ const sectionIcons = {
 
 const sidebarKey = "sonnely.docs.sidebar";
 
+function readSidebarCollapsed(): boolean {
+  try {
+    return localStorage.getItem(sidebarKey) === "collapsed";
+  } catch {
+    return false;
+  }
+}
+
+function writeSidebarCollapsed(next: boolean) {
+  try {
+    localStorage.setItem(sidebarKey, next ? "collapsed" : "expanded");
+  } catch {
+    return;
+  }
+}
+
 function useSidebarCollapsed(): [boolean, (next: boolean) => void] {
-  const [collapsed, setCollapsed] = useState(() => {
-    try {
-      return localStorage.getItem(sidebarKey) === "collapsed";
-    } catch {
-      return false;
-    }
-  });
+  const [collapsed, setCollapsed] = useState(readSidebarCollapsed);
   const set = (next: boolean) => {
     setCollapsed(next);
-    try {
-      localStorage.setItem(sidebarKey, next ? "collapsed" : "expanded");
-    } catch {
-    }
+    writeSidebarCollapsed(next);
   };
   return [collapsed, set];
 }
@@ -65,17 +69,22 @@ export function DocsPage({ slug }: { slug: string }) {
   const lines = useMemo(() => bodyLines(slug), [slug]);
   const blocks = useMemo(() => parseBlocks(lines), [lines]);
   const toc = useMemo(() => tocOf(lines), [lines]);
-  const before = docBefore(slug);
-  const after = docAfter(slug);
+  const before = slugBefore(slug);
+  const after = slugAfter(slug);
   const motion = useAmbientMotion();
   const theme = useTheme();
   const kind = slug === "index" ? "overview" : slug === "api" ? "api" : "guide";
   const [collapsed, setCollapsed] = useSidebarCollapsed();
+  const focusAfterOpenRef = useRef<string | undefined>(undefined);
   const reopen = (focusId?: string) => {
+    focusAfterOpenRef.current = focusId;
     setCollapsed(false);
-    if (focusId !== undefined) {
-      window.setTimeout(() => document.getElementById(focusId)?.focus(), 200);
-    }
+  };
+  const focusOpened = () => {
+    const focusId = focusAfterOpenRef.current;
+    if (focusId === undefined) return;
+    focusAfterOpenRef.current = undefined;
+    document.getElementById(focusId)?.focus();
   };
 
   return (
@@ -97,7 +106,7 @@ export function DocsPage({ slug }: { slug: string }) {
         </button>
       </div>
       <div className="docs-layout">
-        <Sidebar slug={slug} onCollapse={() => setCollapsed(true)} />
+        <Sidebar slug={slug} onCollapse={() => setCollapsed(true)} onOpenEnd={focusOpened} />
         <main id="docs-page" className="docs-main" tabIndex={-1}>
           <article className="docs-article">
             <header className="docs-article-header" data-docs-page={kind}>
@@ -167,7 +176,7 @@ export function DocsPage({ slug }: { slug: string }) {
   );
 }
 
-function Sidebar({ slug, onCollapse }: { slug: string; onCollapse: () => void }) {
+function Sidebar({ slug, onCollapse, onOpenEnd }: { slug: string; onCollapse: () => void; onOpenEnd: () => void }) {
   const [open, setOpen] = useState(false);
   const [openSlug, setOpenSlug] = useState(slug);
   if (openSlug !== slug) {
@@ -176,7 +185,14 @@ function Sidebar({ slug, onCollapse }: { slug: string; onCollapse: () => void })
   }
   const close = () => setOpen(false);
   return (
-    <aside className="docs-sidebar" aria-label="Documentation sidebar" data-open={open ? "" : undefined}>
+    <aside
+      className="docs-sidebar"
+      aria-label="Documentation sidebar"
+      data-open={open ? "" : undefined}
+      onTransitionEnd={(event) => {
+        if (event.target === event.currentTarget && event.propertyName === "opacity") onOpenEnd();
+      }}
+    >
       <div className="docs-sidebar-inner">
         <div className="docs-sidebar-head">
         <div className="docs-sidebar-brandrow">
@@ -253,7 +269,7 @@ function Sidebar({ slug, onCollapse }: { slug: string; onCollapse: () => void })
 function CopyMarkdown({ slug }: { slug: string }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
-    await navigator.clipboard.writeText(pageMarkdown(docAt(slug).slug));
+    await navigator.clipboard.writeText(pageMarkdown(slug));
     setCopied(true);
   };
   return (
@@ -322,5 +338,5 @@ function SearchDocs() {
 
 function docTitle(url: string): string {
   const slug = url === "/docs" ? "index" : url.replace("/docs/", "");
-  return docs.find((d) => d.slug === slug)?.title ?? url;
+  return docAt(slug).title || url;
 }
