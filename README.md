@@ -17,36 +17,79 @@ drives the HTTP shell against the spec, and explores the page with Bombadil.
 
 ## Getting started
 
-Requires Node 26+, pnpm 10+, and Dafny 4.11 (`pnpm doctor` checks the toolchain).
+Use Node 26 (see [`.nvmrc`](.nvmrc)) and pnpm 10.24.0 from the repository
+root. The default local setup uses file-backed state under
+`apps/app/dist/data` and needs no cloud credentials.
 
 ```sh
-pnpm install
-pnpm doctor
-pnpm check
+pnpm install --frozen-lockfile
+pnpm build
+PORT=3010 node apps/app/dist/src/main.js
 ```
 
-Run the app:
+Open [the local app](http://localhost:3010), visit `/models` and `/docs`, and
+check the API with `curl -fsS http://localhost:3010/api/health`. Open
+`/console/chat`, connect a Solana Wallet Standard wallet, and sign the one-time login
+message. In the console you can change workspace preferences, create a test
+API key, inspect usage and sign out. Use a disposable wallet and local state
+for this walkthrough. Live inference needs an enabled provider and a funded
+account. On-chain funding needs a configured treasury and Solana RPC for the
+wallet's network.
+
+For frontend hot reload, keep the app server on port 3010 and run
+`pnpm -C apps/app dev` in a second terminal. Vite prints the UI address and
+proxies `/api` to port 3010. Use the same browser hostname throughout a wallet
+sign-in.
+
+## Verification
 
 ```sh
-# Full stack, production-style: builds and serves the app with the API on one port.
-pnpm -C apps/app start          # PORT=8080 pnpm -C apps/app start to choose a port
-
-# Development: vite with hot reload on http://localhost:5173, /api proxied to the server.
-pnpm -C apps/app start &        # the API server (any port; 3010 by convention)
-bun run dev                     # or: pnpm dev
+pnpm exec vibestack doctor --install-dafny
+pnpm -C apps/app exec playwright install chromium
+pnpm verify
 ```
 
-## Commands
+- `pnpm build` generates the spec output and builds the workspace app.
+- `pnpm check` runs the spec checks, including simulation, replay, Dafny proofs,
+  application tests, conformance traces and browser exploration.
+- `pnpm quick` runs types, tests and lint. `pnpm verify` also runs the build,
+  browser tests and spec checks.
+- `pnpm gen` refreshes derived code after changing the spec. `pnpm studio`
+  opens the spec in Vibestack Studio. `pnpm accept` records reviewed rules.
 
-| Command | Does |
-| --- | --- |
-| `pnpm dev` | vite dev server with hot reload |
-| `pnpm check` | Full verification: model, simulation, replay, Dafny proofs, types, tests, traces, browser explore, review |
-| `pnpm gen` | Regenerates `gen/` from `spec/` |
-| `pnpm accept` | Records reviewed rules in `spec/lock.json` |
-| `pnpm doctor` | Checks Node, pnpm, Dafny, Quint, Chromium, and skill links |
+## Architecture
+
+Sonnely pins the vendored Vibestack 0.2.0 implementation, whose compiler source
+matches [upstream commit `017df9f`](https://github.com/lalalune/vibestack/tree/017df9f075df77681f26abdf8d24a5f24dfe838d).
+Start at [the root spec](spec/index.md), follow a story to its Quint model, and
+use the generated TypeScript core, Effect `Machine` layer or React hooks at
+the boundary that runs it.
+
+| Workflow | Start here | How it runs |
+| --- | --- | --- |
+| Public pages, model discovery, docs and navigation | [Navigation spec](spec/app/nav.md), [model spec](spec/app/models.md), [docs spec](spec/app/docs/index.md) | [App](apps/app/src/web/App.tsx) uses generated React hooks for local navigation. The documentation catalog is generated from the spec and served through the [docs API](apps/app/src/api/docs.vibe). |
+| Wallet sign-in, workspace preferences, API keys, teams and support | [Session spec](spec/app/session.md), [console spec](spec/app/console/index.md), [keys](spec/app/keys.md), [teams](spec/app/teams.md), [support](spec/app/support.md) | The [session shell](apps/app/src/api/session.vibe) verifies Solana signatures before sending typed events. The [machine transport](apps/app/src/machines.vibe) streams authorized snapshots to React. |
+| Chat, API inference, batch, realtime and usage | [Gateway specs](spec/app/gateway/index.md), [console specs](spec/app/console/index.md), [usage spec](spec/app/usage.md) | The [gateway shell](apps/app/src/api/gateway.vibe) connects the HTTP API and provider I/O to generated request and metering transitions. The [gateway journey](apps/app/test/gateway-inference.test.ts) exercises this boundary. |
+| Deposits, balances, payouts and operations | [Billing specs](spec/app/billing/index.md), [admin specs](spec/app/admin/index.md) | The [billing shell](apps/app/src/api/billing.vibe) supplies chain evidence to the generated deposit and ledger machines. The [admin shell](apps/app/src/api/admin.vibe) enforces wallet roles when applying operator transitions. |
+| Persistence and recovery | [Server composition](apps/app/src/main.vibe), [storage adapter](apps/app/src/store.ts), [PostgreSQL adapter](apps/app/src/postgres-store.ts) | Generated `stored(key)` layers consume Effect's `KeyValueStore`. Sonnely supplies file or PostgreSQL storage, including the data cutover and writer policy. |
+
+The [upstream full-stack example](https://github.com/lalalune/vibestack/tree/017df9f075df77681f26abdf8d24a5f24dfe838d/examples/fullstack)
+also implements HTTP synchronization in its shell. The generated React hooks
+consume a local Effect runtime. A shared remote adapter would need a typed
+snapshot and event protocol for persisted machines, including per-session
+authorization and reconnect behavior. Sonnely owns that protocol in
+[the server transport](apps/app/src/machines.vibe) and
+[the React client](apps/app/src/web/remote.ts).
 
 ## Deployment
+
+The [Dockerfile](Dockerfile) generates the machine code, builds the app and
+serves the web assets and HTTP API from one Node process. The
+[Phala Compose configuration](deploy/phala/docker-compose.yml) forwards
+`SONNELY_ADMIN_WALLETS`, `SOLANA_TREASURY`, `SOLANA_RPC_URL` and credentials
+for a provider (`NEAR_AI_API_KEY`, `PHALA_AI_API_KEY` or `TINFOIL_API_KEY`)
+from the deployment environment. Set any secrets in the deployment's
+encrypted environment.
 
 With `DATABASE_URL` set, machine state has exactly one active PostgreSQL writer per schema. A
 booting instance takes the database advisory writer lock and waits up to 60 seconds for an
