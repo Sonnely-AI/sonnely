@@ -1,4 +1,5 @@
-// spec/app/site/index.md, "Story: Check the service status"
+// spec/app/models.md, "Story: Filter the catalog"; spec/app/nav.md, "Story: Move around"
+import { Button, cn, focusRing } from "@repo/ui";
 import { NotFound } from "./notfound.tsx";
 import { ArrowLeft, ArrowUpRight, ChevronDown, Terminal } from "lucide-react";
 import { catalog } from "../../../../gen/app__models.ts";
@@ -22,12 +23,23 @@ import {
   workloadNames,
 } from "./data.ts";
 import { modelApiExample } from "./content.ts";
-import { buttonAccent, buttonQuiet, eyebrow, textLink } from "./ui.ts";
-import "./models.css";
 import { cleanModelName, groupCatalog } from "./catalog-groups.ts";
 import { availabilityStatus, useLiveAvailability, type LiveAvailability } from "./catalog-data.ts";
 
 const canonicalGroups = groupCatalog(catalog);
+
+const link = cn(focusRing, "inline-flex items-center gap-1 rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline");
+const eyebrow = "font-mono text-xs font-semibold uppercase tracking-widest text-primary";
+const panel = "rounded-lg border border-border bg-card text-card-foreground";
+const subheading = "text-3xl font-semibold leading-tight tracking-tight sm:text-4xl";
+const factLabel = "font-mono text-xs uppercase tracking-wide text-muted-foreground";
+const factValue = "min-w-0 break-words text-sm font-medium text-foreground";
+const availabilityTone = {
+  ok: "text-ok",
+  warn: "text-warn",
+  info: "text-info",
+  muted: "text-muted-foreground",
+} as const;
 
 const summaryRateLabels: Record<RateUnit, string> = {
   Input: "in",
@@ -124,60 +136,60 @@ function EndpointCard({
   const exampleTitle = runnable ? example.language + " example" : example.language + " reference example";
 
   return (
-    <article className="term model-endpoint" id={id}>
-      <details className="model-endpoint-details" open={open}>
-        <summary>
-          <span className="model-endpoint-heading">
-            <span className="model-endpoint-method" data-method={endpoint === "Realtime" ? "ws" : "post"}>
+    <article className="overflow-hidden rounded-lg border border-border bg-card" id={id}>
+      <details className="group" open={open}>
+        <summary className={cn(focusRing, "flex min-h-16 cursor-pointer list-none flex-col items-start justify-between gap-3 border-b border-transparent px-4 py-3 hover:bg-muted/60 group-open:border-border group-open:bg-muted/40 sm:flex-row sm:items-center [&::-webkit-details-marker]:hidden")}>
+          <span className="flex min-w-0 items-start gap-2 sm:items-center sm:gap-3">
+            <span className={cn("inline-grid min-h-6 shrink-0 place-items-center rounded-md bg-muted px-2 font-mono text-xs font-semibold uppercase", endpoint === "Realtime" ? "text-info" : "text-primary")}>
               {endpoint === "Realtime" ? "WebSocket" : "POST"}
             </span>
-            <span className="model-endpoint-title">
+            <span className="grid min-w-0 gap-1">
               <strong>{endpointName}</strong>
-              <code>/{path}</code>
+              <code className="break-words text-xs text-muted-foreground">/{path}</code>
             </span>
           </span>
-          <span className="model-endpoint-summary">
+          <span className="flex w-full items-center justify-between gap-2 text-left font-mono text-xs text-muted-foreground sm:w-auto sm:text-right">
             <span>{leadRates.map((rate) => formatRate(rate.value) + " " + summaryRateLabels[rate.key]).join(" · ")}</span>
-            <ChevronDown className="model-endpoint-chevron" size={16} aria-hidden="true" />
+            <ChevronDown className="shrink-0 transition-transform group-open:rotate-180" size={16} aria-hidden="true" />
           </span>
         </summary>
-        <div className="model-endpoint-body">
-          <div className="model-endpoint-facts">
-            <dl>
-              <div>
-                <dt>API model ID</dt>
-                <dd>{modelId}</dd>
+        <div className="grid gap-4 p-4 lg:grid-cols-5 lg:gap-6 lg:p-5">
+          <div className="grid min-w-0 content-start gap-3 lg:col-span-2">
+            <dl className="divide-y divide-border border-y border-border">
+              <div className="grid gap-1 py-2 sm:flex sm:justify-between sm:gap-3">
+                <dt className="text-sm text-muted-foreground">API model ID</dt>
+                <dd className="break-words font-mono text-xs sm:text-right">{modelId}</dd>
               </div>
               {rates.map((rate) => (
-                <div key={rate.key}>
-                  <dt>{rate.label}</dt>
-                  <dd>{formatRate(rate.value)}</dd>
+                <div className="grid gap-1 py-2 sm:flex sm:justify-between sm:gap-3" key={rate.key}>
+                  <dt className="text-sm text-muted-foreground">{rate.label}</dt>
+                  <dd className="break-words font-mono text-xs tabular-nums sm:text-right">{formatRate(rate.value)}</dd>
                 </div>
               ))}
             </dl>
             {endpoint === "ChatCompletions" && (
-              <ul aria-label="Chat capabilities" role="list">
+              <ul className="flex list-none flex-wrap gap-1" aria-label="Chat capabilities" role="list">
                 {["Streaming", "Completion receipts", ...(deepseek ? ["Function calling"] : []), ...(deepseek && entry.provider === "Tinfoil" ? ["Structured outputs"] : [])].map((capability) => (
-                  <li key={capability}>{capability}</li>
+                  <li className="rounded-md border border-border px-2 py-1 text-xs text-muted-foreground" key={capability}>{capability}</li>
                 ))}
               </ul>
             )}
-            <a className={textLink} href={endpointDocs(endpoint)}>
+            <a className={link} href={endpointDocs(endpoint)}>
               Endpoint guide <ArrowUpRight size={14} aria-hidden="true" />
             </a>
           </div>
-          <div className="model-example">
-            <div className="model-example-head">
-              <span className="model-example-title">{exampleTitle}</span>
+          <div className="min-w-0 rounded-md border border-border bg-background p-3 lg:col-span-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono text-xs font-semibold uppercase tracking-wide text-muted-foreground">{exampleTitle}</span>
               <CopyButton value={example.code} label={"Copy example for " + endpointName} text="Copy example" />
             </div>
             {!runnable && (
-              <p className="model-example-warning">
+              <p className="mt-2 text-sm text-warn">
                 Route health is unconfirmed; use this as request syntax rather than a currently runnable example.
               </p>
             )}
-            {example.note && <p className="model-example-note">{example.note}</p>}
-            <pre aria-label={example.language + " request example"}>
+            {example.note && <p className="mt-2 text-sm text-muted-foreground">{example.note}</p>}
+            <pre className="mt-3 max-h-96 overflow-auto border-t border-border pt-3 font-mono text-xs leading-relaxed whitespace-pre" aria-label={example.language + " request example"}>
               <HighlightedCode source={example.code} language={example.language === "cURL" ? "bash" : "javascript"} />
             </pre>
           </div>
@@ -239,16 +251,16 @@ function alternatesFor(entry: CatalogEntry) {
 function AlternateCard({ entry }: { entry: CatalogEntry }) {
   const route = primaryRoute(entry);
   return (
-    <a href={modelDetailHref(entry)} className="model-alternate">
-      <span className="model-alternate-head">
+    <a href={modelDetailHref(entry)} className={cn(focusRing, panel, "group grid min-h-32 min-w-0 content-start gap-2 p-4 transition-colors hover:border-primary/50 hover:bg-accent/30")}>
+      <span className="flex items-start justify-between gap-3 text-sm leading-snug text-foreground">
         <strong>{cleanModelName(entry.name)}</strong>
-        <ArrowUpRight size={15} aria-hidden="true" />
+        <ArrowUpRight size={15} className="shrink-0 text-muted-foreground group-hover:text-primary" aria-hidden="true" />
       </span>
-      <span className="model-alternate-meta">
+      <span className="text-sm text-muted-foreground">
         {providerNames[entry.provider]} · {entry.context ? contextFormat.format(entry.context) + " tokens" : "context unpublished"}
       </span>
-      <span className="model-alternate-price">{routePrice(route)}</span>
-      <span className="model-alternate-route">{routeLabels[entry.privacy]}</span>
+      <span className="mt-1 font-mono text-sm font-medium tabular-nums text-foreground">{routePrice(route)}</span>
+      <span className="text-xs text-muted-foreground">{routeLabels[entry.privacy]}</span>
     </a>
   );
 }
@@ -270,83 +282,85 @@ export function ModelPage({ provider, model }: { provider: string; model: string
     : `${providerName} catalog entry with no routed Sonnely endpoint.`);
 
   return (
-    <div data-container="site" className="model-page">
-      <nav className="model-breadcrumb" aria-label="Model navigation">
-        <a href="/models" className={textLink}>
+    <div data-container="site" className="pt-8 pb-16 md:pt-10 md:pb-24">
+      <nav className="mb-6 flex flex-wrap items-center justify-between gap-3 md:mb-9" aria-label="Model navigation">
+        <a href="/models" className={link}>
           <ArrowLeft size={14} aria-hidden="true" /> Models
         </a>
-        <span className="model-availability" data-tone={availability.tone}>
-          <i aria-hidden="true" /> {availability.label}
+        <span className={cn("inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 font-mono text-xs", availabilityTone[availability.tone])}>
+          <span className="size-1.5 rounded-full bg-current" aria-hidden="true" /> {availability.label}
         </span>
       </nav>
 
-      <header className="model-hero">
-        <div className="model-hero-copy">
+      <header className="mb-8 grid items-end gap-8 lg:grid-cols-3 lg:gap-12">
+        <div className="grid min-w-0 justify-items-start gap-4 lg:col-span-2">
           <p className={eyebrow}>{providerName} · {routeLabels[entry.privacy]}</p>
-          <h1>{entry.name}</h1>
-          <p className="model-hero-description">{description}</p>
-          <div className="model-upstream-row">
-            <code className="model-upstream">{entry.upstreamId}</code>
+          <h1 className="max-w-sm break-words text-5xl font-semibold leading-none tracking-tighter sm:text-6xl xl:max-w-xl xl:text-8xl">{entry.name}</h1>
+          <p className="max-w-prose leading-relaxed text-muted-foreground sm:text-lg">{description}</p>
+          <div className="flex max-w-full flex-wrap items-center gap-2">
+            <code className="max-w-full break-words rounded-md border border-border bg-card px-2 py-1 font-mono text-xs text-muted-foreground">{entry.upstreamId}</code>
             <CopyButton value={entry.upstreamId} label={"Copy model ID " + entry.upstreamId} text="Copy ID" />
           </div>
-          <div className="actions">
+          <div className="flex flex-wrap items-center gap-2">
             {chat && (
-              <a className={buttonAccent} href={modelPlaygroundHref(chat.modelId, entry.provider)}>
-                Open in Playground <ArrowUpRight size={15} aria-hidden="true" />
-              </a>
+              <Button asChild size="lg">
+                <a href={modelPlaygroundHref(chat.modelId, entry.provider)}>
+                  Open in Playground <ArrowUpRight size={15} aria-hidden="true" />
+                </a>
+              </Button>
             )}
-            <a className={chat ? buttonQuiet : buttonAccent} href="/models">
-              Compare models <ArrowUpRight size={15} aria-hidden="true" />
-            </a>
+            <Button asChild size="lg" variant={chat ? "outline" : "primary"}>
+              <a href="/models">Compare models <ArrowUpRight size={15} aria-hidden="true" /></a>
+            </Button>
           </div>
         </div>
-        <aside className="term model-hero-index" aria-label="Model facts">
-          <div className="term-chrome">
-            <span className="term-path">
+        <aside className="w-full max-w-lg overflow-hidden rounded-lg border border-border bg-card lg:max-w-none" aria-label="Model facts">
+          <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/30 px-4 py-2 font-mono text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-2">
               <Terminal size={12} aria-hidden="true" />
               <span>~/models/{provider}</span>
             </span>
             <span>{endpointCount ? `${endpointCount} endpoint${endpointCount === 1 ? "" : "s"}` : "no endpoints"}</span>
           </div>
-          <dl className="model-hero-facts">
-            <div>
-              <dt>Provider</dt>
-              <dd>{providerName}</dd>
+          <dl className="grid gap-4 p-4 sm:grid-cols-2">
+            <div className="grid min-w-0 gap-1">
+              <dt className={factLabel}>Provider</dt>
+              <dd className={factValue}>{providerName}</dd>
             </div>
-            <div>
-              <dt>Context</dt>
-              <dd>{entry.context ? contextFormat.format(entry.context) + " tokens" : "Unpublished"}</dd>
+            <div className="grid min-w-0 gap-1">
+              <dt className={factLabel}>Context</dt>
+              <dd className={factValue}>{entry.context ? contextFormat.format(entry.context) + " tokens" : "Unpublished"}</dd>
             </div>
-            <div>
-              <dt>Privacy</dt>
-              <dd>{routeLabels[entry.privacy]}</dd>
+            <div className="grid min-w-0 gap-1">
+              <dt className={factLabel}>Privacy</dt>
+              <dd className={factValue}>{routeLabels[entry.privacy]}</dd>
             </div>
-            <div>
-              <dt>Sonnely endpoints</dt>
-              <dd>{endpointCount || "None"}</dd>
+            <div className="grid min-w-0 gap-1">
+              <dt className={factLabel}>Sonnely endpoints</dt>
+              <dd className={factValue}>{endpointCount || "None"}</dd>
             </div>
           </dl>
         </aside>
       </header>
 
-      <div className="model-signals">
-        <section className="model-signal" aria-labelledby="model-availability">
-          <span className="model-signal-kicker">live gateway</span>
-          <h2 id="model-availability">Availability</h2>
-          <p>{availability.body}</p>
-          <nav aria-label="Availability links">
-            <a className={textLink} href="/status">Provider status</a>
-            <a className={textLink} href="/inference#routing">How routing works</a>
-            <a className={textLink} href="/console/keys">Manage API keys</a>
+      <div className="grid gap-4 md:grid-cols-2">
+        <section className={cn(panel, "grid content-start gap-2 bg-gradient-to-br from-card to-accent/25 p-4 md:p-5")} aria-labelledby="model-availability">
+          <span className={eyebrow}>live gateway</span>
+          <h2 className="text-xl font-semibold tracking-tight md:text-2xl" id="model-availability">Availability</h2>
+          <p className="text-sm leading-relaxed text-muted-foreground">{availability.body}</p>
+          <nav className="mt-1 flex flex-wrap gap-x-4 gap-y-1" aria-label="Availability links">
+            <a className={link} href="/status">Provider status</a>
+            <a className={link} href="/inference#routing">How routing works</a>
+            <a className={link} href="/console/keys">Manage API keys</a>
           </nav>
         </section>
-        <section className="model-signal" aria-labelledby="model-privacy">
-          <span className="model-signal-kicker">privacy route</span>
-          <h2 id="model-privacy">{routeLabels[entry.privacy]}</h2>
-          <p>{privacyDescriptions[entry.privacy]}</p>
-          <nav aria-label="Privacy links">
-            <a className={textLink} href="/docs/attestation#data-handling">Sonnely’s gateway boundary</a>
-            <a className={textLink} href={providerSources[entry.provider]}>
+        <section className={cn(panel, "grid content-start gap-2 bg-gradient-to-br from-card to-accent/25 p-4 md:p-5")} aria-labelledby="model-privacy">
+          <span className={eyebrow}>privacy route</span>
+          <h2 className="text-xl font-semibold tracking-tight md:text-2xl" id="model-privacy">{routeLabels[entry.privacy]}</h2>
+          <p className="text-sm leading-relaxed text-muted-foreground">{privacyDescriptions[entry.privacy]}</p>
+          <nav className="mt-1 flex flex-wrap gap-x-4 gap-y-1" aria-label="Privacy links">
+            <a className={link} href="/docs/attestation#data-handling">Sonnely’s gateway boundary</a>
+            <a className={link} href={providerSources[entry.provider]}>
               {providerName} catalog <ArrowUpRight size={14} aria-hidden="true" />
             </a>
           </nav>
@@ -354,12 +368,12 @@ export function ModelPage({ provider, model }: { provider: string; model: string
       </div>
 
       {alternates.rows.length > 0 && (
-        <section className="model-alternates" aria-labelledby="model-alternates">
-          <div className="model-subhead">
+        <section className="mt-9 space-y-4" aria-labelledby="model-alternates">
+          <div className="space-y-1">
             <p className={eyebrow}>compare</p>
-            <h2 id="model-alternates">{alternates.title}</h2>
+            <h2 className={subheading} id="model-alternates">{alternates.title}</h2>
           </div>
-          <div className="model-alternates-grid">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {alternates.rows.map((alternate) => (
               <AlternateCard key={alternate.provider + "/" + alternate.upstreamId} entry={alternate} />
             ))}
@@ -368,35 +382,35 @@ export function ModelPage({ provider, model }: { provider: string; model: string
       )}
 
       {entry.routes.length ? (
-        <section className="model-endpoints" aria-labelledby="endpoint-access">
-          <div className="model-endpoints-head">
+        <section className="mt-9 space-y-4" aria-labelledby="endpoint-access">
+          <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className={eyebrow}>api access</p>
-              <h2 id="endpoint-access">Endpoint access.</h2>
-              <p>
+              <h2 className={subheading} id="endpoint-access">Endpoint access.</h2>
+              <p className="mt-2 max-w-prose text-sm leading-relaxed text-muted-foreground">
                 API examples use a funded Sonnely API key stored as <code>SONNELY_API_KEY</code>. Rates are in USD.
               </p>
             </div>
-            <a className={textLink} href="/console/keys">Manage API keys</a>
+            <a className={link} href="/console/keys">Manage API keys</a>
           </div>
-          <div className="model-endpoint-list">
+          <div className="grid gap-3">
             {entry.routes.map((route, index) => (
               <EndpointCard key={route.endpoint} entry={entry} route={route} open={index === 0} runnable={availability.runnable} />
             ))}
           </div>
         </section>
       ) : (
-        <section className="model-catalog-only" aria-labelledby="catalog-only">
+        <section className={cn(panel, "mt-9 space-y-2 bg-gradient-to-br from-card to-accent/25 p-4 md:p-6")} aria-labelledby="catalog-only">
           <p className={eyebrow}>provider inventory</p>
-          <h2 id="catalog-only">Provider catalog only.</h2>
-          <p>
+          <h2 className={subheading} id="catalog-only">Provider catalog only.</h2>
+          <p className="max-w-prose leading-relaxed text-muted-foreground">
             This entry is visible in the upstream provider inventory, but it has no routed Sonnely endpoint or published Sonnely rate. Use the provider catalog for upstream terms, or choose one of the routable alternatives above.
           </p>
-          <div className="model-catalog-actions">
-            <a className={textLink} href={providerSources[entry.provider]}>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <a className={link} href={providerSources[entry.provider]}>
               {providerName} model catalog <ArrowUpRight size={14} aria-hidden="true" />
             </a>
-            <a className={textLink} href="/models#available-models">Browse Sonnely models</a>
+            <a className={link} href="/models#available-models">Browse Sonnely models</a>
           </div>
         </section>
       )}
