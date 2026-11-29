@@ -7,7 +7,7 @@
 
 [data-shell][data-area="site"] h1, [data-shell][data-area="site"] h2, [data-shell][data-area="site"] h3, [data-shell][data-area="site"] p, [data-shell][data-area="site"] dl, [data-shell][data-area="site"] dd, [data-shell][data-area="site"] pre { margin: 0 }
 [data-shell][data-area="site"] h1, [data-shell][data-area="site"] h2, [data-shell][data-area="site"] h3 { line-height: 1.12;font-weight: 570;letter-spacing: -0.035em }
-[data-shell][data-area="site"] a { color: inherit;text-decoration: none }
+[data-shell][data-area="site"] a:not([data-shell-skip]) { color: inherit;text-decoration: none }
 [data-shell][data-area="site"] button:not([data-ui-button]), [data-shell][data-area="site"] input, [data-shell][data-area="site"] textarea, [data-shell][data-area="site"] select { font: inherit;color: inherit }
 [data-shell][data-area="site"] code, [data-shell][data-area="site"] pre { font-family: var(--font-mono) }
 [data-shell][data-area="site"] img { max-width: 100% }
