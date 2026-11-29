@@ -189,6 +189,10 @@ pure def resetWallet(s: Sessions, wallet: str, now: int): Sessions =
       { ...l, state: LoginEnded } else l) }
 ```
 
+```quint
+pure val eval_refuse_canResetWallet = { wallet: "", now: 0 }
+```
+
 ### Every challenge and session is well formed
 
 Uniqueness and single-use are transition guards: a nonce may be issued once, a
