@@ -1,8 +1,13 @@
-// spec/app/site/index.md, "Story: Check the service status"
+// spec/app/nav.md, "Story: Move around"
+import { cn, focusRing } from "@repo/ui";
 import type { ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { CorrespondenceHero } from "./chrome.tsx";
 import { termsVersion } from "./data.ts";
+
+const documentLabel = "font-mono text-xs font-semibold uppercase tracking-widest text-primary";
+const sectionHeading = "scroll-mt-[calc(var(--site-header-height)+1rem)] font-serif text-3xl leading-tight font-normal";
+const contentsLink = cn(focusRing, "block rounded-sm text-sm leading-snug underline-offset-4 hover:underline");
 
 function LegalPage({
   eyebrow,
@@ -22,7 +27,7 @@ function LegalPage({
   children: ReactNode;
 }) {
   return (
-    <div data-container="site" className="cor-page cor-legal-page">
+    <div data-container="site" data-cor-page="">
       <CorrespondenceHero
         eyebrow={eyebrow}
         title={title}
@@ -35,22 +40,31 @@ function LegalPage({
           {other[1]} <ArrowUpRight size={15} aria-hidden="true" />
         </a>
       </CorrespondenceHero>
-      <div className="cor-post-layout">
-        <aside className="cor-contents" aria-label="Contents">
-          <span>Contents</span>
-          <ol>
+      <div className="mx-auto grid max-w-5xl items-start gap-6 lg:grid-cols-5 lg:gap-10">
+        <nav
+          aria-label="Contents"
+          className="order-2 grid gap-3 rounded-lg border border-dashed border-border bg-card/90 p-4 lg:sticky lg:top-[calc(var(--site-header-height)+1.75rem)] lg:order-1 lg:-rotate-1"
+          data-legal-contents=""
+        >
+          <span className={documentLabel}>Contents</span>
+          <ol className="grid list-none gap-2">
             {sections.map(([id, heading]) => (
-              <li key={id}><a href={"#" + id}>{heading}</a></li>
+              <li key={id}><a className={contentsLink} href={"#" + id}>{heading}</a></li>
             ))}
           </ol>
-        </aside>
-        <div className="cor-letter cor-post-letter">
-          <div className="cor-letter-head">
+        </nav>
+        <article className="order-1 overflow-hidden rounded-lg border border-border bg-card lg:order-2 lg:col-span-4" data-legal-letter="">
+          <header className={cn(documentLabel, "grid justify-between gap-3 border-b border-border bg-linear-to-r from-primary/10 to-muted/50 px-5 py-3 sm:flex sm:px-8")}>
             <span>Sonnely legal</span>
             <span>{"Version " + termsVersion}</span>
+          </header>
+          <div
+            className="grid gap-5 p-6 text-pretty leading-relaxed sm:p-8 lg:p-12 [&_section]:grid [&_section]:gap-3"
+            data-legal-content=""
+          >
+            {children}
           </div>
-          <div className="cor-letter-body">{children}</div>
-        </div>
+        </article>
       </div>
     </div>
   );
@@ -79,7 +93,7 @@ export function PrivacyPage() {
       sections={privacySections}
     >
       <section>
-        <h2 id={privacySections[0][0]}>{privacySections[0][1]}</h2>
+        <h2 className={sectionHeading} id={privacySections[0][0]}>{privacySections[0][1]}</h2>
         <p>
           Sonnely’s HTTPS gateway receives your prompt and forwards it to a confidential inference
           provider for execution. The gateway does not provide end-to-end encryption from your
@@ -95,7 +109,7 @@ export function PrivacyPage() {
         </p>
       </section>
       <section>
-        <h2 id={privacySections[1][0]}>{privacySections[1][1]}</h2>
+        <h2 className={sectionHeading} id={privacySections[1][0]}>{privacySections[1][1]}</h2>
         <p>
           We store your public wallet address, display name, terms acceptance, credit balance, API
           key metadata and hashes, and billing records. Solana transactions, wallet addresses, and
@@ -105,7 +119,7 @@ export function PrivacyPage() {
         </p>
       </section>
       <section>
-        <h2 id={privacySections[2][0]}>{privacySections[2][1]}</h2>
+        <h2 className={sectionHeading} id={privacySections[2][0]}>{privacySections[2][1]}</h2>
         <p>
           Support stores the email address and message you submit with your workspace. We use
           hosting and delivery infrastructure on Railway, where account and billing records are
@@ -115,7 +129,7 @@ export function PrivacyPage() {
         </p>
       </section>
       <section>
-        <h2 id={privacySections[3][0]}>{privacySections[3][1]}</h2>
+        <h2 className={sectionHeading} id={privacySections[3][0]}>{privacySections[3][1]}</h2>
         <p>
           For service operations, Sonnely sends settled inference receipts to a private UsageMax
           project. Receipts contain opaque request and trace identifiers, model and route names,
@@ -129,7 +143,7 @@ export function PrivacyPage() {
         </p>
       </section>
       <section>
-        <h2 id={privacySections[4][0]}>{privacySections[4][1]}</h2>
+        <h2 className={sectionHeading} id={privacySections[4][0]}>{privacySections[4][1]}</h2>
         <p>
           Billing and security records may be kept to resolve disputes, prevent abuse, and meet
           legal obligations. You can turn off or clear the chat history the server keeps for your
@@ -166,7 +180,7 @@ export function TermsPage() {
       sections={termsSections}
     >
       <section>
-        <h2 id={termsSections[0][0]}>{termsSections[0][1]}</h2>
+        <h2 className={sectionHeading} id={termsSections[0][0]}>{termsSections[0][1]}</h2>
         <p>
           These terms govern your use of the Sonnely console and API at sonnely.com. You must be
           able to enter into this agreement. If you act for an organization, you must have
@@ -175,7 +189,7 @@ export function TermsPage() {
         </p>
       </section>
       <section>
-        <h2 id={termsSections[1][0]}>{termsSections[1][1]}</h2>
+        <h2 className={sectionHeading} id={termsSections[1][0]}>{termsSections[1][1]}</h2>
         <p>
           Send Solana mainnet USDC or SOL using the payment details in Billing. Credits are posted after
           a matching transfer finalizes. Credits buy inference usage in Sonnely and cannot be
@@ -190,7 +204,7 @@ export function TermsPage() {
         </p>
       </section>
       <section>
-        <h2 id={termsSections[2][0]}>{termsSections[2][1]}</h2>
+        <h2 className={sectionHeading} id={termsSections[2][0]}>{termsSections[2][1]}</h2>
         <p>
           Use Sonnely lawfully and only with inputs you have permission to submit. Respect
           privacy, intellectual-property rights, trade restrictions, and applicable model
@@ -201,7 +215,7 @@ export function TermsPage() {
         </p>
       </section>
       <section>
-        <h2 id={termsSections[3][0]}>{termsSections[3][1]}</h2>
+        <h2 className={sectionHeading} id={termsSections[3][0]}>{termsSections[3][1]}</h2>
         <p>
           Model output may be inaccurate or unsafe. Verify it before relying on it. Models, rates,
           and supported features may change. The service is provided as available, without
@@ -210,7 +224,7 @@ export function TermsPage() {
         </p>
       </section>
       <section>
-        <h2 id={termsSections[4][0]}>{termsSections[4][1]}</h2>
+        <h2 className={sectionHeading} id={termsSections[4][0]}>{termsSections[4][1]}</h2>
         <p>
           Use <a href="/contact">Sonnely Support</a> for questions about these terms, your
           credits, or your account.
