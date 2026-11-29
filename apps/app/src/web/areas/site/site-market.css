@@ -42,7 +42,7 @@
       --site-reveal-shift: 0px;
     }
 
-    .site[data-motion="on"] :is(.gateway-tile, .workload-card, .resource-row):nth-child(2n) {
+    .site[data-motion="on"] :is(.gateway-tile, [data-gateway-tile], .workload-card, .resource-row):nth-child(2n) {
       animation-range: entry 6% entry 88%;
     }
 
@@ -656,21 +656,21 @@
   display: inline;
 }
 
-.site .pricing-questions :is(.faq,[data-home-faq-list]){
+.site .pricing-questions :is(.faq,[data-site-questions]){
   margin: 0;
   max-width: none;
 }
 
-.site .pricing-questions :is(.faq,[data-home-faq-list]) details{
+.site .pricing-questions :is(.faq,[data-site-questions]) details{
   border-radius: 12px;
   background: var(--market-paper);
 }
 
-.site .page-pricing :is(.faq,[data-home-faq-list]) details + details{
+.site .page-pricing :is(.faq,[data-site-questions]) details + details{
   margin-top: 8px;
 }
 
-.site .pricing-questions :is(.faq,[data-home-faq-list]) summary{
+.site .pricing-questions :is(.faq,[data-site-questions]) summary{
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -700,7 +700,7 @@
     2px 0;
 }
 
-.site .pricing-questions :is(.faq,[data-home-faq-list]) details[open]{
+.site .pricing-questions :is(.faq,[data-site-questions]) details[open]{
   background: var(--glass-solid);
 }
 

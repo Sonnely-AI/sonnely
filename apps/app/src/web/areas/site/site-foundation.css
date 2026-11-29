@@ -262,14 +262,14 @@ html[data-initial-theme="light"] .theme-root{
   text-transform: uppercase;
 }
 
-.site :is(.actions,[data-home-actions]){
+.site :is(.actions,[data-site-actions]){
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
 }
 
-.site :is(.section,[data-home-section]){
+.site :is(.section,[data-site-section]){
   padding: 85px 0 0;
 }
 
@@ -712,21 +712,21 @@ html[data-initial-theme="light"] .theme-root{
   text-underline-offset: 3px;
 }
 
-.site :is(.faq,[data-home-faq-list]){
+.site :is(.faq,[data-site-questions]){
   margin-top: 45px;
   max-width: 820px;
 }
 
-.site :is(.faq,[data-home-faq-list]) h2{
+.site :is(.faq,[data-site-questions]) h2{
   margin-bottom: 18px;
 }
 
-.site :is(.faq,[data-home-faq-list]) details{
+.site :is(.faq,[data-site-questions]) details{
   border-bottom: 1px solid var(--line);
   padding: 14px 0;
 }
 
-.site :is(.faq,[data-home-faq-list]) summary{
+.site :is(.faq,[data-site-questions]) summary{
   cursor: pointer;
   font-weight: 550;
 }
@@ -1538,7 +1538,7 @@ html[data-initial-theme="light"] .theme-root{
   animation-delay: 0.12s;
 }
 
-.site :is(.faq,[data-home-faq-list]) details p{
+.site :is(.faq,[data-site-questions]) details p{
   margin: 10px 0;
   color: var(--muted);
 }

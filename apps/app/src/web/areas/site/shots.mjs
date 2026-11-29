@@ -326,15 +326,13 @@ async function interactions() {
   {
     const { context, page, errors } = await openPage(browser, { width: 1440, height: 900 }, "dark");
     await settle(page, "/pricing");
-    const input = page.locator(".cor-estimate input[type='number']").first();
-    if (await input.count()) {
-      await input.fill("20000");
-      await page.waitForTimeout(180);
-    }
+    const tokenControls = page.locator('[data-pricing="estimate-inputs"]').getByRole("spinbutton");
+    const invoice = page.getByRole("figure", { name: "Estimated charge" });
+    await tokenControls.first().fill("20000");
     results.pricingEstimator = {
-      controls: await page.locator(".cor-estimate input[type='number']").count(),
-      estimateVisible: await page.locator(".cor-invoice").isVisible().catch(() => false),
-      estimate: await page.locator(".cor-invoice output").textContent(),
+      controls: await tokenControls.count(),
+      estimateVisible: await invoice.isVisible(),
+      estimate: await invoice.locator("output").textContent(),
       errors: [...errors],
       ...(await measure(page)),
     };

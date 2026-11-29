@@ -41,7 +41,7 @@ function CostExample() {
       : requestCharge(rates, inputTokens, 0, outputTokens);
 
   return (
-    <section className="section pricing-estimate-section" id="estimate" aria-labelledby="pricing-estimate-title">
+    <section data-site-section id="estimate" aria-labelledby="pricing-estimate-title">
       <div className={sectionHead}>
         <div>
           <h2 id="pricing-estimate-title">Estimate a request.</h2>
@@ -50,16 +50,16 @@ function CostExample() {
           Compare the full rate card <ArrowUpRight size={15} aria-hidden="true" />
         </a>
       </div>
-      <div className="term pricing-estimate" data-scan data-reveal="fade">
-        <div className="term-chrome">
-          <span className="term-path">
+      <div data-term data-scan data-reveal="fade">
+        <div data-term-chrome="">
+          <span data-term-path="">
             <Terminal size={13} aria-hidden="true" /> ~/pricing/estimate
-            <span className="term-caret" aria-hidden="true" />
+            <span data-term-caret="" aria-hidden="true" />
           </span>
-          <span className="pricing-estimate-note">uncached text request · final token rates</span>
+          <span data-pricing="estimate-note">uncached text request · final token rates</span>
         </div>
-        <div className="pricing-estimate-grid">
-          <div className="pricing-estimate-inputs">
+        <div data-pricing="estimate-grid">
+          <div data-pricing="estimate-inputs">
             <label>
               <span>model</span>
               <select value={modelId} onChange={(event) => setModelId(event.target.value)}>
@@ -100,12 +100,12 @@ function CostExample() {
               />
             </label>
           </div>
-          <figure className="preview-data pricing-invoice" aria-label="Estimated charge">
+          <figure data-site-preview data-pricing="invoice" aria-label="Estimated charge">
             <figcaption>
               <Calculator size={14} aria-hidden="true" /> <strong>estimated charge</strong>
             </figcaption>
-            <div className="preview-body">
-              <div className="preview-hero">
+            <div data-preview-part="body">
+              <div data-preview-part="hero">
                 <strong>
                   <output aria-live="polite">
                     {estimate === null ? "Check token counts" : creditBalance(estimate)}
@@ -129,7 +129,7 @@ function CostExample() {
                   <dd>{formatRate(rates.Output ?? 0)}</dd>
                 </div>
               </dl>
-              <p className="pricing-invoice-note">
+              <p data-pricing="invoice-note">
                 Actual charges use reported usage and account for cached input.
               </p>
             </div>
@@ -168,29 +168,29 @@ function PricingEssentials() {
     },
   ] as const;
   return (
-    <section className="section pricing-terms" aria-labelledby="pricing-essentials-title">
+    <section data-site-section aria-labelledby="pricing-essentials-title">
       <div className={sectionHead}>
         <div>
           <p className={eyebrow}>Terms of account</p>
           <h2 id="pricing-essentials-title">Before traffic starts.</h2>
         </div>
       </div>
-      <ul className="pricing-terms-grid" role="list">
+      <ul data-pricing="terms-grid" role="list">
         {terms.map(({ title, Icon, stage, copy, href, link }, index) => (
-          <li key={title} className="gateway-tile" data-reveal="rise">
-            <div className="gateway-tile-copy">
-              <span className="home-feature-icon">
+          <li key={title} data-gateway-tile data-reveal="rise">
+            <div data-gateway-part="copy">
+              <span data-gateway-part="icon">
                 <Icon size={19} aria-hidden="true" />
               </span>
               <div>
-                <p className="gateway-tile-stage" aria-hidden="true">
+                <p data-gateway-part="stage" aria-hidden="true">
                   {String(index + 1).padStart(2, "0")} · {stage}
                 </p>
                 <h3>{title}</h3>
                 <p>{copy}</p>
               </div>
             </div>
-            <a href={href} className="text-link">
+            <a href={href} className={textLink}>
               {link} <ArrowUpRight size={14} aria-hidden="true" />
             </a>
           </li>
@@ -203,11 +203,11 @@ function PricingEssentials() {
 function InferenceRates() {
   const live = useLiveAvailability();
   return (
-    <section className="section pricing-rates" id="inference-rates" aria-labelledby="inference-rates-title">
+    <section data-site-section id="inference-rates" aria-labelledby="inference-rates-title">
       <div className={sectionHead}>
         <div>
           <h2 id="inference-rates-title">Inference rates.</h2>
-          <p className="pricing-rates-copy">
+          <p data-pricing="rates-copy">
             Every rate comes from the same catalog the gateway uses. Open a model to compare
             provider routes and endpoint-specific fees.
           </p>
@@ -232,15 +232,15 @@ function PricingQuestions() {
     ["Do devnet payments create credits?", "Devnet payments verify the checkout path. Spendable credits require a verified mainnet payment."],
   ] as const;
   return (
-    <section className="section home-split home-faq pricing-faq" aria-labelledby="pricing-questions-title">
-      <div className="home-section-intro" data-reveal="rise">
+    <section data-site-section data-site-split data-site-faq data-pricing="faq" aria-labelledby="pricing-questions-title">
+      <div data-site-intro data-reveal="rise">
         <p className={eyebrow}>Notes on settlement</p>
         <h2 id="pricing-questions-title">Pricing questions.</h2>
         <a className={textLink} href="/docs/billing">
           Credits and checkout <ArrowUpRight size={16} aria-hidden="true" />
         </a>
       </div>
-      <div className="faq">
+      <div data-site-questions>
         {questions.map(([question, answer]) => (
           <details name="pricing-questions" key={question} data-reveal="fade">
             <summary>
@@ -256,18 +256,18 @@ function PricingQuestions() {
 
 export function PricingPage() {
   return (
-    <div data-container="site" className="pricing-page">
-      <header className="pricing-hero">
-        <div className="pricing-hero-copy">
+    <div data-container="site" data-pricing="page">
+      <header data-pricing="hero">
+        <div data-pricing="hero-copy">
           <p className={eyebrow}>Rate card · Sonnely</p>
           <h1>
             Pay for what you use<span>.</span>
           </h1>
-          <p className="pricing-hero-description">
+          <p data-pricing="hero-description">
             Prepaid Solana credits, final inference rates and request charges that settle against
             real usage.
           </p>
-          <div className="actions">
+          <div data-site-actions>
             <a href="#estimate" className={buttonAccent}>
               Estimate a request <ArrowDown size={15} aria-hidden="true" />
             </a>
@@ -276,11 +276,11 @@ export function PricingPage() {
             </a>
           </div>
         </div>
-        <figure className="preview-data pricing-hero-facts" aria-label="Pricing at a glance">
+        <figure data-site-preview data-pricing="hero-facts" aria-label="Pricing at a glance">
           <figcaption>
             <ReceiptText size={14} aria-hidden="true" /> <strong>account summary</strong>
           </figcaption>
-          <div className="preview-body">
+          <div data-preview-part="body">
             <dl>
               <div>
                 <dt>routable models</dt>

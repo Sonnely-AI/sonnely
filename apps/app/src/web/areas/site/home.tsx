@@ -533,7 +533,7 @@ const capabilities = [
 
 function HomeCapabilities() {
   return (
-    <section data-home-section="" data-home-capabilities="" aria-labelledby="capabilities-heading">
+    <section data-site-section="" data-home-capabilities="" aria-labelledby="capabilities-heading">
       <header className={sectionHead}>
         <div>
           <p className={eyebrow}>The gateway</p>
@@ -549,12 +549,12 @@ function HomeCapabilities() {
             data-gateway-tile=""
             data-reveal={id === "route" ? "fade" : "rise"}
           >
-            <div data-gateway-tile-copy="">
-              <span data-home-feature-icon="">
+            <div data-gateway-part="copy">
+              <span data-gateway-part="icon">
                 <Icon size={19} aria-hidden="true" />
               </span>
               <div>
-                <p data-gateway-tile-stage="" aria-hidden="true">
+                <p data-gateway-part="stage" aria-hidden="true">
                   {String(index + 1).padStart(2, "0")} · {stage}
                 </p>
                 <h3>{title}</h3>
@@ -574,7 +574,7 @@ function HomeCapabilities() {
 
 function HomeModelList() {
   return (
-    <section data-home-section="" data-home-models="" aria-labelledby="home-models-heading">
+    <section data-site-section="" data-home-models="" aria-labelledby="home-models-heading">
       <div className={sectionHead}>
         <h2 id="home-models-heading">Choose your model.</h2>
         <a href="/models#available-models" className={textLink}>
@@ -658,7 +658,7 @@ const workloads = [
 
 function HomeWorkloads() {
   return (
-    <section data-home-section="" data-home-workloads="" aria-labelledby="workloads-heading">
+    <section data-site-section="" data-home-workloads="" aria-labelledby="workloads-heading">
       <div className={sectionHead}>
         <h2 id="workloads-heading">Start with a real task.</h2>
       </div>
@@ -700,7 +700,7 @@ function HomeWorkloads() {
 function KeyPreview() {
   return (
     <>
-      <div data-preview-hero="">
+      <div data-preview-part="hero">
         <strong>$5.00</strong>
         <span>daily cap</span>
       </div>
@@ -725,7 +725,7 @@ function KeyPreview() {
 function UsagePreview() {
   return (
     <>
-      <div data-preview-hero="">
+      <div data-preview-part="hero">
         <strong>$0.000193</strong>
         <span>charge · glm 5.3 flash</span>
         <div data-preview-usage-bar="" aria-hidden="true">
@@ -750,7 +750,7 @@ function UsagePreview() {
 function PaymentPreview() {
   return (
     <>
-      <div data-preview-hero="">
+      <div data-preview-part="hero">
         <strong>+$5.00</strong>
         <span>compute credits</span>
       </div>
@@ -840,7 +840,7 @@ function WorkspacePreview() {
   }
 
   return (
-    <section data-home-section="" data-home-workspace="" aria-labelledby="workspace-title">
+    <section data-site-section="" data-home-workspace="" aria-labelledby="workspace-title">
       <div className={sectionHead}>
         <h2 id="workspace-title">Keys, usage, and credits.</h2>
         <a className={textLink} href="/pricing">
@@ -887,12 +887,12 @@ function WorkspacePreview() {
               {index === active && (
                 <>
                   <div data-workspace-visual="">
-                    <figure data-preview-data="">
+                    <figure data-site-preview="">
                       <figcaption>
                         <Icon size={15} aria-hidden="true" /> <strong>{previewTitle}</strong>
                         <small>example</small>
                       </figcaption>
-                      <div data-preview-body="">
+                      <div data-preview-part="body">
                         <Preview />
                       </div>
                     </figure>
@@ -919,7 +919,7 @@ const featuredArticles = ["read-a-gateway-trace", "choose-a-model", "credits-and
 function HomeResources() {
   return (
     <>
-      <section data-home-section="" data-home-guides="" aria-labelledby="guides-heading">
+      <section data-site-section="" data-home-guides="" aria-labelledby="guides-heading">
         <div className={sectionHead}>
           <h2 id="guides-heading">Practical guides.</h2>
           <a className={textLink} href="/blog">
@@ -942,14 +942,14 @@ function HomeResources() {
           })}
         </div>
       </section>
-      <section data-home-section="" data-home-split="" data-home-faq="" aria-labelledby="questions-heading">
-        <div data-home-section-intro="" data-reveal="rise">
+      <section data-site-section="" data-site-split="" data-site-faq="" aria-labelledby="questions-heading">
+        <div data-site-intro="" data-reveal="rise">
           <h2 id="questions-heading">Good to know.</h2>
           <a className={textLink} href="/contact">
             Contact Sonnely <ArrowUpRight size={16} aria-hidden="true" />
           </a>
         </div>
-        <div data-home-faq-list="">
+        <div data-site-questions="">
           <details name="home-questions" data-reveal="fade">
             <summary>
               What can I try without a wallet? <Plus size={17} aria-hidden="true" />
@@ -1008,7 +1008,7 @@ export function Home() {
             <p data-hero-description="">
               Confidential inference for your apps through one OpenAI-compatible API.
             </p>
-            <div data-home-actions="">
+            <div data-site-actions="">
               <a href="/console/chat" className={buttonAccent}>
                 Open console <ArrowUpRight size={17} aria-hidden="true" />
               </a>
@@ -1073,7 +1073,7 @@ export function Home() {
               Solana wallet.
             </p>
           </div>
-          <div data-home-actions="">
+          <div data-site-actions="">
             <a className={buttonAccent} href="/console/chat">
               Open console <ArrowUpRight size={16} aria-hidden="true" />
             </a>

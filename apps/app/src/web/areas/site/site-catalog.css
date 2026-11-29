@@ -660,11 +660,11 @@
   letter-spacing: 0.06em;
 }
 
-.site .home-faq :is(.faq,[data-home-faq-list]) details {
+.site :is(.home-faq,[data-site-faq]) :is(.faq,[data-site-questions]) details {
   box-shadow: inset 0 1px 0 var(--rim);
 }
 
-.site .home-faq :is(.faq,[data-home-faq-list]) details[open] {
+.site :is(.home-faq,[data-site-faq]) :is(.faq,[data-site-questions]) details[open] {
   border-color: color-mix(in srgb, var(--accent) 44%, var(--home-divider));
 }
 

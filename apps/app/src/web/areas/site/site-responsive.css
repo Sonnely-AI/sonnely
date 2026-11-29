@@ -361,7 +361,7 @@ html:has(.site-header) { scroll-padding-block-start: var(--site-mobile-header-he
 }
 
 @media (width <= 930px) {
-.site :is(.section,[data-home-section]) { padding-top: 64px }
+.site :is(.section,[data-site-section]) { padding-top: 64px }
 }
 
 @media (width <= 930px) {
