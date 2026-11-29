@@ -47,6 +47,30 @@ function scrollWhenPresent(hash: string) {
   hashObserver.observe(document.body, { childList: true, subtree: true });
 }
 
+
+let positionObserver: MutationObserver | undefined;
+
+function historyScrollY() {
+  const state = history.state as { sonnelyScrollY?: unknown } | null;
+  return typeof state?.sonnelyScrollY === "number" && state.sonnelyScrollY > 0 ? state.sonnelyScrollY : undefined;
+}
+
+function rememberScrollPosition() {
+  const state = (history.state ?? {}) as Record<string, unknown>;
+  history.replaceState({ ...state, sonnelyScrollY: scrollY }, "", location.pathname + location.hash);
+}
+
+function scrollPositionWhenPresent(y: number) {
+  positionObserver?.disconnect();
+  positionObserver = new MutationObserver(() => {
+    scrollTo(0, y);
+    positionObserver?.disconnect();
+    positionObserver = undefined;
+  });
+  positionObserver.observe(document.body, { childList: true, subtree: true });
+  scrollTo(0, y);
+}
+
 function openApplicationPath(runtime: ManagedRuntime.ManagedRuntime<Machine, unknown>, path: string) {
   const url = new URL(path, location.href);
   if (url.origin !== location.origin || url.search) {
@@ -98,7 +122,10 @@ export function installNavigation(runtime: ManagedRuntime.ManagedRuntime<Machine
         return;
       }
       void runtime.runPromiseExit(back()).then((backExit) => {
-        if (Exit.isSuccess(backExit) && location.hash) scrollWhenPresent(location.hash);
+        if (!Exit.isSuccess(backExit)) return;
+        const savedScrollY = historyScrollY();
+        if (savedScrollY !== undefined) scrollPositionWhenPresent(savedScrollY);
+        else if (location.hash) scrollWhenPresent(location.hash);
       });
     });
   }
@@ -120,6 +147,8 @@ export function installNavigation(runtime: ManagedRuntime.ManagedRuntime<Machine
     document.removeEventListener("click", onClick);
     hashObserver?.disconnect();
     hashObserver = undefined;
+    positionObserver?.disconnect();
+    positionObserver = undefined;
   };
 }
 
@@ -136,6 +165,7 @@ export async function navigate(runtime: ManagedRuntime.ManagedRuntime<Machine, u
   }
   const exit = await runtime.runPromiseExit(open(page));
   if (Exit.isSuccess(exit)) {
+    rememberScrollPosition();
     history.pushState(null, "", path + hash);
     if (hash) scrollWhenPresent(hash);
     else scrollTo(0, 0);
