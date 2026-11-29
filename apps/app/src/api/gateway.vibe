@@ -19,7 +19,6 @@ import { stateStore } from "../serve.vibe"
 import { type StreamFinal, cachedTokens, callChatCandidates, callSpecialized, settleUsageCost, sliceTopResults, multipartForm, multipartInput, validateMultipart, parseSpecialized, specializedInputTokens, specializedRoute, chatSseNodeResponse, configuredProviders, stagingInference, keyStatusPayload, idempotentRef, validIdempotencyKey, modelsPayload, parseChatCompletion, parseChatInput, nearEvidence, phalaEvidence, providerModelsPayload, providerRequestReference, publicUsage, selectChat, sha256, tokenCharge } from "./gateway/providers.ts"
 import { bindNearBillingId } from "./billing/reconciliation.vibe"
 
-
 module node {
   import { createHash, randomUUID } from "node:crypto"
   /** The workspace key hash a bearer token resolves to: the record never holds the token itself. */
@@ -449,7 +448,8 @@ export effect function inferChat(raw: unknown, key: WorkspaceKeys.Key | undefine
   const teams = try Teams.Machine
   const referrals = try Referrals.Machine
   const reconciliation = try Reconciliation.Machine
-  const rememberId = (_id: string) => undefined
+  let streamCompletionId = ""
+  const rememberId = (id: string) => { streamCompletionId = id }
   const settleStream = (final: StreamFinal | undefined, _observedFirstTokenAt: number | undefined, servedOutputChars: number) =>
     runPromise(effect {
       if (final == undefined) {
@@ -486,6 +486,10 @@ export effect function inferChat(raw: unknown, key: WorkspaceKeys.Key | undefine
         }
         try markReferralActive(referrals, wallet, cost)
         requestMachine.send({ type: "finish", ref, cost }) catch () => undefined
+        if (candidate.provider == "near-ai") {
+          const providerReference = try Effect.try(() => providerRequestReference(candidate.provider, response, streamCompletionId))
+          try bindNearBillingId(reconciliation, ref, providerReference)
+        }
         usageMachine.send({ type: "unreported", id: ref, input: inputTokens, output: outputTokens, cost }, wallet) catch () => undefined
         return undefined
       }

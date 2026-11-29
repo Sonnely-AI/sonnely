@@ -1,0 +1,211 @@
+// spec/app/usage.md, "Story: Resolve held credit"; spec/app/billing/index.md, "Story: Record a held-credit decision"
+import * as KeyValueStore from "effect/persistence/KeyValueStore"
+import * as Admin from "../../../gen/app__admin.effect.vibe"
+import * as Operations from "../../../gen/app__billing.effect.vibe"
+import * as Ledger from "../../../gen/app__billing__ledger.effect.vibe"
+import * as Requests from "../../../gen/app__gateway__requests.effect.vibe"
+import * as Referrals from "../../../gen/app__admin__referrals.effect.vibe"
+import * as Teams from "../../../gen/app__teams.effect.vibe"
+import * as Usage from "../../../gen/app__usage.effect.vibe"
+import * as Keys from "../../../gen/app__keys.effect.vibe"
+import { operatorWithRoles, recentAdministrator } from "../admin.vibe"
+
+export service ReviewLock: Semaphore.Semaphore {
+  static readonly key = "@repo/app/billing/ReviewLock"
+}
+
+export const reviewLock = Layer.effect(ReviewLock, Semaphore.make(1))
+
+const operationKey = "billing-provider-reconciliation"
+
+export const billingOperations = Layer.effect(Operations.Machine, effect {
+  const store = try KeyValueStore.KeyValueStore
+  effect function load() {
+    const found = try store.get(operationKey)
+    if (found == undefined) return Operations.initial
+    const decoded = try Effect.try({ try: () => JSON.parse(found) as unknown, catch: () => new Operations.NotAState({ input: found }) })
+    const migrated = typeof decoded == "object" && decoded != null && !Array.isArray(decoded) &&
+      !("reviews" in decoded) && !("appliedReviews" in decoded)
+        ? { ...decoded, reviews: [], appliedReviews: [] }
+        : decoded
+    return try Operations.decodeState(migrated)
+  }
+  return try Operations.machineOver(load, next => orDie(store.set(operationKey, JSON.stringify(next))))
+})
+
+const noStore = { "cache-control": "no-store" }
+
+effect function reply(value: unknown, status = 200) {
+  return try HttpServerResponse.json(value, { status, headers: noStore })
+}
+
+function netCharge(state: Ledger.Ledger, wallet: string, reference: string) {
+  return Ledger.entrySum(state, wallet, reference, "Charge") - Ledger.entrySum(state, wallet, reference, "Refund")
+}
+
+function resolutionOf(charged: number) {
+  return charged == 0 ? "release" : "settle"
+}
+
+function matchesFinalUsage(row: Usage.Row, charged: number) {
+  return row.cost == charged && row.status == (charged == 0 ? "Failed" : "Complete")
+}
+
+effect function applyReview(review: Operations.HeldReview) {
+  const { reference, wallet, charged } = review
+  const usage = try Usage.Machine
+  const row = (try usage.get()).rows.find(value => value.id == reference && value.wallet == wallet)
+  if (row == undefined) return false
+  if (!matchesFinalUsage(row, charged) && !Usage.heldCreditMayBeReviewed(row, review.recordedAt)) return false
+  const ledger = try Ledger.Machine
+  let money = try ledger.get()
+  const outstanding = Ledger.heldOf(money, wallet, reference)
+  if (outstanding > 0) {
+    const result = ledger.send({ type: "settleHold", wallet, detail: reference, amount: charged }) catch () => undefined
+    if (result == undefined) return false
+    money = result
+  }
+  const net = netCharge(money, wallet, reference)
+  if (net < charged) return false
+  if (net > charged) {
+    const result = ledger.send(
+      { type: "refund", wallet, detail: reference, amount: net - charged },
+      current => netCharge(current, wallet, reference) == net,
+    ) catch () => undefined
+    if (result == undefined) return false
+  }
+
+  const compensationRef = "held-review:" + reference
+  const day = new Date(row.time).toISOString().slice(0, 10)
+  if (review.keyRefund > 0) {
+    const keys = try Keys.Machine
+    const refunded = keys.send({ type: "refundUse", id: row.keyId, amount: review.keyRefund, day, ref: compensationRef }, wallet) catch () => undefined
+    if (refunded == undefined) return false
+  }
+  if (review.projectRefund > 0) {
+    const teams = try Teams.Machine
+    const refunded = teams.send({ type: "releaseProject", projectId: row.project, amount: review.projectRefund, ref: compensationRef }) catch () => undefined
+    if (refunded == undefined) return false
+  }
+  const requests = try Requests.Machine
+  const request = (try requests.get()).requests.find(value => value.ref == reference)
+  if (request?.status == "Serving") {
+    const closed = charged == 0
+      ? requests.send({ type: "fault", ref: reference }) catch () => undefined
+      : requests.send({ type: "finish", ref: reference, cost: charged }) catch () => undefined
+    if (closed == undefined) return false
+  }
+  if (charged > 0) {
+    const referrals = try Referrals.Machine
+    referrals.send({ type: "markActive", wallet }) catch () => undefined
+  }
+  if (!matchesFinalUsage(row, charged)) {
+    const resolved = usage.send({ type: "resolveHeld", id: reference, cost: charged, now: review.recordedAt }, wallet) catch () => undefined
+    if (resolved == undefined) return false
+  }
+  const operations = try Operations.Machine
+  const applied = operations.send({ type: "completeHeldReview", reference }) catch () => undefined
+  return applied != undefined
+}
+
+export effect function resumeHeldReviews() {
+  const operations = try Operations.Machine
+  const state = try operations.get()
+  for (const review of state.reviews) {
+    if (!state.appliedReviews.includes(review.reference)) {
+      try Effect.catchCause(applyReview(review), () => Effect.succeed(false))
+    }
+  }
+  return new Set(state.reviews.map(review => review.reference))
+}
+
+effect function queue() {
+  const admin = try Admin.Machine
+  if ((try operatorWithRoles(admin, ["admin"])) == "") return try reply({ error: "Administrator access required." }, 403)
+  const usage = try Usage.Machine
+  const operations = try Operations.Machine
+  const state = try operations.get()
+  const now = try Clock.currentTimeMillis
+  const bindings = new Map(state.bindings.map(binding => [binding.reference, binding.inferenceId] as const))
+  const held = (try usage.get()).rows
+    .filter(row => Usage.heldCreditMayBeReviewed(row, now))
+    .sort((left, right) => left.time - right.time)
+    .slice(0, 25)
+    .map(row => ({
+      id: row.id, wallet: row.wallet, model: row.model, created: row.time, cost: row.cost,
+      status: row.status == "Pending" ? "pending" : "unreported",
+      providerRequest: bindings.get(row.id),
+    }))
+  const recent = state.reviews
+    .filter(review => state.appliedReviews.includes(review.reference))
+    .slice(-10)
+    .reverse()
+    .map(review => ({
+      id: review.reference, usage: review.reference, admin: review.operator, created: review.recordedAt,
+      resolution: resolutionOf(review.charged), evidence: review.evidence, held: review.held, charged: review.charged,
+    }))
+  return try reply({ held, recent })
+}
+
+effect function resolveReview() {
+  const request = try HttpServerRequest.HttpServerRequest
+  if (!request.headers["content-type"]?.startsWith("application/json")) {
+    return try reply({ error: "Send application/json." }, 415)
+  }
+  const raw = request.json catch () => undefined
+  const input = raw as { id?: unknown; resolution?: unknown; charged?: unknown; evidence?: unknown } | undefined
+  const reference = typeof input?.id == "string" ? input.id : ""
+  const evidence = typeof input?.evidence == "string" ? input.evidence.trim() : ""
+  const charged = typeof input?.charged == "number" ? input.charged : -1
+  if (reference == "" || evidence.length < 8 || evidence.length > 500 || !Number.isSafeInteger(charged) ||
+      (input?.resolution == "release" ? charged != 0 : input?.resolution != "settle" || charged <= 0)) {
+    return try reply({ error: "Provide a request, a valid charge, and an evidence note of 8 to 500 characters." }, 400)
+  }
+  const lock = try ReviewLock
+  return try lock.withPermit(effect {
+    const admin = try Admin.Machine
+    const now = try Clock.currentTimeMillis
+    const approval = try recentAdministrator(admin, now)
+    if (approval.tag == "Denied") return try reply({ error: approval.message }, approval.status)
+    const operations = try Operations.Machine
+    const state = try operations.get()
+    const previous = state.reviews.find(review => review.reference == reference)
+    if (previous != undefined) {
+      if (previous.operator != approval.wallet || previous.charged != charged || previous.evidence != evidence) {
+        return try reply({ error: "This request already has a different review decision." }, 409)
+      }
+      if (state.appliedReviews.includes(reference) || (try Effect.catchCause(applyReview(previous), () => Effect.succeed(false)))) return try reply({ ok: true })
+      return try reply({ error: "The review is recorded and still being applied." }, 503)
+    }
+    const usage = try Usage.Machine
+    const usageState = try usage.get()
+    const row = usageState.rows.find(value => value.id == reference)
+    if (row == undefined || !Usage.canResolveHeld(usageState, row.wallet, reference, charged, now)) {
+      return try reply({ error: "This request has no eligible hold for the proposed charge." }, 409)
+    }
+    const ledger = try Ledger.Machine
+    const money = try ledger.get()
+    const held = Ledger.heldOf(money, row.wallet, reference)
+    const captured = netCharge(money, row.wallet, reference)
+    const reserved = Ledger.entrySum(money, row.wallet, reference, "Reserve")
+    if (reserved <= 0 || held + captured > row.cost || charged > held + captured || (held > 0 && captured > 0)) {
+      return try reply({ error: "The requested charge exceeds the available hold." }, 409)
+    }
+    const keys = try Keys.Machine
+    const teams = try Teams.Machine
+    const keyWasRefunded = (try keys.get()).refundRefs.includes(reference)
+    const projectWasRefunded = (try teams.get()).releaseRefs.includes(reference)
+    const keyRefund = row.keyId == "" ? 0 : Math.max(0, (row.status == "Pending" && keyWasRefunded ? captured : row.cost) - charged)
+    const projectRefund = row.project == "" ? 0 : Math.max(0, (row.status == "Pending" && projectWasRefunded ? captured : row.cost) - charged)
+    const review = { reference, wallet: row.wallet, operator: approval.wallet, evidence, recordedAt: now, held: row.cost, charged, keyRefund, projectRefund }
+    const recorded = operations.send({ type: "recordHeldReview", ...review }) catch () => undefined
+    if (recorded == undefined) return try reply({ error: "This request already has a review decision." }, 409)
+    if (!(try Effect.catchCause(applyReview(review), () => Effect.succeed(false)))) return try reply({ error: "The review is recorded and still being applied." }, 503)
+    return try reply({ ok: true })
+  })
+}
+
+export const heldReviewApi = Layer.mergeAll(
+  HttpRouter.add("GET", "/api/admin/held-credit", queue()),
+  HttpRouter.add("POST", "/api/admin/held-credit", provideService(resolveReview(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(16))),
+)

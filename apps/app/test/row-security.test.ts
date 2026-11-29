@@ -11,7 +11,6 @@ import * as Ledger from "../gen/app__billing__ledger.effect.vibe";
 import * as Deposits from "../gen/app__billing__deposits.effect.vibe";
 import * as Teams from "../gen/app__teams.effect.vibe";
 import * as Support from "../gen/app__support.effect.vibe";
-import * as Reconciliation from "../gen/app__billing.effect.vibe";
 import * as Requests from "../gen/app__gateway__requests.effect.vibe";
 import * as Referrals from "../gen/app__admin__referrals.effect.vibe";
 import * as WorkspaceKeys from "../gen/app__keys.effect.vibe";
@@ -19,6 +18,7 @@ import * as Usage from "../gen/app__usage.effect.vibe";
 import { adminApi } from "../src/api/admin.vibe";
 import { billingApi } from "../src/api/billing.vibe";
 import { providerReconciliationApi } from "../src/api/billing/reconciliation.vibe";
+import { billingOperations, heldReviewApi, reviewLock } from "../src/api/billing/reviews.vibe";
 import { keysApi } from "../src/api/keys.vibe";
 import { teamsApi } from "../src/api/teams.vibe";
 import { usageApi } from "../src/api/usage.vibe";
@@ -175,6 +175,7 @@ function makeAppWithDir(finalizedDeposit = false, usageRows: Usage.Row[] = [], a
     adminApi,
     billingApi,
     providerReconciliationApi,
+    heldReviewApi,
     keysApi,
     teamsApi,
     usageApi,
@@ -190,7 +191,8 @@ function makeAppWithDir(finalizedDeposit = false, usageRows: Usage.Row[] = [], a
       Teams.stored("teams"),
       Support.stored("support"),
       Session.stored("session"),
-      Reconciliation.stored("billing-provider-reconciliation"),
+      billingOperations,
+      reviewLock,
       Requests.stored("gateway-requests"),
       WorkspaceKeys.stored("workspace-keys"),
       Usage.stored("usage"),
@@ -257,6 +259,75 @@ describe("row-level access", () => {
     const a = await (await get(handler, "/api/machines/billing-deposits", tokenA)).json() as { intents: unknown[] };
     const b = await (await get(handler, "/api/machines/billing-deposits", tokenB)).json() as { intents: unknown[] };
     expect({ a: a.intents.length, b: b.intents.length }).toEqual({ a: 1, b: 0 });
+  });
+
+
+  it('reviewing an unreported captured charge refunds its wallet, key and project exactly once (spec/app/usage.md, "Story: Resolve held credit")', async () => {
+    const { handler, dir } = makeAppWithDir();
+    const reviewId = "held-charge";
+    const youngId = "run-a";
+    const held = 80;
+    const time = Date.now();
+    const day = new Date(time).toISOString().slice(0, 10);
+    const customerUsage = { ...usageRow("held-fixture", walletA, "proj-a"), keyId: "key-a", time };
+    writeFileSync(join(dir, "usage"), JSON.stringify({ rows: [
+      { ...customerUsage, id: reviewId, cost: held, status: "Unreported" },
+      { ...customerUsage, id: youngId, cost: 100, status: "Pending", input: 0, output: 0, cached: -1, providerMs: -1 },
+    ] }));
+    writeFileSync(join(dir, "billing-ledger"), JSON.stringify({ balance: 4820, entries: [
+      { wallet: walletA, kind: "Credit", detail: "deposit-a", amount: 5000 },
+      { wallet: walletA, kind: "Reserve", detail: youngId, amount: 100 },
+      { wallet: walletA, kind: "Reserve", detail: reviewId, amount: 100 },
+      { wallet: walletA, kind: "Release", detail: reviewId, amount: 100 },
+      { wallet: walletA, kind: "Charge", detail: reviewId, amount: held },
+    ] }));
+    writeFileSync(join(dir, "workspace-keys"), JSON.stringify({
+      keys: [{ ...apiKey("key-a", apiTokenA, walletA), project: "proj-a", lastUsedAt: time, spent: held, dayKey: day, daySpent: held }],
+      refundRefs: [reviewId],
+    }));
+    writeFileSync(join(dir, "teams"), JSON.stringify({ releaseRefs: [reviewId], teams: [{
+      id: "team-a", name: "A team", members: [{ wallet: walletA, role: "Owner" }], invites: [],
+      projects: [{ id: "proj-a", name: "A project", budget: 10000, spent: held, archived: false }],
+    }] }));
+    const path = "/api/admin/held-credit";
+    const evidence = "Verified against the provider receipt";
+    const decide = (token: string, id = reviewId, charged = 35) => handler(new Request("http://localhost" + path, {
+      method: "POST", headers: { "content-type": "application/json", cookie: "sonnely_session=" + token },
+      body: JSON.stringify({ id, resolution: "settle", charged, evidence }),
+    }));
+    expect((await get(handler, path, tokenA)).status).toBe(403);
+    const queued = await (await get(handler, path, tokenAdm)).json();
+    expect(queued.held.map((row: { id: string }) => row.id)).toEqual([reviewId]);
+    expect((await decide(tokenAdmOld)).status).toBe(403);
+    expect((await decide(tokenFin)).status).toBe(403);
+    expect((await decide(tokenAdm, youngId)).status).toBe(409);
+    expect((await decide(tokenAdm, reviewId, held + 1)).status).toBe(409);
+    const repeated = await Promise.all([decide(tokenAdm), decide(tokenAdm)]);
+    expect(repeated.map(response => response.status)).toEqual([200, 200]);
+    expect((await decide(tokenAdm, reviewId, 36)).status).toBe(409);
+    const queue = await (await get(handler, path, tokenAdm)).json();
+    const wallet = await (await get(handler, "/api/machines/billing-ledger", tokenA)).json();
+    const keys = await (await get(handler, "/api/machines/workspace-keys", tokenA)).json();
+    const teams = await (await get(handler, "/api/machines/teams", tokenA)).json();
+    const use = await (await get(handler, "/api/machines/usage", tokenA)).json();
+    expect({
+      held: queue.held,
+      decision: queue.recent.map((row: { usage: string; charged: number; evidence: string; admin: string }) =>
+        ({ id: row.usage, charged: row.charged, evidence: row.evidence, admin: row.admin })),
+      balance: wallet.balance,
+      refunds: wallet.entries.filter((row: { kind: string }) => row.kind === "Refund"),
+      key: keys.keys[0].spent,
+      project: teams.teams[0].projects[0].spent,
+      usage: use.rows.map((row: Usage.Row) => ({ id: row.id, status: row.status, cost: row.cost })),
+    }).toEqual({
+      held: [],
+      decision: [{ id: reviewId, charged: 35, evidence, admin: walletAdm }],
+      balance: 4865,
+      refunds: [{ wallet: walletA, kind: "Refund", detail: reviewId, amount: 45 }],
+      key: 35,
+      project: 35,
+      usage: [{ id: reviewId, status: "Complete", cost: 35 }, { id: youngId, status: "Pending", cost: 100 }],
+    });
   });
 
   it('reconciles a live billed request once when NEAR reports its cost (spec/app/billing/index.md, "Story: Reconcile provider costs")', async () => {

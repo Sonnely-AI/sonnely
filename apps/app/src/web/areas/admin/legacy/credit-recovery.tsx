@@ -1,21 +1,39 @@
-// @ts-nocheck — legacy Convex return types are reconstructed by the admin migration adapter.
+// spec/app/usage.md, "Story: Resolve held credit"
 import { useState } from "react";
-import type { FunctionReturnType } from "./convex-server.ts";
-import type { api } from "./convex-api.ts";
 import { creditBalance, parseCreditAmount } from "./lib/credit-amount.ts";
 import { models, shorten } from "./lib/models.ts";
 import { EmptyState, Pill } from "./admin/ui.tsx";
 import { CopyButton } from "./shared.tsx";
-import { request } from "./wallet";
+import { request } from "./wallet.tsx";
 
-type Queue = FunctionReturnType<typeof api.creditRecovery.queue>;
+export type HeldCreditQueue = {
+  held: {
+    id: string;
+    wallet: string;
+    model: string;
+    created: number;
+    cost: number;
+    status: "pending" | "unreported";
+    providerRequest?: string;
+  }[];
+  recent: {
+    id: string;
+    usage: string;
+    admin: string;
+    created: number;
+    resolution: "release" | "settle";
+    evidence: string;
+    held: number;
+    charged: number;
+  }[];
+};
 
 export function CreditRecovery({
   data,
   busy,
   act,
 }: {
-  data: Queue | null;
+  data: HeldCreditQueue | null;
   busy: boolean;
   act: (action: () => Promise<string>) => Promise<void>;
 }) {
@@ -25,7 +43,7 @@ export function CreditRecovery({
     <section className="panel stack-panel">
       <h2 id="credit-recovery-heading">Held credits</h2>
       <p className="caption">
-        Review the provider record before resolving a reservation. In-flight requests appear here after five
+        Review the provider record before resolving a reservation. In-flight requests appear here after 15
         minutes.
       </p>
       {!data ? (
@@ -80,7 +98,7 @@ export function CreditRecovery({
       ) : (
         <EmptyState
           title="No held credits"
-          hint="In-flight requests appear here after five minutes when a reservation needs review."
+          hint="In-flight requests appear here after 15 minutes when a reservation needs review."
         />
       )}
       {row && (

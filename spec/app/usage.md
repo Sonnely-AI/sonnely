@@ -55,6 +55,7 @@ pure def ownedRowWithId(u: Usage, id: str, wallet: str): List[Row] =
 pure val byValues = Set("w1", "w2")
 pure val idValues = Set("r1", "r2", "r3")
 pure val timeValues = Set(0, 86400000, 172800000)
+pure val nowValues = Set(0, 900000, 87300000, 173700000)
 pure val keyNameValues = Set("CI key", "Console")
 pure val keyIdValues = Set("", "k1")
 pure val projectValues = Set("", "p1")
@@ -173,13 +174,16 @@ pure def alwaysRowsAreWellFormed(u: Usage): bool =
 
 ### Rows are never removed and settled rows never change
 
+Complete and failed rows stay fixed. An unreported row remains open for a
+review of the provider evidence.
+
 ```quint
 pure def stepRowsOnlyGrow(before: Usage, after: Usage): bool =
   before.rows.every(r => rowWithId(after, r.id).length() == 1)
 
 pure def stepSettledRowsAreFixed(before: Usage, after: Usage): bool =
   before.rows.every(r =>
-    r.status == Pending or rowWithId(after, r.id).every(a => a == r))
+    r.status == Pending or r.status == Unreported or rowWithId(after, r.id).every(a => a == r))
 ```
 
 ### A pending row can only settle, fail or go under review
@@ -199,6 +203,34 @@ pure def stepPendingSettles(before: Usage, after: Usage): bool =
 pure def sometimesCompleted(u: Usage): bool = u.rows.some(r => r.status == Complete)
 
 pure def sometimesHeld(u: Usage): bool = u.rows.some(r => r.status == Pending or r.status == Unreported)
+```
+
+## Story: Resolve held credit
+
+> As an administrator, I want to record a verified charge or return the
+> customer's held credit, with an audit note that explains the decision.
+
+### A held amount can only be resolved within the amount under review
+
+An unreported request can be reviewed immediately. A pending request
+becomes eligible after 15 minutes, past the maximum lifetime of a live
+stream. A zero final charge marks the usage failed. A positive charge
+marks it complete. Other measurements and the request's identity remain.
+
+```quint
+pure val pendingReviewMs = 900000
+
+pure def heldCreditMayBeReviewed(row: Row, now: int): bool =
+  row.cost > 0 and (row.status == Unreported or (row.status == Pending and now - row.time >= pendingReviewMs))
+
+pure def canResolveHeld(u: Usage, by: str, id: str, cost: int, now: int): bool =
+  ownedRowWithId(u, id, by).some(r => heldCreditMayBeReviewed(r, now) and cost >= 0 and cost <= r.cost)
+
+pure def resolveHeld(u: Usage, by: str, id: str, cost: int, now: int): Usage =
+  { rows: u.rows.listMap(r =>
+      if (r.id == id and r.wallet == by and heldCreditMayBeReviewed(r, now)) {
+        ...r, cost: cost, status: (if (cost == 0) Failed else Complete)
+      } else r) }
 ```
 
 ## Story: Roll usage up

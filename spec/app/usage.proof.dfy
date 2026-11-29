@@ -152,10 +152,10 @@ lemma settledFixedMap(u: Usage, after: Usage)
   requires alwaysRowsAreWellFormed(u)
   requires |after.rows| == |u.rows|
   requires forall j :: 0 <= j < |u.rows| ==> (after.rows[j].id == u.rows[j].id)
-  requires forall j :: 0 <= j < |u.rows| ==> (u.rows[j].status.Pending? || (after.rows[j] == u.rows[j]))
+  requires forall j :: 0 <= j < |u.rows| ==> (u.rows[j].status.Pending? || u.rows[j].status.Unreported? || (after.rows[j] == u.rows[j]))
   ensures stepSettledRowsAreFixed(u, after)
 {
-  forall r | r in u.rows && !r.status.Pending?
+  forall r | r in u.rows && !r.status.Pending? && !r.status.Unreported?
     ensures !(exists a :: a in rowWithId(after, r.id) && !((a == r)))
   {
     forall a | a in rowWithId(after, r.id)
@@ -534,4 +534,51 @@ lemma lawRequestsCountRows_ensures(rows: seq<Row>)
   foldFieldIsCostFold((t: Totals, r: Row) => Totals((t.requests + 1), (t.complete + (if r.status.Complete? then 1 else 0)), (t.failed + (if r.status.Failed? then 1 else 0)), (t.input + r.input), (t.output + r.output), (t.spend + (if r.status.Complete? then r.cost else 0)), (t.held + (if (r.status.Pending? || r.status.Unreported?) then r.cost else 0)), (t.cached + (if (r.cached >= 0) then r.cached else 0)), (t.cacheSamples + (if (r.cached >= 0) then 1 else 0))), (a: int, r: Row) => (a + 1), (t: Totals) => t.requests, Totals(0, 0, 0, 0, 0, 0, 0, 0, 0), rows);
   foldCountIsLen((a: int, r: Row) => (a + 1), 0, rows);
   assert totals(rows).requests == |rows|;
+}
+
+lemma resolveHeld_ensures(u: Usage, by_: string, id: string, cost: int, now: int)
+  ensures (inv(u) ==> canResolveHeld(u, by_, id, cost, now) ==> alwaysPendingIsClean(resolveHeld(u, by_, id, cost, now)))
+  ensures (inv(u) ==> canResolveHeld(u, by_, id, cost, now) ==> alwaysRowsAreWellFormed(resolveHeld(u, by_, id, cost, now)))
+  ensures (inv(u) ==> canResolveHeld(u, by_, id, cost, now) ==> stepWalletNeverChanges(u, resolveHeld(u, by_, id, cost, now)))
+  ensures (inv(u) ==> canResolveHeld(u, by_, id, cost, now) ==> stepRowsOnlyGrow(u, resolveHeld(u, by_, id, cost, now)))
+  ensures (inv(u) ==> canResolveHeld(u, by_, id, cost, now) ==> stepSettledRowsAreFixed(u, resolveHeld(u, by_, id, cost, now)))
+  ensures (inv(u) ==> canResolveHeld(u, by_, id, cost, now) ==> stepPendingSettles(u, resolveHeld(u, by_, id, cost, now)))
+{
+  if inv(u) && canResolveHeld(u, by_, id, cost, now) {
+    var after := resolveHeld(u, by_, id, cost, now);
+    var tr :| tr in ownedRowWithId(u, id, by_) && heldCreditMayBeReviewed(tr, now) && cost >= 0 && cost <= tr.cost;
+    ownedRowWithIdAll(u, id, by_);
+    assert tr in u.rows && tr.id == id && tr.wallet == by_;
+    wellP(u);
+    pendingP(u);
+    forall i | 0 <= i < |after.rows|
+      ensures (after.rows[i].id != "") && (after.rows[i].wallet != "") && (after.rows[i].keyName != "") && (after.rows[i].model != "") && (after.rows[i].time >= 0) && (after.rows[i].input >= 0) && (after.rows[i].output >= 0) && (after.rows[i].cost >= 0) && (after.rows[i].cached >= -1) && (after.rows[i].cached <= after.rows[i].input) && (after.rows[i].providerMs >= -1)
+      ensures (!after.rows[i].status.Pending?) || ((((after.rows[i].input == 0) && (after.rows[i].output == 0)) && (after.rows[i].cached == -1)) && (after.rows[i].providerMs == -1))
+      ensures after.rows[i].id == u.rows[i].id
+      ensures (u.rows[i].status.Pending? || u.rows[i].status.Unreported? || (after.rows[i] == u.rows[i]))
+      ensures ((after.rows[i] == u.rows[i]) || ((!after.rows[i].status.Pending?) && (after.rows[i].id == u.rows[i].id) && (after.rows[i].time == u.rows[i].time) && (after.rows[i].keyName == u.rows[i].keyName) && (after.rows[i].keyId == u.rows[i].keyId) && (after.rows[i].project == u.rows[i].project) && (after.rows[i].wallet == u.rows[i].wallet) && (after.rows[i].model == u.rows[i].model) && (after.rows[i].provider == u.rows[i].provider)))
+    {
+      if u.rows[i].id == id {
+        var r := u.rows[i];
+        var a := after.rows[i];
+        sameIdIsSame(u, r, tr);
+        assert a == r.(cost := cost, status := (if cost == 0 then Status.Failed else Status.Complete));
+      }
+    }
+    rowsWFFromElems(after);
+    pendingFromElems(after);
+    uniqIdsAfter(u, after);
+    wellP(after);
+    pendingP(after);
+    assert alwaysRowsAreWellFormed(after);
+    assert alwaysPendingIsClean(after);
+    walletNeverChangesMap(u, after);
+    assert stepWalletNeverChanges(u, after);
+    rowsOnlyGrowMap(u, after);
+    assert stepRowsOnlyGrow(u, after);
+    settledFixedMap(u, after);
+    assert stepSettledRowsAreFixed(u, after);
+    pendingSettlesMap(u, after);
+    assert stepPendingSettles(u, after);
+  }
 }

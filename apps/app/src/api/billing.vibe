@@ -3,7 +3,6 @@
 // bind and credit a transfer only after the configured cluster finalized it; the machines' own
 // guards decide what each event may do.
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
-import * as Reconciliation from "../../gen/app__billing.effect.vibe"
 import * as Ledger from "../../gen/app__billing__ledger.effect.vibe"
 import * as Deposits from "../../gen/app__billing__deposits.effect.vibe"
 import * as Usage from "../../gen/app__usage.effect.vibe"
@@ -14,6 +13,7 @@ import * as Referrals from "../../gen/app__admin__referrals.effect.vibe"
 import type { PaymentOrder } from "./billing/solana.ts"
 import * as intents from "./billing/intents.ts"
 import * as solana from "./billing/solana.ts"
+import { ReviewLock, billingOperations, resumeHeldReviews, reviewLock } from "./billing/reviews.vibe"
 import { machineRegistration, sseResponse } from "../machines.vibe"
 import { stateStore } from "../serve.vibe"
 import { authenticatedWallet } from "./session.vibe"
@@ -441,7 +441,6 @@ effect function sweepDeposits(nextChecks: Map<string, number>) {
 }
 
 /** A reserve whose metering row has been pending this long is orphaned: the serving process is gone. */
-const orphanAfterMs = 15 * 60 * 1000
 
 type CompensationStep = "key" | "project"
 
@@ -509,11 +508,11 @@ effect function requestCloseComplete(row: Usage.Row, charge: number) {
 // spec/app/billing/ledger.md, "A failed reservation releases its whole hold": a reservation whose
 // request died unsettled stays Pending until every compensation is durably confirmed, then closes
 // at the charge the ledger already reached.
-export effect function sweepOrphanedReservations() {
+export effect function sweepOrphanedReservations(reviewed: ReadonlySet<string> = new Set()) {
   const usage = try Usage.Machine
   const rows = (try usage.get()).rows
   const now = try Clock.currentTimeMillis
-  const orphans = rows.filter((row) => row.status == "Pending" && now - row.time > orphanAfterMs)
+  const orphans = rows.filter((row) => row.status == "Pending" && now - row.time > Usage.pendingReviewMs && !reviewed.has(row.id))
   let released = 0
   for (const row of orphans) {
     const wallet = row.wallet
@@ -548,8 +547,12 @@ export effect function sweepOrphanedReservations() {
 }
 
 effect function reconciliationLoop() {
+  const lock = try ReviewLock
   for (;;) {
-    sweepOrphanedReservations() catch () => undefined
+    try lock.withPermit(effect {
+      const reviewed = try resumeHeldReviews()
+      try sweepOrphanedReservations(reviewed)
+    })
     try sleep("60 seconds")
   }
 }
@@ -621,7 +624,7 @@ export const billingApi = Layer.unwrap(effect {
 export function billingState(dir: string) {
   const storage = stateStore(dir)
   return Layer.provideMerge(
-    Layer.mergeAll(Ledger.stored("billing-ledger"), Deposits.stored("billing-deposits"), Reconciliation.stored("billing-provider-reconciliation")),
+    Layer.mergeAll(Ledger.stored("billing-ledger"), Deposits.stored("billing-deposits"), billingOperations, reviewLock),
     storage,
   )
 }

@@ -298,7 +298,6 @@ function overview(states: AdminStates) {
     activeWallets: customersFrom(states).filter((row) => row.active).length,
     tickets: states.support?.tickets?.length ?? 0,
     activation: { joined: customersFrom(states).length, accepted: customersFrom(states).length, finishedSetup: customersFrom(states).length, startedFunding: deposits.length, funded: customersFrom(states).filter((row) => row.funded).length, active: customersFrom(states).filter((row) => row.active).length, capped: false },
-    creditRecovery: { held: held.map(row => ({ id: row.id, wallet: row.wallet, model: row.model, created: row.time, cost: row.cost, status: lowerStatus(row.status), providerRequest: undefined })), recent: [] },
     creditLiability: states["billing-ledger"]?.balance ?? 0,
     treasuryMicros: null,
     gateway: { state: "unavailable" },
@@ -420,13 +419,15 @@ export async function request<T>(task: string, data?: unknown): Promise<T> {
   if (task.startsWith("admin-crm")) return (await crmRead(task)) as T;
   const body = CommandInput.parse(data ?? {});
   if (task === "admin") {
-    const [states, costs] = await Promise.all([
+    const [states, costs, reviews] = await Promise.all([
       readMachines(),
       fetch("/api/admin/provider-costs", { cache: "no-store" }),
+      fetch("/api/admin/held-credit", { cache: "no-store" }),
     ]);
     if (!costs.ok && costs.status !== 403) throw new Error("Provider cost reports are unavailable.");
     const finance: unknown = costs.ok ? await costs.json() : undefined;
-    return { ...overview(states), finance } as T;
+    const creditRecovery: unknown = reviews.ok ? await reviews.json() : null;
+    return { ...overview(states), finance, creditRecovery } as T;
   }
   if (task === "admin-reconcile") {
     return await postAdminRequest("/api/admin/provider-costs", undefined, "Provider costs could not be reconciled.") as T;
@@ -502,6 +503,8 @@ export async function request<T>(task: string, data?: unknown): Promise<T> {
     await postAdminRequest("/api/admin/reset-sessions", { account: body.account }, "The session reset was refused.");
     return { ok: true } as T;
   }
-  if (task === "admin-resolve-credit") throw new Error("Held credit resolution is not modeled by the vibestack usage machine.");
+  if (task === "admin-resolve-credit") {
+    return await postAdminRequest("/api/admin/held-credit", data, "The review could not be applied.") as T;
+  }
   throw new Error("The vibestack staging shell does not implement " + task + " yet.");
 }
