@@ -89,9 +89,9 @@ function RequestPath() {
   }
 
   function activate(index: number, pause = true) {
+    if (pause) setPaused(true);
     if (index === active) return;
     travel(active, index);
-    if (pause) setPaused(true);
     setActive(index);
   }
 
