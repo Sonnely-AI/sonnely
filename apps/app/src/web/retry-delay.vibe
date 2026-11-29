@@ -1,0 +1,7 @@
+// spec/app/session.md, "Only an active session can sign out"
+export function scheduleRetry(delayMs: number, retry: () => void): () => void {
+  return runCallback(effect {
+    try sleep(delayMs)
+    try sync(retry)
+  })
+}

@@ -9,8 +9,10 @@ import type { SessionSnapshot, WorkspaceSession } from "../src/web/session.ts";
 
 const walletA = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
 const walletB = "DjVE6JNiYq52M37YLBjLvDSMaVG9eRQFRkPRCPwdJnn";
+const roots = new Set<ReturnType<typeof createRoot>>();
 
 class FakeEventSource {
+  static readonly CLOSED = 2;
   static instances: FakeEventSource[] = [];
   readonly url: string;
   closed = false;
@@ -23,6 +25,13 @@ class FakeEventSource {
   }
   close() {
     this.closed = true;
+  }
+  get readyState() {
+    return this.closed ? FakeEventSource.CLOSED : 0;
+  }
+  disconnect() {
+    this.close();
+    this.onerror?.();
   }
   emit(data: unknown) {
     this.onmessage?.({ data: JSON.stringify(data) });
@@ -38,9 +47,7 @@ function machineSources(urlPrefix: string) {
 }
 
 async function settle() {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
+  await act(async () => {});
 }
 
 async function renderProbe() {
@@ -50,14 +57,17 @@ async function renderProbe() {
   const sessionModule = await import("../src/web/session.ts");
   let session: SessionSnapshot | undefined;
   let teams: Remote<{ teams?: unknown[] }> | undefined;
+  let usage: Remote<{ rows?: unknown[] }> | undefined;
   function Probe() {
     session = sessionModule.useSession();
     teams = remote.useRemote("teams");
+    usage = remote.useRemote("usage");
     return null;
   }
   const el = document.createElement("div");
   document.body.appendChild(el);
   const root = createRoot(el);
+  roots.add(root);
   act(() => {
     root.render(<Probe />);
   });
@@ -65,8 +75,7 @@ async function renderProbe() {
   return {
     session: () => session!,
     teams: () => teams!,
-    root,
-    el,
+    usage: () => usage!,
   };
 }
 
@@ -74,7 +83,10 @@ describe("session-bound streams (spec/app/session.md, \"Only an active session c
   let sessionState: WorkspaceSession = signedIn(walletA);
 
   afterEach(() => {
+    for (const root of roots) act(() => root.unmount());
+    roots.clear();
     vi.unstubAllGlobals();
+    vi.useRealTimers();
     document.body.innerHTML = "";
   });
 
@@ -122,11 +134,15 @@ describe("session-bound streams (spec/app/session.md, \"Only an active session c
     const probe = await renderProbe();
     const multiplexed = machineSources("/api/machines/stream")[0];
     const sessionStream = machineSources("/api/session/stream")[0];
+    const oldUsageStream = machineSources("/api/machines/usage/stream")[0];
     act(() => {
       multiplexed.emit({ machine: "teams", state: { teams: [{ id: "team-a" }] } });
     });
     expect(probe.teams().state?.teams?.length).toBe(1);
 
+    vi.useFakeTimers();
+    act(() => oldUsageStream.disconnect());
+    await act(async () => vi.advanceTimersByTimeAsync(500));
     sessionState = signedIn(walletB);
     await act(async () => {
       await probe.session().refresh();
@@ -153,5 +169,30 @@ describe("session-bound streams (spec/app/session.md, \"Only an active session c
       stateDropped: undefined,
       wallet: walletB,
     });
+
+    const newUsageStream = machineSources("/api/machines/usage/stream").at(-1);
+    expect(newUsageStream).toBeDefined();
+    expect(newUsageStream).not.toBe(oldUsageStream);
+    act(() => oldUsageStream.emit({ rows: [{ id: "prior-wallet" }] }));
+    expect(probe.usage().state).toBeUndefined();
+    act(() => newUsageStream?.disconnect());
+    await act(async () => vi.advanceTimersByTimeAsync(500));
+    expect(machineSources("/api/machines/usage/stream")).toHaveLength(2);
+    await act(async () => vi.advanceTimersByTimeAsync(500));
+    expect(machineSources("/api/machines/usage/stream")).toHaveLength(3);
+
+    act(() => machineSources("/api/machines/usage/stream").at(-1)?.disconnect());
+    await act(async () => vi.advanceTimersByTimeAsync(1000));
+    expect(machineSources("/api/machines/usage/stream")).toHaveLength(3);
+    await act(async () => vi.advanceTimersByTimeAsync(1000));
+    expect(machineSources("/api/machines/usage/stream")).toHaveLength(4);
+
+    const recovered = machineSources("/api/machines/usage/stream").at(-1);
+    act(() => {
+      recovered?.onopen?.();
+      recovered?.disconnect();
+    });
+    await act(async () => vi.advanceTimersByTimeAsync(1000));
+    expect(machineSources("/api/machines/usage/stream")).toHaveLength(5);
   });
 });

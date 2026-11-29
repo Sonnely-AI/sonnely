@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { z } from "zod";
+import { scheduleRetry } from "./retry-delay.vibe";
 
 export interface Remote<T> {
   state: T | undefined;
@@ -34,9 +35,13 @@ type MachineFrame = z.infer<typeof frameSchema>;
 
 const machineSnapshots = new Map<string, MachineSnapshot>();
 const machineListeners = new Map<string, Set<() => void>>();
-const scopedSources = new Map<string, EventSource>();
+const multiplexed = Symbol("multiplexed");
+type StreamKey = string | typeof multiplexed;
+type Connection =
+  | { kind: "streaming"; source: EventSource }
+  | { kind: "backoff"; cancel: () => void };
+const connections = new Map<StreamKey, Connection>();
 const scopedMachines = new Set(["workspace-keys", "usage", "admin", "admin-crm", "admin-referrals"]);
-let source: EventSource | undefined;
 let streamError: string | undefined;
 
 function parseFrame(raw: string): MachineFrame | undefined {
@@ -74,110 +79,78 @@ function publish(frame: MachineFrame) {
   updateMachine(frame.machine, { state: frame.state });
 }
 
-const reopenCap = 30_000;
-const scopedReopenTimers = new Map<string, ReturnType<typeof setTimeout>>();
-const scopedReopenDelays = new Map<string, number>();
-let streamReopenTimer: ReturnType<typeof setTimeout> | undefined;
-let streamReopenDelay = 0;
-
-function reopenDelayAfter(previous: number) {
-  return Math.min(Math.max(previous * 2, 1000), reopenCap);
+function connectionKey(name: string): StreamKey {
+  return scopedMachines.has(name) ? name : multiplexed;
 }
 
-function scheduleScopedReopen(name: string) {
-  if (scopedReopenTimers.has(name)) return;
-  const delay = reopenDelayAfter(scopedReopenDelays.get(name) ?? 0);
-  scopedReopenDelays.set(name, delay);
-  scopedReopenTimers.set(
-    name,
-    setTimeout(() => {
-      scopedReopenTimers.delete(name);
-      if (machineListeners.has(name) && !scopedSources.has(name)) openScopedStream(name);
-    }, delay),
-  );
+function hasListeners(key: StreamKey): boolean {
+  return key === multiplexed
+    ? [...machineListeners.keys()].some((name) => connectionKey(name) === key)
+    : machineListeners.has(key);
 }
 
-function openScopedStream(name: string) {
-  if (scopedSources.has(name)) return;
-  const next = new EventSource(`${base(name)}/stream`);
-  scopedSources.set(name, next);
+function openConnection(key: StreamKey, previousDelay = 0) {
+  if (connections.has(key)) return;
+  const next = new EventSource(key === multiplexed ? "/api/machines/stream" : `${base(key)}/stream`);
+  const live: Connection = { kind: "streaming", source: next };
+  connections.set(key, live);
+  const current = () => connections.get(key) === live;
+  const setError = (error: string | undefined) => {
+    if (key === multiplexed) setStreamError(error);
+    else updateMachine(key, { error });
+  };
+
   next.onopen = () => {
-    scopedReopenDelays.delete(name);
-    updateMachine(name, { error: undefined });
+    if (!current()) return;
+    previousDelay = 0;
+    setError(undefined);
   };
   next.onmessage = (message) => {
+    if (!current()) return;
+    if (key === multiplexed) {
+      const frame = parseFrame(String(message.data));
+      if (frame) publish(frame);
+      return;
+    }
     try {
-      updateMachine(name, { state: JSON.parse(String(message.data)) });
+      updateMachine(key, { state: JSON.parse(String(message.data)) });
     } catch {
+      return;
     }
   };
   next.onerror = () => {
-    if (scopedSources.get(name) !== next) return;
-    updateMachine(name, { error: "stream disconnected" });
+    if (!current()) return;
     if (next.readyState === EventSource.CLOSED) {
-      scopedSources.delete(name);
-      scheduleScopedReopen(name);
+      const delay = Math.min(Math.max(previousDelay * 2, 1000), 30_000);
+      const pending: Connection = {
+        kind: "backoff",
+        cancel: scheduleRetry(delay, () => {
+          if (connections.get(key) !== pending) return;
+          connections.delete(key);
+          if (hasListeners(key)) openConnection(key, delay);
+        }),
+      };
+      connections.set(key, pending);
     }
+    setError("stream disconnected");
   };
 }
 
-function closeScopedStream(name: string) {
-  const timer = scopedReopenTimers.get(name);
-  if (timer !== undefined) {
-    clearTimeout(timer);
-    scopedReopenTimers.delete(name);
-  }
-  scopedSources.get(name)?.close();
-  scopedSources.delete(name);
-}
-
-function openStream() {
-  if (source) return;
-  const next = new EventSource("/api/machines/stream");
-  source = next;
-  next.onopen = () => {
-    streamReopenDelay = 0;
-    setStreamError(undefined);
-  };
-  next.onmessage = (message) => {
-    const frame = parseFrame(String(message.data));
-    if (frame) publish(frame);
-  };
-  next.onerror = () => {
-    if (source !== next) return;
-    setStreamError("stream disconnected");
-    if (next.readyState === EventSource.CLOSED) {
-      source = undefined;
-      if (streamReopenTimer === undefined) {
-        streamReopenDelay = reopenDelayAfter(streamReopenDelay);
-        streamReopenTimer = setTimeout(() => {
-          streamReopenTimer = undefined;
-          if ([...machineListeners.keys()].some((name) => !scopedMachines.has(name))) openStream();
-        }, streamReopenDelay);
-      }
-    }
-  };
-}
-
-function closeStream() {
-  if (streamReopenTimer !== undefined) {
-    clearTimeout(streamReopenTimer);
-    streamReopenTimer = undefined;
-  }
-  source?.close();
-  source = undefined;
-  streamError = undefined;
+function closeConnection(key: StreamKey) {
+  const connection = connections.get(key);
+  connections.delete(key);
+  if (connection?.kind === "streaming") connection.source.close();
+  else connection?.cancel();
+  if (key === multiplexed) streamError = undefined;
 }
 
 function closeStreams() {
-  closeStream();
-  for (const name of [...scopedSources.keys()]) closeScopedStream(name);
+  for (const key of connections.keys()) closeConnection(key);
 }
 
 function openStreams() {
-  if (machineListeners.size === 0) return;
-  if ([...machineListeners.keys()].some((name) => !scopedMachines.has(name))) openStream();
-  for (const name of machineListeners.keys()) if (scopedMachines.has(name)) openScopedStream(name);
+  if (hasListeners(multiplexed)) openConnection(multiplexed);
+  for (const name of machineListeners.keys()) if (scopedMachines.has(name)) openConnection(name);
 }
 
 // spec/app/session.md, "Only an active session can sign out": machine state and streams are bound
@@ -203,33 +176,26 @@ if (typeof window !== "undefined") {
 }
 
 function subscribeMachine(name: string, notify: () => void) {
-  const scoped = scopedMachines.has(name);
+  const key = connectionKey(name);
   const listeners = machineListeners.get(name) ?? new Set<() => void>();
   listeners.add(notify);
   machineListeners.set(name, listeners);
-  if (!scoped && streamError !== undefined) updateMachine(name, { error: streamError });
-  if (scoped) openScopedStream(name);
-  else openStream();
+  if (key === multiplexed && streamError !== undefined) updateMachine(name, { error: streamError });
+  openConnection(key);
   return () => {
     listeners.delete(notify);
     if (listeners.size === 0) {
       machineListeners.delete(name);
-      if (scoped) closeScopedStream(name);
+      if (!hasListeners(key)) closeConnection(key);
     }
-    if (machineListeners.size === 0) closeStream();
   };
 }
 
 export function reconnectMachine(name: string) {
   updateMachine(name, { error: undefined });
-  if (scopedMachines.has(name)) {
-    closeScopedStream(name);
-    if (machineListeners.has(name)) openScopedStream(name);
-    return;
-  }
-  if (machineListeners.size === 0) return;
-  closeStream();
-  openStream();
+  const key = connectionKey(name);
+  closeConnection(key);
+  if (hasListeners(key)) openConnection(key);
 }
 
 export function useRemote<T>(name: string): Remote<T> {
