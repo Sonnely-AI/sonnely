@@ -18,7 +18,7 @@ import {
   Terminal,
   Wallet,
 } from "lucide-react";
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { catalog } from "../../../../gen/app__models.ts";
 import type { CatalogEntry, Route } from "../../../../gen/app__models.ts";
 import { CopyButton, useAmbientMotion } from "./chrome.tsx";
@@ -49,6 +49,7 @@ import { ProductIcon } from "./icons.tsx";
 import {
   buttonAccent,
   buttonQuiet,
+  buttonSmall,
   cardLinkArrow,
   eyebrow,
   markColors,
@@ -56,6 +57,14 @@ import {
   sectionHead,
   textLink,
 } from "./ui.ts";
+const sectionShell = "section";
+const actionsRow = "actions";
+const heroPanel = "hero";
+const closingPanel = "closing";
+const faqStack = "faq";
+const catalogIdentity = "catalog-identity";
+const homeDirectory = "home-directory";
+
 
 const featured = (id: string): CatalogEntry | undefined =>
   catalog.find((entry) => entry.provider === "NearAI" && entry.upstreamId === id);
@@ -80,46 +89,15 @@ function RequestPath() {
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
   const motion = useAmbientMotion();
-  const map = useRef<HTMLElement>(null);
   const looping = motion && !paused;
-  const previous = useRef(0);
-  const pulse = useRef<HTMLSpanElement>(null);
+  const pulseRef = useRef<HTMLSpanElement>(null);
+  const pulseAnimationRef = useRef<Animation | undefined>(undefined);
   const step = requestPathSteps[active];
   const [x, y] = requestPathPoints[step.point];
 
-  useEffect(() => {
-    const element = map.current;
-    if (!looping || !element) return;
-    let visible = false;
-    let timer = 0;
-
-    function sync() {
-      window.clearInterval(timer);
-      if (visible && !document.hidden) {
-        timer = window.setInterval(
-          () => setActive((step) => (step + 1) % requestPathSteps.length),
-          3600,
-        );
-      }
-    }
-
-    const observer = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
-      sync();
-    });
-    observer.observe(element);
-    document.addEventListener("visibilitychange", sync);
-    return () => {
-      observer.disconnect();
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", sync);
-    };
-  }, [looping]);
-
-  useEffect(() => {
-    const from = requestPathSteps[previous.current].point;
-    const to = requestPathSteps[active].point;
-    previous.current = active;
+  function travel(fromIndex: number, toIndex: number) {
+    const from = requestPathSteps[fromIndex].point;
+    const to = requestPathSteps[toIndex].point;
     if (!motion || from === to) return;
     const path =
       from < to
@@ -128,27 +106,35 @@ function RequestPath() {
     const frames = path.map(([x, y]) => ({ left: `${x}%`, top: `${y}%`, opacity: 1 }));
     frames[0].opacity = 0;
     frames[frames.length - 1].opacity = 0;
-    const animation = pulse.current?.animate(frames, {
+    pulseAnimationRef.current?.cancel();
+    pulseAnimationRef.current = pulseRef.current?.animate(frames, {
       duration: 185 * Math.abs(to - from),
       easing: "linear",
     });
-    return () => animation?.cancel();
-  }, [active, motion]);
+  }
 
-  function select(index: number) {
-    setPaused(true);
+  function activate(index: number, pause = true) {
+    if (pause) setPaused(true);
+    if (index === active) return;
+    travel(active, index);
     setActive(index);
   }
 
   return (
     <section
-      ref={map}
-      className="request-landscape"
+      data-request-landscape=""
       id="request-path"
       aria-labelledby="request-path-title"
     >
+      {looping && (
+        <span
+          data-request-ticker=""
+          aria-hidden="true"
+          onAnimationIteration={() => activate((active + 1) % requestPathSteps.length, false)}
+        />
+      )}
       <div
-        className="request-stage"
+        data-request-stage=""
         data-step={active}
         style={
           {
@@ -162,18 +148,18 @@ function RequestPath() {
         <div role="img" aria-label="Illustration of a Japanese forest village">
           <Scene variant="hero" />
         </div>
-        <div className="request-track" aria-hidden="true">
-          <div className="request-track-line" />
-          <div className="request-track-progress">
-            <div className="request-track-line" />
+        <div data-request-track="" aria-hidden="true">
+          <div data-request-track-line="" />
+          <div data-request-track-progress="">
+            <div data-request-track-line="" />
           </div>
-          <span className="request-pulse" ref={pulse} />
+          <span data-request-pulse="" ref={pulseRef} />
         </div>
-        <div className="request-stations" role="group" aria-labelledby="request-path-title">
+        <div data-request-stations="" role="group" aria-labelledby="request-path-title">
           {requestPathSteps.map(({ point, label, short, icon }, index) => (
             <button
               type="button"
-              className="request-station"
+              data-request-station=""
               key={label}
               style={{
                 left: `${requestPathPoints[point][0]}%`,
@@ -182,25 +168,25 @@ function RequestPath() {
               aria-label={`${short}: ${label}`}
               aria-pressed={active === index}
               aria-controls="request-path-detail"
-              onClick={() => select(index)}
+              onClick={() => activate(index)}
             >
-              <span className="request-station-icon">
+              <span data-request-station-icon="">
                 <ProductIcon name={icon} size={16} />
               </span>
-              <span className="request-station-label">{short}</span>
+              <span data-request-station-label="">{short}</span>
             </button>
           ))}
         </div>
       </div>
-      <div className="request-caption">
-        <div className="request-caption-heading">
+      <div data-request-caption="">
+        <div data-request-caption-heading="">
           <h2 id="request-path-title">Follow the request</h2>
-          <span className="request-step-count">
+          <span data-request-step-count="">
             Step {active + 1} of {requestPathSteps.length}
           </span>
         </div>
-        <div className="request-caption-copy">
-          <div className="request-caption-measure" aria-hidden="true">
+        <div data-request-caption-copy="">
+          <div data-request-caption-measure="" aria-hidden="true">
             {requestPathSteps.map(({ label, description }) => (
               <p key={label}>
                 <strong>{label}.</strong> {description}
@@ -213,13 +199,14 @@ function RequestPath() {
             </p>
           </div>
         </div>
-        <div className="request-caption-actions">
-          <a href={step.link} className="text-link">
+        <div data-request-caption-actions="">
+          <a href={step.link} className={textLink}>
             <span>{step.action}</span> <ArrowUpRight size={15} />
           </a>
           <button
             type="button"
-            className="button quiet request-tour-button"
+            className={buttonQuiet}
+            data-request-tour-button=""
             disabled={!motion}
             onClick={() => setPaused(!paused)}
           >
@@ -248,44 +235,44 @@ function HomeDemo() {
   };
 
   return (
-    <section className="home-quickstart" id="quickstart" aria-labelledby="home-quickstart-heading">
+    <section data-home-quickstart="" id="quickstart" aria-labelledby="home-quickstart-heading">
       <div className={sectionHead} data-reveal="rise">
         <div>
           <h2 id="home-quickstart-heading">Your first API request.</h2>
         </div>
-        <div className="home-quickstart-aside">
+        <div data-home-quickstart-aside="">
           <p>
             <a href="/console/keys">Create an API key</a> and export it as{" "}
             <code>SONNELY_API_KEY</code>. Pick a language, then copy the example into your terminal
             or app.
           </p>
-          <div className="home-quickstart-links">
-            <a href="/docs/quickstart" className="text-link">
+          <div data-home-quickstart-links="">
+            <a href="/docs/quickstart" className={textLink}>
               Read the quickstart <ArrowRight size={16} aria-hidden="true" />
             </a>
-            <a href="/docs/sdks" className="text-link">
+            <a href="/docs/sdks" className={textLink}>
               SDKs <ArrowUpRight size={14} aria-hidden="true" />
             </a>
           </div>
         </div>
       </div>
-      <div className="term home-quickstart-term" data-scan data-reveal="fade">
-        <div className="term-chrome">
-          <span className="term-path">
+      <div data-term="" data-home-quickstart-term="" data-scan data-reveal="fade">
+        <div data-term-chrome="">
+          <span data-term-path="">
             <Terminal size={13} aria-hidden="true" /> ~/quickstart
-            <span className="term-caret" aria-hidden="true" />
+            <span data-term-caret="" aria-hidden="true" />
           </span>
-          <span className="quickstart-endpoint">
-            <span className="quickstart-method">post</span>
+          <span data-quickstart-endpoint="">
+            <span data-quickstart-method="">post</span>
             <code>{apiBasePath}/chat/completions</code>
           </span>
         </div>
-        <div className="quickstart-toolbar">
-          <span className="quickstart-toolbar-label" id="home-api-example-label">
+        <div data-quickstart-toolbar="">
+          <span data-quickstart-toolbar-label="" id="home-api-example-label">
             example
           </span>
           <div
-            className="home-api-segments"
+            data-home-api-segments=""
             role="group"
             aria-labelledby="home-api-example-label"
             style={{ "--segment": active } as CSSProperties}
@@ -302,14 +289,14 @@ function HomeDemo() {
             ))}
           </div>
         </div>
-        <div className="quickstart-panes">
-          <div className="quickstart-request">
-            <div className="quickstart-pane-head">
-              <span className="quickstart-pane-label">
+        <div data-quickstart-panes="">
+          <div data-quickstart-request="">
+            <div data-quickstart-pane-head="">
+              <span data-quickstart-pane-label="">
                 <i aria-hidden="true">→</i> request
               </span>
               <div
-                className="home-api-segments"
+                data-home-api-segments=""
                 role="group"
                 aria-label="Request language"
                 style={{ "--segment": demoLanguages.indexOf(language) } as CSSProperties}
@@ -327,11 +314,11 @@ function HomeDemo() {
               </div>
               <CopyButton key={language + active} value={source} label="Copy request" />
             </div>
-            <pre className="home-api-code" aria-label={language + " request"}>
+            <pre data-home-api-code="" aria-label={language + " request"}>
               <code>
                 {lines.map((line, index) => (
                   // eslint-disable-next-line @eslint-react/no-array-index-key -- source lines never reorder
-                  <span className="home-api-line" key={index}>
+                  <span data-home-api-line="" key={index}>
                     <span aria-hidden="true">{index + 1}</span>
                     <span>{highlighted ? <SyntaxTokens line={highlighted.tokens[index] ?? []} /> : line}</span>
                   </span>
@@ -339,13 +326,13 @@ function HomeDemo() {
               </code>
             </pre>
           </div>
-          <div className="quickstart-response">
-            <div className="quickstart-pane-head">
-              <span className="quickstart-pane-label">
+          <div data-quickstart-response="">
+            <div data-quickstart-pane-head="">
+              <span data-quickstart-pane-label="">
                 <i aria-hidden="true">←</i> response · sample
               </span>
               <button
-                className="button quiet small"
+                className={buttonSmall}
                 type="button"
                 aria-pressed={showJson}
                 onClick={() => setShowJson(!showJson)}
@@ -353,7 +340,7 @@ function HomeDemo() {
                 json
               </button>
             </div>
-            <div className="quickstart-result" aria-live="polite">
+            <div data-quickstart-result="" aria-live="polite">
               {showJson ? (
                 <pre key={active} aria-label="Sample response JSON">
                   <HighlightedCode source={JSON.stringify(sampleResponse, null, 2)} language="json" />
@@ -361,17 +348,17 @@ function HomeDemo() {
               ) : (
                 <p key={active}>
                   {example.output}
-                  <span className="term-caret" aria-hidden="true" />
+                  <span data-term-caret="" aria-hidden="true" />
                 </p>
               )}
             </div>
-            <div className="quickstart-response-foot">
+            <div data-quickstart-response-foot="">
               <span>
-                <i className="term-dot" aria-hidden="true" /> {model?.name}
+                <i data-term-dot="" aria-hidden="true" /> {model?.name}
               </span>
               {model && (
                 <a
-                  className="text-link"
+                  className={textLink}
                   href={modelPlaygroundHref(modelId, model.provider)}
                   aria-label={"Open in playground: " + model.name}
                 >
@@ -388,7 +375,7 @@ function HomeDemo() {
 
 function RouteSample() {
   return (
-    <div className="gateway-sample gateway-route">
+    <div data-gateway-sample="" data-gateway-route="">
       <p>Example route</p>
       <ul>
         <li data-selected="">
@@ -404,7 +391,7 @@ function RouteSample() {
 
 function EndpointSample() {
   return (
-    <div className="gateway-sample gateway-endpoint">
+    <div data-gateway-sample="" data-gateway-endpoint="">
       <p>Typed clients</p>
       <dl>
         <div>
@@ -426,7 +413,7 @@ function EndpointSample() {
 
 function BudgetSample() {
   return (
-    <div className="gateway-sample gateway-budget">
+    <div data-gateway-sample="" data-gateway-budget="">
       <p>Example key budget</p>
       <dl>
         <div>
@@ -444,7 +431,7 @@ function BudgetSample() {
 
 function FundingPath() {
   return (
-    <div className="gateway-sample gateway-funding">
+    <div data-gateway-sample="" data-gateway-funding="">
       <span>USDC or SOL</span>
       <ArrowRight size={16} aria-hidden="true" />
       <span>Compute credits</span>
@@ -456,35 +443,35 @@ const traceTotal = traceStages[traceStages.length - 1].end;
 
 function GatewayTrace() {
   return (
-    <figure className="gateway-trace" data-reveal="fade">
-      <figcaption className="gateway-trace-head">
-        <span className="gateway-trace-label">
-          <i className="gateway-trace-dot" aria-hidden="true" /> example trace ·{" "}
+    <figure data-gateway-trace="" data-reveal="fade">
+      <figcaption data-gateway-trace-head="">
+        <span data-gateway-trace-label="">
+          <i data-gateway-trace-dot="" aria-hidden="true" /> example trace ·{" "}
           {(traceTotal / 1000).toFixed(1)} s
         </span>
-        <span className="gateway-trace-outcome">
+        <span data-gateway-trace-outcome="">
           <Check size={12} aria-hidden="true" /> settled
         </span>
       </figcaption>
-      <div className="gateway-trace-bar" aria-hidden="true">
+      <div data-gateway-trace-bar="" aria-hidden="true">
         {traceStages.map(({ name, start, end }) => (
           <span
             key={name}
-            className={"gateway-trace-segment gateway-trace-segment-" + name.split(" ")[0].toLowerCase()}
+            data-gateway-trace-segment={name.split(" ")[0].toLowerCase()}
             style={{
               insetInlineStart: (start / traceTotal) * 100 + "%",
               width: ((end - start) / traceTotal) * 100 + "%",
             }}
           />
         ))}
-        <span className="gateway-trace-scan" />
+        <span data-gateway-trace-scan="" />
       </div>
-      <ol className="gateway-trace-stages">
+      <ol data-gateway-trace-stages="">
         {traceStages.map(({ name, start, end, icon }) => (
           <li key={name}>
             <ProductIcon name={icon} size={13} />
-            <span className="gateway-trace-name">{name}</span>
-            <span className="gateway-trace-ms">{end - start} ms</span>
+            <span data-gateway-trace-name="">{name}</span>
+            <span data-gateway-trace-ms="">{end - start} ms</span>
           </li>
         ))}
       </ol>
@@ -537,7 +524,7 @@ const capabilities = [
 
 function HomeCapabilities() {
   return (
-    <section className="section home-capabilities" aria-labelledby="capabilities-heading">
+    <section className={sectionShell} data-home-capabilities="" aria-labelledby="capabilities-heading">
       <header className={sectionHead}>
         <div>
           <p className={eyebrow}>The gateway</p>
@@ -546,19 +533,19 @@ function HomeCapabilities() {
         <p>Send a request, set a limit, and see what you were charged.</p>
       </header>
       <GatewayTrace />
-      <ul className="gateway-grid" role="list">
+      <ul data-gateway-grid="" role="list">
         {capabilities.map(({ id, stage, icon: Icon, title, body, href, action, Sample }, index) => (
           <li
             key={id}
-            className={"gateway-tile gateway-tile-" + id}
+            data-gateway-tile=""
             data-reveal={id === "route" ? "fade" : "rise"}
           >
-            <div className="gateway-tile-copy">
-              <span className="home-feature-icon">
+            <div data-gateway-tile-copy="">
+              <span data-home-feature-icon="">
                 <Icon size={19} aria-hidden="true" />
               </span>
               <div>
-                <p className="gateway-tile-stage" aria-hidden="true">
+                <p data-gateway-tile-stage="" aria-hidden="true">
                   {String(index + 1).padStart(2, "0")} · {stage}
                 </p>
                 <h3>{title}</h3>
@@ -566,7 +553,7 @@ function HomeCapabilities() {
               </div>
             </div>
             <Sample />
-            <a href={href} className="text-link">
+            <a href={href} className={textLink}>
               {action} <ArrowUpRight size={14} aria-hidden="true" />
             </a>
           </li>
@@ -578,21 +565,21 @@ function HomeCapabilities() {
 
 function HomeModelList() {
   return (
-    <section className="section home-models" aria-labelledby="home-models-heading">
+    <section className={sectionShell} data-home-models="" aria-labelledby="home-models-heading">
       <div className={sectionHead}>
         <h2 id="home-models-heading">Choose your model.</h2>
         <a href="/models#available-models" className={textLink}>
           Compare models and pricing <ArrowRight size={16} aria-hidden="true" />
         </a>
       </div>
-      <div className="home-model-catalog" data-reveal="fade">
-        <div className="home-model-columns" aria-hidden="true">
+      <div data-home-model-catalog="" data-reveal="fade">
+        <div data-home-model-columns="" aria-hidden="true">
           <span>Model</span>
           <span>Privacy route</span>
           <span>Context window</span>
           <span>Input / output per 1M tokens</span>
         </div>
-        <ul className="home-model-list" role="list">
+        <ul data-home-model-list="" role="list">
           {featuredEntries.map((model) => {
             const route = chatRoute(model);
             const rates = route ? routeRates(route) : {};
@@ -601,9 +588,9 @@ function HomeModelList() {
               <li key={model.upstreamId}>
                 <a
                   href={route ? modelPlaygroundHref(route.modelId, model.provider) : "/console/chat"}
-                  className="home-model-row"
+                  data-home-model-row=""
                 >
-                  <div className="catalog-identity">
+                  <div className={catalogIdentity}>
                     <span
                       className={modelMark + " " + (markColors[model.color] ?? markColors.smoke)}
                       aria-hidden="true"
@@ -615,15 +602,15 @@ function HomeModelList() {
                       <p>{model.summary}</p>
                     </div>
                   </div>
-                  <span className="home-model-route">{routeLabels[model.privacy]}</span>
-                  <span className="home-model-context">
+                  <span data-home-model-route="">{routeLabels[model.privacy]}</span>
+                  <span data-home-model-context="">
                     {featuredType?.context ?? "—"} <span>tokens</span>
                   </span>
-                  <span className="home-model-rates">
+                  <span data-home-model-rates="">
                     {formatRate(rates.Input ?? 0)} <span>/</span> {formatRate(rates.Output ?? 0)}
                     <small>input / output per 1M</small>
                   </span>
-                  <span className="home-model-action">
+                  <span data-home-model-action="">
                     Try <ArrowUpRight size={15} aria-hidden="true" />
                   </span>
                 </a>
@@ -662,34 +649,34 @@ const workloads = [
 
 function HomeWorkloads() {
   return (
-    <section className="section home-workloads" aria-labelledby="workloads-heading">
+    <section className={sectionShell} data-home-workloads="" aria-labelledby="workloads-heading">
       <div className={sectionHead}>
         <h2 id="workloads-heading">Start with a real task.</h2>
       </div>
-      <div className="home-workload-grid">
+      <div data-home-workload-grid="">
         {workloads.map(({ icon: Icon, slug, title, prompt, model }, index) => {
           const entry = featuredEntries[model];
           const route = entry ? chatRoute(entry) : undefined;
           return (
-            <article className="workload-card" key={title} data-reveal="rise">
-              <header className="workload-card-head">
+            <article data-workload-card="" key={title} data-reveal="rise">
+              <header data-workload-card-head="">
                 <Icon size={14} aria-hidden="true" />
                 <span>
                   task/{String(index + 1).padStart(2, "0")} · {slug}
                 </span>
               </header>
               <h3>{title}</h3>
-              <blockquote className="workload-prompt">
-                <span className="workload-prompt-mark" aria-hidden="true">
+              <blockquote data-workload-prompt="">
+                <span data-workload-prompt-mark="" aria-hidden="true">
                   ›
                 </span>
                 <span>
                   {prompt}
-                  <span className="workload-caret" aria-hidden="true" />
+                  <span data-workload-caret="" aria-hidden="true" />
                 </span>
               </blockquote>
               {entry && route && (
-                <a className="text-link" href={modelPlaygroundHref(route.modelId, entry.provider)}>
+                <a className={textLink} href={modelPlaygroundHref(route.modelId, entry.provider)}>
                   Try {entry.name} <ArrowUpRight size={14} aria-hidden="true" />
                 </a>
               )}
@@ -704,7 +691,7 @@ function HomeWorkloads() {
 function KeyPreview() {
   return (
     <>
-      <div className="preview-hero">
+      <div data-preview-hero="">
         <strong>$5.00</strong>
         <span>daily cap</span>
       </div>
@@ -729,10 +716,10 @@ function KeyPreview() {
 function UsagePreview() {
   return (
     <>
-      <div className="preview-hero">
+      <div data-preview-hero="">
         <strong>$0.000193</strong>
         <span>charge · glm 5.3 flash</span>
-        <div className="preview-usage-bar" aria-hidden="true">
+        <div data-preview-usage-bar="" aria-hidden="true">
           <span />
           <span />
         </div>
@@ -754,7 +741,7 @@ function UsagePreview() {
 function PaymentPreview() {
   return (
     <>
-      <div className="preview-hero">
+      <div data-preview-hero="">
         <strong>+$5.00</strong>
         <span>compute credits</span>
       </div>
@@ -844,16 +831,16 @@ function WorkspacePreview() {
   }
 
   return (
-    <section className="section home-workspace" aria-labelledby="workspace-title">
+    <section className={sectionShell} data-home-workspace="" aria-labelledby="workspace-title">
       <div className={sectionHead}>
         <h2 id="workspace-title">Keys, usage, and credits.</h2>
         <a className={textLink} href="/pricing">
           See pricing <ArrowUpRight size={16} aria-hidden="true" />
         </a>
       </div>
-      <div className="workspace-showcase" data-reveal="fade">
+      <div data-workspace-showcase="" data-reveal="fade">
         <div
-          className="workspace-tabs"
+          data-workspace-tabs=""
           role="tablist"
           aria-orientation="vertical"
           aria-label="Workspace preview"
@@ -870,7 +857,7 @@ function WorkspacePreview() {
               onClick={() => setActive(index)}
               onKeyDown={(event) => navigate(event, index)}
             >
-              <span className="workspace-tab-index" aria-hidden="true">
+              <span data-workspace-tab-index="" aria-hidden="true">
                 {String(index + 1).padStart(2, "0")}
               </span>
               <Icon size={18} aria-hidden="true" /> {label}
@@ -880,7 +867,7 @@ function WorkspacePreview() {
         {workspaceCards.map(
           ({ id, previewTitle, icon: Icon, title, description, link, action, Preview }, index) => (
             <div
-              className="workspace-preview"
+              data-workspace-preview=""
               id={"workspace-panel-" + id}
               role="tabpanel"
               aria-labelledby={"workspace-tab-" + id}
@@ -890,18 +877,18 @@ function WorkspacePreview() {
             >
               {index === active && (
                 <>
-                  <div className="workspace-visual">
-                    <figure className="preview-data">
+                  <div data-workspace-visual="">
+                    <figure data-preview-data="">
                       <figcaption>
                         <Icon size={15} aria-hidden="true" /> <strong>{previewTitle}</strong>
                         <small>example</small>
                       </figcaption>
-                      <div className="preview-body">
+                      <div data-preview-body="">
                         <Preview />
                       </div>
                     </figure>
                   </div>
-                  <div className="workspace-preview-copy">
+                  <div data-workspace-preview-copy="">
                     <h3>{title}</h3>
                     <p>{description}</p>
                     <a className={textLink} href={link}>
@@ -923,18 +910,18 @@ const featuredArticles = ["read-a-gateway-trace", "choose-a-model", "credits-and
 function HomeResources() {
   return (
     <>
-      <section className="section home-guides" aria-labelledby="guides-heading">
+      <section className={sectionShell} data-home-guides="" aria-labelledby="guides-heading">
         <div className={sectionHead}>
           <h2 id="guides-heading">Practical guides.</h2>
           <a className={textLink} href="/blog">
             Read the journal <ArrowRight size={16} aria-hidden="true" />
           </a>
         </div>
-        <div className="home-resources">
+        <div data-home-resources="">
           {featuredArticles.map((slug) => {
             const article = articles.find((item) => item.slug === slug)!;
             return (
-              <a href={"/blog/" + slug} className="resource-row" key={slug} data-reveal="rise">
+              <a href={"/blog/" + slug} data-resource-row="" key={slug} data-reveal="rise">
                 <span>{article.category}</span>
                 <div>
                   <h3>{article.title}</h3>
@@ -946,14 +933,14 @@ function HomeResources() {
           })}
         </div>
       </section>
-      <section className="section home-split home-faq" aria-labelledby="questions-heading">
-        <div className="home-section-intro" data-reveal="rise">
+      <section className={sectionShell} data-home-split="" data-home-faq="" aria-labelledby="questions-heading">
+        <div data-home-section-intro="" data-reveal="rise">
           <h2 id="questions-heading">Good to know.</h2>
           <a className={textLink} href="/contact">
             Contact Sonnely <ArrowUpRight size={16} aria-hidden="true" />
           </a>
         </div>
-        <div className="faq">
+        <div className={faqStack}>
           <details name="home-questions" data-reveal="fade">
             <summary>
               What can I try without a wallet? <Plus size={17} aria-hidden="true" />
@@ -1003,16 +990,16 @@ function HomeResources() {
 export function Home() {
   return (
     <>
-      <section className="hero" aria-labelledby="home-hero-heading">
-        <div data-container="site" className="hero-intro">
+      <section className={heroPanel} aria-labelledby="home-hero-heading">
+        <div data-container="site" data-hero-intro="">
           <h1 id="home-hero-heading">
             Private AI<span>.</span>
           </h1>
-          <div className="hero-content">
-            <p className="hero-description">
+          <div data-hero-content="">
+            <p data-hero-description="">
               Confidential inference for your apps through one OpenAI-compatible API.
             </p>
-            <div className="actions">
+            <div className={actionsRow}>
               <a href="/console/chat" className={buttonAccent}>
                 Open console <ArrowUpRight size={17} aria-hidden="true" />
               </a>
@@ -1024,11 +1011,11 @@ export function Home() {
         </div>
         <RequestPath />
       </section>
-      <div data-container="site" className="home">
+      <div data-container="site" data-home="">
         <HomeDemo />
-        <nav className="home-platform" data-reveal="fade" aria-label="Platform integrations">
+        <nav data-home-platform="" data-reveal="fade" aria-label="Platform integrations">
           <a href="/docs/billing">
-            <span className="home-platform-icon">
+            <span data-home-platform-icon="">
               <Wallet size={18} aria-hidden="true" />
             </span>
             <span>
@@ -1038,7 +1025,7 @@ export function Home() {
             <ArrowUpRight size={14} aria-hidden="true" className={cardLinkArrow} />
           </a>
           <a href="/inference#routing">
-            <span className="home-platform-icon">
+            <span data-home-platform-icon="">
               <Fingerprint size={18} aria-hidden="true" />
             </span>
             <span>
@@ -1048,7 +1035,7 @@ export function Home() {
             <ArrowUpRight size={14} aria-hidden="true" className={cardLinkArrow} />
           </a>
           <a href="/docs/api">
-            <span className="home-platform-icon">
+            <span data-home-platform-icon="">
               <Terminal size={18} aria-hidden="true" />
             </span>
             <span>
@@ -1062,10 +1049,10 @@ export function Home() {
         <HomeModelList />
         <HomeWorkloads />
         <WorkspacePreview />
-        <PlatformLinks className="home-directory" />
+        <PlatformLinks className={homeDirectory} />
         <HomeResources />
         <section
-          className="closing home-closing"
+          className={closingPanel} data-home-closing=""
           aria-labelledby="home-closing-heading"
           data-reveal="fade"
         >
@@ -1077,7 +1064,7 @@ export function Home() {
               Solana wallet.
             </p>
           </div>
-          <div className="actions">
+          <div className={actionsRow}>
             <a className={buttonAccent} href="/console/chat">
               Open console <ArrowUpRight size={16} aria-hidden="true" />
             </a>
