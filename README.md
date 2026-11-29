@@ -98,7 +98,16 @@ authorization and reconnect behavior. Sonnely owns that protocol in
 [the server transport](apps/app/src/machines.vibe) and
 [the React client](apps/app/src/web/remote.ts).
 
+The billing shell supplies the on-chain verifier with Effect's
+`HttpRouter.provideRequest`. Both recovery loops use scoped fibers supplied
+by the same application machine layer that serves HTTP requests.
+
 ## Migration status
+
+The staging branch still reports JavaScript and stylesheet lint findings
+during `pnpm verify`. The build, app tests, and browser tests can also run
+individually through `pnpm build`, `pnpm -C apps/app test`, and
+`pnpm test:browser`.
 
 The admin console still uses a [compatibility adapter](apps/app/src/web/areas/admin/legacy/wallet.tsx)
 for some operator views. Provider-cost reconciliation, held-credit resolution,
