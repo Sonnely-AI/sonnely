@@ -111,7 +111,7 @@ export function solDecimal(lamports: number) {
   return fraction ? whole + "." + fraction : whole.toString();
 }
 
-/** The lamports a USD credit amount buys at `priceUsd` (SOL quote in `lib/sol-quote.ts`). @throws {never} */
+/** The lamports a USD credit amount buys at `priceUsd`. @throws {never} */
 export function solAtomic(creditMicros: number, priceUsd: string): number | null {
   const m = /^(\d{1,10})(?:\.(\d{1,9}))?$/.exec(priceUsd.trim());
   if (!m) return null;
@@ -632,7 +632,7 @@ export async function findFinalizedPayment(
 
 const ticker = z.object({ price: z.string().max(26), time: z.iso.datetime() });
 
-/** A fresh SOL/USD quote for `creditMicros`, or null when no live price is available (`lib/sol-quote.ts`). */
+/** A fresh SOL/USD quote for `creditMicros`, or null when no live price is available. */
 export async function quoteSolPayment(
   creditMicros: number,
 ): Promise<{ atomic: number; expiresAt: number; priceUsd: string } | null> {
