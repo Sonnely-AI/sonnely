@@ -109,11 +109,13 @@ during `pnpm verify`. The build, app tests, and browser tests can also run
 individually through `pnpm build`, `pnpm -C apps/app test`, and
 `pnpm test:browser`.
 
-The admin console still uses a [compatibility adapter](apps/app/src/web/areas/admin/legacy/wallet.tsx)
-for some operator views. Provider-cost reconciliation, held-credit resolution,
-and forced session reset still need Sonnely models and shell commands. Customer
-key revocation also needs a dedicated, audited admin command. The workspace
-key endpoint is scoped to the signed-in wallet and its managed teams.
+The operator console uses the [account security audit](spec/app/admin/index.md),
+[provider-cost report](apps/app/src/api/billing/reconciliation.vibe), and
+[held-credit review](apps/app/src/api/billing/reviews.vibe). Session reset
+requires a recent wallet sign-in. Customer key revocation is scoped to the
+selected account. The provider report reconciles completed NEAR requests
+with authoritative billing IDs. Held-credit review records the decision
+before settlement and resumes an approved decision after a restart.
 
 ## Deployment
 
