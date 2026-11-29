@@ -1,18 +1,10 @@
-// @ts-nocheck — legacy Convex return types are reconstructed by the admin migration adapter.
 import { useEffect, useState, type ReactNode } from "react";
-import type { FunctionReturnType } from "../convex-server.ts";
-import type { api } from "../convex-api.ts";
 import { shorten } from "../lib/models.ts";
-import { request } from "../wallet.tsx";
+import { request, type Customer, type Ticket, type Trace } from "../wallet.tsx";
+
+export type { Customer, CustomerDetail, OperatorOption, Task, Thread, Ticket, Trace } from "../wallet.tsx";
 
 export type CrmView = "customers" | "support" | "traces";
-export type Customer = FunctionReturnType<typeof api.crm.customers>["page"][number];
-export type CustomerDetail = NonNullable<FunctionReturnType<typeof api.crm.customer>>;
-export type Ticket = FunctionReturnType<typeof api.crm.tickets>["page"][number];
-export type Thread = NonNullable<FunctionReturnType<typeof api.crm.ticketThread>>;
-export type Trace = FunctionReturnType<typeof api.crm.traces>["page"][number];
-export type OperatorOption = FunctionReturnType<typeof api.operators.operators>[number];
-export type Task = CustomerDetail["tasks"][number];
 export type CrmPage = {
   page: (Customer | Ticket | Trace)[];
   isDone: boolean;
