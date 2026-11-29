@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Layer, Scheduler } from "effect";
+import { ConfigProvider, Layer, Scheduler } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as Session from "../gen/app__session.effect.vibe";
@@ -158,7 +158,7 @@ function seed(dir: string, finalizedDeposit = false) {
   }));
 }
 
-function makeAppWithDir(finalizedDeposit = false, usageRows: Usage.Row[] = [], aExpiresIn?: number) {
+function makeAppWithDir(finalizedDeposit = false, usageRows: Usage.Row[] = [], aExpiresIn?: number, providerBillingKey?: string) {
   const dir = mkdtempSync(join(process.cwd(), ".tmp-row-security-"));
   cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
   writeSessions(dir, aExpiresIn);
@@ -204,6 +204,8 @@ function makeAppWithDir(finalizedDeposit = false, usageRows: Usage.Row[] = [], a
   const appLayer = Layer.provideMerge(apis, state).pipe(
     Layer.provide(HttpServer.layerServices),
     Layer.provideMerge(scheduler),
+    Layer.provideMerge(providerBillingKey === undefined ? Layer.empty :
+      ConfigProvider.layer(ConfigProvider.fromEnvRecord({ NEAR_AI_API_KEY: providerBillingKey }))),
   );
   const app = HttpRouter.toWebHandler(appLayer);
   cleanups.push(() => app.dispose());
@@ -258,15 +260,16 @@ describe("row-level access", () => {
   });
 
   it('reconciles a live billed request once when NEAR reports its cost (spec/app/billing/index.md, "Story: Reconcile provider costs")', async () => {
-    const { handler } = makeAppWithDir();
+    const providerKey = "fixture-provider-key";
+    const { handler } = makeAppWithDir(false, [], undefined, providerKey);
     const reference = "6c727d75-712a-54ba-9ebe-5f138149e8ec";
     const reports: string[][] = [];
     let reportedCost = 0;
-    vi.stubEnv("NEAR_AI_API_KEY", "fixture-provider-key");
+    vi.stubEnv("NEAR_AI_API_KEY", providerKey);
     vi.stubEnv("SONNELY_PUBLIC_INFERENCE", "true");
     vi.stubGlobal("fetch", async (input: unknown, options?: RequestInit) => {
       if (String(input).endsWith("/v1/billing/costs")) {
-        expect(new Headers(options?.headers).get("authorization")).toBe("Bearer fixture-provider-key");
+        expect(new Headers(options?.headers).get("authorization")).toBe("Bearer " + providerKey);
         reports.push(JSON.parse(String(options?.body)).requestIds);
         return Response.json({ requests: [
           { requestId: reference, costNanoUsd: reportedCost },
