@@ -42,12 +42,11 @@
   display: flex;
   flex-direction: column;
   height: calc(100dvh - var(--site-header-height));
-  overflow-y: auto;
+  overflow: hidden auto;
   border-right: 1px solid var(--line);
   padding: 16px 12px 12px 13px;
   background: color-mix(in srgb, var(--surface) 88%, transparent);
   font-size: 14px;
-  overflow-x: hidden;
   scrollbar-width: thin;
 }
 

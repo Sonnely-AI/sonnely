@@ -15,7 +15,7 @@ export function PlatformLinks({ compact = false, className = "" }: { compact?: b
       className={(compact ? "product-related " : "section product-index ") + className}
       aria-labelledby="platform-links-heading"
     >
-      <div className="product-indexIntro" data-reveal="rise">
+      <div className="product-index-intro" data-reveal="rise">
         {compact ? (
           <h2 id="platform-links-heading">Explore the platform</h2>
         ) : (

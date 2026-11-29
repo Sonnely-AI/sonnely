@@ -88,7 +88,7 @@
 
 /* Tables with data-label cells collapse into cards on narrow screens: the row
    becomes the card and each cell a labelled fact line. */
-@media (max-width: 720px) {
+@media (width <= 720px) {
   .site table[data-cards] {
     display: block;
   }
@@ -98,7 +98,7 @@
     width: 1px;
     height: 1px;
     overflow: hidden;
-    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
     white-space: nowrap;
   }
 
@@ -152,7 +152,7 @@
   }
 }
 
-@media (max-width: 720px) {
+@media (width <= 720px) {
   .site .table-wrap:has(table[data-cards]) {
     border: 0;
     background: transparent;
@@ -182,7 +182,7 @@
 }
 
 /* Mobile dock clearance for the last panel. */
-@media (max-width: 720px) {
+@media (width <= 720px) {
   .admin-area {
     padding-bottom: 12px;
   }
