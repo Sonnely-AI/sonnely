@@ -10,7 +10,7 @@ const topics = ["All", ...new Set(articles.map((article) => article.category))];
 
 export function JournalMeta({ article }: { article: Article }) {
   return (
-    <span className="jrn-meta">
+    <span data-journal-part="meta">
       <ProductIcon name={categoryIcons[article.category] ?? "Box"} size={13} aria-hidden="true" />
       {article.category} · {readingMinutes(article)} min read
     </span>
@@ -31,9 +31,9 @@ export function JournalIndex() {
   const featured = topic === "All" && !term ? entries[0] : undefined;
   const indexed = entries.filter((entry) => entry !== featured);
   return (
-    <section className="jrn-index" id="journal-articles" aria-label="Journal articles">
-      <div className="jrn-tools">
-        <div className="segmented" role="group" aria-label="Filter by topic">
+    <section data-journal-part="index" id="journal-articles" aria-label="Journal articles">
+      <div data-journal-part="tools">
+        <div data-journal-part="topics" role="group" aria-label="Filter by topic">
           {topics.map((item) => (
             <button
               key={item}
@@ -46,7 +46,6 @@ export function JournalIndex() {
           ))}
         </div>
         <SearchField
-          className="jrn-search"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Search articles"
@@ -54,38 +53,38 @@ export function JournalIndex() {
         />
       </div>
       {featured && (
-        <a className="jrn-feature" href={"/blog/" + featured.slug} data-reveal="fade">
-          <span className="jrn-feature-top">
+        <a data-journal-part="feature" href={"/blog/" + featured.slug} data-reveal="fade">
+          <span data-journal-part="feature-top">
             <JournalMeta article={featured} />
-            <span className="jrn-number" aria-hidden="true">01</span>
+            <span data-journal-part="number" aria-hidden="true">01</span>
           </span>
           <h2>{featured.title}</h2>
           <p>{featured.summary}</p>
-          <span className="jrn-read">
+          <span data-journal-part="read">
             Read article <ArrowUpRight size={15} aria-hidden="true" />
           </span>
         </a>
       )}
       {entries.length ? (
-        <ul className="jrn-list" role="list">
+        <ul data-journal-part="list" role="list">
           {indexed.map((item, index) => (
             <li key={item.slug}>
               <a href={"/blog/" + item.slug} data-reveal="rise">
-                <span className="jrn-number" aria-hidden="true">
+                <span data-journal-part="number" aria-hidden="true">
                   {String(index + (featured ? 2 : 1)).padStart(2, "0")}
                 </span>
-                <span className="jrn-row-main">
+                <span data-journal-part="row-main">
                   <JournalMeta article={item} />
                   <h3>{item.title}</h3>
                   <p>{item.summary}</p>
                 </span>
-                <ArrowUpRight size={17} className="jrn-row-arrow" aria-hidden="true" />
+                <ArrowUpRight size={17} data-journal-part="row-arrow" aria-hidden="true" />
               </a>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="jrn-empty" role="status">No articles match this search.</p>
+        <p data-journal-part="empty" role="status">No articles match this search.</p>
       )}
     </section>
   );
@@ -93,9 +92,9 @@ export function JournalIndex() {
 
 export function JournalPage() {
   return (
-    <div data-container="site" className="jrn-page">
-      <header className="jrn-hero">
-        <span className="eyebrow">Journal</span>
+    <div data-container="site" data-journal-part="page">
+      <header data-journal-part="hero">
+        <span data-journal-part="eyebrow">Journal</span>
         <h1>Field notes, written plainly.</h1>
         <p>Notes on how requests run, how you’re billed and what to check when something breaks.</p>
       </header>

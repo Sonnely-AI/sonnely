@@ -25,13 +25,13 @@ export function PostPage({ slug }: { slug: string }) {
     typeof item === "string" ? [] : ([[sectionId(item.heading), item.heading]] as const),
   );
   return (
-    <article data-container="site" className="jrn-post">
-      <nav className="jrn-return" aria-label="Journal navigation">
-        <a className="text-link" href="/blog"><ArrowLeft size={14} aria-hidden="true" /> Journal</a>
+    <article data-container="site" data-journal-part="post">
+      <nav data-journal-part="return" aria-label="Journal navigation">
+        <a data-journal-part="return-link" href="/blog"><ArrowLeft size={14} aria-hidden="true" /> Journal</a>
       </nav>
-      <header className="jrn-post-hero">
-        <span className="jrn-meta">
-          <span className="jrn-chip" aria-hidden="true">
+      <header data-journal-part="post-hero">
+        <span data-journal-part="meta">
+          <span data-journal-part="chip" aria-hidden="true">
             <ProductIcon name={categoryIcons[article.category] ?? "Box"} size={15} />
           </span>
           {article.category} · {readingMinutes(article)} min read
@@ -39,13 +39,13 @@ export function PostPage({ slug }: { slug: string }) {
         <h1>{article.title}</h1>
         <p>{article.summary}</p>
       </header>
-      <div className="jrn-post-layout">
-        <div className="jrn-prose">
+      <div data-journal-part="post-layout">
+        <div data-journal-part="prose">
           {sections.length > 1 && (
-            <details className="jrn-minitoc">
+            <details data-journal-part="minitoc">
               <summary>
                 <List size={15} aria-hidden="true" /> On this page
-                <span className="jrn-minitoc-count">{sections.length} sections</span>
+                <span data-journal-part="minitoc-count">{sections.length} sections</span>
               </summary>
               <nav aria-label="On this page">
                 {sections.map(([id, heading]) => (
@@ -67,15 +67,15 @@ export function PostPage({ slug }: { slug: string }) {
             ),
           )}
           {article.related && (
-            <a className="jrn-reflink" href={article.related[0]}>
+            <a data-journal-part="reflink" href={article.related[0]}>
               {article.related[1]} <ArrowUpRight size={14} aria-hidden="true" />
             </a>
           )}
-          <footer className="jrn-more">
-            <span className="jrn-more-label">More from the journal</span>
-            <div className="jrn-more-grid">
+          <footer data-journal-part="more">
+            <span data-journal-part="more-label">More from the journal</span>
+            <div data-journal-part="more-grid">
               {related.map((entry) => (
-                <a className="jrn-card" href={"/blog/" + entry.slug} key={entry.slug}>
+                <a data-journal-part="card" href={"/blog/" + entry.slug} key={entry.slug}>
                   <JournalMeta article={entry} />
                   <strong>{entry.title}</strong>
                   <small>{entry.summary}</small>
@@ -85,8 +85,8 @@ export function PostPage({ slug }: { slug: string }) {
           </footer>
         </div>
         {sections.length > 0 && (
-          <aside className="jrn-toc" aria-label="On this page">
-            <p className="jrn-toc-title">On this page</p>
+          <aside data-journal-part="toc" aria-label="On this page">
+            <p data-journal-part="toc-title">On this page</p>
             <nav>
               {sections.map(([id, heading]) => (
                 <a key={id} href={"#" + id}>{heading}</a>

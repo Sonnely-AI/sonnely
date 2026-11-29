@@ -253,7 +253,7 @@ html[data-initial-theme="light"] .theme-root{
   min-height: 32px;
 }
 
-.site .eyebrow{
+.site :is(.eyebrow, [data-journal-part="eyebrow"]){
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -295,7 +295,7 @@ html[data-initial-theme="light"] .theme-root{
   margin-bottom: 10px;
 }
 
-.site .text-link{
+.site :is(.text-link, [data-journal-part="return-link"]){
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -304,7 +304,7 @@ html[data-initial-theme="light"] .theme-root{
   font-size: 13px;
 }
 
-.site .text-link:hover{
+.site :is(.text-link, [data-journal-part="return-link"]):hover{
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -344,7 +344,7 @@ html[data-initial-theme="light"] .theme-root{
   background: light-dark(#e9e4f3, #302537);
 }
 
-.site .segmented{
+.site :is(.segmented, [data-journal-part="topics"]){
   display: inline-flex;
   flex-wrap: wrap;
   gap: 3px;
@@ -354,7 +354,7 @@ html[data-initial-theme="light"] .theme-root{
   background: var(--card);
 }
 
-.site .segmented button{
+.site :is(.segmented, [data-journal-part="topics"]) button{
   border: 0;
   background: transparent;
   padding: 6px 9px;
@@ -365,7 +365,7 @@ html[data-initial-theme="light"] .theme-root{
   line-height: 1.45;
 }
 
-.site .segmented button[aria-pressed="true"]{
+.site :is(.segmented, [data-journal-part="topics"]) button[aria-pressed="true"]{
   background: var(--raised);
   color: inherit;
   font-weight: 600;
