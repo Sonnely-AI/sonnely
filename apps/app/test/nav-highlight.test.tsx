@@ -107,7 +107,7 @@ it("uses browser history between public and console pages", async () => {
 it("renders the unknown route for a malformed encoded dynamic link", async () => {
   const { el } = renderApp("/models/near-ai/%");
   await eventually(() => {
-    expect(el.querySelector(".cor-notfound-page")).not.toBeNull();
+    expect(el.querySelector('section[aria-labelledby="notfound-recovery"] a[href="/models"]')).not.toBeNull();
   });
 });
 

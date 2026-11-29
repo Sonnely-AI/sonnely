@@ -14,7 +14,7 @@ const recoveryLinks = [
 
 export function NotFound() {
   return (
-    <div data-container="site" className="cor-page cor-notfound-page">
+    <div data-container="site" data-cor-page="">
       <CorrespondenceHero
         eyebrow="Lost correspondence · Sonnely"
         title="Nothing is at this address."
@@ -33,7 +33,7 @@ export function NotFound() {
           Sonnely home <ArrowUpRight size={15} aria-hidden="true" />
         </a>
       </CorrespondenceHero>
-      <section className="cor-terms" aria-labelledby="notfound-recovery">
+      <section data-cor-terms="" aria-labelledby="notfound-recovery">
         <header>
           <span>Where to go next</span>
           <h2 id="notfound-recovery">Open desks</h2>
@@ -51,7 +51,7 @@ export function NotFound() {
           ))}
         </div>
       </section>
-      <p className="notfound-contact">
+      <p data-notfound-contact="">
         Looking for something specific?{" "}
         <a className={textLink} href="/contact">
           Contact Sonnely <ArrowUpRight size={15} aria-hidden="true" />
