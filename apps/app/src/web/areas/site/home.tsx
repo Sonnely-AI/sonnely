@@ -18,7 +18,7 @@ import {
   Terminal,
   Wallet,
 } from "lucide-react";
-import { useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useCallback, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { catalog } from "../../../../gen/app__models.ts";
 import type { CatalogEntry, Route } from "../../../../gen/app__models.ts";
 import { CopyButton, useAmbientMotion } from "./chrome.tsx";
@@ -57,14 +57,6 @@ import {
   sectionHead,
   textLink,
 } from "./ui.ts";
-const sectionShell = "section";
-const actionsRow = "actions";
-const heroPanel = "hero";
-const closingPanel = "closing";
-const faqStack = "faq";
-const catalogIdentity = "catalog-identity";
-const homeDirectory = "home-directory";
-
 
 const featured = (id: string): CatalogEntry | undefined =>
   catalog.find((entry) => entry.provider === "NearAI" && entry.upstreamId === id);
@@ -89,7 +81,23 @@ function RequestPath() {
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
   const motion = useAmbientMotion();
-  const looping = motion && !paused;
+  const [visible, setVisible] = useState(false);
+  const looping = motion && !paused && visible;
+  const observeVisibility = useCallback((element: HTMLElement | null) => {
+    if (!element) return;
+    let intersects = false;
+    const sync = () => setVisible(intersects && !document.hidden);
+    const observer = new IntersectionObserver(([entry]) => {
+      intersects = entry.isIntersecting;
+      sync();
+    });
+    observer.observe(element);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, []);
   const pulseRef = useRef<HTMLSpanElement>(null);
   const pulseAnimationRef = useRef<Animation | undefined>(undefined);
   const step = requestPathSteps[active];
@@ -122,6 +130,7 @@ function RequestPath() {
 
   return (
     <section
+      ref={observeVisibility}
       data-request-landscape=""
       id="request-path"
       aria-labelledby="request-path-title"
@@ -524,7 +533,7 @@ const capabilities = [
 
 function HomeCapabilities() {
   return (
-    <section className={sectionShell} data-home-capabilities="" aria-labelledby="capabilities-heading">
+    <section data-home-section="" data-home-capabilities="" aria-labelledby="capabilities-heading">
       <header className={sectionHead}>
         <div>
           <p className={eyebrow}>The gateway</p>
@@ -565,7 +574,7 @@ function HomeCapabilities() {
 
 function HomeModelList() {
   return (
-    <section className={sectionShell} data-home-models="" aria-labelledby="home-models-heading">
+    <section data-home-section="" data-home-models="" aria-labelledby="home-models-heading">
       <div className={sectionHead}>
         <h2 id="home-models-heading">Choose your model.</h2>
         <a href="/models#available-models" className={textLink}>
@@ -590,7 +599,7 @@ function HomeModelList() {
                   href={route ? modelPlaygroundHref(route.modelId, model.provider) : "/console/chat"}
                   data-home-model-row=""
                 >
-                  <div className={catalogIdentity}>
+                  <div data-home-model-identity="">
                     <span
                       className={modelMark + " " + (markColors[model.color] ?? markColors.smoke)}
                       aria-hidden="true"
@@ -649,7 +658,7 @@ const workloads = [
 
 function HomeWorkloads() {
   return (
-    <section className={sectionShell} data-home-workloads="" aria-labelledby="workloads-heading">
+    <section data-home-section="" data-home-workloads="" aria-labelledby="workloads-heading">
       <div className={sectionHead}>
         <h2 id="workloads-heading">Start with a real task.</h2>
       </div>
@@ -831,7 +840,7 @@ function WorkspacePreview() {
   }
 
   return (
-    <section className={sectionShell} data-home-workspace="" aria-labelledby="workspace-title">
+    <section data-home-section="" data-home-workspace="" aria-labelledby="workspace-title">
       <div className={sectionHead}>
         <h2 id="workspace-title">Keys, usage, and credits.</h2>
         <a className={textLink} href="/pricing">
@@ -910,7 +919,7 @@ const featuredArticles = ["read-a-gateway-trace", "choose-a-model", "credits-and
 function HomeResources() {
   return (
     <>
-      <section className={sectionShell} data-home-guides="" aria-labelledby="guides-heading">
+      <section data-home-section="" data-home-guides="" aria-labelledby="guides-heading">
         <div className={sectionHead}>
           <h2 id="guides-heading">Practical guides.</h2>
           <a className={textLink} href="/blog">
@@ -933,14 +942,14 @@ function HomeResources() {
           })}
         </div>
       </section>
-      <section className={sectionShell} data-home-split="" data-home-faq="" aria-labelledby="questions-heading">
+      <section data-home-section="" data-home-split="" data-home-faq="" aria-labelledby="questions-heading">
         <div data-home-section-intro="" data-reveal="rise">
           <h2 id="questions-heading">Good to know.</h2>
           <a className={textLink} href="/contact">
             Contact Sonnely <ArrowUpRight size={16} aria-hidden="true" />
           </a>
         </div>
-        <div className={faqStack}>
+        <div data-home-faq-list="">
           <details name="home-questions" data-reveal="fade">
             <summary>
               What can I try without a wallet? <Plus size={17} aria-hidden="true" />
@@ -990,7 +999,7 @@ function HomeResources() {
 export function Home() {
   return (
     <>
-      <section className={heroPanel} aria-labelledby="home-hero-heading">
+      <section data-home-hero="" aria-labelledby="home-hero-heading">
         <div data-container="site" data-hero-intro="">
           <h1 id="home-hero-heading">
             Private AI<span>.</span>
@@ -999,7 +1008,7 @@ export function Home() {
             <p data-hero-description="">
               Confidential inference for your apps through one OpenAI-compatible API.
             </p>
-            <div className={actionsRow}>
+            <div data-home-actions="">
               <a href="/console/chat" className={buttonAccent}>
                 Open console <ArrowUpRight size={17} aria-hidden="true" />
               </a>
@@ -1049,10 +1058,10 @@ export function Home() {
         <HomeModelList />
         <HomeWorkloads />
         <WorkspacePreview />
-        <PlatformLinks className={homeDirectory} />
+        <PlatformLinks />
         <HomeResources />
         <section
-          className={closingPanel} data-home-closing=""
+          data-home-closing=""
           aria-labelledby="home-closing-heading"
           data-reveal="fade"
         >
@@ -1064,7 +1073,7 @@ export function Home() {
               Solana wallet.
             </p>
           </div>
-          <div className={actionsRow}>
+          <div data-home-actions="">
             <a className={buttonAccent} href="/console/chat">
               Open console <ArrowUpRight size={16} aria-hidden="true" />
             </a>

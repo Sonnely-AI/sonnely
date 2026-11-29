@@ -179,26 +179,26 @@ html[data-initial-theme="light"]:not(.dark) [data-docs-part="shell"]{
   margin-block: 24px;
 }
 
-.site .catalog-identity{
+.site :is(.catalog-identity,[data-home-model-identity]){
   display: flex;
   gap: 9px;
   align-items: center;
 }
 
-.site .catalog-identity .model-mark{
+.site :is(.catalog-identity,[data-home-model-identity]) .model-mark{
   flex: 0 0 auto;
 }
 
-.site .catalog-identity > div{
+.site :is(.catalog-identity,[data-home-model-identity]) > div{
   min-width: 0;
 }
 
-.site .catalog-identity h3{
+.site :is(.catalog-identity,[data-home-model-identity]) h3{
   font-size: 15px;
   overflow-wrap: anywhere;
 }
 
-.site .catalog-identity p{
+.site :is(.catalog-identity,[data-home-model-identity]) p{
   color: var(--muted);
   font-weight: 400;
   font-size: 13px;
@@ -232,7 +232,7 @@ html[data-initial-theme="light"]:not(.dark) [data-docs-part="shell"]{
   border-top: 1px solid var(--line);
 }
 
-.site .page-pricing .faq details{
+.site .page-pricing :is(.faq,[data-home-faq-list]) details{
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 13px;

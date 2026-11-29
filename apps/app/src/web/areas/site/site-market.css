@@ -656,21 +656,21 @@
   display: inline;
 }
 
-.site .pricing-questions .faq{
+.site .pricing-questions :is(.faq,[data-home-faq-list]){
   margin: 0;
   max-width: none;
 }
 
-.site .pricing-questions .faq details{
+.site .pricing-questions :is(.faq,[data-home-faq-list]) details{
   border-radius: 12px;
   background: var(--market-paper);
 }
 
-.site .page-pricing .faq details + details{
+.site .page-pricing :is(.faq,[data-home-faq-list]) details + details{
   margin-top: 8px;
 }
 
-.site .pricing-questions .faq summary{
+.site .pricing-questions :is(.faq,[data-home-faq-list]) summary{
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -700,7 +700,7 @@
     2px 0;
 }
 
-.site .pricing-questions .faq details[open]{
+.site .pricing-questions :is(.faq,[data-home-faq-list]) details[open]{
   background: var(--glass-solid);
 }
 
