@@ -35,7 +35,8 @@ const results = [];
 // 1. Support: open the first open ticket, send a public reply, move it to in_progress + claim.
 await page.goto(base + "/console/admin/support", { waitUntil: "networkidle" });
 await page.waitForTimeout(1200);
-await page.locator(".inbox-row-main").first().click();
+const supportInbox = page.getByRole("region", { name: "Support inbox" });
+await supportInbox.getByRole("button", { expanded: false }).first().click();
 await page.waitForTimeout(900);
 const marker = "Mutation-test reply " + now;
 await page.locator("textarea[name='body']").fill(marker);
@@ -48,9 +49,10 @@ await page.locator("select[name='state']").selectOption("in_progress");
 await page.locator("select[name='assignment']").selectOption("claim");
 await page.getByRole("button", { name: /Save|Update|Apply/i }).first().click().catch(() => {});
 await page.waitForTimeout(1500);
-const stateNow = await page.locator(".inbox-thread-head .pill, .inbox-thread .pill").first().textContent().catch(() => "");
+const supportConversation = page.getByRole("region", { name: "Support conversation" });
+const stateNow = await supportConversation.getByText("In progress", { exact: true }).textContent().catch(() => "");
 results.push(["ticket now in progress", /progress/i.test(stateNow ?? "")]);
-const assignedText = await page.locator(".inbox-thread-meta").textContent().catch(() => "");
+const assignedText = await supportConversation.getByText(/assigned to/i).first().textContent().catch(() => "");
 results.push(["ticket claimed", /assigned to/i.test(assignedText ?? "")]);
 
 // 2. CRM: open the customer linked from the thread, add a note.

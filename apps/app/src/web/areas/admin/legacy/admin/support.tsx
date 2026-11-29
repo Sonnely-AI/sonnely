@@ -1,8 +1,9 @@
-// @ts-nocheck — legacy Convex return types are reconstructed by the admin migration adapter.
-import { useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, Search } from "lucide-react";
+// spec/app/support.md, "Story: Converse on a request"; spec/app/support.md, "Story: Assign ownership"
+import { Button, Checkbox, Input, Textarea, cn } from "@repo/ui";
+import { useState, type FormEvent } from "react";
+import { ArrowLeft, ChevronDown, Search } from "lucide-react";
 import { shorten } from "../lib/models.ts";
-import { request } from "../wallet";
+import { request, type OperatorOption, type Thread, type Ticket } from "../wallet.tsx";
 import { CopyButton } from "../shared.tsx";
 import { SearchField } from "../../../../search.tsx";
 import { EmptyState, Pill, Skeleton, Toolbar, usePolling } from "./ui.tsx";
@@ -12,10 +13,25 @@ import {
   ticketStates,
   useCrm,
   type CrmPage,
-  type OperatorOption,
-  type Thread,
-  type Ticket,
 } from "./shared.tsx";
+
+type SupportPage = Omit<CrmPage, "page"> & { page: Ticket[] };
+type BulkOperation = "claim" | "unassign" | "resolve";
+
+function ticketUpdate(id: Ticket["id"], form: FormData) {
+  const state = form.get("state");
+  const selection = form.get("assignment") ?? "keep";
+  if (state !== "open" && state !== "in_progress" && state !== "resolved") {
+    throw new Error("Choose a request status.");
+  }
+  if (selection === "keep" || selection === "claim" || selection === "unassign") {
+    return { id, state, assignment: selection };
+  }
+  if (typeof selection === "string" && selection.startsWith("assign:") && selection.length > 7) {
+    return { id, state, assignment: "assign", assignTo: selection.slice(7) };
+  }
+  throw new Error("Choose a request assignment.");
+}
 
 function relTime(time: number) {
   const elapsed = Date.now() - time;
@@ -54,11 +70,10 @@ function ThreadBody({
     setBusy(true);
     setFailure("");
     try {
-      await request("admin-reply", {
-        id,
-        body: fields.get("body"),
-        visibility: fields.get("visibility") ?? "public",
-      });
+      const body = fields.get("body");
+      if (typeof body !== "string") throw new Error("Enter a reply.");
+      const visibility = fields.get("visibility") === "internal" ? "internal" : "public";
+      await request("admin-reply", { id, body, visibility });
       form.reset();
       refresh();
     } catch (error) {
@@ -70,13 +85,13 @@ function ThreadBody({
 
   return (
     <>
-      {showMessage && <p className="crm-note">{thread.message}</p>}
+      {showMessage && <p className="my-2 break-words whitespace-pre-wrap text-sm">{thread.message}</p>}
       {thread.replies.length ? (
-        <ul className="crm-activity">
+        <ul className="list-none divide-y divide-border">
           {[...thread.replies].reverse().map((item) => (
-            <li key={item.id}>
-              <p className="crm-note">{item.body}</p>
-              <p className="caption">
+            <li className="py-2" key={item.id}>
+              <p className="my-2 break-words whitespace-pre-wrap text-sm">{item.body}</p>
+              <p className="text-sm text-muted-foreground">
                 <Pill tone={item.visibility === "public" ? "info" : "muted"}>
                   {item.visibility === "public" ? "Public" : "Internal"}
                 </Pill>{" "}
@@ -86,12 +101,12 @@ function ThreadBody({
           ))}
         </ul>
       ) : (
-        <p className="caption">No replies yet.</p>
+        <p className="text-sm text-muted-foreground">No replies yet.</p>
       )}
-      <form className="recovery-form" onSubmit={(event) => void send(event)}>
-        <label>
+      <form className="grid justify-items-start gap-3" onSubmit={(event) => void send(event)}>
+        <label className="grid w-full gap-1">
           Reply
-          <textarea
+          <Textarea
             name="body"
             rows={3}
             maxLength={4000}
@@ -99,19 +114,19 @@ function ThreadBody({
             placeholder="Reply to the customer, or keep the note internal."
           />
         </label>
-        <div className="crm-controls" role="radiogroup" aria-label="Reply visibility">
-          <label>
-            <input type="radio" name="visibility" value="public" defaultChecked /> Public reply
+        <div className="flex flex-wrap items-end gap-2" role="radiogroup" aria-label="Reply visibility">
+          <label className="inline-flex items-center gap-2">
+            <Input type="radio" name="visibility" value="public" className="size-4" defaultChecked /> Public reply
           </label>
-          <label>
-            <input type="radio" name="visibility" value="internal" /> Internal note
+          <label className="inline-flex items-center gap-2">
+            <Input type="radio" name="visibility" value="internal" className="size-4" /> Internal note
           </label>
         </div>
-        <button className="button quiet" disabled={busy}>
+        <Button type="submit" variant="outline" disabled={busy}>
           {busy ? "Sending…" : "Send reply"}
-        </button>
+        </Button>
         {failure && (
-          <p role="alert" className="error">
+          <p role="alert" className="text-sm text-destructive">
             {failure}
           </p>
         )}
@@ -126,17 +141,17 @@ function TicketThread({ id, refresh }: { id: string; refresh: () => void }) {
   const reload = () => setRevision((value) => value + 1);
 
   return (
-    <div className="crm-thread">
+    <div className="grid gap-3">
       {state?.error ? (
-        <p role="alert" className="error">
+        <p role="alert" className="text-sm text-destructive">
           {state.error}
         </p>
       ) : state?.data === undefined ? (
-        <p role="status" className="caption">
+        <p role="status" className="text-sm text-muted-foreground">
           Loading conversation…
         </p>
       ) : state.data === null ? (
-        <p className="caption">Support request unavailable.</p>
+        <p className="text-sm text-muted-foreground">Support request unavailable.</p>
       ) : (
         <ThreadBody
           id={id}
@@ -183,24 +198,17 @@ function ThreadPane({
   const [failure, setFailure] = useState("");
   const state = useCrm<Thread | null>("admin-crm?view=support-thread&id=" + encodeURIComponent(id), revision);
   const directory = useCrm<OperatorOption[]>("admin-crm?view=operator-list", 0);
-  const assignable = (directory?.data ?? []).filter((operator) => operator.id !== undefined);
+  const assignable = directory?.data ?? [];
   const reload = () => setRevision((value) => value + 1);
   const thread = state?.data;
 
   async function update(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
-    const selection = String(fields.get("assignment") ?? "keep");
     setSaving(true);
     setFailure("");
     try {
-      await request("admin-ticket", {
-        id,
-        state: fields.get("state"),
-        ...(selection.startsWith("assign:")
-          ? { assignment: "assign", assignTo: selection.slice(7) }
-          : { assignment: selection }),
-      });
+      await request("admin-ticket", ticketUpdate(id, fields));
       reload();
       refresh();
     } catch (error) {
@@ -211,14 +219,14 @@ function ThreadPane({
   }
 
   return (
-    <div className="inbox-thread">
+    <div className="grid min-w-0 gap-3" role="region" aria-label="Support conversation">
       <div>
-        <button type="button" className="button quiet small inbox-back" onClick={back}>
+        <Button type="button" variant="outline" size="sm" className="lg:hidden" onClick={back}>
           <ArrowLeft size={15} /> Queue
-        </button>
+        </Button>
       </div>
       {state?.error ? (
-        <p role="alert" className="error">
+        <p role="alert" className="text-sm text-destructive">
           {state.error}
         </p>
       ) : state?.data === undefined ? (
@@ -227,36 +235,36 @@ function ThreadPane({
         <EmptyState title="Request unavailable" hint="This support request could not be found." />
       ) : (
         <>
-          <div className="inbox-thread-head">
-            <div className="inbox-thread-title">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="grid min-w-0 flex-1 gap-1 break-words">
               <strong>{thread.topic}</strong>
-              <span className="caption">
+              <span className="text-sm text-muted-foreground">
                 {thread.customer.wallet ? <Identity customer={thread.customer} /> : thread.email}
               </span>
             </div>
             <Pill tone={stateTone(thread.state)}>{ticketStates[thread.state]}</Pill>
           </div>
-          <p className="inbox-thread-meta caption">
+          <p className="text-sm text-muted-foreground">
             {thread.email} · opened {localTime(thread.opened)} · waiting{" "}
             {relTime(thread.updated ?? thread.opened)} ·{" "}
             {thread.assignedWallet ? "assigned to " + shorten(thread.assignedWallet) : "unassigned"}
           </p>
-          <div className="inbox-thread-actions">
+          <div className="flex flex-wrap items-center gap-2">
             {thread.customer.wallet && <CopyButton value={thread.customer.wallet} label="Copy wallet" />}
             {open && (
-              <button type="button" className="button quiet small" onClick={() => open(thread.account)}>
+              <Button type="button" variant="outline" size="sm" onClick={() => open(thread.account)}>
                 Open customer
-              </button>
+              </Button>
             )}
           </div>
           <form
-            className="crm-controls"
+            className="flex flex-wrap items-end gap-2"
             onSubmit={(event) => void update(event)}
             key={thread.updated ?? thread.opened}
           >
-            <label>
+            <label className="grid gap-1">
               Status
-              <select name="state" defaultValue={thread.state}>
+              <select className="h-9 rounded-md border border-input bg-background px-2 text-sm" name="state" aria-label="Status" defaultValue={thread.state}>
                 {Object.entries(ticketStates).map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
@@ -264,18 +272,18 @@ function ThreadPane({
                 ))}
               </select>
             </label>
-            <label>
+            <label className="grid gap-1">
               Assignment
-              <select name="assignment" defaultValue="keep">
+              <select className="h-9 rounded-md border border-input bg-background px-2 text-sm" name="assignment" aria-label="Assignment" defaultValue="keep">
                 <AssignmentOptions assignable={assignable} />
               </select>
             </label>
-            <button className="button quiet" disabled={saving}>
+            <Button type="submit" variant="outline" disabled={saving}>
               {saving ? "Saving…" : "Save request"}
-            </button>
+            </Button>
           </form>
           {failure && (
-            <p role="alert" className="error">
+            <p role="alert" className="text-sm text-destructive">
               {failure}
             </p>
           )}
@@ -296,12 +304,12 @@ function ThreadPane({
 
 const hour = 3_600_000;
 
-function agingClass(row: Ticket) {
-  if (row.state === "resolved") return "";
+function waitingTone(row: Ticket) {
+  if (row.state === "resolved") return "text-muted-foreground";
   const waiting = Date.now() - (row.updated ?? row.opened);
-  if (waiting > 72 * hour) return " aging-late";
-  if (waiting > 24 * hour) return " aging-warn";
-  return "";
+  if (waiting > 72 * hour) return "text-destructive";
+  if (waiting > 24 * hour) return "text-warn";
+  return "text-muted-foreground";
 }
 
 function TicketRow({
@@ -318,28 +326,28 @@ function TicketRow({
   onOpen: () => void;
 }) {
   return (
-    <div className={"inbox-row" + (active ? " active" : "")}>
-      <input
-        type="checkbox"
+    <div className={cn("flex min-w-0 items-start gap-2 rounded-lg border bg-card px-3 py-2 transition-colors", active ? "border-primary" : "border-border hover:border-primary/50")}>
+      <Checkbox
         aria-label="Select request"
         checked={checked}
-        onChange={(event) => onCheck(event.target.checked)}
+        className="mt-1"
+        onCheckedChange={(value) => onCheck(value === true)}
       />
-      <button type="button" className="inbox-row-main" onClick={onOpen}>
-        <span className="inbox-row-top">
-          <strong>{row.topic}</strong>
-          <span className="inbox-row-meta">
-            {row.replyCount > 0 && <span className="pill">{row.replyCount}</span>}
+      <Button variant="ghost" className="grid h-auto min-w-0 flex-1 justify-stretch justify-items-stretch gap-1 p-0 text-left whitespace-normal hover:bg-transparent" aria-expanded={active} onClick={onOpen}>
+        <span className="flex min-w-0 items-center justify-between gap-2">
+          <strong className="min-w-0 truncate">{row.topic}</strong>
+          <span className="flex shrink-0 items-center gap-1">
+            {row.replyCount > 0 && <Pill>{row.replyCount}</Pill>}
             <Pill tone={stateTone(row.state)}>{ticketStates[row.state]}</Pill>
-            <span className={"caption" + agingClass(row)}>{relTime(row.updated ?? row.opened)}</span>
+            <span className={cn("text-sm", waitingTone(row))}>{relTime(row.updated ?? row.opened)}</span>
           </span>
         </span>
-        {row.message && <span className="inbox-row-preview caption">{row.message}</span>}
-        <span className="caption">
+        {row.message && <span className="break-words text-sm text-muted-foreground">{row.message}</span>}
+        <span className="text-sm text-muted-foreground">
           {row.email}
           {row.assignedWallet ? " · " + shorten(row.assignedWallet) : " · unassigned"}
         </span>
-      </button>
+      </Button>
     </div>
   );
 }
@@ -355,40 +363,40 @@ function BulkBar({
   setSelected: (ids: Ticket["id"][]) => void;
   busy: boolean;
   error: string;
-  apply: (op: "claim" | "unassign" | "resolve") => Promise<void>;
+  apply: (op: BulkOperation) => Promise<void>;
 }) {
   return (
-    <div className="crm-controls" role="group" aria-label="Bulk actions">
-      <span className="pill">{selected.length} selected</span>
-      <button
+    <div className="flex flex-wrap items-end gap-2" role="group" aria-label="Bulk actions">
+      <Pill>{selected.length} selected</Pill>
+      <Button
         type="button"
-        className="button quiet small"
+        variant="outline" size="sm"
         disabled={busy}
         onClick={() => void apply("claim")}
       >
         Assign to me
-      </button>
-      <button
+      </Button>
+      <Button
         type="button"
-        className="button quiet small"
+        variant="outline" size="sm"
         disabled={busy}
         onClick={() => void apply("resolve")}
       >
         Resolve
-      </button>
-      <button
+      </Button>
+      <Button
         type="button"
-        className="button quiet small"
+        variant="outline" size="sm"
         disabled={busy}
         onClick={() => void apply("unassign")}
       >
         Unassign
-      </button>
-      <button type="button" className="button quiet small" onClick={() => setSelected([])}>
+      </Button>
+      <Button type="button" variant="outline" size="sm" onClick={() => setSelected([])}>
         Clear
-      </button>
+      </Button>
       {error && (
-        <p role="alert" className="error">
+        <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}
@@ -413,14 +421,12 @@ export function SupportInbox({ open }: { open?: (account: string) => void }) {
     search,
     ...(cursor ? { cursor } : {}),
   }).toString();
-  const state = useCrm<CrmPage>("admin-crm?" + params, revision);
-  const cache = useRef<{ route: string; data: CrmPage } | undefined>(undefined);
-  if (state?.data) cache.current = { route: params, data: state.data };
-  const page = state?.data ?? (cache.current?.route === params ? cache.current.data : undefined);
+  const state = useCrm<SupportPage>("admin-crm?" + params, revision);
+  const page = state?.data;
   const refresh = () => setRevision((value) => value + 1);
   usePolling(refresh, 30_000);
 
-  async function apply(op: "claim" | "unassign" | "resolve") {
+  async function apply(op: BulkOperation) {
     if (!selected.length) return;
     setBulkBusy(true);
     setBulkError("");
@@ -447,21 +453,17 @@ export function SupportInbox({ open }: { open?: (account: string) => void }) {
     }
   }
 
-  const rows = (page?.page ?? []) as Ticket[];
+  const rows = page?.page ?? [];
   return (
-    <section className="panel stack-panel" aria-labelledby="crm-heading">
-      <div className="between">
-        <div>
-          <h2 id="crm-heading">Support inbox</h2>
-          <p className="caption">Triage the queue, assign ownership, and reply without losing your place.</p>
-        </div>
-      </div>
+    <section className="grid gap-4 rounded-lg border border-border bg-card p-4" aria-labelledby="crm-heading">
+      <h2 id="crm-heading">Support inbox</h2>
       <Toolbar>
         <form
-          className="crm-search"
+          className="flex flex-1 flex-wrap items-center gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            setSearch(String(new FormData(event.currentTarget).get("search") ?? "").trim());
+            const text = new FormData(event.currentTarget).get("search");
+            setSearch(typeof text === "string" ? text.trim() : "");
             setTrail([]);
           }}
         >
@@ -471,11 +473,12 @@ export function SupportInbox({ open }: { open?: (account: string) => void }) {
             aria-label="Search support requests"
             placeholder="Topic, email, or message"
           />
-          <button className="button quiet">
+          <Button type="submit" variant="outline">
             <Search size={16} /> Search
-          </button>
+          </Button>
         </form>
         <select
+          className="h-9 rounded-md border border-input bg-background px-2 text-sm"
           aria-label="Support status"
           value={filter}
           onChange={(event) => {
@@ -490,12 +493,12 @@ export function SupportInbox({ open }: { open?: (account: string) => void }) {
             </option>
           ))}
         </select>
-        <button type="button" className="button quiet small" onClick={refresh}>
+        <Button type="button" variant="outline" size="sm" onClick={refresh}>
           Refresh
-        </button>
+        </Button>
       </Toolbar>
       {notice && (
-        <p role="status" className="status">
+        <p role="status" className="text-sm font-medium text-foreground">
           {notice}
         </p>
       )}
@@ -509,31 +512,30 @@ export function SupportInbox({ open }: { open?: (account: string) => void }) {
         />
       )}
       {state?.error ? (
-        <p className="error" role="alert">
+        <p className="text-sm text-destructive" role="alert">
           {state.error}
         </p>
       ) : !page ? (
         <Skeleton rows={6} />
       ) : (
-        <div className={"inbox" + (active ? " inbox-open" : "")}>
-          <div className="inbox-list">
+        <div className="grid items-start gap-4 lg:grid-cols-3">
+          <div className={cn("max-h-144 min-w-0 content-start gap-2 overflow-y-auto", active ? "hidden lg:grid" : "grid")}>
             {rows.length ? (
               <>
-                <label className="inbox-list-head">
-                  <input
-                    type="checkbox"
+                <label className="flex items-center gap-2 px-1">
+                  <Checkbox
                     aria-label="Select all requests on this page"
                     checked={rows.every((row) => selected.includes(row.id))}
-                    onChange={(event) => {
+                    onCheckedChange={(value) => {
                       const ids = rows.map((row) => row.id);
                       setSelected(
-                        event.target.checked
+                        value === true
                           ? [...new Set([...selected, ...ids])]
                           : selected.filter((id) => !ids.includes(id)),
                       );
                     }}
                   />
-                  <span className="caption">
+                  <span className="text-sm text-muted-foreground">
                     {rows.length} request{rows.length === 1 ? "" : "s"}
                   </span>
                 </label>
@@ -550,25 +552,25 @@ export function SupportInbox({ open }: { open?: (account: string) => void }) {
                   />
                 ))}
                 {(trail.length > 0 || !page.isDone) && (
-                  <div className="actions">
-                    <button
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
                       type="button"
-                      className="button quiet small"
+                      variant="outline" size="sm"
                       disabled={!trail.length}
                       onClick={() => setTrail(trail.slice(0, -1))}
                     >
                       Previous page
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
-                      className="button quiet small"
+                      variant="outline" size="sm"
                       disabled={page.isDone}
                       onClick={() => {
                         if (page) setTrail([...trail, page.continueCursor]);
                       }}
                     >
                       Next page
-                    </button>
+                    </Button>
                   </div>
                 )}
               </>
@@ -576,7 +578,7 @@ export function SupportInbox({ open }: { open?: (account: string) => void }) {
               <EmptyState title="Queue is clear" hint="No support requests match this view." />
             )}
           </div>
-          <div className="inbox-detail">
+          <div className={cn("min-w-0 content-start gap-3 lg:col-span-2", active ? "grid" : "hidden lg:grid")}>
             {active ? (
               <ThreadPane key={active} id={active} open={open} back={() => setActive("")} refresh={refresh} />
             ) : (
@@ -605,23 +607,16 @@ export function TicketList({
   const [notice, setNotice] = useState("");
   const [failure, setFailure] = useState("");
   const directory = useCrm<OperatorOption[]>("admin-crm?view=operator-list", 0);
-  const assignable = (directory?.data ?? []).filter((operator) => operator.id !== undefined);
+  const assignable = directory?.data ?? [];
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   async function update(event: FormEvent<HTMLFormElement>, id: string) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
-    const selection = String(fields.get("assignment") ?? "keep");
     setSaving(id);
     setFailure("");
     setNotice("");
     try {
-      await request("admin-ticket", {
-        id,
-        state: fields.get("state"),
-        ...(selection.startsWith("assign:")
-          ? { assignment: "assign", assignTo: selection.slice(7) }
-          : { assignment: selection }),
-      });
+      await request("admin-ticket", ticketUpdate(id, fields));
       setNotice("Support request updated.");
       refresh();
     } catch (error) {
@@ -634,51 +629,54 @@ export function TicketList({
   return (
     <>
       {failure && (
-        <p role="alert" className="error">
+        <p role="alert" className="text-sm text-destructive">
           {failure}
         </p>
       )}
       {notice && (
-        <p role="status" className="status">
+        <p role="status" className="text-sm font-medium text-foreground">
           {notice}
         </p>
       )}
       {rows.length ? (
-        <div className="crm-records">
+        <div className="grid min-w-0 gap-3">
           {rows.map((row) => (
             <details
               key={row.id}
-              className="crm-record"
+              className="group rounded-lg border border-border bg-card p-3"
               onToggle={(event) => {
                 if (event.currentTarget.open && !expanded[row.id])
                   setExpanded((current) => ({ ...current, [row.id]: true }));
               }}
             >
-              <summary>
-                <span>
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
+                <span className="grid min-w-0 gap-1">
                   <strong>{row.topic}</strong>
-                  <span className="caption">
+                  <span className="text-sm text-muted-foreground">
                     {localTime(row.opened)} · {row.email}
                     {row.replyCount
                       ? " · " + row.replyCount + (row.replyCount === 1 ? " reply" : " replies")
                       : ""}
                   </span>
                 </span>
-                <span className="crm-state">{ticketStates[row.state]}</span>
+                <span className="flex shrink-0 items-center gap-2">
+                  <Pill tone={stateTone(row.state)}>{ticketStates[row.state]}</Pill>
+                  <ChevronDown aria-hidden="true" size={16} className="text-muted-foreground group-open:rotate-180" />
+                </span>
               </summary>
-              <p className="crm-note">{row.message}</p>
+              <p className="my-2 break-words whitespace-pre-wrap text-sm">{row.message}</p>
               {expanded[row.id] && <TicketThread id={row.id} refresh={refresh} />}
-              <p className="caption">
+              <p className="text-sm text-muted-foreground">
                 {row.assignedWallet ? "Assigned to " + shorten(row.assignedWallet) : "Unassigned"}
               </p>
               <form
-                className="crm-controls"
+                className="flex flex-wrap items-end gap-2"
                 onSubmit={(event) => void update(event, row.id)}
                 key={row.updated ?? row.opened}
               >
-                <label>
+                <label className="grid gap-1">
                   Status
-                  <select name="state" defaultValue={row.state}>
+                  <select className="h-9 rounded-md border border-input bg-background px-2 text-sm" name="state" aria-label="Status" defaultValue={row.state}>
                     {Object.entries(ticketStates).map(([value, label]) => (
                       <option key={value} value={value}>
                         {label}
@@ -686,26 +684,26 @@ export function TicketList({
                     ))}
                   </select>
                 </label>
-                <label>
+                <label className="grid gap-1">
                   Assignment
-                  <select name="assignment" defaultValue="keep">
+                  <select className="h-9 rounded-md border border-input bg-background px-2 text-sm" name="assignment" aria-label="Assignment" defaultValue="keep">
                     <AssignmentOptions assignable={assignable} />
                   </select>
                 </label>
-                <button className="button quiet" disabled={Boolean(saving)}>
+                <Button type="submit" variant="outline" disabled={Boolean(saving)}>
                   {saving === row.id ? "Saving…" : "Save request"}
-                </button>
+                </Button>
                 {open && (
-                  <button type="button" className="button quiet" onClick={() => open(row.account)}>
+                  <Button type="button" variant="outline" onClick={() => open(row.account)}>
                     Open customer
-                  </button>
+                  </Button>
                 )}
               </form>
             </details>
           ))}
         </div>
       ) : (
-        <p className="caption">No support requests match this view.</p>
+        <p className="text-sm text-muted-foreground">No support requests match this view.</p>
       )}
     </>
   );
