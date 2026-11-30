@@ -162,15 +162,6 @@
   }
 }
 
-.site .trace-panel .crm-search {
-  flex: 1 1 12rem;
-  min-width: 0;
-}
-
-.site .trace-panel .crm-search input {
-  min-width: 0;
-}
-
 /* The gateway report header keeps its controls beside the title on wide screens
    and wraps cleanly below them on narrow ones. */
 .site .gateway-report-head {
@@ -182,12 +173,6 @@
   [data-admin-area] {
     padding-bottom: 12px;
   }
-}
-
-/* Trace summary: cost, settlement time, and tokens visible without expansion. */
-.site .trace-summary-facts {
-  font-variant-numeric: tabular-nums;
-  color: var(--ink);
 }
 
 /* The gateway panels reuse the editorial .section-head class; inside admin it is a

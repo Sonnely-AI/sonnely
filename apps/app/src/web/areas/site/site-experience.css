@@ -929,24 +929,6 @@ html[data-initial-theme="light"]:not(.dark) [data-docs-part="shell"]{
   font: inherit;
 }
 
-.site /** === traces-surface === **/
-
-.trace-panel,.site .trace-list{
-  display: grid;
-  gap: 10px;
-  min-width: 0;
-}
-
-.site .trace-panel [data-admin-toolbar] .crm-search{
-  flex: 0 1 14rem;
-}
-
-.site .trace-cost{
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
 .site /** === customer360 === **/
 
 .crm-head{

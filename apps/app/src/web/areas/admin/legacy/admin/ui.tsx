@@ -77,16 +77,16 @@ export function Toolbar({ children }: { children: ReactNode }) {
 }
 
 function pollingSnapshot() {
-  let revision = 0;
+  let clock = { revision: 0, at: 0 };
 
   return {
-    read: () => revision,
+    read: () => clock,
     subscribe(ms: number, notify: () => void) {
       let cancel = scheduleRetry(ms, tick);
 
       function tick() {
         cancel = scheduleRetry(ms, tick);
-        revision += 1;
+        clock = { revision: clock.revision + 1, at: Date.now() };
         notify();
       }
 
@@ -95,11 +95,15 @@ function pollingSnapshot() {
   };
 }
 
-export function usePolling(ms: number, enabled = true) {
+export function usePollingSnapshot(ms: number, enabled = true) {
   const [snapshot] = useState(pollingSnapshot);
   const subscribe = useCallback(
     (notify: () => void) => enabled ? snapshot.subscribe(ms, notify) : () => {},
     [enabled, ms, snapshot],
   );
   return useSyncExternalStore(subscribe, snapshot.read, snapshot.read);
+}
+
+export function usePolling(ms: number, enabled = true) {
+  return usePollingSnapshot(ms, enabled).revision;
 }

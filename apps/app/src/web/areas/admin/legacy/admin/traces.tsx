@@ -1,9 +1,10 @@
-// @ts-nocheck — legacy Convex return types are reconstructed by the admin migration adapter.
+// spec/app/admin/index.md, "What the admin reads elsewhere"
 import { useMemo, useState, type ReactNode } from "react";
-import { Download, RefreshCw, Search } from "lucide-react";
+import { Button, Checkbox, Label } from "@repo/ui";
+import { ChevronDown, Download, RefreshCw, Search } from "lucide-react";
 import { creditBalance, creditDecimal } from "../lib/credit-amount.ts";
 import { models, shorten } from "../lib/models.ts";
-import { providerIds, providerNames } from "../lib/provider-catalog.ts";
+import { providerIds, providerNames, type ProviderId } from "../lib/provider-catalog.ts";
 import { CopyButton } from "../shared.tsx";
 import { SearchField } from "../../../../search.tsx";
 import {
@@ -11,10 +12,9 @@ import {
   outcomes,
   traceStates,
   useCrm,
-  type CrmPage,
   type Trace,
 } from "./shared.tsx";
-import { EmptyState, Pill, Skeleton, Toolbar, usePolling } from "./ui.tsx";
+import { EmptyState, Pill, Skeleton, Toolbar, usePollingSnapshot } from "./ui.tsx";
 
 const tones = { pending: "warn", complete: "ok", failed: "error", unreported: "muted" } as const;
 const ranges = {
@@ -24,7 +24,23 @@ const ranges = {
   "30d": "Last 30 days",
 } as const;
 const rangeMs = { "24h": 86_400_000, "7d": 604_800_000, "30d": 2_592_000_000 } as const;
+const selectClass = "h-9 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-sm text-foreground";
+
 type Range = keyof typeof ranges;
+type TracePage = { page: Trace[]; isDone: boolean; continueCursor: string };
+
+const isRange = (value: string): value is Range => Object.hasOwn(ranges, value);
+const isProviderId = (value: string): value is ProviderId => providerIds.some((id) => id === value);
+const isTraceStatus = (value: string): value is keyof typeof traceStates => Object.hasOwn(traceStates, value);
+
+function statusView(status: string) {
+  if (isTraceStatus(status)) return { tone: tones[status], label: traceStates[status] };
+  return { tone: "muted" as const, label: status };
+}
+
+function providerName(provider: string) {
+  return isProviderId(provider) ? providerNames[provider] : "NEAR AI";
+}
 
 function csvCell(value: string) {
   return /[",\n]/.test(value) ? '"' + value.replace(/"/g, '""') + '"' : value;
@@ -34,7 +50,7 @@ function exportCsv(rows: Trace[]) {
   const lines = rows.map((row) =>
     [
       new Date(row.started).toISOString(),
-      row.wallet ?? row.account,
+      row.wallet,
       row.model,
       row.provider,
       row.status,
@@ -68,97 +84,93 @@ export function TraceList({
   toolbar?: ReactNode;
 }) {
   return (
-    <div className="trace-list">
+    <div className="grid min-w-0 gap-4">
       {!compact && toolbar}
       {rows.length ? (
-        <div className="crm-records">
-          {rows.map((row) => (
-            <details key={row.id} className="crm-record">
-              <summary>
-                <span>
-                  <strong>{models.find((item) => item.id === row.model)?.name ?? row.model}</strong>
-                  <span className="caption">
-                    {localTime(row.started)} · {row.keyName} ·{" "}
-                    {providerNames[row.provider] ?? "NEAR AI"}
-                    {row.wallet ? " · " + shorten(row.wallet) : ""}
+        <div className="grid min-w-0 gap-3">
+          {rows.map((row) => {
+            const status = statusView(row.status);
+            return (
+              <details key={row.id} className="group min-w-0 rounded-lg border border-border bg-card p-3 text-card-foreground shadow-sm">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+                  <span className="grid min-w-0 gap-1">
+                    <strong className="break-words text-sm font-medium">
+                      {models.find((item) => item.id === row.model)?.name ?? row.model}
+                    </strong>
+                    <span className="break-words text-sm text-muted-foreground">
+                      {localTime(row.started)} · {row.keyName} · {providerName(row.provider)}
+                      {row.wallet ? " · " + shorten(row.wallet) : ""}
+                    </span>
+                    <span className="break-words text-sm text-foreground tabular-nums">
+                      {creditBalance(row.cost)}
+                      {row.settled !== undefined &&
+                        " · " + ((row.settled - row.started) / 1000).toFixed(2) + " s"}
+                      {" · "}
+                      {row.input.toLocaleString()} / {row.output.toLocaleString()} tokens
+                    </span>
                   </span>
-                  <span className="caption trace-summary-facts">
-                    {creditBalance(row.cost)}
-                    {row.settled !== undefined &&
-                      " · " + ((row.settled - row.started) / 1000).toFixed(2) + " s"}
-                    {" · "}
-                    {row.input.toLocaleString()} / {row.output.toLocaleString()} tokens
+                  <span className="flex shrink-0 items-center gap-2">
+                    <Pill tone={status.tone}>{status.label}</Pill>
+                    <ChevronDown aria-hidden="true" size={16} className="text-muted-foreground transition-transform group-open:rotate-180" />
                   </span>
-                </span>
-                <Pill tone={tones[row.status]}>{traceStates[row.status]}</Pill>
-              </summary>
-              <dl className="crm-facts">
-                <div>
-                  <dt>Request ID</dt>
-                  <dd>
-                    <code>{row.id}</code>
-                  </dd>
-                </div>
-                <div>
-                  <dt>Provider request</dt>
-                  <dd>
-                    <code>{row.providerRequest ?? "Unavailable"}</code>
-                  </dd>
-                </div>
-                <div>
-                  <dt>Provider outcome</dt>
-                  <dd>
-                    {(row.outcome && outcomes[row.outcome]) || "Unavailable"}
-                    {row.providerStatus ? " · HTTP " + row.providerStatus : ""}
-                  </dd>
-                </div>
-                {row.providerReportedCostNano !== undefined && (
-                  <div>
-                    <dt>Upstream-reported cost</dt>
-                    <dd className="trace-cost">${(row.providerReportedCostNano / 1e9).toFixed(9)}</dd>
+                </summary>
+                <dl className="mb-3 mt-3 grid grid-cols-1 gap-3 border-t border-border pt-3 sm:grid-cols-2 xl:grid-cols-3">
+                  <div className="grid min-w-0 gap-1">
+                    <dt className="text-xs font-medium text-muted-foreground">Request ID</dt>
+                    <dd className="break-all text-sm">
+                      <code className="font-mono text-xs">{row.id}</code>
+                    </dd>
                   </div>
-                )}
-                <div>
-                  <dt>Time to settlement</dt>
-                  <dd>
-                    {row.settled === undefined
-                      ? "—"
-                      : ((row.settled - row.started) / 1000).toFixed(2) + " s"}
-                  </dd>
+                  <div className="grid min-w-0 gap-1">
+                    <dt className="text-xs font-medium text-muted-foreground">Provider request</dt>
+                    <dd className="break-all text-sm">
+                      <code className="font-mono text-xs">{row.providerRequest ?? "Unavailable"}</code>
+                    </dd>
+                  </div>
+                  <div className="grid min-w-0 gap-1">
+                    <dt className="text-xs font-medium text-muted-foreground">Provider outcome</dt>
+                    <dd className="break-words text-sm">
+                      {(row.outcome && outcomes[row.outcome]) || "Unavailable"}
+                    </dd>
+                  </div>
+                  <div className="grid min-w-0 gap-1">
+                    <dt className="text-xs font-medium text-muted-foreground">Time to settlement</dt>
+                    <dd className="text-sm tabular-nums">
+                      {row.settled === undefined
+                        ? "—"
+                        : ((row.settled - row.started) / 1000).toFixed(2) + " s"}
+                    </dd>
+                  </div>
+                  <div className="grid min-w-0 gap-1">
+                    <dt className="text-xs font-medium text-muted-foreground">Tokens in / out</dt>
+                    <dd className="text-sm tabular-nums">
+                      {row.input.toLocaleString()} / {row.output.toLocaleString()}
+                    </dd>
+                  </div>
+                  <div className="grid min-w-0 gap-1">
+                    <dt className="text-xs font-medium text-muted-foreground">
+                      {row.status === "pending" || row.status === "unreported"
+                        ? "Held credit"
+                        : "Customer charge"}
+                    </dt>
+                    <dd className="text-sm tabular-nums">{creditBalance(row.cost)}</dd>
+                  </div>
+                  <div className="grid min-w-0 gap-1">
+                    <dt className="text-xs font-medium text-muted-foreground">Reconciled provider cost</dt>
+                    <dd className="text-sm tabular-nums">—</dd>
+                  </div>
+                </dl>
+                <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+                  <CopyButton value={row.id} label="Copy request ID" />
+                  {open && (
+                    <Button type="button" variant="outline" size="sm" onClick={() => open(row.account)}>
+                      Open customer
+                    </Button>
+                  )}
                 </div>
-                <div>
-                  <dt>Tokens in / out</dt>
-                  <dd>
-                    {row.input.toLocaleString()} / {row.output.toLocaleString()}
-                  </dd>
-                </div>
-                <div>
-                  <dt>
-                    {row.status === "pending" || row.status === "unreported"
-                      ? "Held credit"
-                      : "Customer charge"}
-                  </dt>
-                  <dd className="trace-cost">{creditBalance(row.cost)}</dd>
-                </div>
-                <div>
-                  <dt>Reconciled provider cost</dt>
-                  <dd className="trace-cost">
-                    {row.providerCostNano === undefined
-                      ? "—"
-                      : "$" + (row.providerCostNano / 1e9).toFixed(9).replace(/0+$/, "").replace(/\.$/, "")}
-                  </dd>
-                </div>
-              </dl>
-              <div className="actions">
-                <CopyButton value={row.id} label="Copy request ID" />
-                {open && (
-                  <button type="button" className="button quiet small" onClick={() => open(row.account)}>
-                    Open customer
-                  </button>
-                )}
-              </div>
-            </details>
-          ))}
+              </details>
+            );
+          })}
         </div>
       ) : compact ? (
         <EmptyState title="No requests recorded" hint="Request history for this customer appears here." />
@@ -177,32 +189,39 @@ export function TracesPanel({ open }: { open?: (id: string) => void }) {
   const [status, setStatus] = useState("all");
   const [model, setModel] = useState("");
   const [provider, setProvider] = useState("");
-  const [range, setRange] = useState<Range>("all");
+  const [range, setRange] = useState<{ value: Range; at: number }>({ value: "all", at: 0 });
   const [auto, setAuto] = useState(false);
   const [trail, setTrail] = useState<string[]>([]);
-  const [manualRevision, setRevision] = useState(0);
-  const autoRevision = usePolling(30_000, auto);
-  const revision = manualRevision + autoRevision;
-  const refresh = () => setRevision((value) => value + 1);
+  const [manual, setManual] = useState({ revision: 0, at: 0 });
+  const poll = usePollingSnapshot(30_000, auto);
+  const revision = manual.revision + poll.revision;
   const cursor = trail.at(-1);
-  const since = useMemo(
-    () => (range === "all" ? undefined : Date.now() - rangeMs[range]),
-    [range, revision],
-  );
+  const since = range.value === "all" ? undefined : Math.max(range.at, manual.at, poll.at) - rangeMs[range.value];
+
+  function refresh() {
+    const at = Date.now();
+    setManual(({ revision }) => ({ revision: revision + 1, at }));
+  }
   const route = useMemo(() => {
     const params = new URLSearchParams({ view: "traces", filter: status, search });
     if (model) params.set("model", model);
     if (provider) params.set("provider", provider);
     if (since !== undefined) params.set("since", String(since));
     if (cursor) params.set("cursor", cursor);
-    return "admin-crm?" + params;
+    return "admin-crm?" + params.toString();
   }, [status, search, model, provider, since, cursor]);
-  const state = useCrm<CrmPage>(route, revision);
-  const rows = (state?.data?.page ?? []) as Trace[];
+  const state = useCrm<TracePage>(route, revision);
+  const page = state?.data;
+  const rows = page?.page ?? [];
   const reset = () => setTrail([]);
+  const chooseRange = (value: string) => {
+    setRange({ value: isRange(value) ? value : "all", at: Date.now() });
+    reset();
+  };
   const toolbar = (
     <Toolbar>
       <select
+        className={selectClass}
         aria-label="Trace status"
         value={status}
         onChange={(event) => {
@@ -218,6 +237,7 @@ export function TracesPanel({ open }: { open?: (id: string) => void }) {
         ))}
       </select>
       <select
+        className={selectClass}
         aria-label="Model"
         value={model}
         onChange={(event) => {
@@ -233,6 +253,7 @@ export function TracesPanel({ open }: { open?: (id: string) => void }) {
         ))}
       </select>
       <select
+        className={selectClass}
         aria-label="Provider"
         value={provider}
         onChange={(event) => {
@@ -248,10 +269,11 @@ export function TracesPanel({ open }: { open?: (id: string) => void }) {
         ))}
       </select>
       <form
-        className="crm-search"
+        className="flex min-w-0 flex-[1_1_12rem] flex-wrap items-center gap-2"
         onSubmit={(event) => {
           event.preventDefault();
-          setSearch(String(new FormData(event.currentTarget).get("search") ?? "").trim());
+          const text = new FormData(event.currentTarget).get("search");
+          setSearch(typeof text === "string" ? text.trim() : "");
           reset();
         }}
       >
@@ -261,17 +283,15 @@ export function TracesPanel({ open }: { open?: (id: string) => void }) {
           aria-label="Search request traces"
           placeholder="Request ID"
         />
-        <button className="button quiet" aria-label="Search traces">
+        <Button type="submit" variant="outline" size="sm" aria-label="Search traces">
           <Search size={16} />
-        </button>
+        </Button>
       </form>
       <select
+        className={selectClass}
         aria-label="Time range"
-        value={range}
-        onChange={(event) => {
-          setRange(event.target.value as Range);
-          reset();
-        }}
+        value={range.value}
+        onChange={(event) => chooseRange(event.target.value)}
       >
         {Object.entries(ranges).map(([value, label]) => (
           <option key={value} value={value}>
@@ -279,53 +299,56 @@ export function TracesPanel({ open }: { open?: (id: string) => void }) {
           </option>
         ))}
       </select>
-      <label className="crm-check">
-        <input type="checkbox" checked={auto} onChange={(event) => setAuto(event.target.checked)} />
+      <Label className="inline-flex items-center gap-2 text-sm">
+        <Checkbox checked={auto} onCheckedChange={(checked) => setAuto(checked === true)} />
         Auto 30s
-      </label>
-      <button type="button" className="button quiet small" onClick={refresh}>
+      </Label>
+      <Button type="button" variant="outline" size="sm" onClick={refresh}>
         <RefreshCw size={15} /> Refresh
-      </button>
-      <button
+      </Button>
+      <Button
         type="button"
-        className="button quiet small"
+        variant="outline"
+        size="sm"
         disabled={!rows.length}
         onClick={() => exportCsv(rows)}
       >
         <Download size={15} /> CSV
-      </button>
+      </Button>
     </Toolbar>
   );
   return (
-    <div className="trace-panel">
-      {state?.error || !state?.data ? toolbar : null}
+    <div className="grid min-w-0 gap-4">
+      {state?.error || !page ? toolbar : null}
       {state?.error ? (
-        <p className="error" role="alert">
+        <p className="text-sm text-destructive" role="alert">
           {state.error}
         </p>
-      ) : !state?.data ? (
+      ) : !page ? (
         <Skeleton rows={6} />
       ) : (
         <TraceList rows={rows} open={open} toolbar={toolbar} />
       )}
-      {state?.data && !state.error && (trail.length > 0 || !state.data.isDone) && (
-        <div className="actions">
-          <button
+      {page && !state?.error && (trail.length > 0 || !page.isDone) && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
             type="button"
-            className="button quiet small"
+            variant="outline"
+            size="sm"
             disabled={!trail.length}
             onClick={() => setTrail(trail.slice(0, -1))}
           >
             Previous page
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="button quiet small"
-            disabled={state.data.isDone}
-            onClick={() => setTrail([...trail, state.data?.continueCursor ?? ""])}
+            variant="outline"
+            size="sm"
+            disabled={page.isDone}
+            onClick={() => setTrail([...trail, page.continueCursor])}
           >
             Next page
-          </button>
+          </Button>
         </div>
       )}
     </div>
