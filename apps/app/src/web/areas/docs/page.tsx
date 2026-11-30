@@ -42,10 +42,11 @@ const sectionIcons = {
 
 const sidebarKey = "sonnely.docs.sidebar";
 const sidebarLinkClass = "group/sidebar-link flex min-h-7 items-center gap-[7px] rounded-control py-0.5 pr-[7px] pl-[9px] text-[13.5px]/[1.35] text-muted-foreground hover:bg-secondary hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:font-[570] aria-[current=page]:text-foreground [@media(width<=820px)]:min-h-9";
-const pagerCardClass = "grid min-h-24 content-center gap-1.25 rounded-lg border border-border bg-card px-4 py-3.5 text-foreground hover:border-ring/45 hover:bg-accent/30 focus-visible:border-ring/45 focus-visible:bg-accent/30 group-data-[single]/pager:col-span-full [&_small]:text-[13px]/[1.45] [&_small]:text-muted-foreground [&_strong]:text-[15px]";
+const pagerCardClass = "grid min-h-24 content-center gap-1.25 rounded-lg border border-border bg-card px-4 py-3.5 text-foreground hover:border-ring/45 hover:bg-accent/30 focus-visible:border-ring/45 focus-visible:bg-accent/30";
 const pagerLabelClass = "text-xs font-[620] text-muted-foreground";
 const sidebarControlClass = "grid place-items-center p-0 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground";
 const sidebarChevronClass = "text-ring opacity-0 group-hover/sidebar-link:opacity-100 group-focus-visible/sidebar-link:opacity-100 group-aria-[current=page]/sidebar-link:opacity-100";
+const footerLinkClass = "inline-flex items-center gap-0.5 [:is(:hover,:focus-visible)]:text-ring [:is(:hover,:focus-visible)]:underline [:is(:hover,:focus-visible)]:underline-offset-4";
 const reducedMotionClass = "motion-reduce:delay-0! motion-reduce:duration-[0.01ms]!";
 const expandedSidebarTransition = "[@media(width>820px)]:[transition:opacity_170ms_ease,transform_170ms_ease,padding-left_230ms_cubic-bezier(0.4,0,0.2,1),padding-right_230ms_cubic-bezier(0.4,0,0.2,1),border-color_170ms_ease,visibility_0s]";
 const collapsedSidebarTransition = "[@media(width>820px)]:[transition:opacity_170ms_ease,transform_170ms_ease,padding-left_230ms_cubic-bezier(0.4,0,0.2,1),padding-right_230ms_cubic-bezier(0.4,0,0.2,1),border-color_170ms_ease,visibility_0s_linear_180ms]";
@@ -151,7 +152,7 @@ export function DocsPage({ slug }: { slug: string }) {
                 </summary>
                 <nav className="grid max-h-[50dvh] gap-0.5 overflow-y-auto border-t border-border px-2 pt-1 pb-2.5 [scrollbar-width:thin]" aria-label="On this page">
                   {toc.map((h) => (
-                    <a key={h.id} href={`#${h.id}`} className="rounded-compact px-2 py-1.5 text-[13.5px] text-muted-foreground no-underline hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground data-[docs-part=toc-sub]:ml-[13px]" data-docs-part={h.depth === 3 ? "toc-sub" : undefined}>
+                    <a key={h.id} href={`#${h.id}`} className={cn("rounded-compact px-2 py-1.5 text-[13.5px] text-muted-foreground no-underline hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground", h.depth === 3 && "ml-[13px]")} data-docs-part={h.depth === 3 ? "toc-sub" : undefined}>
                       {h.title}
                     </a>
                   ))}
@@ -161,23 +162,23 @@ export function DocsPage({ slug }: { slug: string }) {
             <div data-docs-part={kind === "guide" ? "guide" : undefined}>
               <Blocks blocks={blocks} />
             </div>
-            <footer data-docs-part="prev-next" className="group/pager mt-[46px] grid grid-cols-2 gap-3 [@media(width<=820px)]:grid-cols-1" data-single={before === "" || after === "" ? "" : undefined}>
+            <footer data-docs-part="prev-next" className="mt-[46px] grid grid-cols-2 gap-3 [@media(width<=820px)]:grid-cols-1" data-single={before === "" || after === "" ? "" : undefined}>
               {before === "" ? (
                 <span />
               ) : (
-                <a data-docs-part="pager-card" className={pagerCardClass} href={`/docs${before === "index" ? "" : `/${before}`}`}>
+                <a data-docs-part="pager-card" className={cn(pagerCardClass, after === "" && "col-span-full")} href={`/docs${before === "index" ? "" : `/${before}`}`}>
                   <span className={pagerLabelClass}>← Previous</span>
-                  <strong>{docAt(before).title}</strong>
-                  <small>{docAt(before).description}</small>
+                  <strong className="text-[15px]">{docAt(before).title}</strong>
+                  <small className="text-[13px]/[1.45] text-muted-foreground">{docAt(before).description}</small>
                 </a>
               )}
               {after === "" ? (
                 <span />
               ) : (
-                <a data-docs-part="pager-card" className={`${pagerCardClass} [@media(width>820px)]:text-end`} href={`/docs/${after}`}>
+                <a data-docs-part="pager-card" className={cn(pagerCardClass, "[@media(width>820px)]:text-end", before === "" && "col-span-full")} href={`/docs/${after}`}>
                   <span className={pagerLabelClass}>Next →</span>
-                  <strong>{docAt(after).title}</strong>
-                  <small>{docAt(after).description}</small>
+                  <strong className="text-[15px]">{docAt(after).title}</strong>
+                  <small className="text-[13px]/[1.45] text-muted-foreground">{docAt(after).description}</small>
                 </a>
               )}
             </footer>
@@ -188,7 +189,7 @@ export function DocsPage({ slug }: { slug: string }) {
             <p data-docs-part="toc-title" className="mb-2.5 flex items-center gap-[7px] font-semibold"><List size={15} aria-hidden="true" className="text-muted-foreground" /> On this page</p>
             <nav className="grid gap-[3px]">
               {toc.map((h) => (
-                <a key={h.id} href={`#${h.id}`} className="rounded-compact px-2 py-1 text-muted-foreground first:bg-accent first:text-foreground hover:text-foreground data-[docs-part=toc-sub]:ml-[13px]" data-docs-part={h.depth === 3 ? "toc-sub" : undefined}>
+                <a key={h.id} href={`#${h.id}`} className={cn("rounded-compact px-2 py-1 text-muted-foreground first:bg-accent first:text-foreground hover:text-foreground", h.depth === 3 && "ml-[13px]")} data-docs-part={h.depth === 3 ? "toc-sub" : undefined}>
                   {h.title}
                 </a>
               ))}
@@ -281,14 +282,14 @@ function Sidebar({ slug, collapsed, onCollapse, onOpenEnd }: { slug: string; col
         })}
       </nav>
         <footer data-docs-part="sidebar-footer" className={cn("mt-auto grid gap-2.5 pt-2.5", open ? "[@media(width<=820px)]:pb-3.5" : "[@media(width<=820px)]:hidden")}>
-          <nav aria-label="Sonnely links" className="flex flex-wrap gap-x-[11px] gap-y-[7px] text-xs text-muted-foreground [&_a]:inline-flex [&_a]:items-center [&_a]:gap-0.5 [&_a:is(:hover,:focus-visible)]:text-ring [&_a:is(:hover,:focus-visible)]:underline [&_a:is(:hover,:focus-visible)]:underline-offset-4">
-            <a href="/">
+          <nav aria-label="Sonnely links" className="flex flex-wrap gap-x-[11px] gap-y-[7px] text-xs text-muted-foreground">
+            <a className={footerLinkClass} href="/">
               Sonnely <ArrowUpRight size={13} aria-hidden="true" />
             </a>
-            <a href="/console/chat">
+            <a className={footerLinkClass} href="/console/chat">
               Console <ArrowUpRight size={13} aria-hidden="true" />
             </a>
-            <a href="/status">
+            <a className={footerLinkClass} href="/status">
               Status <ArrowUpRight size={13} aria-hidden="true" />
             </a>
           </nav>

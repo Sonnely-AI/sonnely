@@ -42,7 +42,6 @@ const nextBoxClass = [
 const factsBoxClass = [
   "my-[18px] [&_ul]:my-4 [&_ul]:mb-5 [&_ul]:grid [&_ul]:grid-cols-[repeat(auto-fit,minmax(min(100%,176px),1fr))] [&_ul]:list-none [&_ul]:gap-2.5 [&_ul]:p-0",
   "[&_li]:m-0 [&_li]:list-none [&_li]:rounded-[var(--radius)] [&_li]:border [&_li]:border-border [&_li]:bg-[color-mix(in_srgb,var(--card)_86%,var(--accent))] [&_li]:px-[15px] [&_li]:py-[13px] [&_li]:text-sm/[1.55] [&_li]:shadow-[inset_0_1px_0_var(--effect-rim)]",
-  "[&_li>strong]:mb-1.25 [&_li>strong]:block",
 ].join(" ");
 const orderedBoxClass = "my-5 rounded-lg border border-border bg-card px-[clamp(12px,2.8vw,20px)] py-0.75 [&_li+li]:mt-2.5 [&_li+li]:border-t [&_li+li]:border-border [&_li+li]:pt-2.5";
 const boxClass = new Map([
@@ -112,11 +111,21 @@ function Block_({ block }: { block: Block }) {
     case "card": {
       const Icon = ICONS[block.icon] ?? Box;
       return (
-        <a data-docs-part="start-card" className="group/start-card relative grid min-h-33 min-w-0 content-start gap-[9px] rounded-md border border-border bg-card/90 p-[18px] text-foreground shadow-sm hover:border-ring/45 focus-visible:border-ring/45 data-[docs-primary]:row-span-2 data-[docs-primary]:min-h-[278px] data-[docs-primary]:content-end data-[docs-primary]:border-ring/45 data-[docs-primary]:isolate data-[docs-primary]:bg-(image:--feature-art) data-[docs-primary]:bg-cover data-[docs-primary]:bg-center data-[docs-primary]:before:pointer-events-none data-[docs-primary]:before:absolute data-[docs-primary]:before:inset-0 data-[docs-primary]:before:-z-1 data-[docs-primary]:before:rounded-md data-[docs-primary]:before:bg-linear-180 data-[docs-primary]:before:from-transparent data-[docs-primary]:before:via-background/72 data-[docs-primary]:before:via-[68%] data-[docs-primary]:before:to-background/72 [@media(width<=820px)]:data-[docs-primary]:min-h-[230px]" data-docs-primary={block.primary ? "" : undefined} href={block.href}>
+        <a
+          data-docs-part="start-card"
+          data-docs-primary={block.primary ? "" : undefined}
+          className={cn(
+            "relative grid min-w-0 gap-[9px] rounded-md border bg-card/90 p-[18px] text-foreground shadow-sm hover:border-ring/45 focus-visible:border-ring/45",
+            block.primary
+              ? "isolate row-span-2 min-h-[278px] content-end border-ring/45 bg-(image:--feature-art) bg-cover bg-center before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-md before:bg-linear-180 before:from-transparent before:via-background/72 before:via-[68%] before:to-background/72 [@media(width<=820px)]:min-h-[230px]"
+              : "min-h-33 content-start border-border",
+          )}
+          href={block.href}
+        >
           <Icon size={20} aria-hidden="true" className="size-[34px] rounded-sm bg-accent p-2 text-ring" />
           <ArrowUpRight size={15} aria-hidden="true" className="absolute top-[15px] right-[15px] text-ring" />
           <span data-docs-part="start-card-title" className="text-[17px]/[1.2] font-[650]">{block.title}</span>
-          <span data-docs-part="start-card-description" className="text-sm/[1.45] text-muted-foreground group-data-[docs-primary]/start-card:text-foreground/85">{block.description}</span>
+          <span data-docs-part="start-card-description" className={cn("text-sm/[1.45]", block.primary ? "text-foreground/85" : "text-muted-foreground")}>{block.description}</span>
         </a>
       );
     }
@@ -290,19 +299,19 @@ function ApiReference() {
               <Button variant="ghost" size="auto"
                 type="button"
                 data-docs-part="endpoint-row"
-                className="group/endpoint grid min-h-18 w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-2.5 px-4 py-[11px] text-start text-foreground hover:bg-accent/45 focus-visible:bg-accent/45"
+                className="grid min-h-18 w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-2.5 px-4 py-[11px] text-start text-foreground hover:bg-accent/45 focus-visible:bg-accent/45"
                 aria-expanded={expanded}
                 aria-controls={`tryit-${endpoint.path.replaceAll("/", "-")}`}
                 onClick={() => setOpen(expanded ? "" : endpoint.path)}
               >
-                <span className="inline-grid h-6 min-w-[34px] place-items-center rounded-compact bg-accent px-[7px] font-mono text-xs font-bold text-ring data-[method=GET]:bg-ok/15 data-[method=GET]:text-foreground" data-method={endpoint.method}>
+                <span className={cn("inline-grid h-6 min-w-[34px] place-items-center rounded-compact px-[7px] font-mono text-xs font-bold", endpoint.method === "GET" ? "bg-ok/15 text-foreground" : "bg-accent text-ring")} data-method={endpoint.method}>
                   {endpoint.method}
                 </span>
                 <span className="grid min-w-0 gap-1">
                   <code className="max-w-full rounded-compact bg-secondary px-1.25 py-0.5 text-sm wrap-anywhere">{endpoint.path}</code>
                   <small className="text-[13px] text-muted-foreground">{endpoint.description}</small>
                 </span>
-                <ChevronDown size={16} aria-hidden="true" className="text-ring transition-transform duration-150 group-aria-expanded/endpoint:rotate-180" />
+                <ChevronDown size={16} aria-hidden="true" className={cn("text-ring transition-transform duration-150", expanded && "rotate-180")} />
               </Button>
               {expanded && <TryPanel endpoint={endpoint} apiKey={apiKey} onKeyChange={rememberApiKey} baseUrl={baseUrl} />}
             </div>
@@ -422,7 +431,7 @@ function TryPanel({
       )}
       {result !== null && (
         <div data-docs-part="tryit-result" className="overflow-hidden rounded-sm border border-border bg-background" data-ok={result.ok ? "" : undefined}>
-          <span data-docs-part="tryit-status" className="flex min-h-[34px] items-center border-b border-border bg-destructive/15 px-3 py-1.25 font-mono text-xs font-bold tracking-[0.04em] text-destructive data-[ok]:bg-ok/15 data-[ok]:text-foreground" data-ok={result.ok ? "" : undefined}>
+          <span data-docs-part="tryit-status" className={cn("flex min-h-[34px] items-center border-b border-border px-3 py-1.25 font-mono text-xs font-bold tracking-[0.04em]", result.ok ? "bg-ok/15 text-foreground" : "bg-destructive/15 text-destructive")} data-ok={result.ok ? "" : undefined}>
             {result.status === 0 ? "Network error" : `HTTP ${result.status}`}
           </span>
           <pre tabIndex={0} aria-label="API response" className="max-h-[340px] overflow-auto p-3 text-[12.5px]/[1.55] [scrollbar-width:thin]">{result.json ? <HighlightedCode source={result.text} language="json" /> : result.text}</pre>
@@ -443,27 +452,35 @@ function textOf(node: ReactNode): string {
 }
 
 const DefaultCode = defaultComponents.code;
+const MarkdownTable = defaultComponents.table;
+const TableHeaderCell = defaultComponents.th;
 
-function DocsCode(props: ComponentProps<typeof DefaultCode>) {
+const inlineCodeClass = "rounded-compact bg-secondary px-[5px] py-0.5 text-[0.88em] leading-(--text-sm--line-height) wrap-anywhere";
+const codeBodyClass = "max-h-none! overflow-x-auto border-border bg-background [scrollbar-width:thin] [&_pre]:m-0 [&_pre]:overflow-auto [&_pre]:rounded-sm [&_pre]:border-0 [&_pre]:bg-transparent [&_pre]:p-0 [&_pre]:text-[13px]/[1.6] [&_pre]:whitespace-pre-wrap [&_pre]:wrap-anywhere";
+
+type DocsCodeProps = ComponentProps<typeof DefaultCode> & { "data-block"?: string };
+
+function DocsCode({ className, ...props }: DocsCodeProps) {
+  if (!("data-block" in props)) {
+    return <DefaultCode {...props} className={cn(className, inlineCodeClass)} />;
+  }
+
+  const code = <DefaultCode {...props} className={cn(className, codeBodyClass)} />;
   const metastring = props.node?.properties?.metastring;
   const title =
     typeof metastring === "string" ? /(?:^|\s)title="([^"]+)"/.exec(metastring)?.[1] : undefined;
-  if (title === undefined || props.className?.includes("language-") !== true) {
-    return <DefaultCode {...props} />;
-  }
+  if (title === undefined || className?.includes("language-") !== true) return code;
   return (
     <div data-docs-part="titled-code" className="relative max-w-full [&_[data-streamdown=code-block-header]>span]:invisible">
-      <DefaultCode {...props} />
+      {code}
       <div data-docs-part="code-title" className="pointer-events-none absolute top-0 left-3.5 z-1 flex h-10 items-center font-mono text-xs text-muted-foreground">{title}</div>
     </div>
   );
 }
 
 const proseClasses = [
-  "text-[15px]/[1.68] [&_p]:my-3 [&_p]:text-[color-mix(in_srgb,var(--foreground)_84%,var(--muted-foreground))] [&_strong]:font-[650] [&_strong]:text-foreground",
+  "text-[15px]/[1.68] [&_p]:my-3 [&_p]:text-[color-mix(in_srgb,var(--foreground)_84%,var(--muted-foreground))]",
   "[&_a]:text-ring [&_a]:underline [&_a]:underline-offset-3 [&_a]:wrap-break-word [&_:is(ol,ul)]:my-3 [&_:is(ol,ul)]:pl-6 [&_li+li]:mt-[9px]",
-  "[&_pre]:my-[18px] [&_pre]:overflow-auto [&_pre]:rounded-sm [&_pre]:border [&_pre]:border-border [&_pre]:bg-background [&_pre]:p-4 [&_pre]:text-[13px]/[1.6]",
-  "[&_:not(pre)>code]:rounded-compact [&_:not(pre)>code]:bg-secondary [&_:not(pre)>code]:px-[5px] [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:text-[0.88em] [&_:not(pre)>code]:wrap-anywhere",
   "[&_blockquote]:my-5 [&_blockquote]:rounded-sm [&_blockquote]:border [&_blockquote]:border-l-[3px] [&_blockquote]:border-border [&_blockquote]:border-l-ring [&_blockquote]:bg-[color-mix(in_srgb,var(--card)_82%,var(--accent))] [&_blockquote]:px-4 [&_blockquote]:py-[13px] [&_blockquote]:text-muted-foreground [&_blockquote]:not-italic [&_blockquote>p]:m-0",
   "[&_:is([data-streamdown=ordered-list],[data-streamdown=unordered-list])]:list-outside [&_:is([data-streamdown=ordered-list],[data-streamdown=unordered-list])]:pl-[23px] [&_[data-streamdown=list-item]]:pl-1 [&_[data-streamdown=list-item]]:marker:tabular-nums [&_[data-streamdown=list-item]]:marker:text-ring",
 ];
@@ -472,8 +489,6 @@ const codeClasses = [
   "[&_[data-streamdown=code-block]]:mt-4 [&_[data-streamdown=code-block]]:mb-[21px] [&_[data-streamdown=code-block]]:max-w-full [&_[data-streamdown=code-block]]:rounded-[var(--radius)] [&_[data-streamdown=code-block]]:border-border [&_[data-streamdown=code-block]]:bg-card [&_[data-streamdown=code-block]]:shadow-[inset_0_1px_0_var(--effect-rim)]",
   "[&_[data-streamdown=code-block]]:[content-visibility:visible]! [&_[data-streamdown=code-block]]:[contain-intrinsic-size:none]!",
   "[&_[data-streamdown=code-block-header]]:h-10 [&_[data-streamdown=code-block-header]]:border-b [&_[data-streamdown=code-block-header]]:border-border [&_[data-streamdown=code-block-header]]:px-2.5 [&_[data-streamdown=code-block-header]]:text-muted-foreground",
-  "[&_[data-streamdown=code-block-body]]:max-h-none! [&_[data-streamdown=code-block-body]]:overflow-x-auto [&_[data-streamdown=code-block-body]]:border-border [&_[data-streamdown=code-block-body]]:bg-background [&_[data-streamdown=code-block-body]]:[scrollbar-width:thin]",
-  "[&_[data-streamdown=code-block-body]_pre]:m-0 [&_[data-streamdown=code-block-body]_pre]:border-0 [&_[data-streamdown=code-block-body]_pre]:bg-transparent [&_[data-streamdown=code-block-body]_pre]:p-0 [&_[data-streamdown=code-block-body]_pre]:whitespace-pre-wrap [&_[data-streamdown=code-block-body]_pre]:wrap-anywhere",
   "[&_div:has(>[data-streamdown=code-block-actions])]:pointer-events-none [&_div:has(>[data-streamdown=code-block-actions])]:absolute [&_div:has(>[data-streamdown=code-block-actions])]:top-[5px] [&_div:has(>[data-streamdown=code-block-actions])]:right-2 [&_div:has(>[data-streamdown=code-block-actions])]:z-10 [&_div:has(>[data-streamdown=code-block-actions])]:flex [&_div:has(>[data-streamdown=code-block-actions])]:items-center",
   "[&_[data-streamdown=code-block-actions]]:pointer-events-auto [&_[data-streamdown=code-block-actions]]:border-border [&_[data-streamdown=code-block-actions]]:bg-popover [&_[data-streamdown=code-block-actions]]:py-0.5",
   "[&_[data-streamdown=code-block-copy-button]]:size-[22px] [&_[data-streamdown=code-block-copy-button]]:rounded-compact [&_[data-streamdown=code-block-copy-button]:is(:hover,:focus-visible)]:bg-accent [&_[data-streamdown=code-block-copy-button]:is(:hover,:focus-visible)]:text-ring",
@@ -482,12 +497,12 @@ const codeClasses = [
 const tableClasses = [
   "[&_[data-streamdown=table-wrapper]]:max-w-full [&_[data-streamdown=table-wrapper]]:overflow-x-auto [&_[data-streamdown=table-wrapper]]:rounded-[var(--radius)] [&_[data-streamdown=table-wrapper]]:border-border [&_[data-streamdown=table-wrapper]]:bg-card [&_[data-streamdown=table-wrapper]]:[scrollbar-width:thin]",
   "[&_[data-streamdown=table-wrapper]>div:has(>table)]:max-h-none! [&_[data-streamdown=table-wrapper]>div:has(>table)]:overflow-x-auto [&_[data-streamdown=table-wrapper]>div:has(>table)]:[scrollbar-width:thin]",
-  "[&_[data-streamdown=table-wrapper]_table]:w-max [&_[data-streamdown=table-wrapper]_table]:min-w-full [&_[data-streamdown=table]]:text-sm [&_[data-streamdown=table]_:not(pre)>code]:[font-size:inherit]",
-  "[&_[data-streamdown=table]_th]:bg-secondary [&_[data-streamdown=table]_th]:text-xs [&_[data-streamdown=table]_th]:tracking-[0.04em] [&_[data-streamdown=table]_th]:text-muted-foreground [&_[data-streamdown=table]_th]:uppercase",
 ];
 
 const mdComponents: Components = {
   code: DocsCode,
+  table: ({ className, ...props }) => <MarkdownTable {...props} className={cn(className, "w-max min-w-full text-sm [&_:not(pre)>code]:[font-size:inherit]")} />,
+  th: ({ className, ...props }) => <TableHeaderCell {...props} className={cn(className, "bg-secondary text-xs tracking-[0.04em] text-muted-foreground uppercase")} />,
   h2: ({ children }) => <h2 id={slugify(textOf(children))} className="mt-[34px] mb-3 scroll-mt-[17px] [@media(width<=820px)]:scroll-mt-[33px] text-[clamp(24px,2.5vw,31px)] tracking-[-0.035em]">{children}</h2>,
   h3: ({ children }) => <h3 id={slugify(textOf(children))} className="mt-7 mb-2.5 scroll-mt-[17px] [@media(width<=820px)]:scroll-mt-[33px] text-[21px]">{children}</h3>,
   a: ({ href = "", children }) => (
