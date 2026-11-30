@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import bs58 from "bs58";
-import { Layer, Scheduler } from "effect";
+import { Effect, Layer, Scheduler } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TOKEN_PROGRAM_ADDRESS, getTransferCheckedInstructionDataEncoder } from "@solana-program/token";
@@ -159,6 +159,29 @@ afterEach(async () => {
 });
 
 describe("admin payout API", () => {
+  // spec/app/admin/operators.md, "Operator roles"; spec/app/billing/payouts.md, "Story: Record and verify the external execution"
+  it("closes an already-open payout stream when the signer loses payout access", async () => {
+    const { handler } = makeApi();
+    await grantOperator(handler);
+    const backup = await post(handler, "/api/machines/admin", { type: "grant", wallet: treasury, role: "Admin", at: 2 });
+    expect(backup.status).toBe(200);
+    const payouts = () => handler(new Request("http://localhost/api/machines/billing-payouts/stream", {
+      headers: { cookie: "sonnely_session=" + token },
+    }));
+    const stream = await payouts();
+    expect(stream.status).toBe(200);
+    if (!stream.body) throw new Error("Expected a payout stream");
+    const reader = stream.body.getReader();
+    const read = () => Effect.runPromise(Effect.timeout(Effect.promise(() => reader.read()), "2 seconds"));
+    try {
+      expect((await read()).done).toBe(false);
+      const revoked = await post(handler, "/api/machines/admin", { type: "revoke", wallet: operator, at: 3 });
+      expect([revoked.status, (await read()).done, (await payouts()).status]).toEqual([200, true, 403]);
+    } finally {
+      await reader.cancel();
+    }
+  });
+
   // spec/app/billing/payouts.md, "A payout covers only the markup share of the revenue window"
   it("derives margin from ledger-linked inference charges and prepares an unsigned payout", async () => {
     stubRpc({ finalized: false });

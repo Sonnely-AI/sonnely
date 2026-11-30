@@ -8,7 +8,7 @@ import * as Operators from "../../gen/app__admin__operators.effect.vibe"
 import * as Referrals from "../../gen/app__admin__referrals.effect.vibe"
 import * as WorkspaceKeys from "../../gen/app__keys.effect.vibe"
 import * as Session from "../../gen/app__session.effect.vibe"
-import { machineStreamRegistration, sessionBoundSse } from "../machines.vibe"
+import { listedOperator, machineStreamRegistration, sessionBoundSse } from "../machines.vibe"
 import { stateStore } from "../serve.vibe"
 import { authenticatedSession, authenticatedWallet } from "./session.vibe"
 
@@ -33,10 +33,6 @@ function projectCrm(state: { profiles?: { wallet: string }[] }, wallet: string) 
     profiles: (state.profiles ?? []).filter((row) => row.wallet == wallet),
     activities: [], tasks: [], flags: [], segments: [], adjustments: [],
   }
-}
-
-function listedOperator(registry: Admin.Registry, wallet: string): boolean {
-  return wallet != "" && registry.ops.roster.some((operator) => operator.wallet == wallet)
 }
 
 function operatorChanges(admin: Admin.Machine.Shape, wallet: string): Stream.Stream<Admin.Registry | null> {

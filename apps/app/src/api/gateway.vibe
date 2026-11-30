@@ -11,6 +11,7 @@ import * as Admin from "../../gen/app__admin.effect.vibe"
 import * as Referrals from "../../gen/app__admin__referrals.effect.vibe"
 import { authenticatedWallet } from "./session.vibe"
 import { Fleet } from "../fleet.vibe"
+import { listedOperator, operatorBoundSse } from "../machines.vibe"
 import { stateStore } from "../serve.vibe"
 import { type StreamFinal, cachedTokens, callChatCandidates, callSpecialized, settleUsageCost, sliceTopResults, multipartForm, multipartInput, validateMultipart, parseSpecialized, specializedInputTokens, specializedRoute, chatSseNodeResponse, configuredProviders, stagingInference, keyStatusPayload, idempotentRef, validIdempotencyKey, modelsPayload, parseChatCompletion, parseChatInput, nearEvidence, phalaEvidence, providerModelsPayload, providerRequestReference, publicUsage, selectChat, sha256, tokenCharge } from "./gateway/providers.ts"
 import { bindNearBillingId } from "./billing/reconciliation.vibe"
@@ -529,25 +530,13 @@ effect function operatorRequired() {
   const wallet = try authenticatedWallet()
   if (wallet == "") return ""
   const admin = try Admin.Machine
-  const registry = try admin.get()
-  if (!registry.ops.roster.some((o) => o.wallet == wallet)) return ""
-  return wallet
+  return listedOperator(try admin.get(), wallet) ? wallet : ""
 }
 
 effect function getState(m: ReadMachine) {
   const operator = try operatorRequired()
   if (operator == "") return try reply({ error: "operator access required" }, 403)
   return try reply(try m.get())
-}
-
-effect function getStream(m: ReadMachine) {
-  const operator = try operatorRequired()
-  if (operator == "") return try reply({ error: "operator access required" }, 403)
-  const pushes = Stream.map(m.changes, (s) => `data: ${JSON.stringify(s)}\n\n`)
-  return HttpServerResponse.stream(Stream.encodeText(pushes), {
-    contentType: "text/event-stream",
-    headers: noStore,
-  })
 }
 
 // spec/app/gateway/requests.md, "Story: Serve a metered completion"
@@ -899,7 +888,7 @@ export const gatewayApi = Layer.unwrap(effect {
   const requests = try Requests.Machine
   return Layer.mergeAll(
     HttpRouter.add("GET", "/api/machines/gateway-requests", getState(requests)),
-    HttpRouter.add("GET", "/api/machines/gateway-requests/stream", getStream(requests)),
+    HttpRouter.add("GET", "/api/machines/gateway-requests/stream", operatorBoundSse(requests.changes, listedOperator)),
     HttpRouter.add("GET", "/api/sonnely/v1/models", listModels()),
     HttpRouter.add("GET", "/api/sonnely/v1/provider-models", providerModels()),
     HttpRouter.add("GET", "/api/sonnely/v1/key", keyStatus()),
