@@ -108,6 +108,16 @@ const themeLabel: Record<Theme, string> = { light: "Light", dark: "Dark", system
 type ThemeControlProps = { theme: Theme; choose: (theme: Theme) => void };
 
 const themeIcon = { light: Sun, dark: Moon, system: MonitorSmartphone };
+const themePositions = [
+  { theme: "dark", marker: "moon", size: 16 },
+  { theme: "system", marker: "system", size: 15 },
+  { theme: "light", marker: "sun", size: 17 },
+] as const;
+const themeThumbPosition = {
+  dark: "",
+  system: "[transform:translateX(100%)]",
+  light: "[transform:translateX(200%)]",
+};
 
 function MobileThemeCycle({ theme, choose }: ThemeControlProps) {
   const Icon = themeIcon[theme];
@@ -151,11 +161,12 @@ function ThemeCycle({ theme, choose }: ThemeControlProps) {
     <Button variant="ghost" size="auto"
       className={cn(
         "relative isolate hidden grid-cols-3 place-items-center [@media(width>820px)]:grid",
-        "[--switch-edge:4px] [--switch-glow:var(--theme-switch-glow)] [--switch-metal:var(--theme-switch-metal)] [--switch-core:var(--theme-switch-core)] [--switch-lit:var(--theme-switch-lit)] [flex:0_0_auto] w-24.5 h-11 [padding:var(--switch-edge)] border border-border rounded-pill [background:linear-gradient(180deg,_var(--background),_var(--card))] text-muted-foreground shadow-theme-switch cursor-pointer",
-        "[[data-chrome-part='theme-switch']&[data-light='true']]:[--switch-glow:var(--theme-switch-active-glow)] [[data-chrome-part='theme-switch']&[data-light='true']]:[--switch-metal:var(--theme-switch-active-metal)] [[data-chrome-part='theme-switch']&[data-light='true']]:[--switch-core:var(--theme-switch-active-core)] [[data-chrome-part='theme-switch']&[data-light='true']]:[--switch-lit:var(--ring)]",
+        "group [--switch-edge:4px] flex-none w-24.5 h-11 [padding:var(--switch-edge)] border border-border rounded-pill [background:linear-gradient(180deg,_var(--background),_var(--card))] text-muted-foreground shadow-theme-switch cursor-pointer",
+        on
+          ? "[--switch-glow:var(--theme-switch-active-glow)] [--switch-metal:var(--theme-switch-active-metal)] [--switch-core:var(--theme-switch-active-core)] [--switch-lit:var(--ring)]"
+          : "[--switch-glow:var(--theme-switch-glow)] [--switch-metal:var(--theme-switch-metal)] [--switch-core:var(--theme-switch-core)] [--switch-lit:var(--theme-switch-lit)]",
         "[&:hover]:border-theme-switch-hover",
         "focus-visible:[outline:2px_solid_var(--ring)] focus-visible:[outline-offset:3px]",
-        "rounded-pill",
       )} data-chrome-part="theme-switch"
       type="button"
       aria-label={`Color theme: ${theme}. Activate for ${nextTheme[theme]}.`}
@@ -164,34 +175,23 @@ function ThemeCycle({ theme, choose }: ThemeControlProps) {
       onClick={() => choose(nextTheme[theme])}
     >
       <span className={cn(
-        "absolute",
-        "[inset:var(--switch-edge)_auto_var(--switch-edge)_var(--switch-edge)] [z-index:-1] [width:calc((100%_-_2_*_var(--switch-edge))_/_3)] [border:1px_solid_--alpha(var(--switch-glow)_/_76%)] rounded-full [background:radial-gradient(circle_at_32%_10%,_var(--switch-metal),_var(--switch-core)_76%)] shadow-theme-switch-lamp [[data-chrome-part=theme-switch][data-light=true]_&]:shadow-theme-switch-active-lamp",
-        "[[data-chrome-part='theme-switch'][data-theme-pos='system']_&]:[transform:translateX(100%)]",
-        "[[data-chrome-part='theme-switch'][data-theme-pos='light']_&]:[transform:translateX(200%)]",
-        "motion-safe:[transition:transform_240ms_var(--ease-standard),_box-shadow_180ms_ease]",
-        "motion-safe:[[data-chrome-part='theme-switch']:active_&]:[scale:0.9]",
+        "absolute [inset:var(--switch-edge)_auto_var(--switch-edge)_var(--switch-edge)] -z-1 [width:calc((100%_-_2_*_var(--switch-edge))_/_3)] [border:1px_solid_--alpha(var(--switch-glow)_/_76%)] rounded-full [background:radial-gradient(circle_at_32%_10%,_var(--switch-metal),_var(--switch-core)_76%)]",
+        themeThumbPosition[theme],
+        on ? "shadow-theme-switch-active-lamp" : "shadow-theme-switch-lamp",
+        "motion-safe:[transition:transform_240ms_var(--ease-standard),_box-shadow_180ms_ease] motion-safe:group-active:[scale:0.9]",
       )} data-chrome-part="theme-switch-thumb" aria-hidden="true" />
-      <span className={cn(
-        "grid place-items-center",
-        "leading-[0]",
-        "[[data-chrome-part='theme-switch'][data-theme-pos='dark']_&]:[color:var(--switch-lit)] [[data-chrome-part='theme-switch'][data-theme-pos='dark']_&]:drop-shadow-theme-switch-icon [[data-chrome-part='theme-switch'][data-light=true][data-theme-pos='dark']_&]:drop-shadow-theme-switch-active-icon",
-      )} data-chrome-part="theme-switch-icon" data-theme-icon="moon" aria-hidden="true">
-        <Moon size={16} />
-      </span>
-      <span className={cn(
-        "grid place-items-center",
-        "leading-[0]",
-        "[[data-chrome-part='theme-switch'][data-theme-pos='system']_&]:[color:var(--switch-lit)] [[data-chrome-part='theme-switch'][data-theme-pos='system']_&]:drop-shadow-theme-switch-icon [[data-chrome-part='theme-switch'][data-light=true][data-theme-pos='system']_&]:drop-shadow-theme-switch-active-icon",
-      )} data-chrome-part="theme-switch-icon" data-theme-icon="system" aria-hidden="true">
-        <MonitorSmartphone size={15} />
-      </span>
-      <span className={cn(
-        "grid place-items-center",
-        "leading-[0]",
-        "[[data-chrome-part='theme-switch'][data-theme-pos='light']_&]:[color:var(--switch-lit)] [[data-chrome-part='theme-switch'][data-theme-pos='light']_&]:drop-shadow-theme-switch-icon [[data-chrome-part='theme-switch'][data-light=true][data-theme-pos='light']_&]:drop-shadow-theme-switch-active-icon",
-      )} data-chrome-part="theme-switch-icon" data-theme-icon="sun" aria-hidden="true">
-        <Sun size={17} />
-      </span>
+      {themePositions.map(({ theme: option, marker, size }) => {
+        const Icon = themeIcon[option];
+        return (
+          <span className={cn(
+            "grid place-items-center leading-[0]",
+            option === theme && "[color:var(--switch-lit)]",
+            option === theme && (on ? "drop-shadow-theme-switch-active-icon" : "drop-shadow-theme-switch-icon"),
+          )} key={option} data-chrome-part="theme-switch-icon" data-theme-icon={marker} aria-hidden="true">
+            <Icon size={size} />
+          </span>
+        );
+      })}
     </Button>
   );
 }
@@ -252,8 +252,7 @@ function SiteNavigation({ current }: { current: string }) {
   const consoleAction = (
     <Button asChild size="touch" className={cn(
       "rounded-full",
-      "[@media(820px<width<=930px)]:[[data-chrome-part='site-actions']_&]:[padding-inline:12px]",
-      "[@media(width<=820px)]:[[data-chrome-part='site-actions']_>_&]:hidden",
+      "[@media(820px<width<=930px)]:[padding-inline:12px] [@media(width<=820px)]:w-full",
     )} data-chrome-action="accent">
       <a href="/console/chat" onClick={() => setMobileOpen(false)}>
         Open console <ArrowUpRight size={15} aria-hidden="true" />
@@ -285,20 +284,11 @@ function SiteNavigation({ current }: { current: string }) {
       <div
         className={cn(
           `${siteContainer} relative z-1`,
-          "[&_nav_a[aria-current='page']]:bg-accent [&_nav_a[aria-current='page']]:text-foreground",
           "flex items-center justify-between gap-6 min-h-16 [padding:9px_12px_9px_20px] rounded-panel pointer-events-auto",
-          "[&_nav]:flex [&_nav]:gap-6.5 [&_nav]:items-center [&_nav]:text-[14px] [&_nav]:font-[520]",
-          "[&_nav_a]:inline-flex [&_nav_a]:items-center [&_nav_a]:min-h-8",
-          "[&_nav_a:hover]:underline [&_nav_a:hover]:[text-underline-offset:4px]",
           chromeGlass,
           "[@media(820px<width<=930px)]:gap-3 [@media(820px<width<=930px)]:[padding-inline:12px]",
-          "[@media(820px<width<=930px)]:[&_nav]:gap-3",
-          "[@media(width<=820px)]:relative [@media(width<=820px)]:min-h-14 [@media(width<=820px)]:[padding:5px_8px_5px_12px] [@media(width<=820px)]:gap-2 [@media(width<=820px)]:rounded-xl",
-          "[@media(width<=820px)]:[&_nav]:hidden [@media(width<=820px)]:[&_nav]:absolute [@media(width<=820px)]:[&_nav]:[inset:calc(100%_+_7px)_0_auto] [@media(width<=820px)]:[&_nav]:gap-0.5 [@media(width<=820px)]:[&_nav]:min-w-0 [@media(width<=820px)]:[&_nav]:[max-height:calc(100dvh_-_var(--site-mobile-header-height)_-_16px_-_env(safe-area-inset-bottom))] [@media(width<=820px)]:[&_nav]:overflow-auto [@media(width<=820px)]:[&_nav]:[overscroll-behavior:contain] [@media(width<=820px)]:[&_nav]:p-2 [@media(width<=820px)]:[&_nav]:border [@media(width<=820px)]:[&_nav]:border-border [@media(width<=820px)]:[&_nav]:rounded-lg [@media(width<=820px)]:[&_nav]:bg-popover [@media(width<=820px)]:[&_nav]:shadow-mobile-navigation",
-          "[[data-site-shell]:has(>_#content_>_:is(.hero,[data-home-hero]))_&]:shadow-edge-highlight",
-          "[@media(width<=720px)]:[[data-site-shell]:has(>_#content_>_:is(.hero,[data-home-hero]))_&]:[background:--alpha(var(--popover)_/_94%)]",
-          "[@media(width<=820px)]:[&_nav_>_a]:flex [@media(width<=820px)]:[&_nav_>_a]:items-center [@media(width<=820px)]:[&_nav_>_a]:min-h-11 [@media(width<=820px)]:[&_nav_>_a]:[padding:6px_11px] [@media(width<=820px)]:[&_nav_>_a]:rounded-control [@media(width<=820px)]:[&_nav_>_a]:text-[0.94rem]",
-          "[&_nav]:z-1",
+          "[@media(width<=820px)]:min-h-14 [@media(width<=820px)]:[padding:5px_8px_5px_12px] [@media(width<=820px)]:gap-2 [@media(width<=820px)]:rounded-xl",
+          current === "/" && "shadow-edge-highlight [@media(width<=720px)]:[background:--alpha(var(--popover)_/_94%)]",
         )}
         data-chrome-part="site-nav"
         data-chrome-glass=""
@@ -317,10 +307,10 @@ function SiteNavigation({ current }: { current: string }) {
         <Button variant="ghost" size="auto"
           ref={triggerRef}
           className={cn(
-            "hidden",
-            "[@media(width<=820px)]:grid [@media(width<=820px)]:place-items-center [@media(width<=820px)]:w-11 [@media(width<=820px)]:h-11 [@media(width<=820px)]:[flex:0_0_auto] [@media(width<=820px)]:p-0 [@media(width<=820px)]:border [@media(width<=820px)]:border-border [@media(width<=820px)]:rounded-md [@media(width<=820px)]:[background:linear-gradient(160deg,_var(--secondary),_var(--card)_70%)] [@media(width<=820px)]:text-foreground [@media(width<=820px)]:shadow-menu-control",
-            "[@media(width<=820px)]:aria-[expanded=true]:border-menu-active-edge [@media(width<=820px)]:aria-[expanded=true]:[background:linear-gradient(160deg,_var(--accent),_var(--card)_85%)] [@media(width<=820px)]:aria-[expanded=true]:text-ring",
-            "[@media(width<=820px)]:[&:active]:bg-accent",
+            "hidden [@media(width<=820px)]:grid place-items-center size-11 flex-none p-0 border rounded-md text-foreground shadow-menu-control [&:active]:bg-accent",
+            mobileOpen
+              ? "border-menu-active-edge [background:linear-gradient(160deg,_var(--accent),_var(--card)_85%)] text-ring"
+              : "border-border [background:linear-gradient(160deg,_var(--secondary),_var(--card)_70%)]",
           )}
           data-chrome-part="mobile-menu-control"
           type="button"
@@ -330,28 +320,34 @@ function SiteNavigation({ current }: { current: string }) {
           onClick={() => setMobileOpen(!mobileOpen)}
         >
           <span className={cn(
-            "[@media(width<=820px)]:relative [@media(width<=820px)]:w-5 [@media(width<=820px)]:h-4",
-            "[@media(width<=820px)]:before:content-[''] [@media(width<=820px)]:before:absolute [@media(width<=820px)]:before:[inset:7px_1px_auto] [@media(width<=820px)]:before:h-0.5 [@media(width<=820px)]:before:rounded-pill [@media(width<=820px)]:before:bg-current [@media(width<=820px)]:before:[forced-color-adjust:none]",
-            "[@media(width<=820px)]:after:content-[''] [@media(width<=820px)]:after:absolute [@media(width<=820px)]:after:[inset:7px_1px_auto] [@media(width<=820px)]:after:h-0.5 [@media(width<=820px)]:after:rounded-pill [@media(width<=820px)]:after:bg-current [@media(width<=820px)]:after:[forced-color-adjust:none]",
-            "[@media(width<=820px)]:[&_>_span]:content-[''] [@media(width<=820px)]:[&_>_span]:absolute [@media(width<=820px)]:[&_>_span]:[inset:7px_1px_auto] [@media(width<=820px)]:[&_>_span]:h-0.5 [@media(width<=820px)]:[&_>_span]:rounded-pill [@media(width<=820px)]:[&_>_span]:bg-current [@media(width<=820px)]:[&_>_span]:[forced-color-adjust:none]",
-            "[@media(width<=820px)]:before:[transform:translateY(-5px)]",
-            "[@media(width<=820px)]:after:[transform:translateY(5px)]",
-            "[@media(width<=820px)]:[&_>_span]:[inset-inline:3px]",
-            "[@media(width<=820px)]:[[data-chrome-part='mobile-menu-control'][aria-expanded='true']_&::before]:[transform:rotate(45deg)]",
-            "[@media(width<=820px)]:[[data-chrome-part='mobile-menu-control'][aria-expanded='true']_&::after]:[transform:rotate(-45deg)]",
-            "[@media(width<=820px)]:[[data-chrome-part='mobile-menu-control'][aria-expanded='true']_&_>_span]:opacity-0 [@media(width<=820px)]:[[data-chrome-part='mobile-menu-control'][aria-expanded='true']_&_>_span]:[transform:scaleX(0.5)]",
-            "[@media(width<=820px)_and_(prefers-reduced-motion:no-preference)]:before:[transition:transform_180ms_var(--ease-standard),_opacity_120ms_ease]",
-            "[@media(width<=820px)_and_(prefers-reduced-motion:no-preference)]:after:[transition:transform_180ms_var(--ease-standard),_opacity_120ms_ease]",
-            "[@media(width<=820px)_and_(prefers-reduced-motion:no-preference)]:[&_>_span]:[transition:transform_180ms_var(--ease-standard),_opacity_120ms_ease]",
+            "relative w-5 h-4",
+            "before:content-[''] before:absolute before:[inset:7px_1px_auto] before:h-0.5 before:rounded-pill before:bg-current before:[forced-color-adjust:none]",
+            "after:content-[''] after:absolute after:[inset:7px_1px_auto] after:h-0.5 after:rounded-pill after:bg-current after:[forced-color-adjust:none]",
+            mobileOpen
+              ? "before:[transform:rotate(45deg)] after:[transform:rotate(-45deg)]"
+              : "before:[transform:translateY(-5px)] after:[transform:translateY(5px)]",
+            "motion-safe:before:[transition:transform_180ms_var(--ease-standard),_opacity_120ms_ease] motion-safe:after:[transition:transform_180ms_var(--ease-standard),_opacity_120ms_ease]",
           )} data-chrome-part="mobile-menu-glyph" aria-hidden="true">
-            <span />
+            <span className={cn(
+              "absolute [inset:7px_3px_auto] h-0.5 rounded-pill bg-current [forced-color-adjust:none] motion-safe:[transition:transform_180ms_var(--ease-standard),_opacity_120ms_ease]",
+              mobileOpen && "opacity-0 [transform:scaleX(0.5)]",
+            )} />
           </span>
         </Button>
-        <nav className={"[@media(width<=820px)]:[[data-chrome-part='site-nav']_nav&[data-mobile-open]]:grid"} id={navigationId} aria-label="Main navigation" data-mobile-open={mobileOpen || undefined}>
+        <nav className={cn(
+          "z-1 flex items-center gap-6.5 text-sm font-[520] [@media(820px<width<=930px)]:gap-3",
+          "[@media(width<=820px)]:absolute [@media(width<=820px)]:[inset:calc(100%_+_7px)_0_auto] [@media(width<=820px)]:gap-0.5 [@media(width<=820px)]:min-w-0 [@media(width<=820px)]:[max-height:calc(100dvh_-_var(--site-mobile-header-height)_-_16px_-_env(safe-area-inset-bottom))] [@media(width<=820px)]:overflow-auto [@media(width<=820px)]:overscroll-contain [@media(width<=820px)]:p-2 [@media(width<=820px)]:border [@media(width<=820px)]:border-border [@media(width<=820px)]:rounded-lg [@media(width<=820px)]:bg-popover [@media(width<=820px)]:shadow-mobile-navigation",
+          mobileOpen ? "[@media(width<=820px)]:grid" : "[@media(width<=820px)]:hidden",
+        )} id={navigationId} aria-label="Main navigation" data-mobile-open={mobileOpen || undefined}>
           {headerLinks.map(([href, label]) => (
             <a
               key={href}
               href={href}
+              className={cn(
+                "inline-flex items-center min-h-8 [&:hover]:underline [&:hover]:underline-offset-4",
+                "aria-[current=page]:bg-accent aria-[current=page]:text-foreground",
+                "[@media(width<=820px)]:flex [@media(width<=820px)]:min-h-11 [@media(width<=820px)]:[padding:6px_11px] [@media(width<=820px)]:rounded-control [@media(width<=820px)]:text-[0.94rem]",
+              )}
               aria-current={current === href || current.startsWith(href + "/") ? "page" : undefined}
               onClick={() => setMobileOpen(false)}
             >
@@ -361,18 +357,11 @@ function SiteNavigation({ current }: { current: string }) {
           <div className={cn(
             "hidden",
             "[@media(width<=820px)]:block [@media(width<=820px)]:mt-1 [@media(width<=820px)]:pt-2 [@media(width<=820px)]:[border-top:1px_solid_var(--border)]",
-            "[@media(width<=820px)]:[&_a]:w-full [@media(width<=820px)]:[&_a]:min-h-11",
           )} data-chrome-part="nav-mobile-console">
             {consoleAction}
           </div>
         </nav>
-        <div className={cn(
-          "relative",
-          "flex gap-2 items-center",
-          "[@media(width<=820px)]:gap-[7px]",
-          "[@media(width<=820px)]:[[data-chrome-part='site-nav']_>_&]:hidden",
-          "z-1",
-        )} data-chrome-part="site-actions">
+        <div className="relative z-1 flex items-center gap-2 [@media(width<=820px)]:hidden" data-chrome-part="site-actions">
           <ThemeCycle theme={theme} choose={setTheme} />
           {consoleAction}
         </div>
