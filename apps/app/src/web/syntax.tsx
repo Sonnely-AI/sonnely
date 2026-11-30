@@ -120,10 +120,10 @@ export function SyntaxTokens({ line }: SyntaxTokensProps) {
   );
 }
 
-function plainLines(source: string): SyntaxLine[] {
+export function sourceLines(source: string) {
   let offset = 0;
   return source.split("\n").map((content) => {
-    const line = [{ content, offset }];
+    const line = { content, offset };
     offset += content.length + 1;
     return line;
   });
@@ -136,13 +136,12 @@ export type HighlightedCodeProps = {
 
 export function HighlightedCode({ source, language }: HighlightedCodeProps) {
   const highlighted = useSyntaxHighlight(source, language);
-  const lines = highlighted?.tokens ?? plainLines(source);
+  const lines = sourceLines(source);
   return (
     <code>
       {lines.map((line, index) => (
-        // eslint-disable-next-line @eslint-react/no-array-index-key -- source lines never reorder
-        <span key={index}>
-          <SyntaxTokens line={line} />
+        <span key={line.offset}>
+          <SyntaxTokens line={highlighted?.tokens[index] ?? [line]} />
           {index < lines.length - 1 ? "\n" : null}
         </span>
       ))}

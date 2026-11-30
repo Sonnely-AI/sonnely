@@ -22,7 +22,7 @@ import { useCallback, useRef, useState, type CSSProperties, type KeyboardEvent }
 import { catalog } from "../../../../gen/app__models.ts";
 import type { CatalogEntry, Route } from "../../../../gen/app__models.ts";
 import { CopyButton, useAmbientMotion } from "./chrome.tsx";
-import { HighlightedCode, SyntaxTokens, useSyntaxHighlight, type SyntaxLanguage } from "../../syntax.tsx";
+import { HighlightedCode, sourceLines, SyntaxTokens, useSyntaxHighlight, type SyntaxLanguage } from "../../syntax.tsx";
 import { Scene } from "./scene.tsx";
 import {
   apiBasePath,
@@ -235,8 +235,8 @@ function HomeDemo() {
   const example = demoExamples[active];
   const model = demoModels[active] ?? featuredEntries[0];
   const modelId = model ? (chatRoute(model)?.modelId ?? model.upstreamId) : "";
-  const lines = requestCode(language, modelId, example.instruction + "\n\n" + example.input);
-  const source = lines.join("\n");
+  const source = requestCode(language, modelId, example.instruction + "\n\n" + example.input).join("\n");
+  const lines = sourceLines(source);
   const highlighted = useSyntaxHighlight(source, demoSyntaxLanguages[language]);
   const sampleResponse = {
     model: modelId,
@@ -326,10 +326,9 @@ function HomeDemo() {
             <pre data-home-api-code="" aria-label={language + " request"}>
               <code>
                 {lines.map((line, index) => (
-                  // eslint-disable-next-line @eslint-react/no-array-index-key -- source lines never reorder
-                  <span data-home-api-line="" key={index}>
+                  <span data-home-api-line="" key={line.offset}>
                     <span aria-hidden="true">{index + 1}</span>
-                    <span>{highlighted ? <SyntaxTokens line={highlighted.tokens[index] ?? []} /> : line}</span>
+                    <span>{highlighted ? <SyntaxTokens line={highlighted.tokens[index] ?? [line]} /> : line.content}</span>
                   </span>
                 ))}
               </code>
