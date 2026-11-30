@@ -1,3 +1,5 @@
+// spec/app/admin/crm.md, "Story: Review customers"; spec/app/admin/index.md, "Story: Moderate accounts"; spec/app/session.md, "A reset ends the target wallet's sessions present at approval"; spec/app/keys.md, "Story: Revoke a key"
+import { Button, Input, Textarea, cn } from "@repo/ui";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import { creditBalance, parseCreditAmount } from "../lib/credit-amount.ts";
@@ -21,6 +23,20 @@ import { Pill, Skeleton } from "./ui.tsx";
 type PendingAction = { kind: "suspend" } | { kind: "sessions" } | { kind: "key"; id: string; name: string };
 type RecordTab = "activity" | "requests" | "billing" | "support" | "keys" | "notes";
 
+const panelClass = "grid gap-4 rounded-lg border border-border bg-card p-4";
+const calloutClass = "grid gap-4 rounded-lg border border-border bg-accent/40 p-4";
+const errorClass = "text-sm text-destructive";
+const statusClass = "text-sm text-ok";
+const mutedClass = "text-sm text-muted-foreground";
+const actionsClass = "flex flex-wrap items-center gap-2";
+const formClass = "grid justify-items-start gap-3";
+const labelClass = "grid w-full gap-1 text-sm font-medium";
+const factsClass = "grid gap-x-4 gap-y-3 sm:grid-cols-2 xl:grid-cols-3";
+const tableWrapClass = "overflow-x-auto rounded-md border border-border";
+const activityListClass = "list-none divide-y divide-border";
+const activityItemClass = "py-2";
+const badgeClass = "rounded-full bg-primary px-1.5 py-0.5 text-[11px] font-semibold text-primary-foreground";
+
 function formText(fields: FormData, name: string): string {
   const value = fields.get(name);
   return typeof value === "string" ? value : "";
@@ -38,7 +54,10 @@ function CustomerAvatar({ customer }: { customer: CustomerDetail["customer"] }) 
       .toUpperCase() || "?";
   return (
     <span
-      className={"crm-avatar crm-cell-avatar " + customerAvatarTone(customer.wallet)}
+      className={cn(
+        "grid size-12 shrink-0 place-items-center rounded-xl border border-border text-base font-semibold",
+        customerAvatarTone(customer.wallet),
+      )}
       aria-hidden="true"
     >
       {initials}
@@ -62,7 +81,7 @@ function TabPanel({
       role="tabpanel"
       id={"crm-panel-" + id}
       aria-labelledby={"crm-tab-" + id}
-      className="crm-tab-panel crm-records"
+      className="grid min-w-0 gap-2.5"
       hidden={tab !== id}
     >
       {mounted ? children : null}
@@ -122,26 +141,26 @@ function AccountActions({ id, data, refresh }: { id: string; data: CustomerDetai
   }
 
   return (
-    <section className="panel stack-panel">
+    <section className={panelClass}>
       <h2>Account actions</h2>
       {failure && (
-        <p role="alert" className="error">
+        <p role="alert" className={errorClass}>
           {failure}
         </p>
       )}
       {notice && (
-        <p role="status" className="status">
+        <p role="status" className={statusClass}>
           {notice}
         </p>
       )}
-      <form className="recovery-form" onSubmit={adjust}>
-        <label>
+      <form className={formClass} onSubmit={adjust}>
+        <label className={labelClass}>
           Balance adjustment in USD, prefix with - to debit
-          <input name="amount" inputMode="decimal" maxLength={24} placeholder="25.00 or -25.00" required />
+          <Input name="amount" inputMode="decimal" maxLength={24} placeholder="25.00 or -25.00" required />
         </label>
-        <label>
+        <label className={labelClass}>
           Evidence note
-          <textarea
+          <Textarea
             name="reason"
             rows={2}
             minLength={8}
@@ -150,17 +169,17 @@ function AccountActions({ id, data, refresh }: { id: string; data: CustomerDetai
             placeholder="Ticket, receipt, or incident reference."
           />
         </label>
-        <p className="caption">
+        <p className={mutedClass}>
           Adjustments take effect immediately and are recorded on the customer timeline and in the admin audit
           log.
         </p>
-        <button className="button quiet" disabled={busy}>
+        <Button type="submit" variant="outline" disabled={busy}>
           Apply audited adjustment
-        </button>
+        </Button>
       </form>
       {data.keys.length > 0 && (
-        <div className="table-wrap">
-          <table>
+        <div className={tableWrapClass}>
+          <table className="w-full">
             <thead>
               <tr>
                 <th>API key</th>
@@ -179,14 +198,15 @@ function AccountActions({ id, data, refresh }: { id: string; data: CustomerDetai
                   <td>{key.revoked ? "Revoked" : "Active"}</td>
                   <td>
                     {!key.revoked && (
-                      <button
+                      <Button
                         type="button"
-                        className="button quiet small"
+                        variant="outline"
+                        size="sm"
                         disabled={busy}
                         onClick={() => setPending({ kind: "key", id: key.id, name: key.name })}
                       >
                         Revoke
-                      </button>
+                      </Button>
                     )}
                   </td>
                 </tr>
@@ -195,58 +215,58 @@ function AccountActions({ id, data, refresh }: { id: string; data: CustomerDetai
           </table>
         </div>
       )}
-      <div className="actions">
-        <button
+      <div className={actionsClass}>
+        <Button
           type="button"
-          className="button quiet"
+          variant="outline"
           disabled={busy}
           onClick={() => setPending({ kind: "suspend" })}
         >
           {data.suspended ? "Restore access" : "Suspend inference"}
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="button danger"
+          variant="destructive"
           disabled={busy}
           onClick={() => setPending({ kind: "sessions" })}
         >
           Reset sessions
-        </button>
+        </Button>
       </div>
       {pending?.kind === "suspend" && (
-        <form className="panel callout" onSubmit={suspend}>
-          <div>
+        <form className={calloutClass} onSubmit={suspend}>
+          <div className="grid gap-2">
             <h2>{data.suspended ? "Restore inference access?" : "Suspend inference?"}</h2>
-            <p>
+            <p className={mutedClass}>
               {data.suspended
                 ? "The customer can reserve inference credit again."
                 : "New inference reservations are blocked immediately."}
             </p>
-            <label>
+            <label className={labelClass}>
               Note for the record
-              <input name="note" maxLength={500} placeholder="Optional context" />
+              <Input name="note" maxLength={500} placeholder="Optional context" />
             </label>
           </div>
-          <div className="actions">
-            <button className="button danger" disabled={busy}>
+          <div className={actionsClass}>
+            <Button type="submit" variant="destructive" disabled={busy}>
               {data.suspended ? "Restore access" : "Suspend account"}
-            </button>
-            <button type="button" className="button quiet" disabled={busy} onClick={() => setPending(null)}>
+            </Button>
+            <Button type="button" variant="outline" disabled={busy} onClick={() => setPending(null)}>
               Cancel
-            </button>
+            </Button>
           </div>
         </form>
       )}
       {pending?.kind === "sessions" && (
-        <div className="panel callout">
-          <div>
+        <div className={calloutClass}>
+          <div className="grid gap-2">
             <h2>Reset sessions?</h2>
-            <p>The customer is signed out on every device. API keys keep working.</p>
+            <p className={mutedClass}>The customer is signed out on every device. API keys keep working.</p>
           </div>
-          <div className="actions">
-            <button
+          <div className={actionsClass}>
+            <Button
               type="button"
-              className="button danger"
+              variant="destructive"
               disabled={busy}
               onClick={() =>
                 void run(async () => {
@@ -256,23 +276,23 @@ function AccountActions({ id, data, refresh }: { id: string; data: CustomerDetai
               }
             >
               Reset sessions
-            </button>
-            <button type="button" className="button quiet" disabled={busy} onClick={() => setPending(null)}>
+            </Button>
+            <Button type="button" variant="outline" disabled={busy} onClick={() => setPending(null)}>
               Cancel
-            </button>
+            </Button>
           </div>
         </div>
       )}
       {pending?.kind === "key" && (
-        <div className="panel callout">
-          <div>
+        <div className={calloutClass}>
+          <div className="grid gap-2">
             <h2>Revoke {pending.name}?</h2>
-            <p>Clients using this key lose API access immediately.</p>
+            <p className={mutedClass}>Clients using this key lose API access immediately.</p>
           </div>
-          <div className="actions">
-            <button
+          <div className={actionsClass}>
+            <Button
               type="button"
-              className="button danger"
+              variant="destructive"
               disabled={busy}
               onClick={() =>
                 void run(async () => {
@@ -282,10 +302,10 @@ function AccountActions({ id, data, refresh }: { id: string; data: CustomerDetai
               }
             >
               Revoke key
-            </button>
-            <button type="button" className="button quiet" disabled={busy} onClick={() => setPending(null)}>
+            </Button>
+            <Button type="button" variant="outline" disabled={busy} onClick={() => setPending(null)}>
               Cancel
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -311,37 +331,528 @@ function FollowUpList({
     ...done,
   ];
   return ordered.length ? (
-    <div className="crm-records">
+    <div className="grid min-w-0 gap-2.5">
       {ordered.map((row) => {
         const overdue = row.doneAt === undefined && row.dueAt !== undefined && row.dueAt < readAt;
         return (
-          <div key={row.id} className={"crm-record crm-task" + (row.doneAt === undefined ? "" : " crm-done")}>
-            <span>
+          <div
+            key={row.id}
+            className={cn(
+              "flex min-w-0 items-center justify-between gap-3 rounded-lg border border-border bg-card px-3.5 py-3",
+              row.doneAt !== undefined && "opacity-60",
+            )}
+          >
+            <span className="grid min-w-0 gap-0.5 break-words">
               <strong>{row.title}</strong>
-              <span className={"caption" + (overdue ? " crm-overdue" : "")}>
+              <span className={cn(mutedClass, overdue && "text-destructive")}>
                 {row.dueAt === undefined ? "No due date" : "Due " + localTime(row.dueAt)}
                 {overdue ? " · Overdue" : ""} · {shorten(row.assignee)}
               </span>
             </span>
-            <button
+            <Button
               type="button"
-              className="button quiet small"
+              variant="outline"
+              size="sm"
               disabled={busy}
               onClick={() =>
                 update(row.doneAt === undefined ? "admin-task-done" : "admin-task-reopen", row.id)
               }
             >
               {row.doneAt === undefined ? "Done" : "Reopen"}
-            </button>
+            </Button>
           </div>
         );
       })}
     </div>
   ) : (
-    <p className="caption">No follow-ups recorded.</p>
+    <p className={mutedClass}>No follow-ups recorded.</p>
   );
 }
 
+function CustomerSummary({ data }: { data: CustomerDetail }) {
+  return (
+    <section
+      className={cn(
+        panelClass,
+        "gap-3.5",
+        data.suspended && "border-destructive/50 bg-destructive/5",
+      )}
+    >
+      <div className="flex min-w-0 items-center gap-3">
+        <CustomerAvatar customer={data.customer} />
+        <div className="grid min-w-0 gap-1.5">
+          <h2 className="break-words">
+            <Identity customer={data.customer} />
+          </h2>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <CopyButton value={data.customer.wallet} label="Copy customer wallet" />
+            {data.suspended && <Pill tone="error">Suspended</Pill>}
+            {data.flags
+              .filter((flag) => flag !== "suspended")
+              .map((flag) => (
+                <Pill key={flag}>{flag}</Pill>
+              ))}
+          </div>
+        </div>
+      </div>
+      <dl className={factsClass}>
+        <div>
+          <dt className="text-xs text-muted-foreground">Credit balance</dt>
+          <dd className="break-words">{creditBalance(data.customer.balance)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">Total spend</dt>
+          <dd className="break-words">{creditBalance(data.stats.totalSpend)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">Total deposits</dt>
+          <dd className="break-words">{creditBalance(data.stats.totalDeposits)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">Requests</dt>
+          <dd className="break-words">{data.stats.requestCount.toLocaleString()}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">Last active</dt>
+          <dd className="break-words">{data.stats.lastActiveAt === undefined ? "—" : localTime(data.stats.lastActiveAt)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">Referrals</dt>
+          <dd className="break-words">{data.stats.referredCount.toLocaleString()}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">Joined</dt>
+          <dd className="break-words">{localTime(data.customer.joined)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">Role</dt>
+          <dd className="break-words">{data.customer.role}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">Referral</dt>
+          <dd className="break-words">
+            {data.inviter?.username
+              ? "@" + data.inviter.username
+              : data.inviter
+                ? shorten(data.inviter.wallet)
+                : "Direct"}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">Workspace setup</dt>
+          <dd className="break-words">
+            {data.customer.onboarding === "fund"
+              ? "Chose to add credits"
+              : data.customer.onboarding === "later"
+                ? "Explored first"
+                : data.customer.onboarding === "pending"
+                  ? "In progress"
+                  : "—"}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">Activation</dt>
+          <dd className="break-words">{data.active ? "Paid request completed" : data.funded ? "Funded" : "Signed up"}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">Terms</dt>
+          <dd className="break-words">
+            {data.acceptedTerms
+              ? data.acceptedTerms + (data.acceptedAt ? " · " + localTime(data.acceptedAt) : "")
+              : "Awaiting acceptance"}
+          </dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
+function CustomerTabBar({
+  data,
+  tab,
+  choose,
+}: {
+  data: CustomerDetail;
+  tab: RecordTab;
+  choose: (tab: RecordTab) => void;
+}) {
+  return (
+    <div className="flex flex-wrap gap-1 rounded-lg border border-border bg-card p-1" role="tablist" aria-label="Customer record sections">
+      {(
+        [
+          { id: "activity", label: "Activity" },
+          { id: "requests", label: "Requests" },
+          { id: "billing", label: "Billing" },
+          {
+            id: "support",
+            label: "Support",
+            badge: data.tickets.filter((row) => row.state !== "resolved").length,
+          },
+          { id: "keys", label: "Keys" },
+          {
+            id: "notes",
+            label: "Notes & tasks",
+            badge: data.tasks.filter((row) => row.doneAt === undefined).length,
+          },
+        ] satisfies { id: RecordTab; label: string; badge?: number }[]
+      ).map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          role="tab"
+          id={"crm-tab-" + item.id}
+          aria-selected={tab === item.id}
+          aria-controls={"crm-panel-" + item.id}
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm whitespace-nowrap transition-colors",
+            tab === item.id
+              ? "bg-secondary font-semibold text-foreground"
+              : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground",
+          )}
+          onClick={() => choose(item.id)}
+        >
+          {item.label}
+          {item.badge ? (
+            <span className={badgeClass}>{item.badge > 99 ? "99+" : item.badge}</span>
+          ) : null}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function ActivityPanel({ data }: { data: CustomerDetail }) {
+  return (
+    <>
+      <CrmSection title="Timeline">
+        {data.timeline.length ? (
+          <ul className={activityListClass}>
+            {data.timeline.map((item) => (
+              <li key={item.id} className={activityItemClass}>
+                <p className="my-2 break-words whitespace-pre-wrap">
+                  <span className="mr-1.5 inline-block rounded-md border border-border px-2 py-0.5 text-xs text-muted-foreground">{item.kind}</span> {item.summary}
+                </p>
+                <p className={mutedClass}>
+                  {localTime(item.time)} · {item.actor.length > 20 ? shorten(item.actor) : item.actor}
+                </p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className={mutedClass}>No events recorded.</p>
+        )}
+      </CrmSection>
+      <CrmSection title="Account activity">
+        {data.activity.length ? (
+          <ul className={activityListClass}>
+            {data.activity.map((item) => (
+              <li key={item.id} className={activityItemClass}>
+                <p className="my-2 break-words whitespace-pre-wrap">{item.note}</p>
+                <p className={mutedClass}>
+                  {localTime(item.time)} · {shorten(item.actor)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className={mutedClass}>No admin activity recorded.</p>
+        )}
+      </CrmSection>
+      <CrmSection title="Referred accounts" open={false}>
+        <p className={mutedClass}>No referred accounts.</p>
+      </CrmSection>
+    </>
+  );
+}
+
+function RequestsPanel({ data }: { data: CustomerDetail }) {
+  return (
+    <CrmSection title="Recent requests">
+      <dl className={factsClass}>
+        <div>
+          <dt className="text-xs text-muted-foreground">Requests</dt>
+          <dd className="break-words">{data.stats.requestCount.toLocaleString()}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">Total spend</dt>
+          <dd className="break-words">{creditBalance(data.stats.totalSpend)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">Last active</dt>
+          <dd className="break-words">
+            {data.stats.lastActiveAt === undefined ? "—" : localTime(data.stats.lastActiveAt)}
+          </dd>
+        </div>
+      </dl>
+      <TraceList rows={data.traces} compact />
+    </CrmSection>
+  );
+}
+
+function BillingPanel({ data }: { data: CustomerDetail }) {
+  return (
+    <>
+      <CrmSection title="Balance">
+        <dl className={factsClass}>
+          <div>
+            <dt className="text-xs text-muted-foreground">Credit balance</dt>
+            <dd className="break-words">{creditBalance(data.customer.balance)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Total deposits</dt>
+            <dd className="break-words">{creditBalance(data.stats.totalDeposits)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">Total spend</dt>
+            <dd className="break-words">{creditBalance(data.stats.totalSpend)}</dd>
+          </div>
+        </dl>
+      </CrmSection>
+      <CrmSection title="Recent payments">
+        {data.deposits.length ? (
+          <div className={tableWrapClass}>
+            <table className="w-full">
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Network</th>
+                  <th>Amount</th>
+                  <th>Receipt</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.deposits.map((item) => (
+                  <tr key={item.id}>
+                    <td>{localTime(item.time)}</td>
+                    <td>{item.cluster}</td>
+                    <td>{creditBalance(item.amount)}</td>
+                    <td>
+                      {item.signature && item.cluster === "mainnet" ? (
+                        <a
+                          className="text-primary underline-offset-4 hover:underline"
+                          href={
+                            "https://explorer.solana.com/tx/" + encodeURIComponent(item.signature)
+                          }
+                        >
+                          Finalized ↗
+                        </a>
+                      ) : item.signature ? (
+                        "Finalized"
+                      ) : (
+                        <CopyButton value={item.reference} label="Copy pending reference" />
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className={mutedClass}>No payment drafts.</p>
+        )}
+      </CrmSection>
+      <CrmSection title="Balance adjustments" open={data.adjustments.length > 0}>
+        {data.adjustments.length ? (
+          <ul className={activityListClass}>
+            {data.adjustments.map((item) => (
+              <li key={item.id} className={activityItemClass}>
+                <p className="my-2 break-words whitespace-pre-wrap">
+                  {(item.delta < 0 ? "-" : "+") + creditBalance(Math.abs(item.delta))} →{" "}
+                  {creditBalance(item.balanceAfter)}
+                </p>
+                <p className={mutedClass}>
+                  {localTime(item.time)} · {shorten(item.adminWallet)} · {item.reason}
+                </p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className={mutedClass}>No balance adjustments.</p>
+        )}
+      </CrmSection>
+    </>
+  );
+}
+
+function KeysPanel({ data }: { data: CustomerDetail }) {
+  return (
+    <CrmSection title="API keys" open={data.keys.length > 0}>
+      {data.keys.length ? (
+        <div className={tableWrapClass}>
+          <table className="w-full">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Prefix</th>
+                <th>Last used</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.keys.map((row) => (
+                <tr key={row.id}>
+                  <td>{row.name}</td>
+                  <td>
+                    <code>{row.prefix}…</code>
+                  </td>
+                  <td>{row.lastUsed === undefined ? "—" : localTime(row.lastUsed)}</td>
+                  <td>{row.revoked ? "Revoked" : "Active"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className={mutedClass}>No API keys.</p>
+      )}
+    </CrmSection>
+  );
+}
+
+function NotesPanel({
+  data,
+  busy,
+  readAt,
+  flags,
+  flagOptions,
+  noteError,
+  taskError,
+  flagError,
+  flagDraft,
+  setFlagDraft,
+  addNote,
+  addTask,
+  updateTask,
+  flagAccount,
+  unflagAccount,
+}: {
+  data: CustomerDetail;
+  busy: boolean;
+  readAt: number;
+  flags: string[] | undefined;
+  flagOptions: { data?: string[] } | undefined;
+  noteError: string;
+  taskError: string;
+  flagError: string;
+  flagDraft: string;
+  setFlagDraft: (flag: string) => void;
+  addNote: (event: FormEvent<HTMLFormElement>) => Promise<void>;
+  addTask: (event: FormEvent<HTMLFormElement>) => Promise<void>;
+  updateTask: (action: string, task: string) => Promise<void>;
+  flagAccount: (event: FormEvent<HTMLFormElement>) => Promise<void>;
+  unflagAccount: (flag: string) => Promise<void>;
+}) {
+  return (
+    <>
+      <CrmSection title="Notes">
+        <form className={formClass} onSubmit={(event) => void addNote(event)}>
+          <label className={labelClass}>
+            Internal note
+            <Textarea
+              name="note"
+              rows={2}
+              maxLength={2000}
+              required
+              placeholder="Add support context or a follow-up."
+            />
+          </label>
+          <Button type="submit" variant="outline" disabled={busy}>
+            {busy ? "Saving…" : "Add note"}
+          </Button>
+          {noteError && (
+            <p role="alert" className={errorClass}>
+              {noteError}
+            </p>
+          )}
+        </form>
+      </CrmSection>
+      <CrmSection title="Follow-ups">
+        <form className={formClass} onSubmit={(event) => void addTask(event)}>
+          <label className={labelClass}>
+            Follow-up
+            <Input
+              name="title"
+              type="text"
+              maxLength={160}
+              required
+              placeholder="Check in with the customer."
+            />
+          </label>
+          <label className={labelClass}>
+            Due date
+            <Input name="due" type="date" />
+          </label>
+          <Button type="submit" variant="outline" disabled={busy}>
+            {busy ? "Saving…" : "Add follow-up"}
+          </Button>
+          {taskError && (
+            <p role="alert" className={errorClass}>
+              {taskError}
+            </p>
+          )}
+        </form>
+        <FollowUpList
+          rows={data.tasks}
+          busy={busy}
+          readAt={readAt}
+          update={(action, task) => void updateTask(action, task)}
+        />
+      </CrmSection>
+      <CrmSection title="Tags">
+        <div className="flex flex-wrap gap-1.5">
+          {flags?.length ? (
+            flags.map((flag) => (
+              <span
+                key={flag}
+                className="inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-sm"
+              >
+                {flag}
+                <button
+                  type="button"
+                  className="text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
+                  aria-label={"Remove flag " + flag}
+                  disabled={busy}
+                  onClick={() => void unflagAccount(flag)}
+                >
+                  ×
+                </button>
+              </span>
+            ))
+          ) : (
+            <p className={mutedClass}>{flags ? "No flags yet." : "Loading flags…"}</p>
+          )}
+        </div>
+        <form className={actionsClass} onSubmit={(event) => void flagAccount(event)}>
+          <div className="w-44">
+            <Input
+              type="text"
+              list="crm-flag-list"
+              value={flagDraft}
+              onChange={(event) => setFlagDraft(event.target.value)}
+              maxLength={24}
+              required
+              placeholder="flag-name"
+              aria-label="New flag"
+            />
+          </div>
+          <datalist id="crm-flag-list">
+            {(flagOptions?.data ?? []).map((flag) => (
+              <option key={flag} value={flag} />
+            ))}
+          </datalist>
+          <Button type="submit" variant="outline" disabled={busy}>
+            Add flag
+          </Button>
+        </form>
+        {flagError && (
+          <p role="alert" className={errorClass}>
+            {flagError}
+          </p>
+        )}
+      </CrmSection>
+    </>
+  );
+}
 export function CustomerWorkspace({
   id,
   back,
@@ -462,17 +973,19 @@ export function CustomerWorkspace({
   }
 
   return (
-    <section className="crm-workspace" aria-label="Customer workspace">
-      <button type="button" className="button quiet small crm-back" onClick={back}>
-        <ArrowLeft size={15} /> Back to results
-      </button>
+    <section className="grid min-w-0 gap-4" aria-label="Customer workspace">
+      <div className="flex justify-start">
+        <Button type="button" variant="outline" size="sm" onClick={back}>
+          <ArrowLeft size={15} /> Back to results
+        </Button>
+      </div>
       {state?.error ? (
-        <p className="error" role="alert">
+        <p className={errorClass} role="alert">
           {state.error}
         </p>
       ) : !data ? (
         state ? (
-          <p role="status" className="caption">
+          <p role="status" className={mutedClass}>
             Account unavailable.
           </p>
         ) : (
@@ -480,273 +993,21 @@ export function CustomerWorkspace({
         )
       ) : (
         <>
-          <section className={"panel stack-panel crm-head" + (data.suspended ? " crm-suspended" : "")}>
-            <div className="crm-head-top">
-              <CustomerAvatar customer={data.customer} />
-              <div className="crm-head-id">
-                <h2>
-                  <Identity customer={data.customer} />
-                </h2>
-                <div className="crm-head-pills">
-                  <CopyButton value={data.customer.wallet} label="Copy customer wallet" />
-                  {data.suspended && <Pill tone="error">Suspended</Pill>}
-                  {data.flags
-                    .filter((flag) => flag !== "suspended")
-                    .map((flag) => (
-                      <Pill key={flag}>{flag}</Pill>
-                    ))}
-                </div>
-              </div>
-            </div>
-            <dl className="crm-facts">
-              <div>
-                <dt>Credit balance</dt>
-                <dd>{creditBalance(data.customer.balance)}</dd>
-              </div>
-              <div>
-                <dt>Total spend</dt>
-                <dd>{creditBalance(data.stats.totalSpend)}</dd>
-              </div>
-              <div>
-                <dt>Total deposits</dt>
-                <dd>{creditBalance(data.stats.totalDeposits)}</dd>
-              </div>
-              <div>
-                <dt>Requests</dt>
-                <dd>{data.stats.requestCount.toLocaleString()}</dd>
-              </div>
-              <div>
-                <dt>Last active</dt>
-                <dd>{data.stats.lastActiveAt === undefined ? "—" : localTime(data.stats.lastActiveAt)}</dd>
-              </div>
-              <div>
-                <dt>Referrals</dt>
-                <dd>{data.stats.referredCount.toLocaleString()}</dd>
-              </div>
-              <div>
-                <dt>Joined</dt>
-                <dd>{localTime(data.customer.joined)}</dd>
-              </div>
-              <div>
-                <dt>Role</dt>
-                <dd>{data.customer.role}</dd>
-              </div>
-              <div>
-                <dt>Referral</dt>
-                <dd>
-                  {data.inviter?.username
-                    ? "@" + data.inviter.username
-                    : data.inviter
-                      ? shorten(data.inviter.wallet)
-                      : "Direct"}
-                </dd>
-              </div>
-              <div>
-                <dt>Workspace setup</dt>
-                <dd>
-                  {data.customer.onboarding === "fund"
-                    ? "Chose to add credits"
-                    : data.customer.onboarding === "later"
-                      ? "Explored first"
-                      : data.customer.onboarding === "pending"
-                        ? "In progress"
-                        : "—"}
-                </dd>
-              </div>
-              <div>
-                <dt>Activation</dt>
-                <dd>{data.active ? "Paid request completed" : data.funded ? "Funded" : "Signed up"}</dd>
-              </div>
-              <div>
-                <dt>Terms</dt>
-                <dd>
-                  {data.acceptedTerms
-                    ? data.acceptedTerms + (data.acceptedAt ? " · " + localTime(data.acceptedAt) : "")
-                    : "Awaiting acceptance"}
-                </dd>
-              </div>
-            </dl>
-          </section>
-          <div className="crm-body">
-            <aside className="crm-side">
+          <CustomerSummary data={data} />
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(17rem,21rem)_minmax(0,1fr)]">
+            <aside className="grid min-w-0 gap-3 lg:sticky lg:top-3">
               <AccountActions id={id} data={data} refresh={refresh} />
             </aside>
-            <div className="crm-main">
-              <div className="crm-tabs" role="tablist" aria-label="Customer record sections">
-                {(
-                  [
-                    { id: "activity", label: "Activity" },
-                    { id: "requests", label: "Requests" },
-                    { id: "billing", label: "Billing" },
-                    {
-                      id: "support",
-                      label: "Support",
-                      badge: data.tickets.filter((row) => row.state !== "resolved").length,
-                    },
-                    { id: "keys", label: "Keys" },
-                    {
-                      id: "notes",
-                      label: "Notes & tasks",
-                      badge: data.tasks.filter((row) => row.doneAt === undefined).length,
-                    },
-                  ] satisfies { id: RecordTab; label: string; badge?: number }[]
-                ).map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="tab"
-                    id={"crm-tab-" + item.id}
-                    aria-selected={tab === item.id}
-                    aria-controls={"crm-panel-" + item.id}
-                    className="crm-tab"
-                    onClick={() => choose(item.id)}
-                  >
-                    {item.label}
-                    {item.badge ? (
-                      <span className="admin-nav-badge">{item.badge > 99 ? "99+" : item.badge}</span>
-                    ) : null}
-                  </button>
-                ))}
-              </div>
+            <div className="grid min-w-0 content-start gap-3">
+              <CustomerTabBar data={data} tab={tab} choose={choose} />
               <TabPanel id="activity" tab={tab} mounted={visited.activity === true}>
-                <CrmSection title="Timeline">
-                  {data.timeline.length ? (
-                    <ul className="crm-activity">
-                      {data.timeline.map((item) => (
-                        <li key={item.id}>
-                          <p className="crm-note">
-                            <span className="crm-state">{item.kind}</span> {item.summary}
-                          </p>
-                          <p className="caption">
-                            {localTime(item.time)} · {item.actor.length > 20 ? shorten(item.actor) : item.actor}
-                          </p>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="caption">No events recorded.</p>
-                  )}
-                </CrmSection>
-                <CrmSection title="Account activity">
-                  {data.activity.length ? (
-                    <ul className="crm-activity">
-                      {data.activity.map((item) => (
-                        <li key={item.id}>
-                          <p className="crm-note">{item.note}</p>
-                          <p className="caption">
-                            {localTime(item.time)} · {shorten(item.actor)}
-                          </p>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="caption">No admin activity recorded.</p>
-                  )}
-                </CrmSection>
-                <CrmSection title="Referred accounts" open={false}>
-                  <p className="caption">No referred accounts.</p>
-                </CrmSection>
+                <ActivityPanel data={data} />
               </TabPanel>
               <TabPanel id="requests" tab={tab} mounted={visited.requests === true}>
-                <CrmSection title="Recent requests">
-                  <dl className="crm-facts">
-                    <div>
-                      <dt>Requests</dt>
-                      <dd>{data.stats.requestCount.toLocaleString()}</dd>
-                    </div>
-                    <div>
-                      <dt>Total spend</dt>
-                      <dd>{creditBalance(data.stats.totalSpend)}</dd>
-                    </div>
-                    <div>
-                      <dt>Last active</dt>
-                      <dd>
-                        {data.stats.lastActiveAt === undefined ? "—" : localTime(data.stats.lastActiveAt)}
-                      </dd>
-                    </div>
-                  </dl>
-                  <TraceList rows={data.traces} compact />
-                </CrmSection>
+                <RequestsPanel data={data} />
               </TabPanel>
               <TabPanel id="billing" tab={tab} mounted={visited.billing === true}>
-                <CrmSection title="Balance">
-                  <dl className="crm-facts">
-                    <div>
-                      <dt>Credit balance</dt>
-                      <dd>{creditBalance(data.customer.balance)}</dd>
-                    </div>
-                    <div>
-                      <dt>Total deposits</dt>
-                      <dd>{creditBalance(data.stats.totalDeposits)}</dd>
-                    </div>
-                    <div>
-                      <dt>Total spend</dt>
-                      <dd>{creditBalance(data.stats.totalSpend)}</dd>
-                    </div>
-                  </dl>
-                </CrmSection>
-                <CrmSection title="Recent payments">
-                  {data.deposits.length ? (
-                    <div className="table-wrap">
-                      <table>
-                        <thead>
-                          <tr>
-                            <th>Time</th>
-                            <th>Network</th>
-                            <th>Amount</th>
-                            <th>Receipt</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {data.deposits.map((item) => (
-                            <tr key={item.id}>
-                              <td>{localTime(item.time)}</td>
-                              <td>{item.cluster}</td>
-                              <td>{creditBalance(item.amount)}</td>
-                              <td>
-                                {item.signature && item.cluster === "mainnet" ? (
-                                  <a
-                                    className="text-link"
-                                    href={
-                                      "https://explorer.solana.com/tx/" + encodeURIComponent(item.signature)
-                                    }
-                                  >
-                                    Finalized ↗
-                                  </a>
-                                ) : item.signature ? (
-                                  "Finalized"
-                                ) : (
-                                  <CopyButton value={item.reference} label="Copy pending reference" />
-                                )}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : (
-                    <p className="caption">No payment drafts.</p>
-                  )}
-                </CrmSection>
-                <CrmSection title="Balance adjustments" open={data.adjustments.length > 0}>
-                  {data.adjustments.length ? (
-                    <ul className="crm-activity">
-                      {data.adjustments.map((item) => (
-                        <li key={item.id}>
-                          <p className="crm-note">
-                            {(item.delta < 0 ? "-" : "+") + creditBalance(Math.abs(item.delta))} →{" "}
-                            {creditBalance(item.balanceAfter)}
-                          </p>
-                          <p className="caption">
-                            {localTime(item.time)} · {shorten(item.adminWallet)} · {item.reason}
-                          </p>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="caption">No balance adjustments.</p>
-                  )}
-                </CrmSection>
+                <BillingPanel data={data} />
               </TabPanel>
               <TabPanel id="support" tab={tab} mounted={visited.support === true}>
                 <CrmSection title="Support history">
@@ -754,138 +1015,26 @@ export function CustomerWorkspace({
                 </CrmSection>
               </TabPanel>
               <TabPanel id="keys" tab={tab} mounted={visited.keys === true}>
-                <CrmSection title="API keys" open={data.keys.length > 0}>
-                  {data.keys.length ? (
-                    <div className="table-wrap">
-                      <table>
-                        <thead>
-                          <tr>
-                            <th>Name</th>
-                            <th>Prefix</th>
-                            <th>Last used</th>
-                            <th>Status</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {data.keys.map((row) => (
-                            <tr key={row.id}>
-                              <td>{row.name}</td>
-                              <td>
-                                <code>{row.prefix}…</code>
-                              </td>
-                              <td>{row.lastUsed === undefined ? "—" : localTime(row.lastUsed)}</td>
-                              <td>{row.revoked ? "Revoked" : "Active"}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : (
-                    <p className="caption">No API keys.</p>
-                  )}
-                </CrmSection>
+                <KeysPanel data={data} />
               </TabPanel>
               <TabPanel id="notes" tab={tab} mounted={visited.notes === true}>
-                <CrmSection title="Notes">
-                  <form className="recovery-form" onSubmit={(event) => void addNote(event)}>
-                    <label>
-                      Internal note
-                      <textarea
-                        name="note"
-                        rows={2}
-                        maxLength={2000}
-                        required
-                        placeholder="Add support context or a follow-up."
-                      />
-                    </label>
-                    <button className="button quiet" disabled={busy}>
-                      {busy ? "Saving…" : "Add note"}
-                    </button>
-                    {noteError && (
-                      <p role="alert" className="error">
-                        {noteError}
-                      </p>
-                    )}
-                  </form>
-                </CrmSection>
-                <CrmSection title="Follow-ups">
-                  <form className="recovery-form" onSubmit={(event) => void addTask(event)}>
-                    <label>
-                      Follow-up
-                      <input
-                        name="title"
-                        type="text"
-                        maxLength={160}
-                        required
-                        placeholder="Check in with the customer."
-                      />
-                    </label>
-                    <label>
-                      Due date
-                      <input name="due" type="date" />
-                    </label>
-                    <button className="button quiet" disabled={busy}>
-                      {busy ? "Saving…" : "Add follow-up"}
-                    </button>
-                    {taskError && (
-                      <p role="alert" className="error">
-                        {taskError}
-                      </p>
-                    )}
-                  </form>
-                  <FollowUpList
-                    rows={data.tasks}
-                    busy={busy}
-                    readAt={state?.readAt ?? 0}
-                    update={(action, task) => void updateTask(action, task)}
-                  />
-                </CrmSection>
-                <CrmSection title="Tags">
-                  <div className="crm-flags">
-                    {flags?.length ? (
-                      flags.map((flag) => (
-                        <span key={flag} className="pill">
-                          {flag}
-                          <button
-                            type="button"
-                            aria-label={"Remove flag " + flag}
-                            disabled={busy}
-                            onClick={() => void unflagAccount(flag)}
-                          >
-                            ×
-                          </button>
-                        </span>
-                      ))
-                    ) : (
-                      <p className="caption">{flags ? "No flags yet." : "Loading flags…"}</p>
-                    )}
-                  </div>
-                  <form className="crm-controls" onSubmit={(event) => void flagAccount(event)}>
-                    <input
-                      type="text"
-                      list="crm-flag-list"
-                      value={flagDraft}
-                      onChange={(event) => setFlagDraft(event.target.value)}
-                      maxLength={24}
-                      required
-                      placeholder="flag-name"
-                      aria-label="New flag"
-                    />
-                    <datalist id="crm-flag-list">
-                      {(flagOptions?.data ?? []).map((flag) => (
-                        <option key={flag} value={flag} />
-                      ))}
-                    </datalist>
-                    <button className="button quiet" disabled={busy}>
-                      Add flag
-                    </button>
-                  </form>
-                  {flagError && (
-                    <p role="alert" className="error">
-                      {flagError}
-                    </p>
-                  )}
-                </CrmSection>
+                <NotesPanel
+                  data={data}
+                  busy={busy}
+                  readAt={state?.readAt ?? 0}
+                  flags={flags}
+                  flagOptions={flagOptions}
+                  noteError={noteError}
+                  taskError={taskError}
+                  flagError={flagError}
+                  flagDraft={flagDraft}
+                  setFlagDraft={setFlagDraft}
+                  addNote={addNote}
+                  addTask={addTask}
+                  updateTask={updateTask}
+                  flagAccount={flagAccount}
+                  unflagAccount={unflagAccount}
+                />
               </TabPanel>
             </div>
           </div>

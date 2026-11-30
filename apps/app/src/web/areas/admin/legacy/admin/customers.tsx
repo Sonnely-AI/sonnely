@@ -1,4 +1,5 @@
-// @ts-nocheck — legacy Convex return types are reconstructed by the admin migration adapter.
+// spec/app/admin/crm.md, "Story: Review customers"
+import { Button, Checkbox, Input, cn } from "@repo/ui";
 import type { FormEvent } from "react";
 import { ChevronRight, Download } from "lucide-react";
 import { creditBalance, creditDecimal } from "../lib/credit-amount.ts";
@@ -9,12 +10,16 @@ import { Identity, type Customer, type Segment } from "./shared.tsx";
 export type CustomerSort = "recent" | "spend" | "balance";
 
 const avatarTones = [
-  "crm-cell-avatar-0",
-  "crm-cell-avatar-1",
-  "crm-cell-avatar-2",
-  "crm-cell-avatar-3",
-  "crm-cell-avatar-4",
+  "bg-primary/10 text-primary",
+  "bg-ok/10 text-ok",
+  "bg-warn/10 text-warn",
+  "bg-info/10 text-info",
+  "bg-accent text-accent-foreground",
 ];
+const controlRowClass = "flex flex-wrap items-end gap-2";
+const searchRowClass = "flex flex-wrap items-end gap-2";
+const errorClass = "text-sm text-destructive";
+const selectClass = "h-9 max-w-full rounded-md border border-input bg-background px-2 text-sm";
 
 export function customerAvatarTone(seed: string) {
   let hash = 0;
@@ -26,6 +31,10 @@ function initials(customer: Pick<Customer, "name" | "username" | "wallet">) {
   const source = (customer.name || customer.username || customer.wallet).trim();
   const words = source.split(/\s+/).filter(Boolean);
   return (words.length > 1 ? words[0][0] + words[words.length - 1][0] : source.slice(0, 2)).toUpperCase();
+}
+
+function sortValue(value: string): CustomerSort {
+  return value === "spend" || value === "balance" ? value : "recent";
 }
 
 export function CustomerFilters({
@@ -69,6 +78,7 @@ export function CustomerFilters({
     <>
       <select
         aria-label="Flag filter"
+        className={selectClass}
         value={flag}
         onChange={(event) => {
           setFlag(event.target.value);
@@ -85,6 +95,7 @@ export function CustomerFilters({
       </select>
       <select
         aria-label="Funding filter"
+        className={selectClass}
         value={funded}
         onChange={(event) => {
           setFunded(event.target.value);
@@ -95,12 +106,12 @@ export function CustomerFilters({
         <option value="funded">Funded</option>
         <option value="unfunded">Unfunded</option>
       </select>
-      <label className="crm-check">
-        <input
-          type="checkbox"
+      <label className="inline-flex items-center gap-2 text-sm whitespace-nowrap text-muted-foreground">
+        <Checkbox
+          aria-label="Active 30d"
           checked={activeOnly}
-          onChange={(event) => {
-            setActiveOnly(event.target.checked);
+          onCheckedChange={(checked) => {
+            setActiveOnly(checked === true);
             setTrail([]);
           }}
         />
@@ -108,9 +119,10 @@ export function CustomerFilters({
       </label>
       <select
         aria-label="Sort customers"
+        className={selectClass}
         value={sort}
         onChange={(event) => {
-          setSort(event.target.value as CustomerSort);
+          setSort(sortValue(event.target.value));
           setTrail([]);
         }}
       >
@@ -120,6 +132,7 @@ export function CustomerFilters({
       </select>
       <select
         aria-label="Saved views"
+        className={selectClass}
         value={segmentId}
         onChange={(event) => {
           const segment = segments?.data?.find((item) => item.id === event.target.value);
@@ -135,23 +148,27 @@ export function CustomerFilters({
         ))}
       </select>
       {segmentId && (
-        <button type="button" className="button quiet small" onClick={() => void deleteView()}>
+        <Button type="button" variant="outline" size="sm" onClick={() => void deleteView()}>
           Delete view
-        </button>
+        </Button>
       )}
-      <form className="crm-search" onSubmit={(event) => void saveView(event)}>
-        <input
-          name="view-name"
-          type="text"
-          maxLength={40}
-          required
-          placeholder="Name this view"
-          aria-label="Name this view"
-        />
-        <button className="button quiet small">Save view</button>
+      <form className={searchRowClass} onSubmit={(event) => void saveView(event)}>
+        <div className="w-44 max-w-full">
+          <Input
+            name="view-name"
+            type="text"
+            maxLength={40}
+            required
+            placeholder="Name this view"
+            aria-label="Name this view"
+          />
+        </div>
+        <Button type="submit" variant="outline" size="sm">
+          Save view
+        </Button>
       </form>
       {segmentError && (
-        <p role="alert" className="error">
+        <p role="alert" className={errorClass}>
           {segmentError}
         </p>
       )}
@@ -173,14 +190,19 @@ export function SegmentChips({
   const items = segments?.data ?? [];
   if (!items.length) return null;
   return (
-    <div className="crm-segments" role="group" aria-label="Saved views">
+    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Saved views">
       {items.map((segment) => {
         const selected = segment.id === segmentId;
         return (
           <button
             key={segment.id}
             type="button"
-            className={"crm-chip" + (selected ? " active" : "")}
+            className={cn(
+              "rounded-full border px-3 py-1 font-mono text-xs font-medium transition-colors",
+              selected
+                ? "border-primary/60 bg-primary/10 text-primary"
+                : "border-border text-muted-foreground hover:border-muted-foreground hover:text-foreground",
+            )}
             aria-pressed={selected}
             onClick={() => (selected ? setSegmentId("") : applySegment(segment))}
           >
@@ -212,31 +234,33 @@ export function BulkFlagBar({
   flagSelected: (event: FormEvent<HTMLFormElement>) => Promise<void>;
 }) {
   return (
-    <form className="crm-controls" onSubmit={(event) => void flagSelected(event)}>
-      <span className="pill">{selected.length} selected</span>
-      <input
-        type="text"
-        list="crm-flag-list"
-        value={bulkFlag}
-        onChange={(event) => setBulkFlag(event.target.value)}
-        maxLength={24}
-        required
-        placeholder="flag-name"
-        aria-label="Flag to apply"
-      />
+    <form className={controlRowClass} onSubmit={(event) => void flagSelected(event)}>
+      <Pill>{selected.length} selected</Pill>
+      <div className="w-44">
+        <Input
+          type="text"
+          list="crm-flag-list"
+          value={bulkFlag}
+          onChange={(event) => setBulkFlag(event.target.value)}
+          maxLength={24}
+          required
+          placeholder="flag-name"
+          aria-label="Flag to apply"
+        />
+      </div>
       <datalist id="crm-flag-list">
         {(flagOptions?.data ?? []).map((option) => (
           <option key={option} value={option} />
         ))}
       </datalist>
-      <button className="button quiet small" disabled={bulkBusy}>
+      <Button type="submit" variant="outline" size="sm" disabled={bulkBusy}>
         {bulkBusy ? "Flagging…" : "Flag selected"}
-      </button>
-      <button type="button" className="button quiet small" onClick={() => setSelected([])}>
+      </Button>
+      <Button type="button" variant="outline" size="sm" onClick={() => setSelected([])}>
         Clear
-      </button>
+      </Button>
       {bulkError && (
-        <p role="alert" className="error">
+        <p role="alert" className={errorClass}>
           {bulkError}
         </p>
       )}
@@ -276,15 +300,16 @@ function exportCsv(rows: Customer[]) {
 
 export function ExportCustomers({ rows }: { rows: Customer[] }) {
   return (
-    <button
+    <Button
       type="button"
-      className="button quiet small"
+      variant="outline"
+      size="sm"
       onClick={() => rows.length && exportCsv(rows)}
       disabled={!rows.length}
       title="Export this page as CSV"
     >
       <Download size={14} /> Export CSV
-    </button>
+    </Button>
   );
 }
 
@@ -307,19 +332,24 @@ export function CustomersTable({
       />
     );
   return (
-    <div className="table-wrap">
-      <table data-cards>
+    <div
+      data-cards-wrap
+      className="overflow-x-auto rounded-md border border-border"
+      role="region"
+      aria-label="Customers"
+      tabIndex={0}
+    >
+      <table className="w-full" data-cards>
         <thead>
           <tr>
             <th>
-              <input
-                type="checkbox"
+              <Checkbox
                 aria-label="Select all customers on this page"
                 checked={rows.every((row) => selected.includes(row.id))}
-                onChange={(event) => {
+                onCheckedChange={(checked) => {
                   const ids = rows.map((row) => row.id);
                   setSelected(
-                    event.target.checked
+                    checked === true
                       ? [...new Set([...selected, ...ids])]
                       : selected.filter((id) => !ids.includes(id)),
                   );
@@ -329,7 +359,7 @@ export function CustomersTable({
             <th>Customer</th>
             <th>Status</th>
             <th>Joined</th>
-            <th className="num">Balance</th>
+            <th className="text-right tabular-nums">Balance</th>
             <th>Role</th>
             <th aria-label="Row actions" />
           </tr>
@@ -340,13 +370,12 @@ export function CustomersTable({
             return (
               <tr key={row.id}>
                 <td>
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     aria-label="Select customer"
                     checked={selected.includes(row.id)}
-                    onChange={(event) =>
+                    onCheckedChange={(checked) =>
                       setSelected(
-                        event.target.checked
+                        checked === true
                           ? [...selected, row.id]
                           : selected.filter((id) => id !== row.id),
                       )
@@ -354,51 +383,51 @@ export function CustomersTable({
                   />
                 </td>
                 <th scope="row">
-                  <span className="crm-customer">
-                    <span className={"crm-cell-avatar " + customerAvatarTone(seed)} aria-hidden="true">
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <span
+                      className={cn(
+                        "grid size-8 shrink-0 place-items-center rounded-full text-[11px] font-semibold tracking-wide",
+                        customerAvatarTone(seed),
+                      )}
+                      aria-hidden="true"
+                    >
                       {initials(row)}
                     </span>
                     <Identity customer={row} />
                   </span>
                   {row.flags.length > 0 && (
-                    <span className="crm-flags">
+                    <span className="mt-1.5 flex flex-wrap gap-1">
                       {row.flags.map((flag) => (
-                        <span key={flag} className="pill">
-                          {flag}
-                        </span>
+                        <Pill key={flag}>{flag}</Pill>
                       ))}
                     </span>
                   )}
                 </th>
                 <td data-label="Status">
-                  <span className="crm-status">
+                  <span className="flex flex-wrap gap-1">
                     {row.funded ? (
                       <Pill tone="ok">Funded</Pill>
                     ) : (
-                      <span className="caption">Unfunded</span>
+                      <span className="text-sm text-muted-foreground">Unfunded</span>
                     )}
                     {row.active ? (
                       <Pill tone="ok">Active</Pill>
                     ) : (
-                      <span className="caption">Inactive</span>
+                      <span className="text-sm text-muted-foreground">Inactive</span>
                     )}
                   </span>
                 </td>
                 <td data-label="Joined">{new Date(row.joined).toLocaleDateString()}</td>
-                <td className="num" data-label="Balance">
+                <td className="text-right font-mono tabular-nums" data-label="Balance">
                   {creditBalance(row.balance)}
                 </td>
                 <td data-label="Role">{row.role}</td>
                 <td data-label="Actions">
-                  <span className="crm-row-actions">
+                  <span className="flex items-center justify-end gap-1">
                     <CopyButton value={row.wallet} label="Copy wallet" text="" />
-                    <button
-                      type="button"
-                      className="button quiet small"
-                      onClick={() => open(row.id)}
-                    >
+                    <Button type="button" variant="outline" size="sm" onClick={() => open(row.id)}>
                       View <ChevronRight size={14} />
-                    </button>
+                    </Button>
                   </span>
                 </td>
               </tr>
