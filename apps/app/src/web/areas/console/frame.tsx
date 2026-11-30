@@ -173,7 +173,7 @@ function ConsoleRail({
   return (
     <aside ref={attachNavigation} id="console-navigation" data-console-part="rail" data-console-glass="" data-console-rail-open={navOpen ? "" : undefined}>
       <div data-console-part="rail-top" className="px-2.5 pb-[0.9rem]">
-        <Brand />
+        <Brand onClick={dismissNavigation} />
         <p className="font-mono" data-console-part="rail-caption">Developer console</p>
       </div>
       <a data-console-part="rail-identity" className="grid grid-cols-[32px_minmax(0,_1fr)] gap-[9px] items-center min-h-13.5 mt-2.5 p-2" href="/console/settings" onClick={dismissNavigation}>
@@ -198,17 +198,20 @@ function ConsoleRail({
           <ThemeSwitch choose={(next) => void chooseTheme(next)} />
         </span>
         {serviceEnabled && (
-          <Button type="button" variant="outline" size="sm" data-console-part="rail-setup" onClick={openSetup}>
+          <Button type="button" variant="outline" size="sm" data-console-part="rail-setup" onClick={() => {
+            dismissNavigation();
+            openSetup();
+          }}>
             <Sparkles size={16} aria-hidden /> Workspace setup
           </Button>
         )}
-        <a href="/docs">
+        <a href="/docs" onClick={dismissNavigation}>
           <BookOpen size={17} /> Documentation <ArrowUpRight size={13} />
         </a>
-        <a href="/contact">
+        <a href="/contact" onClick={dismissNavigation}>
           <CircleHelp size={17} /> Contact us <ArrowUpRight size={13} />
         </a>
-        <a data-console-part="balance" href="/console/billing">
+        <a data-console-part="balance" href="/console/billing" onClick={dismissNavigation}>
           <span>Credit balance</span>
           <b>{profile ? creditBalance(profile.balance) : "—"}</b>
         </a>
@@ -235,7 +238,7 @@ function ConsoleHeader({
   const PageIcon = selected.Icon;
   return (
     <header data-console-part="console-bar" data-console-glass="">
-      <div data-console-part="crumb" className="min-w-0">
+      <div data-console-part="crumb" className="min-w-0" inert={navOpen}>
         <span data-console-part="compact-brand">
           <Brand />
         </span>
@@ -246,30 +249,32 @@ function ConsoleHeader({
         </strong>
       </div>
       <div data-console-part="bar-controls">
-        {profile && (
-          <a href="/console/billing" data-console-part="console-credit" className="inline-flex items-center gap-2 min-h-9.5 px-2.5">
-            <Wallet size={16} aria-hidden="true" />
-            <span>Credits</span>
-            <strong>{creditBalance(profile.balance)}</strong>
-          </a>
-        )}
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          data-console-part="command-toggle"
-          onClick={showPalette}
-          aria-label="Jump to ⌘ K"
-          aria-keyshortcuts="Meta+K Control+K"
-        >
-          <Search size={16} />
-          <span>Jump to</span>
-          <kbd aria-hidden="true">⌘ K</kbd>
-        </Button>
-        <span data-console-part="console-theme">
-          <ThemeSwitch choose={(next) => void chooseTheme(next)} />
-        </span>
-        <WalletControl wallet={signedIn || undefined} cluster={cluster} checkingAccount={checkingAccount} onSignIn={signIn} onSignOut={signOut} />
+        <div className="contents" inert={navOpen}>
+          {profile && (
+            <a href="/console/billing" data-console-part="console-credit" className="inline-flex items-center gap-2 min-h-9.5 px-2.5">
+              <Wallet size={16} aria-hidden="true" />
+              <span>Credits</span>
+              <strong>{creditBalance(profile.balance)}</strong>
+            </a>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            data-console-part="command-toggle"
+            onClick={showPalette}
+            aria-label="Jump to ⌘ K"
+            aria-keyshortcuts="Meta+K Control+K"
+          >
+            <Search size={16} />
+            <span>Jump to</span>
+            <kbd aria-hidden="true">⌘ K</kbd>
+          </Button>
+          <span data-console-part="console-theme">
+            <ThemeSwitch choose={(next) => void chooseTheme(next)} />
+          </span>
+          <WalletControl wallet={signedIn || undefined} cluster={cluster} checkingAccount={checkingAccount} onSignIn={signIn} onSignOut={signOut} />
+        </div>
         <button
           type="button"
           data-console-part="console-menu-toggle" className="hidden" data-console-menu-control=""
@@ -373,46 +378,49 @@ export function ConsoleFrame({ section, children }: { section: Section; children
     function shortcut(event: KeyboardEvent) {
       if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "k") return;
       event.preventDefault();
-      setPalette((isOpen) => !isOpen);
+      if (!navOpen) setPalette((isOpen) => !isOpen);
     }
     document.addEventListener("keydown", shortcut);
     return () => document.removeEventListener("keydown", shortcut);
-  }, []);
+  }, [navOpen]);
 
   const attachStage = useInviteCapture(signedIn);
 
   const closeNavigation = useCallback(() => {
     setNavOpen(false);
-    navToggleRef.current?.focus();
+    navToggleRef.current?.focus({ preventScroll: true });
   }, []);
 
   const attachNavigation = useCallback((panel: HTMLElement | null) => {
     if (!navOpen || !panel) return;
     const navigation = panel;
+    const drawerViewport = matchMedia("(width <= 720px)");
     (navigation.querySelector<HTMLAnchorElement>("[aria-current='page']") ?? navigation.querySelector<HTMLAnchorElement>("nav a"))?.focus();
-    function dismiss(event: KeyboardEvent) {
-      if (event.key === "Escape") closeNavigation();
-    }
-    function contain(event: KeyboardEvent) {
-      if (event.key !== "Tab") return;
-      const focusable = [...navigation.querySelectorAll<HTMLElement>("a[href], button:not([disabled])")].filter((element) => element.checkVisibility());
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (!first || !last) return;
-      const inside = navigation.contains(document.activeElement);
-      if (event.shiftKey && (!inside || document.activeElement === first)) {
+    function handleNavigationKey(event: KeyboardEvent) {
+      if (event.defaultPrevented) return;
+      if (event.key === "Escape") {
         event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && (!inside || document.activeElement === last)) {
-        event.preventDefault();
-        first.focus();
+        closeNavigation();
+        return;
       }
+      if (event.key !== "Tab") return;
+      const focusable = [...navigation.querySelectorAll<HTMLElement>("a[href], :is(button, select):not([disabled])")].filter((element) => element.checkVisibility());
+      if (focusable.length === 0) return;
+      const current = focusable.findIndex((element) => element === document.activeElement);
+      const next = event.shiftKey
+        ? (current <= 0 ? focusable.length - 1 : current - 1)
+        : (current + 1) % focusable.length;
+      event.preventDefault();
+      focusable[next]?.focus();
     }
-    document.addEventListener("keydown", dismiss);
-    document.addEventListener("keydown", contain);
+    function handleViewportChange({ matches }: MediaQueryListEvent) {
+      if (!matches) setNavOpen(false);
+    }
+    document.addEventListener("keydown", handleNavigationKey);
+    drawerViewport.addEventListener("change", handleViewportChange);
     return () => {
-      document.removeEventListener("keydown", dismiss);
-      document.removeEventListener("keydown", contain);
+      document.removeEventListener("keydown", handleNavigationKey);
+      drawerViewport.removeEventListener("change", handleViewportChange);
     };
   }, [closeNavigation, navOpen]);
 
@@ -515,7 +523,7 @@ export function ConsoleFrame({ section, children }: { section: Section; children
   return (
     <div ref={attachConsole} data-site-shell="" data-area="console" data-theme={theme} data-motion={motion ? "on" : "off"}>
       <div data-console-part="console" className="contents">
-      <a href="#console-content" data-console-part="skip">
+      <a href="#console-content" data-console-part="skip" inert={navOpen}>
         Skip to workspace
       </a>
       <div data-console-part="workspace-scene" aria-hidden="true" />
@@ -530,7 +538,7 @@ export function ConsoleFrame({ section, children }: { section: Section; children
         chooseTheme={chooseTheme}
         openSetup={() => setSetupOpen(true)}
       />
-      {navOpen && <button type="button" data-console-part="nav-scrim" tabIndex={-1} aria-label="Close navigation" onClick={closeNavigation} />}
+      {navOpen && <button type="button" data-console-part="nav-scrim" tabIndex={-1} aria-hidden="true" onPointerDown={(event) => event.preventDefault()} onClick={closeNavigation} />}
       <div ref={attachStage} data-console-part="console-stage">
         <ConsoleHeader
           selected={selected}
@@ -555,7 +563,7 @@ export function ConsoleFrame({ section, children }: { section: Section; children
           }}
           inviteUrl={inviteUrl}
         />
-        <main id="console-content" tabIndex={-1} data-console-part={selected.id === "chat" ? "console-chat" : "console-content"}>
+        <main id="console-content" tabIndex={-1} data-console-part={selected.id === "chat" ? "console-chat" : "console-content"} inert={navOpen}>
           <ConsoleShellContext value={shell}>
             <SessionContext value={session}>
               {selected.id !== "chat" && notices}

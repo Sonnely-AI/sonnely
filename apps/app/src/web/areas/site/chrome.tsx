@@ -106,43 +106,77 @@ function subscribeSystemLight(update: () => void) {
 const nextTheme: Record<Theme, Theme> = { dark: "system", system: "light", light: "dark" };
 const themeLabel: Record<Theme, string> = { light: "Light", dark: "Dark", system: "System" };
 
-export function ThemeSwitch({ choose = setTheme }: { choose?: (theme: Theme) => void }) {
-  const theme = useTheme();
+type ThemeControlProps = { theme: Theme; choose: (theme: Theme) => void };
+
+const themeIcon = { light: Sun, dark: Moon, system: MonitorSmartphone };
+
+function MobileThemeCycle({ theme, choose }: ThemeControlProps) {
+  const Icon = themeIcon[theme];
+  const next = nextTheme[theme];
+  return (
+    <Button
+      size="icon"
+      variant="outline"
+      className="ms-auto size-11 shrink-0 [@media(width>820px)]:hidden"
+      data-chrome-part="mobile-theme-cycle"
+      data-theme-pos={theme}
+      aria-label={`Color theme: ${themeLabel[theme]}. Activate for ${themeLabel[next]}.`}
+      onClick={() => choose(next)}
+    >
+      <Icon size={20} aria-hidden="true" />
+    </Button>
+  );
+}
+
+function ThemePicker({ theme, choose }: ThemeControlProps) {
+  return (
+    <select
+      data-chrome-part="theme-picker"
+      aria-label="Color theme"
+      className="h-11 min-w-20 shrink-0 rounded-md border border-input bg-card px-2 text-base font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(width>820px)]:hidden"
+      value={theme}
+      onChange={({ currentTarget }) => {
+        const selected = themes.find((option) => option === currentTarget.value);
+        if (selected) choose(selected);
+      }}
+    >
+      {themes.map((option) => <option key={option} value={option}>{themeLabel[option]}</option>)}
+    </select>
+  );
+}
+
+function ThemeCycle({ theme, choose }: ThemeControlProps) {
   const light = useSyncExternalStore(subscribeSystemLight, systemLight, () => false);
   const on = theme === "light" || (theme === "system" && light);
   return (
+    <button
+      className="relative isolate hidden grid-cols-3 place-items-center [@media(width>820px)]:grid" data-chrome-part="theme-switch"
+      type="button"
+      aria-label={`Color theme: ${theme}. Activate for ${nextTheme[theme]}.`}
+      data-light={on}
+      data-theme-pos={theme}
+      onClick={() => choose(nextTheme[theme])}
+    >
+      <span className="absolute" data-chrome-part="theme-switch-thumb" aria-hidden="true" />
+      <span className="grid place-items-center" data-chrome-part="theme-switch-icon" data-theme-icon="moon" aria-hidden="true">
+        <Moon size={16} />
+      </span>
+      <span className="grid place-items-center" data-chrome-part="theme-switch-icon" data-theme-icon="system" aria-hidden="true">
+        <MonitorSmartphone size={15} />
+      </span>
+      <span className="grid place-items-center" data-chrome-part="theme-switch-icon" data-theme-icon="sun" aria-hidden="true">
+        <Sun size={17} />
+      </span>
+    </button>
+  );
+}
+
+export function ThemeSwitch({ choose = setTheme }: { choose?: (theme: Theme) => void }) {
+  const theme = useTheme();
+  return (
     <>
-      <select
-        data-chrome-part="theme-picker"
-        aria-label="Color theme"
-        className="h-11 min-w-20 shrink-0 rounded-md border border-input bg-card px-2 text-base font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(width>820px)]:hidden"
-        value={theme}
-        onChange={({ currentTarget }) => {
-          const selected = themes.find((option) => option === currentTarget.value);
-          if (selected) choose(selected);
-        }}
-      >
-        {themes.map((option) => <option key={option} value={option}>{themeLabel[option]}</option>)}
-      </select>
-      <button
-        className="relative isolate hidden grid-cols-3 place-items-center [@media(width>820px)]:grid" data-chrome-part="theme-switch"
-        type="button"
-        aria-label={`Color theme: ${theme}. Activate for ${nextTheme[theme]}.`}
-        data-light={on}
-        data-theme-pos={theme}
-        onClick={() => choose(nextTheme[theme])}
-      >
-        <span className="absolute" data-chrome-part="theme-switch-thumb" aria-hidden="true" />
-        <span className="grid place-items-center" data-chrome-part="theme-switch-icon" data-theme-icon="moon" aria-hidden="true">
-          <Moon size={16} />
-        </span>
-        <span className="grid place-items-center" data-chrome-part="theme-switch-icon" data-theme-icon="system" aria-hidden="true">
-          <MonitorSmartphone size={15} />
-        </span>
-        <span className="grid place-items-center" data-chrome-part="theme-switch-icon" data-theme-icon="sun" aria-hidden="true">
-          <Sun size={17} />
-        </span>
-      </button>
+      <ThemePicker theme={theme} choose={choose} />
+      <ThemeCycle theme={theme} choose={choose} />
     </>
   );
 }
@@ -165,6 +199,7 @@ export function SiteHeader({ current }: { current: string }) {
 }
 
 function SiteNavigation({ current }: { current: string }) {
+  const theme = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const navigationId = useId();
@@ -178,18 +213,19 @@ function SiteNavigation({ current }: { current: string }) {
 
   function dismissMobile() {
     setMobileOpen(false);
-    triggerRef.current?.focus();
+    triggerRef.current?.focus({ preventScroll: true });
   }
 
   return (
     <>
       {mobileOpen && (
         <button
-          className="pointer-events-auto fixed p-0 min-[821px]:hidden"
+          className="pointer-events-auto fixed p-0 [@media(width>820px)]:hidden"
           type="button"
           data-chrome-part="nav-dismiss"
           tabIndex={-1}
-          aria-label="Close navigation"
+          aria-hidden="true"
+          onPointerDown={(event) => event.preventDefault()}
           onClick={dismissMobile}
         />
       )}
@@ -197,6 +233,9 @@ function SiteNavigation({ current }: { current: string }) {
         className={`${siteContainer} relative z-1`}
         data-chrome-part="site-nav"
         data-chrome-glass=""
+        onBlur={({ currentTarget, relatedTarget }) => {
+          if (mobileOpen && relatedTarget && !currentTarget.contains(relatedTarget)) setMobileOpen(false);
+        }}
         onKeyDown={(event) => {
           if (mobileOpen && event.key === "Escape") {
             event.stopPropagation();
@@ -205,9 +244,10 @@ function SiteNavigation({ current }: { current: string }) {
         }}
       >
         <Brand onClick={() => setMobileOpen(false)} />
+        <MobileThemeCycle theme={theme} choose={setTheme} />
         <button
           ref={triggerRef}
-          className="order-last hidden"
+          className="hidden"
           data-chrome-part="mobile-menu-control"
           type="button"
           aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
@@ -234,8 +274,8 @@ function SiteNavigation({ current }: { current: string }) {
             {consoleAction}
           </div>
         </nav>
-        <div className="relative max-[821px]:ms-auto" data-chrome-part="site-actions">
-          <ThemeSwitch />
+        <div className="relative" data-chrome-part="site-actions">
+          <ThemeCycle theme={theme} choose={setTheme} />
           {consoleAction}
         </div>
       </div>

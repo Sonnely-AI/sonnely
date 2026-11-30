@@ -403,11 +403,11 @@ async function interactions(): Promise<void> {
   {
     const { context, page, errors } = await openPage(browser, { width: 390, height: 844 }, "light");
     await settle(page, "/");
-    const themePicker = page.getByRole("combobox", { name: "Color theme", exact: true });
-    const before = await themePicker.inputValue();
-    await themePicker.selectOption("dark");
+    const themeCycle = page.getByRole("button", { name: /^Color theme:/ });
+    const before = await themeCycle.getAttribute("data-theme-pos");
+    await themeCycle.click();
     await page.waitForFunction(() => document.documentElement.classList.contains("dark"));
-    const after = await themePicker.inputValue();
+    const after = await themeCycle.getAttribute("data-theme-pos");
     results.themeToggle = { before, after, errors: [...errors], ...(await measure(page)) };
     await page.screenshot({ path: `${out}/${phase}/interaction-theme-toggle-mobile.png` });
     await context.close();

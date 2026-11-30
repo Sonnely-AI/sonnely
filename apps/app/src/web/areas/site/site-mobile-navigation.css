@@ -1,5 +1,13 @@
 
 @media (width <= 820px) {
+  [data-site-shell] [data-chrome-part="site-nav"] > [data-chrome-part="brand"] {
+    min-block-size: 44px;
+  }
+
+  [data-chrome-part="site-nav"] > [data-chrome-part="site-actions"] {
+    display: none;
+  }
+
   [data-site-shell] [data-chrome-part="nav-mobile-console"] {
     display: block;
     margin-top: 4px;
