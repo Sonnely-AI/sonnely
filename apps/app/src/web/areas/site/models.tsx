@@ -1,4 +1,5 @@
 // spec/app/models.md, "Story: Filter the catalog"
+import { Button, cn, focusRing } from "@repo/ui";
 import { ArrowDown, ArrowRight, ArrowUpRight, Terminal } from "lucide-react";
 import { SearchField } from "../../search.tsx";
 import { useMachine } from "../../../../gen/app__models.react.ts";
@@ -26,13 +27,6 @@ import {
 import { catalogRuntime } from "./filter.ts";
 import { entryActions, pages } from "./content.ts";
 import { PlatformLinks } from "./products.tsx";
-import {
-  buttonAccent,
-  buttonQuiet,
-  eyebrow,
-  textLink,
-} from "./ui.ts";
-import "./models.css";
 import type { CanonicalModel } from "./catalog-groups.ts";
 import {
   CatalogCards,
@@ -40,6 +34,13 @@ import {
   type CatalogRateKind,
   type CatalogStatus,
 } from "./catalog-cards.tsx";
+
+const link = cn(focusRing, "inline-flex items-center gap-1 rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline");
+const eyebrow = "font-mono text-xs font-semibold uppercase tracking-widest text-primary";
+const selectClass = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30";
+const filterLabelClass = "grid gap-1.5 text-xs font-medium text-muted-foreground";
+const factLabel = "font-mono text-xs uppercase tracking-wide text-muted-foreground";
+const factValue = "min-w-0 break-words text-sm font-medium text-foreground";
 
 function CatalogTools({
   filter,
@@ -51,18 +52,19 @@ function CatalogTools({
   const providerValue = filter.provider.tag === "Only" ? filter.provider.provider : "";
   const workloadValue = filter.workload.tag === "OnEndpoint" ? filter.workload.endpoint : "";
   return (
-    <div className="catalog-filter">
-      <div className="catalog-filter-grid">
+    <div className="rounded-lg border border-border bg-card shadow-sm">
+      <div className="grid grid-cols-2 gap-3 p-3 sm:p-4 xl:grid-cols-4 xl:items-end">
         <SearchField
-          className="catalog-filter-search"
+          className="col-span-2 self-end xl:col-span-1"
           value={filter.query}
           onChange={(event) => void send({ type: "search", query: event.target.value })}
           placeholder="Find a model"
           aria-label="Find a model"
         />
-        <label>
+        <label className={filterLabelClass}>
           <span>provider</span>
           <select
+            className={selectClass}
             value={providerValue}
             onChange={(event) =>
               void send({
@@ -81,9 +83,10 @@ function CatalogTools({
             ))}
           </select>
         </label>
-        <label>
+        <label className={filterLabelClass}>
           <span>workload</span>
           <select
+            className={selectClass}
             value={workloadValue}
             onChange={(event) =>
               void send({
@@ -102,9 +105,10 @@ function CatalogTools({
             ))}
           </select>
         </label>
-        <label>
+        <label className={filterLabelClass}>
           <span>sort models</span>
           <select
+            className={selectClass}
             value={filter.sort}
             onChange={(event) =>
               void send({ type: "chooseSort", sort: event.target.value as Sort })
@@ -208,33 +212,37 @@ export function ModelCatalog() {
 
   return (
     <>
-      <div className="catalog-availability" aria-label="Catalog inventory">
-        <button
+      <div className="mb-3 flex flex-wrap gap-2" aria-label="Catalog inventory">
+        <Button
           type="button"
+          size="sm"
+          variant={inventory ? "outline" : "primary"}
           aria-pressed={!inventory}
           data-active={!inventory || undefined}
           onClick={() => void send({ type: "chooseAvailability", availability: "Available" })}
         >
-          on sonnely <b>{routableCount}</b>
-        </button>
-        <button
+          on sonnely <b className="tabular-nums">{routableCount}</b>
+        </Button>
+        <Button
           type="button"
+          size="sm"
+          variant={inventory ? "primary" : "outline"}
           aria-pressed={inventory}
           data-active={inventory || undefined}
           onClick={() => void send({ type: "chooseAvailability", availability: "CatalogOnly" })}
         >
-          provider inventory <b>{inventoryCount}</b>
-        </button>
+          provider inventory <b className="tabular-nums">{inventoryCount}</b>
+        </Button>
       </div>
       <CatalogTools filter={filter} send={send} />
-      <div className="models-ratecards">
+      <div className="mt-4">
         <CatalogCards groups={displayed} filterSignature={filterSignature} statuses={statuses} />
       </div>
-      <aside className="catalog-note">
+      <aside className="mt-4 border-t border-border pt-3 font-mono text-xs text-muted-foreground">
         rates shown are the final sonnely rates ·{" "}
-        <a href="/pricing">how billing works</a>
+        <a className="text-primary hover:underline" href="/pricing">how billing works</a>
         {" · "}
-        <a href={apiBasePath + "/provider-models"}>catalog json</a>
+        <a className="text-primary hover:underline" href={apiBasePath + "/provider-models"}>catalog json</a>
       </aside>
     </>
   );
@@ -246,28 +254,28 @@ function ModelGuide() {
     .map((id) => catalog.find((entry) => entry.provider === "NearAI" && entry.upstreamId === id))
     .filter((entry): entry is CatalogEntry => entry !== undefined);
   return (
-    <section className="models-guide" aria-labelledby="compare-models-heading">
-      <div className="models-guide-copy">
+    <section className="mt-16 grid gap-6 lg:grid-cols-3 lg:gap-10" aria-labelledby="compare-models-heading">
+      <div className="self-start">
         <p className={eyebrow}>workload notes</p>
-        <h2 id="compare-models-heading">Choose by workload.</h2>
+        <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl" id="compare-models-heading">Choose by workload.</h2>
       </div>
-      <dl className="models-guide-rows">
+      <dl className="divide-y divide-border border-y border-border lg:col-span-2">
         {entries.map((model) => {
           const type = featuredTypes[model.upstreamId]?.type as keyof typeof workloadGuide | undefined;
           return (
-            <div key={model.upstreamId}>
-              <dt>{model.name}</dt>
-              <dd>{type ? workloadGuide[type] : model.summary}</dd>
+            <div className="grid gap-1 py-4 sm:grid-cols-3 sm:gap-6" key={model.upstreamId}>
+              <dt className="font-mono text-sm font-medium text-foreground">{model.name}</dt>
+              <dd className="text-sm leading-relaxed text-muted-foreground sm:col-span-2">{type ? workloadGuide[type] : model.summary}</dd>
             </div>
           );
         })}
-        <div className="models-guide-limits">
-          <dt>request limits</dt>
-          <dd>
+        <div className="grid gap-1 py-4 sm:grid-cols-3 sm:gap-6">
+          <dt className="font-mono text-sm font-medium text-foreground">request limits</dt>
+          <dd className="text-sm leading-relaxed text-muted-foreground sm:col-span-2">
             The context window describes the underlying model. Sonnely currently accepts up to{" "}
             {limits.bodyBytes.toLocaleString("en-US")} bytes per request and returns up to{" "}
             {limits.maxOutputTokens.toLocaleString("en-US")} output tokens.{" "}
-            <a href="/docs/api#request-limits">
+            <a className={cn(link, "font-mono text-xs whitespace-nowrap")} href="/docs/api#request-limits">
               See request limits <ArrowUpRight size={12} aria-hidden="true" />
             </a>
           </dd>
@@ -283,66 +291,70 @@ export function ModelsPage() {
   const sonnelyModels = canonicalGroups.filter((group) => !group.catalogOnly).length;
   const inventoryModels = canonicalGroups.length - sonnelyModels;
   return (
-    <div data-container="site" className="models-page">
-      <header className="models-hero">
-        <div className="models-hero-copy">
+    <div data-container="site" className="pb-16 pt-8 md:pb-24 md:pt-10">
+      <header className="grid items-end gap-8 lg:grid-cols-3 lg:gap-12">
+        <div className="grid min-w-0 justify-items-start gap-4 lg:col-span-2">
           <p className={eyebrow}>provider routes · final rates</p>
-          <h1>
+          <h1 className="max-w-sm break-words text-5xl font-semibold leading-none tracking-tighter sm:text-6xl xl:max-w-xl xl:text-8xl">
             {title}
-            <span>.</span>
+            <span className="text-primary">.</span>
           </h1>
-          <p className="models-hero-description">{description}</p>
-          <nav className="actions" aria-label="Model catalog actions">
-            <a href={entry.section} className={buttonAccent}>
-              {entry.label} <ArrowDown size={15} aria-hidden="true" />
-            </a>
-            <a href={entry.next} className={buttonQuiet}>
-              {entry.action} <ArrowRight size={15} aria-hidden="true" />
-            </a>
+          <p className="max-w-prose leading-relaxed text-muted-foreground sm:text-lg">{description}</p>
+          <nav className="flex flex-wrap items-center gap-2" aria-label="Model catalog actions">
+            <Button asChild size="lg">
+              <a href={entry.section}>
+                {entry.label} <ArrowDown size={15} aria-hidden="true" />
+              </a>
+            </Button>
+            <Button asChild size="lg" variant="outline">
+              <a href={entry.next}>
+                {entry.action} <ArrowRight size={15} aria-hidden="true" />
+              </a>
+            </Button>
           </nav>
         </div>
-        <aside className="term models-hero-index" aria-label="Model catalog at a glance">
-          <div className="term-chrome">
-            <span className="term-path">
+        <aside className="w-full max-w-lg overflow-hidden rounded-lg border border-border bg-card lg:max-w-none" aria-label="Model catalog at a glance">
+          <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/30 px-4 py-2 font-mono text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-2">
               <Terminal size={12} aria-hidden="true" />
               <span>~/models</span>
             </span>
             <span>provider snapshot</span>
           </div>
-          <dl className="models-hero-facts">
-            <div>
-              <dt>on sonnely</dt>
-              <dd>{sonnelyModels}</dd>
+          <dl className="grid gap-4 p-4 sm:grid-cols-2">
+            <div className="grid min-w-0 gap-1">
+              <dt className={factLabel}>on sonnely</dt>
+              <dd className="font-mono text-3xl font-medium tracking-tight tabular-nums">{sonnelyModels}</dd>
             </div>
-            <div>
-              <dt>provider inventory</dt>
-              <dd>{inventoryModels}</dd>
+            <div className="grid min-w-0 gap-1">
+              <dt className={factLabel}>provider inventory</dt>
+              <dd className="font-mono text-3xl font-medium tracking-tight tabular-nums">{inventoryModels}</dd>
             </div>
-            <div className="models-hero-providers">
-              <dt>providers</dt>
-              <dd>NEAR AI · Phala · Tinfoil</dd>
+            <div className="grid min-w-0 gap-1 border-t border-border pt-4 sm:col-span-2">
+              <dt className={factLabel}>providers</dt>
+              <dd className={factValue}>NEAR AI · Phala · Tinfoil</dd>
             </div>
           </dl>
         </aside>
       </header>
       <section
-        className="models-catalog-section"
+        className="mt-14"
         id="available-models"
         aria-labelledby="model-comparison-title"
       >
-        <div className="models-section-head">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className={eyebrow}>catalog browser</p>
-            <h2 id="model-comparison-title">Models and rates.</h2>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl" id="model-comparison-title">Models and rates.</h2>
           </div>
-          <a className={textLink} href="/inference#routing">
+          <a className={link} href="/inference#routing">
             How routing works <ArrowUpRight size={15} aria-hidden="true" />
           </a>
         </div>
         <ModelCatalog />
       </section>
       <ModelGuide />
-      <PlatformLinks compact className="models-platform-links" />
+      <PlatformLinks compact className="mt-14" />
     </div>
   );
 }

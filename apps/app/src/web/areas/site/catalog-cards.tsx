@@ -1,4 +1,5 @@
 // spec/app/models.md, "Story: Filter the catalog"; spec/app/console/catalog.md, "Story: Browse the catalog"
+import { Button, cn, focusRing } from "@repo/ui";
 import { ArrowUpRight, Check, ChevronDown, Copy, Terminal } from "lucide-react";
 import { useState } from "react";
 import type { CanonicalModel, CatalogIdentity } from "./catalog-groups.ts";
@@ -49,6 +50,18 @@ const shortRateLabels: Record<CatalogRateKind, string> = {
   session: "per session",
 };
 
+const statusTone = {
+  ok: "text-ok",
+  warn: "text-warn",
+  info: "text-info",
+  muted: "text-muted-foreground",
+} as const;
+
+const actionLink = cn(
+  focusRing,
+  "inline-flex min-h-7 items-center gap-1 rounded-sm font-mono text-xs font-medium whitespace-nowrap text-primary underline-offset-4 hover:underline",
+);
+
 function CopyInline({ value, label }: { value: string; label: string }) {
   const [status, setStatus] = useState("");
   async function copy() {
@@ -60,24 +73,26 @@ function CopyInline({ value, label }: { value: string; label: string }) {
     }
   }
   return (
-    <button
+    <Button
       type="button"
+      variant="outline"
+      size="sm"
       onClick={() => void copy()}
       onBlur={() => setStatus("")}
       onPointerLeave={() => setStatus("")}
       aria-label={status || label}
-      className="catalog-copy"
+      className="h-7 gap-1.5 px-2 font-mono text-xs text-muted-foreground"
     >
       {status === "copied" ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
       <span>{status || "copy id"}</span>
-    </button>
+    </Button>
   );
 }
 
 function StatusReadout({ status }: { status: CatalogStatus }) {
   return (
-    <span className="catalog-status" data-tone={status.tone}>
-      <i aria-hidden="true" />
+    <span className={cn("inline-flex items-center gap-1.5 font-mono text-xs whitespace-nowrap", statusTone[status.tone])} data-tone={status.tone}>
+      <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
       {status.label}
     </span>
   );
@@ -140,16 +155,16 @@ function Pagination({
 }) {
   if (pageCount < 2) return null;
   return (
-    <nav className="catalog-pages" aria-label="Catalog pages">
-      <button type="button" disabled={page === 1} onClick={() => choose(page - 1)}>
+    <nav className="flex items-center gap-2 font-mono text-xs" aria-label="Catalog pages">
+      <Button type="button" variant="outline" size="sm" disabled={page === 1} onClick={() => choose(page - 1)}>
         ← prev
-      </button>
-      <span data-catalog-page>
+      </Button>
+      <span className="px-1 text-muted-foreground" data-catalog-page>
         page {page} / {pageCount}
       </span>
-      <button type="button" disabled={page === pageCount} onClick={() => choose(page + 1)}>
+      <Button type="button" variant="outline" size="sm" disabled={page === pageCount} onClick={() => choose(page + 1)}>
         next →
-      </button>
+      </Button>
     </nav>
   );
 }
@@ -163,46 +178,47 @@ function ProviderEntry({
 }) {
   const context = entry.context ? contextFormat.format(entry.context) + " tokens" : "context unpublished";
   return (
-    <section className="catalog-provider" data-provider-entry>
-      <header className="catalog-provider-head">
-        <div className="catalog-provider-id">
-          <h4>{entry.providerName}</h4>
-          <p>
+    <section className="grid gap-3 rounded-md border border-border bg-card p-3" data-provider-entry>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h4 className="text-sm font-semibold text-foreground">{entry.providerName}</h4>
+          <p className="mt-0.5 text-sm text-muted-foreground">
             {entry.privacyLabel} · {context}
           </p>
-          <code>{entry.upstreamId}</code>
+          <code className="mt-1 block overflow-hidden font-mono text-xs text-ellipsis whitespace-nowrap text-muted-foreground">{entry.upstreamId}</code>
         </div>
-        <div className="catalog-provider-side">
+        <div className="flex items-center gap-3">
           <StatusReadout status={status} />
-          <a className="catalog-act" href={entry.detailHref}>
+          <a className={actionLink} href={entry.detailHref}>
             details <ArrowUpRight size={12} aria-hidden="true" />
           </a>
         </div>
       </header>
       {entry.routes.length ? (
-        <ul className="catalog-routes" role="list">
+        <ul className="grid list-none divide-y divide-border border-t border-border" role="list">
           {entry.routes.map((route) => (
-            <li key={route.endpoint + "/" + route.modelId}>
-              <div className="catalog-route-endpoint">
+            <li className="grid gap-3 py-3 lg:grid-cols-5 lg:items-center" key={route.endpoint + "/" + route.modelId}>
+              <div className="min-w-0 lg:col-span-2">
                 <a
+                  className={actionLink}
                   href={route.docsHref}
                   aria-label={`/${route.endpointPath} · ${route.endpointLabel} guide`}
                 >
                   /{route.endpointPath}
                 </a>
-                <span>{route.endpointLabel}</span>
-                {route.modelId !== entry.upstreamId && <code>{route.modelId}</code>}
+                <span className="mt-0.5 block text-sm text-muted-foreground">{route.endpointLabel}</span>
+                {route.modelId !== entry.upstreamId && <code className="mt-0.5 block overflow-hidden font-mono text-xs text-ellipsis whitespace-nowrap text-muted-foreground">{route.modelId}</code>}
               </div>
-              <ul className="catalog-route-rates" role="list">
+              <ul className="flex list-none flex-wrap gap-x-4 gap-y-1 font-mono text-xs text-muted-foreground lg:col-span-2" role="list">
                 {route.rates.map((rate) => (
                   <li key={rate.kind}>
-                    <strong>{rate.text}</strong> {rate.label}
+                    <strong className="font-medium text-foreground tabular-nums">{rate.text}</strong> {rate.label}
                   </li>
                 ))}
               </ul>
-              <div className="catalog-route-acts">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 lg:justify-end">
                 {route.chatHref && (
-                  <a href={route.chatHref} className="catalog-act">
+                  <a href={route.chatHref} className={actionLink}>
                     open in chat <ArrowUpRight size={12} aria-hidden="true" />
                   </a>
                 )}
@@ -212,9 +228,9 @@ function ProviderEntry({
           ))}
         </ul>
       ) : (
-        <div className="catalog-provider-inventory">
-          <strong>provider catalog only</strong>
-          <span>{entry.workloadLabel}</span>
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-border pt-3">
+          <strong className="font-mono text-xs uppercase tracking-wide text-muted-foreground">provider catalog only</strong>
+          <span className="text-sm text-muted-foreground">{entry.workloadLabel}</span>
         </div>
       )}
     </section>
@@ -242,55 +258,55 @@ function ModelCard({
   if (metrics.length < 3) metrics.push({ label: "endpoints", value: String(endpointLabels.length) });
   if (metrics.length < 3) metrics.push({ label: "providers", value: String(group.providers.length) });
   return (
-    <article className="term catalog-model" data-canonical-model>
-      <div className="term-chrome">
-        <span className="term-path catalog-model-path">
+    <article className="overflow-hidden rounded-lg border border-border bg-card text-card-foreground shadow-sm" data-canonical-model>
+      <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/30 px-4 py-2 font-mono text-xs text-muted-foreground">
+        <span className="inline-flex min-w-0 items-center gap-2">
           <Terminal size={12} aria-hidden="true" />
-          <span>{modelId}</span>
+          <span className="overflow-hidden text-ellipsis whitespace-nowrap">{modelId}</span>
         </span>
         <StatusReadout status={status} />
       </div>
-      <div className="catalog-model-main">
-        <div className="catalog-model-id">
-          <span aria-hidden="true" className="catalog-model-mark">
+      <div className="grid gap-4 p-4 xl:grid-cols-5 xl:items-center xl:gap-5">
+        <div className="flex min-w-0 items-start gap-3 xl:col-span-2">
+          <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-md border border-border bg-muted font-mono text-sm font-medium text-primary">
             {representative.mark || representative.name.match(/[a-z0-9]/i)?.[0]?.toLowerCase() || "·"}
           </span>
-          <div>
-            <h3>
-              <a href={representative.detailHref}>{group.name}</a>
+          <div className="min-w-0">
+            <h3 className="text-lg font-semibold tracking-tight">
+              <a className={cn(focusRing, "rounded-sm text-foreground underline-offset-4 hover:underline")} href={representative.detailHref}>{group.name}</a>
             </h3>
-            <p>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
               {providerText} · {representative.privacyLabel}
               {endpointLabels.length > 0 && <> · {endpointLabels.slice(0, 3).join(" · ")}{endpointLabels.length > 3 ? ` +${endpointLabels.length - 3}` : ""}</>}
             </p>
           </div>
         </div>
-        <dl className="catalog-model-metrics">
+        <dl className="grid grid-cols-3 divide-x divide-border overflow-hidden rounded-md border border-border bg-muted/30 xl:col-span-2">
           {metrics.map((metric) => (
-            <div key={metric.label}>
-              <dt>{metric.label}</dt>
-              <dd>{metric.value}</dd>
+            <div className="grid min-w-0 gap-0.5 px-3 py-2" key={metric.label}>
+              <dt className="font-mono text-xs text-muted-foreground">{metric.label}</dt>
+              <dd className="overflow-hidden font-mono text-sm font-medium text-ellipsis whitespace-nowrap text-foreground tabular-nums">{metric.value}</dd>
             </div>
           ))}
         </dl>
-        <div className="catalog-model-acts">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 xl:justify-end">
           {chatRoute?.chatHref && (
-            <a href={chatRoute.chatHref} className="catalog-act">
+            <a href={chatRoute.chatHref} className={actionLink}>
               open in chat <ArrowUpRight size={12} aria-hidden="true" />
             </a>
           )}
           <CopyInline value={modelId} label={`Copy ID for ${group.name}`} />
         </div>
       </div>
-      <details className="catalog-model-routes">
-        <summary>
+      <details className="group border-t border-border">
+        <summary className={cn(focusRing, "flex min-h-11 cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-4 py-2 font-mono text-xs font-medium hover:bg-muted/50 [&::-webkit-details-marker]:hidden")}>
           <span>compare provider routes</span>
-          <span className="catalog-model-routes-meta">
+          <span className="inline-flex items-center gap-1.5 text-muted-foreground">
             {group.entries.length} {group.entries.length === 1 ? "entry" : "entries"} · {routeText}
-            <ChevronDown size={13} aria-hidden="true" />
+            <ChevronDown className="transition-transform group-open:rotate-180" size={13} aria-hidden="true" />
           </span>
         </summary>
-        <div className="catalog-model-entries">
+        <div className="grid gap-3 border-t border-border bg-muted/20 p-3 sm:p-4">
           {group.entries.map((entry) => (
             <ProviderEntry key={entry.key} entry={entry} status={entryStatus(entry, statuses)} />
           ))}
@@ -317,9 +333,9 @@ export function CatalogCards({
   const visible = groups.slice(start, start + pageSize);
   const choose = (next: number) => setPaging({ signature: filterSignature, page: next });
   return (
-    <div className="catalog-list" id="model-rates">
-      <div className="catalog-list-meta">
-        <p role="status">
+    <div className="grid gap-4" id="model-rates">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="font-mono text-xs text-muted-foreground" role="status">
           {groups.length === 0
             ? "no models match your filters"
             : `${groups.length} ${groups.length === 1 ? "model" : "models"} · showing ${start + 1}–${start + visible.length}`}
@@ -327,14 +343,14 @@ export function CatalogCards({
         <Pagination page={page} pageCount={pageCount} choose={choose} />
       </div>
       {visible.length > 0 && (
-        <div className="catalog-list-grid">
+        <div className="grid gap-4">
           {visible.map((group) => (
             <ModelCard key={group.key} group={group} statuses={statuses} />
           ))}
         </div>
       )}
       {visible.length > 0 && (
-        <div className="catalog-list-foot">
+        <div className="flex justify-end">
           <Pagination page={page} pageCount={pageCount} choose={choose} />
         </div>
       )}
