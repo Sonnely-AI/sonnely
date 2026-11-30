@@ -20,3 +20,23 @@ export schema WorkspaceSession = SignedOut | SignedIn
 export function parseSession(value: unknown): WorkspaceSession | undefined {
   return Option.getOrUndefined(Schema.decodeUnknownOption(WorkspaceSession)(value))
 }
+
+schema SignInInput {
+  address: Schema.NonEmptyString
+  domain: Schema.NonEmptyString
+  uri: Schema.NonEmptyString
+  statement: string
+  version: "1"
+  nonce: Schema.NonEmptyString
+  issuedAt: string
+  expirationTime: string
+}
+
+schema WalletChallenge {
+  input: SignInInput
+  message: Schema.NonEmptyString
+}
+
+export function parseWalletChallenge(value: unknown): WalletChallenge | undefined {
+  return Option.getOrUndefined(Schema.decodeUnknownOption(WalletChallenge)(value))
+}

@@ -1,4 +1,5 @@
 // spec/app/billing/deposits.md, "Story: Open a payment intent"
+import { browserJson } from "../../browser-transport.vibe";
 import { FailureNotice } from "../../../components/FailureNotice.tsx";
 import { CopyButton } from "../../../components/CopyButton.tsx";
 import { ArrowUpRight, Wallet } from "lucide-react";
@@ -59,8 +60,8 @@ type BillingConfig = z.infer<typeof configSchema>;
 
 async function loadConfig(): Promise<BillingConfig> {
   try {
-    const response = await fetch("/api/billing/config", { cache: "no-store" });
-    return configSchema.parse(await response.json());
+    const response = await browserJson("/api/billing/config");
+    return configSchema.parse(response.value);
   } catch {
     return { enabled: false };
   }
@@ -107,13 +108,8 @@ const prepareDepositSchema = z.object({
 });
 
 async function postBilling<T extends { error?: string }>(path: string, body: unknown, schema: z.ZodType<T>): Promise<T> {
-  const response = await fetch(path, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-    cache: "no-store",
-  });
-  const parsed = schema.safeParse(await response.json().catch(() => null));
+  const response = await browserJson(path, { method: "POST", value: body });
+  const parsed = schema.safeParse(response.value);
   if (!parsed.success) throw new Error("The payment service returned an unreadable answer.");
   if (!response.ok) throw new Error(parsed.data.error || "The request failed.");
   return parsed.data;
@@ -162,12 +158,7 @@ async function quoteFunding(
   input: { asset: IntentFund; amount: string; refundTo?: string; prepare?: boolean },
 ): Promise<FundingQuote> {
   if (!wallet) throw new Error("Connect your Solana wallet to quote a swap.");
-  const response = await fetch("/api/billing/intents/quote", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(input),
-    cache: "no-store",
-  });
+  const response = await browserJson("/api/billing/intents/quote", { method: "POST", value: input });
   const parsed = z
     .object({
       amountOut: atomicString.optional(),
@@ -179,7 +170,7 @@ async function quoteFunding(
       refundTo: z.string().optional(),
       error: z.string().optional(),
     })
-    .safeParse(await response.json().catch(() => null));
+    .safeParse(response.value);
   if (!parsed.success) throw new Error("The quote service returned an unreadable answer.");
   const data = parsed.data;
   if (!response.ok) throw new Error(data.error || "No quote was available. Check the amount and try again.");

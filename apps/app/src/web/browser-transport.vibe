@@ -6,9 +6,10 @@ type BrowserRequestOptions = Omit<RequestInit, "method"> & { method?: HttpMethod
 
 error BrowserResponseUnavailable { path: string }
 
-type JsonRequest =
+type JsonRequest = (
   | { method: "GET" }
   | { method: "POST"; value?: unknown; headers?: Record<string, string> }
+) & { signal?: AbortSignal }
 
 module browser {
   export function bindFetch(signal: AbortSignal | null | undefined): typeof fetch {
@@ -93,7 +94,7 @@ effect function requestJson(path: string, options: JsonRequest = { method: "GET"
   const encoded = options.method === "POST" && options.value !== undefined
     ? try HttpClientRequest.bodyJson(request, options.value)
     : request
-  const response = try execute(encoded, { cache: "no-store" })
+  const response = try execute(encoded, { cache: "no-store", ...(options.signal ? { signal: options.signal } : {}) })
   const value = response.json catch () => undefined
   return { ok: response.status >= 200 && response.status < 300, status: response.status, value }
 }

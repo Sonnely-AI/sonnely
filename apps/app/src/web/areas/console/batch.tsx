@@ -1,4 +1,5 @@
 // spec/app/console/batch.md, "Story: Prepare and run a batch"
+import { browserRequest } from "../../browser-transport.vibe";
 import { ArrowUpRight, Download, Files, KeyRound, Pause, Play, RefreshCw, Upload } from "lucide-react";
 import { Suspense, use, useCallback, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Select, Alert, Button, Card, Input, Label, Progress } from "@repo/ui";
@@ -361,7 +362,7 @@ function batchKeyError(httpStatus: number | undefined) {
 
 async function sendBatchRow(wallet: string, key: string, jobId: string, index: number, row: BatchRow): Promise<BatchRow> {
   try {
-    const response = await fetch("/api/sonnely/batch/chat", {
+    const response = await browserRequest("/api/sonnely/batch/chat", {
       method: "POST",
       headers: {
         "content-type": "application/json",

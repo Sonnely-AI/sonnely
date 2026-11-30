@@ -1,3 +1,4 @@
+import { browserRequest } from "../../browser-transport.vibe";
 import { CopyButton } from "../../../components/CopyButton.tsx";
 import { Effect, Exit } from "effect";
 import { createPortal } from "react-dom";
@@ -109,7 +110,7 @@ async function streamReply({
   messages?: { role: string; content: string }[];
   onText: (text: string) => void;
 }) {
-  const response = await fetch("/api/console/chat/stream", {
+  const response = await browserRequest("/api/console/chat/stream", {
     method: "POST",
     headers: { "content-type": "application/json", "x-sonnely-chat-session": digest, ...(includeReceipt ? { "X-Sonnely-Receipt": "v1" } : {}) },
     body: JSON.stringify({ id, model, provider, fallbacks, ...(messages ? { messages } : {}) }),

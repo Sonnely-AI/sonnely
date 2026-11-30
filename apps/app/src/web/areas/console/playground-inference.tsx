@@ -1,3 +1,4 @@
+import { browserRequest } from "../../browser-transport.vibe";
 import { CopyButton } from "../../../components/CopyButton.tsx";
 import { createPortal } from "react-dom";
 import { ArrowRight, FileUp, History } from "lucide-react";
@@ -6,6 +7,7 @@ import { z } from "zod";
 import { Select, Alert, Button, Input, Textarea } from "@repo/ui";
 import { providerIds, providerNames, specializedRoutes } from "./playground-data.ts";
 import { PlaygroundResultContent } from "./playground-result-content.tsx";
+import { transcribeRealtime } from "./realtime.vibe";
 
 export const workloadOptions = {
   responses: { label: "Text response", field: "input", example: "Explain what a Solana transaction fee covers." },
@@ -88,72 +90,6 @@ function isMultipart(endpoint: Workload) {
   return endpoint === "audio/transcriptions" || endpoint === "audio/translations" || endpoint === "images/edits" || endpoint === "convert/file";
 }
 
-async function realtime(file: File, signal: AbortSignal, progress: (text: string) => void): Promise<Result> {
-  if (file.size <= 44 || file.size > 960_044) throw new Error("Use a WAV file under 30 seconds.");
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const view = new DataView(bytes.buffer);
-  const tag = (offset: number) => String.fromCharCode(...bytes.subarray(offset, offset + 4));
-  if (
-    tag(0) !== "RIFF" ||
-    tag(8) !== "WAVE" ||
-    tag(12) !== "fmt " ||
-    view.getUint32(16, true) !== 16 ||
-    view.getUint16(20, true) !== 1 ||
-    view.getUint16(22, true) !== 1 ||
-    view.getUint32(24, true) !== 16000 ||
-    view.getUint16(34, true) !== 16 ||
-    tag(36) !== "data" ||
-    view.getUint32(40, true) !== bytes.length - 44 ||
-    bytes.length % 2
-  )
-    throw new Error("Use mono 16 kHz PCM16 WAV with a standard 44-byte header.");
-
-  signal.throwIfAborted();
-  const url = new URL("/api/sonnely/v1/realtime", window.location.origin);
-  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-  url.searchParams.set("model", "voxtral-mini-4b-realtime");
-  const socket = new WebSocket(url);
-  let transcript = "";
-  return new Promise<Result>((resolve, reject) => {
-    const abort = () => socket.close();
-    signal.addEventListener("abort", abort, { once: true });
-    socket.onclose = () => {
-      signal.removeEventListener("abort", abort);
-      reject(signal.aborted && signal.reason instanceof Error ? signal.reason : new Error("Realtime disconnected before settlement. Check Usage."));
-    };
-    socket.onmessage = ({ data }) => {
-      try {
-        const event = JSON.parse(String(data)) as {
-          type?: string;
-          delta?: string;
-          text?: string;
-          sonnely_request_id?: string;
-          error?: { message?: string };
-        };
-        if (event.type === "session.created") {
-          for (let offset = 44; offset < bytes.length; offset += 6400) {
-            if (socket.readyState !== WebSocket.OPEN) return;
-            const audio = btoa(String.fromCharCode(...bytes.subarray(offset, offset + 6400)));
-            socket.send(JSON.stringify({ type: "input_audio_buffer.append", audio }));
-          }
-          if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "input_audio_buffer.commit" }));
-        } else if (event.type === "transcription.delta") {
-          transcript += event.delta ?? "";
-          progress(transcript);
-        } else if (event.type === "transcription.done") {
-          resolve({ text: event.text, requestId: event.sonnely_request_id });
-          socket.close();
-        } else if (event.type === "error") {
-          throw new Error(event.error?.message ?? "Realtime transcription failed.");
-        }
-      } catch (error) {
-        reject(error instanceof Error ? error : new Error("Realtime transcription failed."));
-        socket.close();
-      }
-    };
-  });
-}
-
 function formText(value: FormDataEntryValue | null) {
   return typeof value === "string" ? value : "";
 }
@@ -183,7 +119,7 @@ async function performPlaygroundRequest({
   if (endpoint === "realtime") {
     const file = fields.get("file");
     if (!(file instanceof File)) throw new Error("Choose a WAV file.");
-    return realtime(file, signal, progress);
+    return transcribeRealtime(file, signal, progress);
   }
 
   const field = "field" in workload ? workload.field : undefined;
@@ -205,7 +141,7 @@ async function performPlaygroundRequest({
     if (file instanceof File && file.size > 2_000_000) throw new Error("Upload a file under 2 MB.");
   }
 
-  const response = await fetch("/api/console/playground/" + endpoint, {
+  const response = await browserRequest("/api/console/playground/" + endpoint, {
     method: "POST",
     headers: multipart ? undefined : { "Content-Type": "application/json" },
     body: multipart ? fields : JSON.stringify({ ...body, model: fields.get("model") }),

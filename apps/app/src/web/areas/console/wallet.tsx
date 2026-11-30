@@ -1,3 +1,5 @@
+import { parseWalletChallenge } from "../../../session-view.vibe";
+import { browserJson } from "../../browser-transport.vibe";
 import { Button } from "@repo/ui";
 // spec/app/session.md, "Story: Sign in with a wallet"
 import { useId, useRef, useState, useSyncExternalStore } from "react";
@@ -12,7 +14,6 @@ import {
   SolanaSignMessage,
   SolanaSignOffchainMessage,
   SolanaSignTransaction,
-  type SolanaSignInInput,
   type SolanaSignInOutput,
 } from "@solana/wallet-standard-features";
 import { ChevronDown, Wallet as WalletIcon } from "lucide-react";
@@ -20,21 +21,13 @@ import { shorten } from "./bits.tsx";
 import { notifySessionChange } from "../../session.ts";
 import { canAuthenticateWallet, isMobileAdapter, mobileAdapterName, registerMobileWallet, solanaWalletClients } from "./solana-wallet.ts";
 
-async function sessionRequest<T>(task: string, data?: unknown): Promise<T> {
-  const response = await fetch(
-    "/api/session/" + task,
-    data === undefined
-      ? { cache: "no-store" }
-      : {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(data),
-          cache: "no-store",
-        },
-  );
-  const payload = (await response.json().catch(() => ({}))) as { error?: string };
-  if (!response.ok) throw new Error(payload.error || "The wallet request failed.");
-  return payload as T;
+async function postSession(task: "challenge" | "verify", data: unknown, signal: AbortSignal): Promise<unknown> {
+  const response = await browserJson("/api/session/" + task, { method: "POST", value: data, signal });
+  if (!response.ok) {
+    const error = z.object({ error: z.string().optional() }).safeParse(response.value);
+    throw new Error(error.data?.error || "The wallet request failed.");
+  }
+  return response.value;
 }
 
 type BillingCluster = "mainnet" | "devnet";
@@ -52,9 +45,9 @@ const billingClusterListeners = new Set<() => void>();
 let billingClusterRead: BillingClusterRead = { status: "idle", cluster: "mainnet" };
 
 async function loadBillingCluster(signal: AbortSignal): Promise<BillingCluster | undefined> {
-  const response = await fetch("/api/billing/config", { cache: "no-store", signal });
+  const response = await browserJson("/api/billing/config", { method: "GET", signal });
   if (!response.ok) return undefined;
-  const config = billingConfigSchema.safeParse(await response.json());
+  const config = billingConfigSchema.safeParse(response.value);
   if (!config.success) return undefined;
   return "cluster" in config.data ? config.data.cluster : "mainnet";
 }
@@ -157,9 +150,9 @@ export function WalletControl({
     const account = chainAccounts[0];
     if (!account) throw new Error(`Select an account that supports Solana ${cluster}.`);
     walletClient.wallet.selectAccount(account);
-    const { input, message } = await sessionRequest<{ input: SolanaSignInInput; message: string }>("challenge", {
-      wallet: account.address,
-    });
+    const challenge = parseWalletChallenge(await postSession("challenge", { wallet: account.address }, abortSignal));
+    if (!challenge || challenge.input.address !== account.address) throw new Error("The wallet challenge was invalid.");
+    const { input, message } = challenge;
     let signature: readonly number[];
     let signedMessage: readonly number[] | undefined;
     let signedMessageFormat: SolanaSignInOutput["signedMessageFormat"];
@@ -194,7 +187,7 @@ export function WalletControl({
       }
     }
     abortSignal.throwIfAborted();
-    await sessionRequest("verify", { wallet: account.address, signature, signedMessage, signedMessageFormat });
+    await postSession("verify", { wallet: account.address, signature, signedMessage, signedMessageFormat }, abortSignal);
     notifySessionChange();
     if (!(await onSignIn(account.address))) throw new Error("The workspace session refused this wallet.");
     closeWallet();
