@@ -77,7 +77,10 @@ it('keeps consent editable after a failed terms acceptance (spec/app/admin/crm.m
     submitDisabled: true,
     checkboxDisabled: true,
   });
-  await act(async () => acceptance.resolve(false));
+  await act(async () => {
+    acceptance.resolve(false);
+    await acceptance.promise;
+  });
 
   expect(el.querySelector('[role="alert"]')).not.toBeNull();
   expect({ submitDisabled: submit.disabled, checkboxDisabled: checkbox.disabled }).toEqual({

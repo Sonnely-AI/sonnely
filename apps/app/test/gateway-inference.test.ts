@@ -282,9 +282,9 @@ describe("gateway inference", () => {
       await rejection;
       expect(providerSignal?.aborted).toBe(true);
 
-      vi.stubGlobal("fetch", async (_input: RequestInfo | URL, init?: RequestInit) => {
+      vi.stubGlobal("fetch", (_input: RequestInfo | URL, init?: RequestInit) => {
         providerSignal = init?.signal;
-        return new Response("stream", { headers: { "content-type": "text/event-stream" } });
+        return Promise.resolve(new Response("stream", { headers: { "content-type": "text/event-stream" } }));
       });
       const response = await callChatCandidates({ model: "deepseek-ai/DeepSeek-V4.1-Flash-1017", messages: [{ role: "user", content: "hello" }], stream: true }, [route], "secret");
       await vi.advanceTimersByTimeAsync(upstreamTimeouts.headersMs);

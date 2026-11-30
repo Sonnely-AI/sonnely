@@ -763,7 +763,7 @@ describe("row-level access", () => {
     }).toEqual({ status: 200, teamsLeak: false, teamsOwn: true, keyStatus: 200, keyLeak: false, keyOwn: true });
   });
 
-  // spec/app/admin/referrals.md, "Story: Invite a wallet"; spec/app/admin/crm.md, "Customer profiles are keyed by wallet":
+  // spec/app/admin/referrals.md, "Story: Invite a wallet"; spec/app/admin/crm.md, "Customer profiles are keyed by wallet"
   it("answers referral and profile writes with the wallet's own rows only", async () => {
     const handler = makeApp();
     await postMachine(handler, "admin-referrals", { type: "issueCode", code: "code-b", wallet: walletB }, tokenB);

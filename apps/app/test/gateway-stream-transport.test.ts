@@ -241,22 +241,16 @@ describe("gateway stream transport", () => {
     vi.useFakeTimers();
     try {
       const encoder = new TextEncoder();
-      let interval: ReturnType<typeof setInterval> | undefined;
+      let cancelled = false;
       let upstreamCancels = 0;
       const upstream = new ReadableStream<Uint8Array>({
-        start(controller) {
-          interval = setInterval(() => {
-            try {
-              controller.enqueue(encoder.encode('data: {"id":"endless-stream","object":"chat.completion.chunk","created":1,"choices":[{"index":0,"delta":{"content":"tick"},"finish_reason":null}]}\n\n'));
-            } catch {
-              if (interval) clearInterval(interval);
-            }
-          }, 1_000);
-          interval.unref?.();
+        async pull(controller) {
+          await Effect.runPromise(Effect.sleep("1 second"));
+          if (!cancelled) controller.enqueue(encoder.encode('data: {"id":"endless-stream","object":"chat.completion.chunk","created":1,"choices":[{"index":0,"delta":{"content":"tick"},"finish_reason":null}]}\n\n'));
         },
         cancel() {
+          cancelled = true;
           upstreamCancels += 1;
-          if (interval) clearInterval(interval);
         },
       });
       const settlements: Array<StreamFinal | undefined> = [];
