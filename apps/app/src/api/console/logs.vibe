@@ -2,11 +2,10 @@
 import { Machine, stored, initial } from "../../../gen/app__console__logs.effect.vibe"
 import * as Usage from "../../../gen/app__usage.effect.vibe"
 import * as Requests from "../../../gen/app__gateway__requests.effect.vibe"
-import type { Event } from "../../../gen/app__console__logs.ts"
-import type { Logs, LogEntry } from "../../../gen/app__console__logs.ts"
+import type { LogEntry } from "../../../gen/app__console__logs.ts"
 import type { Row } from "../../../gen/app__usage.ts"
 import { fleetMachineApi } from "../../machines.vibe"
-import { Fleet, type FleetMachine } from "../../fleet.vibe"
+import { Fleet } from "../../fleet.vibe"
 
 function logProvider(provider: Row["provider"]): string {
   if (provider == "Phala") return "phala"
@@ -75,13 +74,11 @@ export effect function scanServed(state: Usage.Usage, seen: Set<string>) {
 effect function watchServed() {
   const usage = try Usage.Machine
   const seen = new Set<string>()
-  for try (const state of usage.changes) {
-    try scanServed(state, seen)
-  }
+  try Stream.runForEach(usage.changes, (state) => scanServed(state, seen))
 }
 
 export const logsWorker = Layer.effectDiscard(effect {
-  fork.detached watchServed()
+  fork.scoped watchServed()
 })
 
 export const logsApi = Layer.unwrap(effect {
