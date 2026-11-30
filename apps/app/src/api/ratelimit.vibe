@@ -1,3 +1,4 @@
+import type * as Types from "effect/Types"
 import { authenticatedWallet } from "./session.vibe"
 
 const windowMs = 60_000
@@ -59,8 +60,7 @@ function throttle(windows: Map<string, Window>, key: string, now: number) {
 
 export const ratelimitApi = HttpRouter.middleware(effect {
   const windows = new Map<string, Window>()
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the router passes the route effect with its error channel opaque
-  return (next: HttpServerResponse.HttpServerResponse!any!any): HttpServerResponse.HttpServerResponse!any!HttpServerRequest.HttpServerRequest => effect {
+  return (next: HttpServerResponse.HttpServerResponse!Types.unhandled) => effect {
     const request = try HttpServerRequest.HttpServerRequest
     const bucket = bucketFor(request.method, (request.url.split("?")[0] ?? ""))
     if (bucket == undefined) return try next

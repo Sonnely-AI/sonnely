@@ -67,22 +67,23 @@ export effect function validateStartup() {
   throw new StartupConfig({ missing })
 }
 
-const fileRequest = (url: string) => /\.[A-Za-z0-9]+$/.test(url.split("?")[0] ?? "")
+function isNavigationRequest(request: HttpServerRequest.HttpServerRequest) {
+  const path = request.url.split("?")[0] ?? ""
+  return path !== "/api" && !path.startsWith("/api/") &&
+    ((request.headers["accept"] ?? "").includes("text/html") || !/\.[A-Za-z0-9]+$/.test(path))
+}
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- layers are composed opaquely here
-const staticFiles = (web: string): Layer.Layer<any, unknown, never> => {
+const staticFiles = (web: string) => {
   let index: Buffer | undefined
   return Layer.unwrap(
-    Effect.map(HttpStaticServer.make({ root: web, spa: true }), (app) =>
+    Effect.map(HttpStaticServer.make({ root: web }), (app) =>
       HttpRouter.add(
         "GET",
         "/*",
         HttpEffect.withPreResponseHandler(
           app.pipe(Effect.catch(HttpServerRespondable.toResponse)),
           (request, response) =>
-            response.status === 404 &&
-            !request.url.startsWith("/api/") &&
-            ((request.headers["accept"] ?? "").includes("text/html") || !fileRequest(request.url))
+            response.status === 404 && isNavigationRequest(request)
               ? Effect.try(() => (index ??= indexHtml(web))).pipe(
                   Effect.map((body) =>
                     HttpServerResponse.uint8Array(body, { contentType: "text/html" })
@@ -92,13 +93,19 @@ const staticFiles = (web: string): Layer.Layer<any, unknown, never> => {
               : Effect.succeed(response),
         ),
       ),
-    ) as never,
+    ),
   )
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- layers are composed opaquely here
-export function serve(web: string, listener: any, api: any, machines: any): Layer.Layer<any, unknown, never> {
+export function serve<
+  ApiServices, ApiError, ApiRequirements,
+  MachineServices, MachineError, MachineRequirements,
+>(
+  web: string,
+  listener: ReturnType<typeof listening>,
+  api: Layer.Layer<ApiServices, ApiError, ApiRequirements>,
+  machines: Layer.Layer<MachineServices, MachineError, MachineRequirements>,
+) {
   const app = Layer.provideMerge(staticFiles(web), api)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- layers are composed opaquely here
-  return Layer.provideMerge(HttpRouter.serve(app, { disableLogger: true, disableListenLog: true }), Layer.provideMerge(machines, listener)) as Layer.Layer<any, unknown, never>
+  return Layer.provideMerge(HttpRouter.serve(app, { disableLogger: true, disableListenLog: true }), Layer.provideMerge(machines, listener))
 }
