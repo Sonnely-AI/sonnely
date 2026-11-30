@@ -1,11 +1,11 @@
 // spec/app/docs/index.md, "Story: Read the documentation"
+import { CopyButton } from "../../../components/CopyButton.tsx";
 import {
   ArrowUpRight,
   BookOpen,
   ChevronDown,
   ChevronRight,
   CircleHelp,
-  Copy,
   Fingerprint,
   List,
   PanelLeftClose,
@@ -113,7 +113,7 @@ export function DocsPage({ slug }: { slug: string }) {
               <h1>{doc.title}</h1>
               <p data-docs-part="article-description">{doc.description}</p>
               <div data-docs-part="page-actions" className="mt-[23px] flex flex-wrap items-center gap-x-[18px] gap-y-2.5">
-                <CopyMarkdown slug={slug} />
+                <CopyButton variant="ghost" data-docs-part="page-action" value={pageMarkdown(slug)} label="Copy Markdown" />
                 <a data-docs-part="page-action" href={markdownUrl(slug)}>
                   View Markdown
                 </a>
@@ -264,25 +264,6 @@ function Sidebar({ slug, onCollapse, onOpenEnd }: { slug: string; onCollapse: ()
         </footer>
       </div>
     </aside>
-  );
-}
-
-function CopyMarkdown({ slug }: { slug: string }) {
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    await navigator.clipboard.writeText(pageMarkdown(slug));
-    setCopied(true);
-  };
-  return (
-    <button
-      type="button"
-      data-docs-part="page-action"
-      onClick={() => void copy()}
-      onBlur={() => setCopied(false)}
-      onPointerLeave={() => setCopied(false)}
-    >
-      <Copy size={14} /> {copied ? "Copied" : "Copy Markdown"}
-    </button>
   );
 }
 

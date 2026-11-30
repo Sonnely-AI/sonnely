@@ -1,3 +1,4 @@
+import { Button } from "@repo/ui";
 // spec/app/site/index.md, "Story: Check the service status"
 import { ArrowUpRight, CircleAlert, CircleCheck, Clock, RefreshCw, Activity } from "lucide-react";
 import { useState } from "react";
@@ -164,17 +165,17 @@ export function StatusPage() {
               : "Waiting for the first report."}
           </p>
           {isOperator && (
-            <button
+            <Button
               type="button"
               data-status-refresh=""
-              data-variant="quiet"
-              data-size="small"
+              variant="outline"
+              size="sm"
               disabled={refreshing}
               onClick={() => void runCheck()}
             >
               <RefreshCw size={14} aria-hidden="true" />
               {refreshing ? "Checking…" : "Run a fresh check"}
-            </button>
+            </Button>
           )}
         </footer>
         <p className={caption}>

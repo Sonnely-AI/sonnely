@@ -68,10 +68,6 @@
   margin-top: 22px;
 }
 
-[data-site-shell] [data-pricing="hero"] .button {
-  min-height: 46px;
-}
-
 /* the workspace preview splits .preview-body into two columns for its
    number-plus-facts composition; the summary here is one column of facts */
 [data-site-shell] [data-pricing="hero-facts"] [data-preview-part="body"] {

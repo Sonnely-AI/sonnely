@@ -1,7 +1,7 @@
 // spec/app/console/batch.md, "Story: Prepare and run a batch"
 import { ArrowUpRight, Download, Files, KeyRound, Pause, Play, RefreshCw, Upload } from "lucide-react";
 import { Suspense, use, useCallback, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { Alert, Button, Card, Input, Label, Progress } from "@repo/ui";
+import { Select, Alert, Button, Card, Input, Label, Progress } from "@repo/ui";
 import { z } from "zod";
 import type { Batch } from "../../../../gen/app__console__batch.ts";
 import { catalog } from "../../../../gen/app__console__catalog.ts";
@@ -694,12 +694,12 @@ function BatchWorkspaceView({ state, actions }: { state: BatchViewState; actions
                 </div>
                 <label data-batch-part="filter" className="grid gap-1">
                   Show
-                  <select className="min-h-11 rounded-md border border-input bg-background px-3 text-sm text-foreground" value={scope} onChange={(event) => setScope(event.target.value as typeof scope)}>
+                  <Select className="min-h-11" value={scope} onChange={(event) => setScope(event.target.value as typeof scope)}>
                     <option value="all">All requests</option>
                     <option value="remaining">Queued and blocked</option>
                     <option value="attention">Needs attention</option>
                     <option value="completed">Completed</option>
-                  </select>
+                  </Select>
                 </label>
               </div>
               <div data-batch-part="rows" className="grid gap-1.5">

@@ -22,11 +22,6 @@
   line-height: 1.55;
 }
 
-[data-site-shell] :is(button, input, textarea, select):where(:not([data-chrome-part="theme-picker"])){
-  font: inherit;
-  color: inherit;
-}
-
 [data-site-shell] button{
   cursor: pointer;
 }
@@ -40,25 +35,11 @@
   vertical-align: middle;
 }
 
-[data-site-shell] :focus-visible{
+@layer base{
+  [data-site-shell] :focus-visible{
   outline: 2px solid var(--shell-focus-color, var(--ring));
   outline-offset: 4px;
 }
-
-/* Text fields show focus as a quiet accent-tinted edge with a soft glow rather
-   than the hard ring buttons and links keep. */
-[data-site-shell][data-theme] :is(input:not([type="checkbox"], [type="radio"]), textarea, select):focus-visible{
-  outline: none;
-  border-color: var(--field-focus-edge);
-  box-shadow: 0 0 0 3px var(--field-focus-glow);
-}
-
-@media (forced-colors: active) {
-  [data-site-shell][data-theme] :is(input:not([type="checkbox"], [type="radio"]), textarea, select):focus-visible{
-    outline: 2px solid var(--shell-focus-color, var(--ring));
-    outline-offset: 1px;
-    box-shadow: none;
-  }
 }
 
 [data-site-shell] :is(code, pre){
@@ -93,82 +74,6 @@
 
 [data-site-shell] :is([data-chrome-part="skip"], [data-docs-part="skip-link"], [data-console-part="skip"]):focus{
   transform: none;
-}
-
-[data-site-shell] :is(.button, [data-chrome-action], [data-status-refresh], [data-terms="submit"], [data-wallet-button], [data-wallet-action]){
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  min-height: 43px;
-  padding: 9px 16px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-control);
-  font-weight: 550;
-  font-size: 13px;
-  text-align: center;
-  white-space: nowrap;
-  transition:
-    background 0.18s,
-    border-color 0.18s,
-    transform 0.18s;
-}
-
-[data-site-shell] :is(.button.accent, [data-chrome-action="accent"], [data-terms="submit"]){
-  background: var(--primary);
-  color: var(--primary-foreground);
-  border-color: transparent;
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--art-pure) 22%, transparent),
-    0 6px 15px var(--effect-shadow);
-}
-
-[data-site-shell] :is(.button.accent, [data-chrome-action="accent"], [data-terms="submit"]):not(:disabled):hover{
-  background: var(--primary-hover);
-}
-
-[data-site-shell] :is(.button.quiet, [data-chrome-action="copy"], [data-chrome-action="motion-toggle"], [data-status-refresh][data-variant="quiet"], [data-wallet-action]){
-  background: var(--card);
-  border-color: var(--border);
-}
-
-[data-site-shell] :is(.button.quiet, [data-chrome-action="copy"], [data-chrome-action="motion-toggle"], [data-status-refresh][data-variant="quiet"], [data-wallet-action]):hover{
-  background: var(--secondary);
-}
-
-[data-site-shell] :is(.button.small, [data-chrome-action="copy"], [data-chrome-action="motion-toggle"], [data-status-refresh][data-size="small"]){
-  padding: 6px 9px;
-  min-height: 33px;
-  font-size: 12px;
-}
-
-[data-site-shell] .button.danger{
-  background: var(--destructive);
-  color: var(--destructive-foreground);
-}
-
-[data-site-shell] :is(.full, [data-wallet-action]){
-  width: 100%;
-}
-
-[data-site-shell] .icon-button{
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  background: transparent;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  transition:
-    background-color 0.16s,
-    border-color 0.16s,
-    color 0.16s,
-    transform 0.18s var(--ease-standard);
-  touch-action: manipulation;
-}
-
-[data-site-shell] .icon-button:hover{
-  background: var(--secondary);
 }
 
 [data-site-shell] [data-chrome-part="brand"]{
@@ -793,15 +698,6 @@
   flex-shrink: 0;
 }
 
-[data-site-shell] [data-wallet-button]{
-  background: var(--card);
-  border-color: var(--border);
-}
-
-[data-site-shell] [data-wallet-button]:hover{
-  background: var(--secondary);
-}
-
 [data-site-shell] [data-wallet-pop]{
   position: absolute;
   z-index: 10;
@@ -902,26 +798,9 @@
   margin: 5px 0;
 }
 
-[data-site-shell] .thread-item button:not(.icon-button){
-  border: 0;
-  background: transparent;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  white-space: nowrap;
-  text-align: left;
-  padding: 5px;
-  font-size: 13px;
-  border-radius: var(--radius-compact);
-}
-
 [data-site-shell] .thread-item button.selected{
   background: var(--accent);
   color: var(--foreground);
-}
-
-[data-site-shell] .thread-item .icon-button{
-  width: 28px;
-  height: 28px;
 }
 
 [data-site-shell] .chat-main{
@@ -1310,18 +1189,8 @@
   align-items: center;
 }
 
-[data-chrome-part="site-actions"] [data-chrome-action="accent"],
 [data-site-shell] [data-chrome-part="theme-switch"]{
   border-radius: var(--radius-pill);
-}
-
-[data-site-shell] :is(.hero,[data-home-hero]) .button,
-[data-site-shell] :is(.closing,[data-home-closing],[data-inference="closing"]) .button{
-  border-radius: var(--radius-pill);
-}
-
-[data-site-shell] :is(.button, [data-chrome-action], [data-status-refresh], [data-terms="submit"], [data-wallet-button], [data-wallet-action]):not(:disabled):active{
-  transform: translateY(1px);
 }
 
 [data-site-shell] [data-scene]{
@@ -1510,10 +1379,6 @@
   box-shadow:
     inset 0 1px 0 var(--effect-rim),
     0 7px 24px var(--effect-shadow);
-}
-
-[data-site-shell] .icon-button:not(:disabled):active,[data-site-shell] :is(.button, [data-chrome-action], [data-status-refresh], [data-terms="submit"], [data-wallet-button], [data-wallet-action]):not(:disabled):active{
-  transform: scale(0.97);
 }
 
 [data-site-shell] [data-console-part="rail-nav"] a[aria-current]:hover{

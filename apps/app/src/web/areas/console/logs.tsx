@@ -1,7 +1,8 @@
 // spec/app/console/logs.md, "Story: Review request activity"
+import { CopyButton } from "../../../components/CopyButton.tsx";
 import { Activity, ArrowUpRight, Download, List, RefreshCw, Search } from "lucide-react";
 import { useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import { Alert, Button, Card, Dialog, DialogContent, DialogTitle, Input, Label, cn } from "@repo/ui";
+import { Select, Alert, Button, Card, Dialog, DialogContent, DialogTitle, Input, Label, cn } from "@repo/ui";
 import type { LogEntry, Logs, LogStatus, Window } from "../../../../gen/app__console__logs.ts";
 import { catalog } from "../../../../gen/app__console__catalog.ts";
 import { visible } from "../../../../gen/app__console__logs.ts";
@@ -9,7 +10,6 @@ import { useRemote, type Remote } from "../../remote.ts";
 import { SearchField } from "../../search.tsx";
 import { useWorkspaceSession } from "./frame.tsx";
 import {
-  CopyButton,
   FilterPanel,
   WorkspaceHeading,
   amount,
@@ -84,7 +84,6 @@ type LogRow = LogEntry & {
 const captionClass = "text-sm text-muted-foreground";
 const linkClass = "inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline";
 const controlLabelClass = "grid min-w-0 gap-1 text-sm text-muted-foreground";
-const selectClass = "h-9 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm text-foreground";
 const tableWrapClass = "overflow-x-auto rounded-md border border-border";
 const tableClass = "w-full border-collapse text-left text-sm";
 const tableHeadClass = "border-b border-border px-3 py-2 font-mono text-xs font-medium uppercase tracking-wide text-muted-foreground";
@@ -228,8 +227,8 @@ function RequestDetail({ id, row, loaded, close, restoreFocus }: {
                 </Alert>
               )}
               <div className="flex flex-wrap items-center gap-2">
-                <CopyButton value={row.id} label="Copy request reference" />
-                <CopyButton value={location.origin + detailPath(row.id)} label="Copy link to request" />
+                <CopyButton variant="ghost" value={row.id} label="Copy request reference" />
+                <CopyButton variant="ghost" value={location.origin + detailPath(row.id)} label="Copy link to request" />
               </div>
               <section aria-labelledby="request-route-heading">
                 <h3 id="request-route-heading" className="mb-2 text-sm font-semibold">Route and status</h3>
@@ -436,34 +435,34 @@ function FiltersForm({ initial, logs }: { initial: typeof defaults; logs: Remote
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <Label className={controlLabelClass}>
           Date range
-          <select className={selectClass} value={draft.days} onChange={(event) => setDraft({ ...draft, days: event.target.value })}>
+          <Select className="min-w-0 px-2" value={draft.days} onChange={(event) => setDraft({ ...draft, days: event.target.value })}>
             <option value="7">Last 7 days</option>
             <option value="30">Last 30 days</option>
             <option value="90">Last 90 days</option>
             <option value="all">All time</option>
-          </select>
+          </Select>
         </Label>
         <Label className={controlLabelClass}>
           Provider
-          <select className={selectClass} value={draft.provider} onChange={(event) => setDraft({ ...draft, provider: event.target.value })}>
+          <Select className="min-w-0 px-2" value={draft.provider} onChange={(event) => setDraft({ ...draft, provider: event.target.value })}>
             <option value="">All providers</option>
             {providerIds.map((id) => (
               <option key={id} value={id}>
                 {providerNames[id]}
               </option>
             ))}
-          </select>
+          </Select>
         </Label>
         <Label className={controlLabelClass}>
           Status
-          <select className={selectClass} value={draft.status} onChange={(event) => setDraft({ ...draft, status: event.target.value })}>
+          <Select className="min-w-0 px-2" value={draft.status} onChange={(event) => setDraft({ ...draft, status: event.target.value })}>
             <option value="">All statuses</option>
             {Object.keys(lowerStatus).map((id) => (
               <option key={id} value={id}>
                 {statusLabels[lowerStatus[id]]}
               </option>
             ))}
-          </select>
+          </Select>
         </Label>
         <Label className={controlLabelClass}>
           Model ID

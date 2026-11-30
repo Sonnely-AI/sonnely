@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
-import { Button, cn, Dialog, DialogContent, DialogTitle, DialogTrigger, fieldFocus, Label } from "@repo/ui";
+import { Select, Button, cn, Dialog, DialogContent, DialogTitle, DialogTrigger, fieldFocus, Label } from "@repo/ui";
 import { SearchField } from "../../search.tsx";
 import {
   contextFormat,
@@ -186,7 +186,7 @@ export function PlaygroundRoute({
               <div data-playground-fallback-pickers className="grid gap-3 border-t border-border pt-3">
                 <div data-playground-fallback-field className="grid gap-1.5">
                   <Label htmlFor="playground-first-fallback">First fallback</Label>
-                  <select
+                  <Select
                     id="playground-first-fallback"
                     className={fallbackSelectClass}
                     value={draftFallbacks[0] ?? ""}
@@ -201,12 +201,12 @@ export function PlaygroundRoute({
                         {providerNames[id]}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
                 {draftFallbacks[0] && fallbackOptions.length > 1 && (
                   <div data-playground-fallback-field className="grid gap-1.5">
                     <Label htmlFor="playground-second-fallback">Second fallback</Label>
-                    <select
+                    <Select
                       id="playground-second-fallback"
                       className={fallbackSelectClass}
                       value={draftFallbacks[1] ?? ""}
@@ -224,7 +224,7 @@ export function PlaygroundRoute({
                             {providerNames[id]}
                           </option>
                         ))}
-                    </select>
+                    </Select>
                   </div>
                 )}
                 <p className="text-xs text-muted-foreground">Fallbacks are tried in order when a route is at capacity or explicitly rate-limits the request.</p>

@@ -1,10 +1,10 @@
+import { CopyButton } from "../../../components/CopyButton.tsx";
 import { createPortal } from "react-dom";
 import { ArrowRight, FileUp, History } from "lucide-react";
 import { useId, useRef, useState, type FormEvent, type Ref } from "react";
 import { z } from "zod";
-import { Alert, Button, Input, Textarea } from "@repo/ui";
+import { Select, Alert, Button, Input, Textarea } from "@repo/ui";
 import { providerIds, providerNames, specializedRoutes } from "./playground-data.ts";
-import { PlaygroundCopyButton } from "./playground-copy.tsx";
 import { PlaygroundResultContent } from "./playground-result-content.tsx";
 
 export const workloadOptions = {
@@ -425,7 +425,7 @@ function ResultPane({
               </p>
             )}
           </div>
-          {result?.text && <PlaygroundCopyButton value={result.text} label="Copy result" />}
+          {result?.text && <CopyButton value={result.text} label="Copy result" />}
         </header>
       )}
       <div data-playground-result className="grid content-start gap-4 [padding:1rem_clamp(.875rem,_2vw,_1.375rem)] [min-inline-size:0] flex-1">
@@ -553,11 +553,11 @@ export function PlaygroundInference({
             <div data-playground-model-select>
               <label>
                 <span className="sr-only">Model</span>
-                <select name="model" form={formId} value={model} disabled={busy} onChange={(event) => setSelectedModel(event.currentTarget.value)}>
+                <Select name="model" form={formId} value={model} disabled={busy} onChange={(event) => setSelectedModel(event.currentTarget.value)}>
                   {modelIds.map((id) => (
                     <option key={id}>{id}</option>
                   ))}
-                </select>
+                </Select>
               </label>
             </div>,
             controls,

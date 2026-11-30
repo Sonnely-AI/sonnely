@@ -1,3 +1,5 @@
+import { CopyButton } from "../../../components/CopyButton.tsx";
+import { Button } from "@repo/ui";
 // spec/app/site/index.md, "Story: Check the service status"
 import {
   Activity,
@@ -21,7 +23,7 @@ import {
 import { useCallback, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { catalog } from "../../../../gen/app__models.ts";
 import type { CatalogEntry, Route } from "../../../../gen/app__models.ts";
-import { CopyButton, useAmbientMotion } from "./chrome.tsx";
+import { useAmbientMotion } from "./chrome.tsx";
 import { HighlightedCode, sourceLines, SyntaxTokens, useSyntaxHighlight, type SyntaxLanguage } from "../../syntax.tsx";
 import { Scene } from "./scene.tsx";
 import {
@@ -47,9 +49,6 @@ import { articles } from "./journal.ts";
 import { PlatformLinks } from "./products.tsx";
 import { ProductIcon } from "./icons.tsx";
 import {
-  buttonAccent,
-  buttonQuiet,
-  buttonSmall,
   cardLinkArrow,
   eyebrow,
   markColors,
@@ -213,16 +212,16 @@ function RequestPath() {
           <a href={step.link} className={textLink}>
             <span>{step.action}</span> <ArrowUpRight size={15} />
           </a>
-          <button
+          <Button
             type="button"
-            className={buttonQuiet}
+            variant="outline" size="touch"
             data-request-tour-button=""
             disabled={!motion}
             onClick={() => setPaused(!paused)}
           >
             {looping ? <Pause size={15} /> : <Play size={15} />}
             {!motion ? "Motion off" : looping ? "Pause trace" : "Resume trace"}
-          </button>
+          </Button>
         </div>
       </div>
     </section>
@@ -322,7 +321,7 @@ function HomeDemo() {
                   </button>
                 ))}
               </div>
-              <CopyButton key={language + active} value={source} label="Copy request" />
+              <CopyButton variant="ghost" className="h-8.5 rounded-compact px-2.5 font-mono text-xs [@media(width<=780px)]:min-h-11" key={language + active} value={source} label="Copy request" />
             </div>
             <pre data-home-api-code="" aria-label={language + " request"}>
               <code>
@@ -340,14 +339,14 @@ function HomeDemo() {
               <span data-quickstart-pane-label="">
                 <i aria-hidden="true">←</i> response · sample
               </span>
-              <button
-                className={buttonSmall}
+              <Button
+                variant="ghost" size="sm" className="h-8.5 rounded-compact px-2.5 font-mono text-xs aria-pressed:bg-accent aria-pressed:text-ring [@media(width<=780px)]:min-h-11"
                 type="button"
                 aria-pressed={showJson}
                 onClick={() => setShowJson(!showJson)}
               >
                 json
-              </button>
+              </Button>
             </div>
             <div data-quickstart-result="" aria-live="polite">
               {showJson ? (
@@ -1009,12 +1008,16 @@ export function Home() {
               Confidential inference for your apps through one OpenAI-compatible API.
             </p>
             <div data-site-actions="">
-              <a href="/console/chat" className={buttonAccent}>
-                Open console <ArrowUpRight size={17} aria-hidden="true" />
-              </a>
-              <a href="#quickstart" className={buttonQuiet}>
-                API quickstart <ArrowDown size={16} aria-hidden="true" />
-              </a>
+              <Button asChild size="touch" className="min-h-11.5 rounded-full [@media(width<=360px)]:gap-1.5 [@media(width<=360px)]:px-3">
+                <a href="/console/chat">
+                  Open console <ArrowUpRight size={17} aria-hidden="true" />
+                </a>
+              </Button>
+              <Button asChild variant="outline" size="touch" className="min-h-11.5 rounded-full [@media(width<=360px)]:gap-1.5 [@media(width<=360px)]:px-3">
+                <a href="#quickstart">
+                  API quickstart <ArrowDown size={16} aria-hidden="true" />
+                </a>
+              </Button>
             </div>
           </div>
         </div>
@@ -1074,12 +1077,16 @@ export function Home() {
             </p>
           </div>
           <div data-site-actions="">
-            <a className={buttonAccent} href="/console/chat">
-              Open console <ArrowUpRight size={16} aria-hidden="true" />
-            </a>
-            <a className={buttonQuiet} href="/docs/sdks">
-              SDKs <ArrowUpRight size={15} aria-hidden="true" />
-            </a>
+            <Button asChild size="touch" className="rounded-full">
+              <a href="/console/chat">
+                Open console <ArrowUpRight size={16} aria-hidden="true" />
+              </a>
+            </Button>
+            <Button asChild variant="outline" size="touch" className="rounded-full">
+              <a href="/docs/sdks">
+                SDKs <ArrowUpRight size={15} aria-hidden="true" />
+              </a>
+            </Button>
           </div>
         </section>
       </div>

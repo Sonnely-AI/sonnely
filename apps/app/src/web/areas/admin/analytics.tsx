@@ -1,5 +1,6 @@
 // spec/app/usage.md, "Story: Roll usage up"
-import { cn } from "@repo/ui";
+import { CopyButton } from "../../../components/CopyButton.tsx";
+import { Select, cn } from "@repo/ui";
 import { useState } from "react";
 import { models, usd } from "./model-display.ts";
 import { shorten } from "../console/bits.tsx";
@@ -7,7 +8,6 @@ import { providerNames } from "../console/playground-data.ts";
 import { EmptyState, Skeleton } from "./ui.tsx";
 import { readAnalytics } from "./api.ts";
 import { useAdminRead } from "./use-admin-read.ts";
-import { CopyButton } from "./copy-button.tsx";
 
 type Point = { day: string; value: number };
 type AnalyticsRange = 7 | 30 | 90;
@@ -17,7 +17,6 @@ const ranges: readonly { value: AnalyticsRange; label: string }[] = [
   { value: 30, label: "Last 30 days" },
   { value: 90, label: "Last 90 days" },
 ];
-const selectClass = "h-9 rounded-md border border-input bg-background px-2 text-sm";
 const panelClass = "grid gap-4 rounded-lg border border-border bg-card p-4";
 const tableWrapClass = "overflow-x-auto rounded-md border border-border";
 
@@ -103,8 +102,8 @@ export function AdminAnalytics() {
           </div>
           <label className="grid gap-1 text-sm">
             Date range
-            <select
-              className={selectClass}
+            <Select
+              className="px-2"
               value={range}
               onChange={(event) => setRange(analyticsRange(event.target.value))}
             >
@@ -113,7 +112,7 @@ export function AdminAnalytics() {
                   {item.label}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         </div>
         {state?.error ? (

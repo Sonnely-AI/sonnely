@@ -1,4 +1,6 @@
 // spec/app/billing/deposits.md, "Story: Open a payment intent"
+import { FailureNotice } from "../../../components/FailureNotice.tsx";
+import { CopyButton } from "../../../components/CopyButton.tsx";
 import { ArrowUpRight, Wallet } from "lucide-react";
 import QRCode from "qrcode";
 import { Suspense, use, useState, type ReactNode } from "react";
@@ -10,7 +12,7 @@ import {
   getTransactionDecoder,
   isTransactionSendingSigner,
 } from "@solana/kit";
-import { Alert, Button, Card, Input, Label, cn, fieldFocus } from "@repo/ui";
+import { Select, Alert, Button, Card, Input, Label, cn } from "@repo/ui";
 import type { Intent } from "../../../../gen/app__billing__deposits.ts";
 import { balanceOf } from "../../../../gen/app__billing__ledger.ts";
 import type { Page } from "../../../../gen/app__nav.ts";
@@ -18,10 +20,8 @@ import { useRemote } from "../../remote.ts";
 import { ConsoleFrame, useWorkspaceSession } from "../console/frame.tsx";
 import { solanaWalletClients } from "../console/solana-wallet.ts";
 import {
-  CopyButton,
   creditBalance,
   date,
-  Failure,
   focusHeading,
   inferredSolPrice,
   intentFunds,
@@ -550,10 +550,6 @@ const sectionTitleClass = "text-base font-semibold";
 const linkClass = "inline-flex w-fit items-center gap-1 text-sm font-medium text-primary hover:underline";
 const checkoutClass = "grid gap-3 rounded-md border border-primary/20 bg-primary/5 p-4";
 const alertClass = "bg-secondary";
-const selectClass = cn(
-  fieldFocus,
-  "h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-50",
-);
 const tableHeadCellClass = "px-3 py-2 text-left font-medium whitespace-nowrap";
 const tableCellClass = "border-t border-border px-3 py-3 align-top whitespace-nowrap";
 const gridClass = "grid items-start gap-4 lg:grid-cols-[minmax(0,0.86fr)_minmax(0,1.14fr)] [@media(width<=600px)]:[&_button]:min-h-11 [@media(width<=600px)]:[&_input]:min-h-11 [@media(width<=600px)]:[&_input]:[font-size:1rem]";
@@ -672,7 +668,7 @@ function DirectDepositPanel({
           {pending === "deposit" ? "Preparing…" : "Continue to payment"}
         </Button>
       </form>
-      {failure?.action === "deposit" && <Failure message={failure.message} />}
+      {failure?.action === "deposit" && <FailureNotice className="bg-secondary" message={failure.message} />}
     </>
   );
 }
@@ -701,14 +697,14 @@ function SwapQuoteDetails({
             {new Date(fundingDetails.deadline).toLocaleTimeString([], { timeZoneName: "short" })}. Save the address and transaction ID.
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            <CopyButton value={fundingDetails.depositAddress} label="Copy swap deposit address" />
+            <CopyButton persistent value={fundingDetails.depositAddress} label="Copy swap deposit address" />
             <code className="break-all font-mono text-sm">{fundingDetails.depositAddress}</code>
           </div>
           {fundingDetails.depositMemo && (
             <>
               <p className="text-sm">Include this memo with your transfer.</p>
               <div className="flex flex-wrap items-center gap-2">
-                <CopyButton value={fundingDetails.depositMemo} label="Copy deposit memo" />
+                <CopyButton persistent value={fundingDetails.depositMemo} label="Copy deposit memo" />
                 <code className="break-all font-mono text-sm">{fundingDetails.depositMemo}</code>
               </div>
             </>
@@ -723,7 +719,7 @@ function SwapQuoteDetails({
           {pending === "prepare-swap" ? "Preparing…" : "Get swap deposit address"}
         </Button>
       )}
-      {failure?.action === "prepare-swap" && <Failure message={failure.message} />}
+      {failure?.action === "prepare-swap" && <FailureNotice className="bg-secondary" message={failure.message} />}
     </section>
   );
 }
@@ -757,13 +753,13 @@ function SwapPanel({
       >
         <div className="grid min-w-44 flex-1 gap-2">
           <Label htmlFor="billing-source-asset">Source asset</Label>
-          <select id="billing-source-asset" className={selectClass} value={fund} disabled={quoting} onChange={(event) => chooseFund(event.target.value)}>
+          <Select id="billing-source-asset"  value={fund} disabled={quoting} onChange={(event) => chooseFund(event.target.value)}>
             {Object.entries(intentFunds).map(([id, asset]) => (
               <option key={id} value={id}>
                 {asset.symbol} on {asset.network}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         <div className="grid min-w-36 flex-1 gap-2">
           <Label htmlFor="billing-source-amount">Amount in {swapAsset.symbol}</Label>
@@ -798,7 +794,7 @@ function SwapPanel({
           {pending === "quote" ? "Quoting…" : "Get quote"}
         </Button>
       </form>
-      {failure?.action === "quote" && <Failure message={failure.message} />}
+      {failure?.action === "quote" && <FailureNotice className="bg-secondary" message={failure.message} />}
       <SwapQuoteDetails
         billingEnabled={billingEnabled}
         failure={failure}
@@ -864,7 +860,7 @@ function PaymentCheckout({
               {pending === "pay" ? "Waiting for wallet…" : "Pay with connected wallet"}
             </Button>
           </div>
-          {failure?.action === "pay" && <Failure message={failure.message} />}
+          {failure?.action === "pay" && <FailureNotice className="bg-secondary" message={failure.message} />}
           <details className="grid gap-2">
             <summary className="min-h-9 cursor-pointer rounded-sm py-1 text-sm font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring">Use a Solana Pay link or QR code</summary>
             <div className="flex flex-wrap items-center gap-4 py-2">
@@ -887,7 +883,7 @@ function PaymentCheckout({
                       </a>
                     </Button>
                   )}
-                  {order.uri && <CopyButton value={order.uri} label="Copy payment link" />}
+                  {order.uri && <CopyButton persistent value={order.uri} label="Copy payment link" />}
                 </div>
               </div>
             </div>
@@ -917,7 +913,7 @@ function PaymentCheckout({
             {pending === "confirm" ? "Checking…" : "Check now"}
           </Button>
         </form>
-        {failure?.action === "confirm" && <Failure message={failure.message} />}
+        {failure?.action === "confirm" && <FailureNotice className="bg-secondary" message={failure.message} />}
       </details>
     </section>
   );
@@ -933,7 +929,7 @@ function FinalizedPaymentStatus({ cluster, item }: { cluster: string; item: Inte
       >
         Finalized <ArrowUpRight size={13} aria-hidden="true" />
       </a>
-      <CopyButton
+      <CopyButton persistent
         value={`Sonnely ${item.asset === "SOL" ? "SOL" : "USDC"} receipt ${creditBalance(item.amount)} ${cluster} ${item.status.signature}`}
         label="Copy receipt"
       />
@@ -1046,7 +1042,7 @@ function PaymentHistoryRow({
         )}
       </td>
       <td className={tableCellClass + " text-right"} data-label="Reference">
-        <CopyButton value={item.reference} label="Copy payment reference" />
+        <CopyButton persistent value={item.reference} label="Copy payment reference" />
       </td>
     </tr>
   );
@@ -1138,7 +1134,7 @@ function BillingWorkspace({ wallet }: { wallet: string | undefined }) {
   return (
     <div data-billing="area" className="isolate grid min-w-0 gap-4 pb-7 text-foreground">
       <BillingHeading />
-      <Failure message={globalFailure} />
+      <FailureNotice className="bg-secondary" message={globalFailure} />
       {billing.status ? <Alert className={alertClass}>{billing.status}</Alert> : <p role="status" className="sr-only">{billing.status}</p>}
       <div data-billing="grid" className={gridClass}>
         <BalanceCard balance={billing.profile?.balance ?? 0} signedIn={Boolean(billing.profile)} />

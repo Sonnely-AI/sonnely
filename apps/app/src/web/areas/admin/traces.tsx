@@ -1,12 +1,12 @@
 // spec/app/admin/index.md, "What the admin reads elsewhere"
+import { CopyButton } from "../../../components/CopyButton.tsx";
 import { useMemo, useState, type ReactNode } from "react";
-import { Button, Checkbox, Label } from "@repo/ui";
+import { Select, Button, Checkbox, Label } from "@repo/ui";
 import { ChevronDown, Download, RefreshCw, Search } from "lucide-react";
 import { creditBalance, creditDecimal } from "../billing/shared.tsx";
 import { models } from "./model-display.ts";
 import { shorten } from "../console/bits.tsx";
 import { providerIds, providerNames, type ProviderId } from "../console/playground-data.ts";
-import { CopyButton } from "./copy-button.tsx";
 import { SearchField } from "../../search.tsx";
 import {
   localTime,
@@ -26,7 +26,6 @@ const ranges = {
   "30d": "Last 30 days",
 } as const;
 const rangeMs = { "24h": 86_400_000, "7d": 604_800_000, "30d": 2_592_000_000 } as const;
-const selectClass = "h-9 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-sm text-foreground";
 
 type Range = keyof typeof ranges;
 
@@ -221,8 +220,8 @@ export function TracesPanel({ open }: { open?: (id: string) => void }) {
   };
   const toolbar = (
     <Toolbar>
-      <select
-        className={selectClass}
+      <Select
+        className="min-w-0 max-w-full px-2"
         aria-label="Trace status"
         value={status}
         onChange={(event) => {
@@ -236,9 +235,9 @@ export function TracesPanel({ open }: { open?: (id: string) => void }) {
             {label}
           </option>
         ))}
-      </select>
-      <select
-        className={selectClass}
+      </Select>
+      <Select
+        className="min-w-0 max-w-full px-2"
         aria-label="Model"
         value={model}
         onChange={(event) => {
@@ -252,9 +251,9 @@ export function TracesPanel({ open }: { open?: (id: string) => void }) {
             {item.name}
           </option>
         ))}
-      </select>
-      <select
-        className={selectClass}
+      </Select>
+      <Select
+        className="min-w-0 max-w-full px-2"
         aria-label="Provider"
         value={provider}
         onChange={(event) => {
@@ -268,7 +267,7 @@ export function TracesPanel({ open }: { open?: (id: string) => void }) {
             {providerNames[id]}
           </option>
         ))}
-      </select>
+      </Select>
       <form
         className="flex min-w-0 flex-[1_1_12rem] flex-wrap items-center gap-2"
         onSubmit={(event) => {
@@ -288,8 +287,8 @@ export function TracesPanel({ open }: { open?: (id: string) => void }) {
           <Search size={16} />
         </Button>
       </form>
-      <select
-        className={selectClass}
+      <Select
+        className="min-w-0 max-w-full px-2"
         aria-label="Time range"
         value={range.value}
         onChange={(event) => chooseRange(event.target.value)}
@@ -299,7 +298,7 @@ export function TracesPanel({ open }: { open?: (id: string) => void }) {
             {label}
           </option>
         ))}
-      </select>
+      </Select>
       <Label className="inline-flex items-center gap-2 text-sm">
         <Checkbox checked={auto} onCheckedChange={(checked) => setAuto(checked === true)} />
         Auto 30s

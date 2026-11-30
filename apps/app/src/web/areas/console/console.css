@@ -584,10 +584,6 @@
   font-size: 0.8rem;
 }
 
-.intents-recipient .button {
-  min-height: 44px;
-}
-
 @media (width >= 69rem) {
   .billing-grid:has(> .intents-checkout) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.16fr);
@@ -605,35 +601,9 @@
   }
 }
 
-[data-site-shell][data-theme] [data-console-part="console"] :is([data-console-part="console-content"], [data-console-part="console-chat"]) :is(.button, [data-chrome-action="copy"], .icon-button, [data-wallet-button], [data-wallet-action]) {
-  min-block-size: var(--console-control-size);
-}
-
-[data-site-shell][data-theme] [data-console-part="console"] :is([data-console-part="console-content"], [data-console-part="console-chat"]) .icon-button {
-  min-inline-size: var(--console-control-size);
-}
-
 .billing-payment-method legend {
   margin-block-end: .5rem;
   font-weight: 600;
-}
-
-.billing-payment-options .button {
-  flex: 1 1 6rem;
-  min-block-size: var(--console-control-size);
-}
-
-[data-site-shell][data-theme] [data-console-part="console"] :is([data-console-part="console-content"], [data-console-part="console-chat"]) :is(.button, [data-chrome-action="copy"], [data-wallet-button], [data-wallet-action]):not(.icon-button) {
-  font-size: var(--console-caption);
-  line-height: 1.35;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.billing-payment-options .button[aria-pressed="true"] {
-  color: var(--foreground);
-  border-color: var(--ring);
-  background: var(--console-selected);
 }
 
 .confidential-payment-details > div {
@@ -867,10 +837,6 @@
   [data-site-shell][data-theme] [data-console-part="console"] .key-record-action:empty {
     display: none;
   }
-
-  [data-site-shell][data-theme] [data-console-part="console"] .key-record-action .button {
-    min-height: 44px;
-  }
 }
 
 @media (width <= 600px) {
@@ -1007,11 +973,6 @@
   .intents-popout {
     margin-inline: 0;
   }
-}
-
-
-[data-site-shell][data-theme] [data-console-part="console"] :is(input:not([type="radio"], [type="checkbox"]), select, textarea):where(:not([data-chrome-part="theme-picker"])) {
-  font-size: var(--console-text);
 }
 
 [data-site-shell][data-theme] [data-console-part="console"] :is(form label, .caption) {
@@ -1540,32 +1501,9 @@
   }
 }
 
-[data-site-shell][data-theme] [data-console-part="console"] :is([data-onboarding-part="dialog"], [data-terms="banner"]) :is(button, input, textarea) {
-  font: inherit;
-  color: inherit;
-}
-
-[data-site-shell][data-theme] [data-console-part="console"] :is([data-onboarding-part="dialog"], [data-terms="banner"]) button {
-  cursor: pointer;
-}
-
 [data-site-shell][data-theme] [data-console-part="console"] .payment-status button:disabled {
   opacity: 0.56;
   cursor: default;
-}
-
-[data-site-shell][data-theme] [data-console-part="console"] :is([data-onboarding-part="dialog"], [data-terms="banner"]) button:disabled {
-  opacity: 0.48;
-  cursor: not-allowed;
-}
-
-[data-site-shell][data-theme] [data-console-part="console"] :is([data-onboarding-part="dialog"], [data-terms="banner"]) textarea {
-  resize: vertical;
-}
-
-[data-site-shell][data-theme] [data-console-part="console"] :is([data-onboarding-part="dialog"], [data-terms="banner"]) ::placeholder {
-  color: var(--muted-foreground);
-  opacity: 1;
 }
 
 [data-site-shell][data-theme] [data-console-part="console"] :is([data-onboarding-part="dialog"], [data-terms="banner"]) form label {
@@ -1577,32 +1515,4 @@
 
 [data-site-shell][data-theme] [data-console-part="console"] :is(.chart-panel, .breakdown) .control-label select {
   min-width: 0;
-}
-
-[data-site-shell][data-theme] [data-console-part="console"] :is([data-onboarding-part="dialog"], [data-terms="banner"]) :is(input:not([type="checkbox"], [type="radio"]), textarea) {
-  width: 100%;
-  border: 1px solid var(--input);
-  background: var(--card);
-  border-radius: var(--radius-control);
-  padding: 10px 12px;
-  min-height: 42px;
-}
-
-[data-site-shell][data-theme] [data-console-part="console"] :is(.button, [data-chrome-action="copy"], [data-console-part="rail-setup"], [data-console-part="command-toggle"], .icon-button, [data-chrome-part="theme-switch"], [data-console-menu-control], [data-wallet-button], [data-wallet-action]) {
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-}
-
-/* The inherit reset above outspecifies the semantic button inks, so the accent and danger variants restate theirs. */
-[data-site-shell][data-theme] [data-console-part="console"] :is(.button.accent, .button.ink) {
-  color: var(--primary-foreground);
-}
-
-[data-site-shell][data-theme] [data-console-part="console"] .button.danger {
-  color: var(--destructive-foreground);
-}
-
-[data-site-shell][data-theme] [data-console-part="console"] :is(.button, [data-chrome-action="copy"], [data-console-part="rail-setup"], [data-console-part="command-toggle"], .icon-button, [data-chrome-part="theme-switch"], [data-console-menu-control], [data-wallet-button], [data-wallet-action]):disabled {
-  cursor: not-allowed;
 }

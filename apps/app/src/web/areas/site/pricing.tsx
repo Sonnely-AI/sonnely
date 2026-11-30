@@ -1,11 +1,11 @@
 // spec/app/models.md, "Story: Filter the catalog"
 import { ArrowDown, ArrowRight, ArrowUpRight, Calculator, Fingerprint, KeyRound, Plus, ReceiptText, Terminal, Wallet } from "lucide-react";
 import { useState } from "react";
-import { Input } from "@repo/ui";
+import { Select, Button, Input } from "@repo/ui";
 import { creditBalance, formatRate, limits, requestCharge, routeRates } from "./data.ts";
 import { canonicalGroups, chatModels, chatModelRoute, liveStatuses, useLiveAvailability } from "./catalog-data.ts";
 import { CatalogCards } from "./catalog-cards.tsx";
-import { buttonAccent, buttonQuiet, eyebrow, sectionHead, textLink, siteContainer } from "./ui.ts";
+import { eyebrow, sectionHead, textLink, siteContainer } from "./ui.ts";
 import "./pricing.css";
 
 const tokenPriced = (group: (typeof canonicalGroups)[number]) =>
@@ -62,7 +62,7 @@ function CostExample() {
           <div className="grid content-start" data-pricing="estimate-inputs">
             <label>
               <span>model</span>
-              <select value={modelId} onChange={(event) => setModelId(event.target.value)}>
+              <Select value={modelId} onChange={(event) => setModelId(event.target.value)}>
                 {chatModels.map((model) => {
                   const route = chatModelRoute(model)!;
                   return (
@@ -71,7 +71,7 @@ function CostExample() {
                     </option>
                   );
                 })}
-              </select>
+              </Select>
             </label>
             <label>
               <span>input tokens</span>
@@ -268,12 +268,16 @@ export function PricingPage() {
             real usage.
           </p>
           <div data-site-actions>
-            <a href="#estimate" className={buttonAccent}>
-              Estimate a request <ArrowDown size={15} aria-hidden="true" />
-            </a>
-            <a href="#inference-rates" className={buttonQuiet}>
-              Browse rates <ArrowRight size={15} aria-hidden="true" />
-            </a>
+            <Button asChild size="touch" className="min-h-11.5">
+              <a href="#estimate">
+                Estimate a request <ArrowDown size={15} aria-hidden="true" />
+              </a>
+            </Button>
+            <Button asChild variant="outline" size="touch" className="min-h-11.5">
+              <a href="#inference-rates">
+                Browse rates <ArrowRight size={15} aria-hidden="true" />
+              </a>
+            </Button>
           </div>
         </div>
         <figure className="self-end" data-site-preview data-pricing="hero-facts" aria-label="Pricing at a glance">

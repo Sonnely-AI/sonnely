@@ -1,4 +1,5 @@
 // spec/app/admin/operators.md, "Operator roles"
+import { CopyButton } from "../../../components/CopyButton.tsx";
 import { Button } from "@repo/ui";
 import { useState, type ComponentProps } from "react";
 import type { Operator } from "../../../../gen/app__admin__operators.ts";
@@ -6,7 +7,6 @@ import { shorten } from "../console/bits.tsx";
 import { EmptyState, Pill, Skeleton } from "./ui.tsx";
 import { readOperators } from "./api.ts";
 import { useAdminRead } from "./use-admin-read.ts";
-import { CopyButton } from "./copy-button.tsx";
 
 type OperatorRow = Pick<Operator, "wallet"> & {
   name: string;

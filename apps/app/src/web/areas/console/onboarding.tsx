@@ -1,10 +1,10 @@
 // spec/app/console/index.md, "Story: Set up the workspace profile"
-import { Input } from "@repo/ui";
+import { Button, Input } from "@repo/ui";
 import { Activity, ArrowLeft, ArrowRight, Check, KeyRound, MessageSquare, Wallet, X } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import type { Console } from "../../../../gen/app__console.ts";
 import { ThemeSwitch, type Theme } from "../site/chrome.tsx";
-import { buttonAccent, buttonQuiet, caption } from "../site/ui.ts";
+import { caption } from "../site/ui.ts";
 import { TermsAcceptance } from "./terms-acceptance.tsx";
 import { WalletControl } from "./wallet.tsx";
 
@@ -171,9 +171,9 @@ export function Onboarding({
                   Display name <span className={caption}>Optional</span>
                   <Input className="h-auto" value={name} onChange={(event) => setName(event.target.value)} maxLength={60} autoComplete="nickname" placeholder="Your name" />
                 </label>
-                <button className={buttonAccent} disabled={busy}>
+                <Button type="submit" size="touch" disabled={busy}>
                   {busy ? "Saving…" : "Continue"} <ArrowRight size={16} aria-hidden />
-                </button>
+                </Button>
               </form>
             )}
             {step === "funding" && (
@@ -185,13 +185,13 @@ export function Onboarding({
                 </p>
                 <div data-onboarding-part="actions" className="flex flex-wrap gap-[0.55rem]">
                   {canFund && (
-                    <button className={buttonAccent} type="button" disabled={busy} onClick={() => void finish("fund", "/console/billing#buy-credits")}>
+                    <Button size="touch" type="button" disabled={busy} onClick={() => void finish("fund", "/console/billing#buy-credits")}>
                       <Wallet size={16} aria-hidden /> Add credits
-                    </button>
+                    </Button>
                   )}
-                  <button className={canFund ? buttonQuiet : buttonAccent} type="button" disabled={busy} onClick={() => setScreen("tour")}>
+                  <Button size="touch" variant={canFund ? "outline" : "primary"} type="button" disabled={busy} onClick={() => setScreen("tour")}>
                     {canFund ? "Explore first" : "Take the tour"} <ArrowRight size={16} aria-hidden />
-                  </button>
+                  </Button>
                 </div>
               </>
             )}
@@ -208,13 +208,13 @@ export function Onboarding({
                   ))}
                 </div>
                 <div data-onboarding-part="actions" className="flex flex-wrap gap-[0.55rem]">
-                  <button className={buttonAccent} type="button" disabled={busy} onClick={() => void finish("later", active.href)}>
+                  <Button size="touch" type="button" disabled={busy} onClick={() => void finish("later", active.href)}>
                     Open {active.name} <ArrowRight size={16} aria-hidden />
-                  </button>
+                  </Button>
                   {canFund && (
-                    <button className={buttonQuiet} type="button" onClick={() => setScreen("funding")}>
+                    <Button size="touch" variant="outline" type="button" onClick={() => setScreen("funding")}>
                       <ArrowLeft size={16} aria-hidden /> Back
-                    </button>
+                    </Button>
                   )}
                 </div>
               </>

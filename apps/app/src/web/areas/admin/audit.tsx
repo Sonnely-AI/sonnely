@@ -1,5 +1,6 @@
 // spec/app/admin/crm.md, "Story: Read the audit log"
-import { Button, Input } from "@repo/ui";
+import { CopyButton } from "../../../components/CopyButton.tsx";
+import { Select, Button, Input } from "@repo/ui";
 import { useState, type ComponentProps, type FormEvent } from "react";
 import { Download, Search } from "lucide-react";
 import type { Audit } from "../../../../gen/app__admin.ts";
@@ -7,7 +8,6 @@ import { shorten } from "../console/bits.tsx";
 import { readAudit } from "./api.ts";
 import { useAdminRead } from "./use-admin-read.ts";
 import { EmptyState, Pill, Skeleton } from "./ui.tsx";
-import { CopyButton } from "./copy-button.tsx";
 
 type AuditRow = Pick<Audit, "actor" | "summary"> & {
   id: string;
@@ -162,7 +162,7 @@ export function AdminLogs() {
           </Button>
         </form>
         <div className="w-full sm:w-44">
-          <select
+          <Select
             className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
             aria-label="Time range"
             value={filters.days}
@@ -176,7 +176,7 @@ export function AdminLogs() {
             <option value="30">Last 30 days</option>
             <option value="90">Last 90 days</option>
             <option value="all">All time</option>
-          </select>
+          </Select>
         </div>
       </div>
       {state?.error ? (

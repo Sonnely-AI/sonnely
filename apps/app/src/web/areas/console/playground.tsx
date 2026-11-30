@@ -1,3 +1,4 @@
+import { Select } from "@repo/ui";
 import { createContext, useRef, useState, type ReactNode } from "react";
 import { useConsoleShell } from "./frame.tsx";
 import { PlaygroundInference, workloadOptions, type Workload } from "./playground-inference.tsx";
@@ -43,7 +44,7 @@ export function Playground({ children, signedIn }: { children: ReactNode; signed
       <div data-playground-request-toolbar className="flex shrink-0 flex-wrap items-center gap-2.5 [padding:.625rem_clamp(.75rem,_2vw,_1.25rem)]">
         <label data-playground-endpoint-picker className="min-w-0">
           <span className="sr-only">Endpoint</span>
-          <select
+          <Select
             ref={endpointPickerRef}
             value={endpoint}
             disabled={running}
@@ -61,7 +62,7 @@ export function Playground({ children, signedIn }: { children: ReactNode; signed
                 ))}
               </optgroup>
             ))}
-          </select>
+          </Select>
         </label>
         <div data-playground-toolbar-controls className="flex flex-1 items-center flex-wrap gap-2 [min-inline-size:0] [min-block-size:3rem]" ref={setControls} />
         <code data-playground-route-path className="ms-[auto]">{route}</code>

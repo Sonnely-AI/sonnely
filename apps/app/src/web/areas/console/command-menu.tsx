@@ -1,4 +1,6 @@
 // spec/app/nav.md, "Story: Move around"
+import { copyText } from "../../clipboard.vibe";
+import { Effect } from "effect";
 import { useCallback, useRef, useState } from "react";
 import {
   Activity,
@@ -118,7 +120,7 @@ function OpenCommandMenu({ onClose, pages, onToggleTheme, inviteUrl }: Omit<Comm
     if (!inviteUrl || copyInFlightRef.current) return;
     copyInFlightRef.current = true;
     try {
-      await navigator.clipboard.writeText(inviteUrl);
+      await Effect.runPromise(copyText(inviteUrl));
       if (!host.isConnected || !host.open) return;
       setCopied(true);
       cancelDismissalRef.current = scheduleAfter(900, () => {

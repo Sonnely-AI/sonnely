@@ -1,6 +1,7 @@
 // spec/app/models.md, "Story: Filter the catalog"; spec/app/console/catalog.md, "Story: Browse the catalog"
+import { CopyButton } from "../../../components/CopyButton.tsx";
 import { Button, cn, focusRing } from "@repo/ui";
-import { ArrowUpRight, Check, ChevronDown, Copy, Terminal } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Terminal } from "lucide-react";
 import { useState } from "react";
 import type { CanonicalModel, CatalogIdentity } from "./catalog-groups.ts";
 
@@ -62,33 +63,6 @@ const actionLink = cn(
   "inline-flex min-h-7 items-center gap-1 rounded-sm font-mono text-xs font-medium whitespace-nowrap text-primary underline-offset-4 hover:underline",
 );
 
-function CopyInline({ value, label }: { value: string; label: string }) {
-  const [status, setStatus] = useState("");
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(value);
-      setStatus("copied");
-    } catch {
-      setStatus("copy failed");
-    }
-  }
-  return (
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      onClick={() => void copy()}
-      onBlur={() => setStatus("")}
-      onPointerLeave={() => setStatus("")}
-      aria-label={status || label}
-      className="h-7 gap-1.5 px-2 font-mono text-xs text-muted-foreground"
-    >
-      {status === "copied" ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
-      <span>{status || "copy id"}</span>
-    </Button>
-  );
-}
-
 function StatusReadout({ status }: { status: CatalogStatus }) {
   return (
     <span className={cn("inline-flex items-center gap-1.5 font-mono text-xs whitespace-nowrap", statusTone[status.tone])} data-tone={status.tone}>
@@ -145,17 +119,19 @@ function groupStatus<T extends CatalogDisplayEntry>(
 }
 
 function Pagination({
+  label,
   page,
   pageCount,
   choose,
 }: {
+  label: string;
   page: number;
   pageCount: number;
   choose: (page: number) => void;
 }) {
   if (pageCount < 2) return null;
   return (
-    <nav className="flex items-center gap-2 font-mono text-xs" aria-label="Catalog pages">
+    <nav className="flex items-center gap-2 font-mono text-xs" aria-label={label}>
       <Button type="button" variant="outline" size="sm" disabled={page === 1} onClick={() => choose(page - 1)}>
         ← prev
       </Button>
@@ -222,7 +198,7 @@ function ProviderEntry({
                     open in chat <ArrowUpRight size={12} aria-hidden="true" />
                   </a>
                 )}
-                <CopyInline value={route.modelId} label={`Copy ID for ${entry.name} on ${entry.providerName}`} />
+                <CopyButton text="copy id" className="h-7 px-2 font-mono text-xs text-muted-foreground lowercase [&_svg]:size-3" value={route.modelId} label={`Copy ID for ${entry.name} on ${entry.providerName}`} />
               </div>
             </li>
           ))}
@@ -295,7 +271,7 @@ function ModelCard({
               open in chat <ArrowUpRight size={12} aria-hidden="true" />
             </a>
           )}
-          <CopyInline value={modelId} label={`Copy ID for ${group.name}`} />
+          <CopyButton text="copy id" className="h-7 px-2 font-mono text-xs text-muted-foreground lowercase [&_svg]:size-3" value={modelId} label={`Copy ID for ${group.name}`} />
         </div>
       </div>
       <details className="group border-t border-border">
@@ -340,7 +316,7 @@ export function CatalogCards({
             ? "no models match your filters"
             : `${groups.length} ${groups.length === 1 ? "model" : "models"} · showing ${start + 1}–${start + visible.length}`}
         </p>
-        <Pagination page={page} pageCount={pageCount} choose={choose} />
+        <Pagination label="Catalog pages above results" page={page} pageCount={pageCount} choose={choose} />
       </div>
       {visible.length > 0 && (
         <div className="grid gap-4">
@@ -351,7 +327,7 @@ export function CatalogCards({
       )}
       {visible.length > 0 && (
         <div className="flex justify-end">
-          <Pagination page={page} pageCount={pageCount} choose={choose} />
+          <Pagination label="Catalog pages below results" page={page} pageCount={pageCount} choose={choose} />
         </div>
       )}
     </div>

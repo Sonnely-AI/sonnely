@@ -1,7 +1,8 @@
 // spec/app/teams.md, "Story: Form a team"; spec/app/keys.md, "Story: Issue a key"
+import { CopyButton } from "../../../components/CopyButton.tsx";
 import { Activity, KeyRound, UsersRound } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Alert, Button, Card, Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger, EmptyState, Input } from "@repo/ui";
+import { Select, Alert, Button, Card, Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger, EmptyState, Input } from "@repo/ui";
 import type { Page } from "../../../../gen/app__nav.ts";
 import { useSession } from "../../session.ts";
 import type { Project, Role, Team } from "../../../../gen/app__teams.ts";
@@ -9,7 +10,7 @@ import type { Key } from "../../../../gen/app__keys.ts";
 import type { Row, Status } from "../../../../gen/app__usage.ts";
 import { reconnectMachine, useRemote } from "../../remote.ts";
 import { ConsoleFrame } from "../console/frame.tsx";
-import { CopyButton, WorkspaceHeading, creditBalance, creditDecimal, date, dateTime, day, parseCreditAmount, shorten } from "../console/bits.tsx";
+import { WorkspaceHeading, creditBalance, creditDecimal, date, dateTime, day, parseCreditAmount, shorten } from "../console/bits.tsx";
 import "./teams.css";
 
 const roles: Record<Role, string> = { Owner: "Owner", Admin: "Admin", Member: "Member" };
@@ -344,7 +345,7 @@ function ProjectWorkspace({
               <p role="status">Copy the new key now. This is its only display.</p>
               <code>{newKey}</code>
               <div data-teams-part="row">
-                <CopyButton value={newKey} label="Copy project API key" />
+                <CopyButton variant="ghost" value={newKey} label="Copy project API key" />
                 <Button variant="outline" size="sm" onClick={() => setNewKey(undefined)}>Done</Button>
               </div>
             </div>
@@ -478,14 +479,14 @@ function TeamWorkspace({
           {projects.length > 0 && (
             <label>
               Project
-              <select value={project?.id ?? ""} onChange={(event) => setSelectedProject(event.target.value)}>
+              <Select value={project?.id ?? ""} onChange={(event) => setSelectedProject(event.target.value)}>
                 {projects.map((entry) => (
                   <option key={entry.id} value={entry.id}>
                     {entry.name}
                     {entry.archived ? " (archived)" : ""}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           )}
           {!projects.length && <p data-teams-part="caption">No projects yet.</p>}
@@ -615,10 +616,10 @@ function TeamWorkspace({
                   </label>
                   <label>
                     Team role
-                    <select name="role">
+                    <Select name="role">
                       <option value="member">Member</option>
                       {role === "Owner" && <option value="admin">Admin</option>}
-                    </select>
+                    </Select>
                   </label>
                 </FieldForm>
               </div>
@@ -746,13 +747,13 @@ function SignedInTeams({ wallet, retry }: { wallet: string; retry: () => void })
             {team && (
               <label>
                 Team
-                <select value={team.id} onChange={(event) => setSelectedTeam(event.target.value)}>
+                <Select value={team.id} onChange={(event) => setSelectedTeam(event.target.value)}>
                   {all.map((entry) => (
                     <option key={entry.id} value={entry.id}>
                       {entry.name} · {roles[entry.members.find((member) => member.wallet === wallet)?.role ?? "Member"]}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
             )}
             <details data-teams-part="disclosure" className="min-w-0 overflow-clip" open={!team}>

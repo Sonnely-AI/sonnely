@@ -1,3 +1,4 @@
+import { Button } from "@repo/ui";
 // spec/app/site/index.md, "Story: Check the service status"
 import { ArrowDown, ArrowRight, ArrowUpRight, Check, Terminal } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -6,7 +7,7 @@ import { apiBasePath } from "./data.ts";
 import { entryActions, pages, platformLinks, traceStages } from "./content.ts";
 import { ProductIcon } from "./icons.tsx";
 import { Scene } from "./scene.tsx";
-import { buttonAccent, buttonQuiet, sectionHead, textLink, siteContainer } from "./ui.ts";
+import { sectionHead, textLink, siteContainer } from "./ui.ts";
 import "./inference.css";
 
 const gatewayTraceSegmentKey = (name: string) => name.split(" ")[0].toLowerCase();
@@ -87,12 +88,16 @@ function Hero() {
         </h1>
         <p className="max-w-[44ch]" data-inference="hero-description">{description}</p>
         <div data-site-actions="">
-          <a href={entry.section} className={buttonAccent}>
-            {entry.label} <ArrowDown size={16} aria-hidden="true" />
-          </a>
-          <a href={entry.next} className={buttonQuiet}>
-            {entry.action} <ArrowRight size={15} aria-hidden="true" />
-          </a>
+          <Button asChild size="touch" className="min-h-11.5 [@media(width<=720px)]:min-h-11">
+            <a href={entry.section}>
+              {entry.label} <ArrowDown size={16} aria-hidden="true" />
+            </a>
+          </Button>
+          <Button asChild variant="outline" size="touch" className="min-h-11.5 [@media(width<=720px)]:min-h-11">
+            <a href={entry.next}>
+              {entry.action} <ArrowRight size={15} aria-hidden="true" />
+            </a>
+          </Button>
         </div>
       </div>
       <aside className="self-end" data-term="" data-inference="brief" data-scan aria-label="Inference at a glance">
@@ -521,12 +526,16 @@ export function InferencePage() {
           </p>
         </div>
         <div data-site-actions="">
-          <a className={buttonAccent} href="/console/keys">
-            Create an API key <ArrowUpRight size={16} aria-hidden="true" />
-          </a>
-          <a className={buttonQuiet} href="/docs/quickstart">
-            Quickstart <ArrowRight size={15} aria-hidden="true" />
-          </a>
+          <Button asChild size="touch" className="rounded-full">
+            <a href="/console/keys">
+              Create an API key <ArrowUpRight size={16} aria-hidden="true" />
+            </a>
+          </Button>
+          <Button asChild variant="outline" size="touch" className="rounded-full">
+            <a href="/docs/quickstart">
+              Quickstart <ArrowRight size={15} aria-hidden="true" />
+            </a>
+          </Button>
         </div>
       </section>
     </div>

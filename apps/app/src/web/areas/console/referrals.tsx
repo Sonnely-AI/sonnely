@@ -1,9 +1,11 @@
 // spec/app/admin/referrals.md, "Story: Invite a wallet"
+import { FailureNotice } from "../../../components/FailureNotice.tsx";
+import { CopyButton } from "../../../components/CopyButton.tsx";
 import { useCallback, useRef, useState } from "react";
 import { Users } from "lucide-react";
 import { Button, Card } from "@repo/ui";
 import { useConsoleShell } from "./frame.tsx";
-import { CopyButton, Failure, WorkspaceHeading, dateTime, shorten } from "./bits.tsx";
+import { WorkspaceHeading, dateTime, shorten } from "./bits.tsx";
 
 const codeChars = "abcdefghijklmnopqrstuvwxyz0123456789";
 const captionClass = "text-sm text-muted-foreground";
@@ -61,7 +63,7 @@ export function Referrals() {
   return (
     <div className="grid min-w-0 gap-4 pb-7">
       <WorkspaceHeading icon={Users} title="Referrals" description="Track invitations from wallet sign-up through funding and first paid request." />
-      <Failure message={shell.referrals.error ?? ""} />
+      <FailureNotice className="break-words" message={shell.referrals.error ?? ""} />
       <Card asChild>
         <section className="gap-5" ref={prepareInvite}>
           <div className="flex flex-wrap items-start justify-between gap-4">
@@ -89,7 +91,7 @@ export function Referrals() {
               <div className="flex flex-wrap gap-2">
                 {code ? (
                   <>
-                    <CopyButton value={url} label="Copy invite link" />
+                    <CopyButton variant="ghost" value={url} label="Copy invite link" />
                     <Button asChild variant="outline">
                       <a href="/console/settings">{shell.profile?.username ? "Edit username" : "Set username"}</a>
                     </Button>
@@ -131,7 +133,7 @@ export function Referrals() {
                         <th scope="row" className="px-3 py-3 text-left font-medium">
                           <span className="flex items-center gap-2">
                             <span className="font-mono" title={item.wallet}>{shorten(item.wallet)}</span>
-                            <CopyButton value={item.wallet} label="Copy wallet" />
+                            <CopyButton variant="ghost" value={item.wallet} label="Copy wallet" />
                           </span>
                         </th>
                         <td className="px-3 py-3" data-label="Joined (UTC)">{dateTime(item.joined)}</td>

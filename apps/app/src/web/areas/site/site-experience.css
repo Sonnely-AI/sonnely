@@ -74,10 +74,6 @@ html[data-initial-theme="light"]:not(.dark) [data-docs-part="shell"]{
   color: var(--ring);
 }
 
-[data-site-shell] .message > .button{
-  margin-top: 10px;
-}
-
 [data-site-shell] .prose > section{
   margin-block: 24px;
 }
@@ -121,10 +117,6 @@ html[data-initial-theme="light"]:not(.dark) [data-docs-part="shell"]{
   font-size: 17px;
 }
 
-[data-site-shell] .checkout > .button{
-  justify-self: start;
-}
-
 [data-site-shell] .checkout summary{
   cursor: pointer;
   padding-block: 10px;
@@ -146,10 +138,6 @@ html[data-initial-theme="light"]:not(.dark) [data-docs-part="shell"]{
   display: grid;
   padding-block: 8px;
   align-items: flex-start;
-}
-
-[data-site-shell] .checkout .payment-qr .button + .button{
-  margin-inline-start: 8px;
 }
 
 [data-site-shell] :is([data-chrome-part="brand-wordmark"], [data-onboarding-part="brand-wordmark"]){
@@ -423,22 +411,6 @@ html[data-initial-theme="light"]:not(.dark) [data-docs-part="shell"]{
   background: var(--primary);
   border-color: var(--primary);
   color: var(--primary-foreground);
-}
-
-[data-site-shell] [data-terms="banner"] [data-terms="submit"]{
-  min-height: 44px;
-  width: 100%;
-  padding-inline: 14px;
-  white-space: nowrap;
-}
-
-[data-site-shell] [data-terms="banner"] [data-terms="submit"]:disabled{
-  opacity: 1;
-  pointer-events: auto;
-  border-color: var(--border);
-  background: var(--secondary);
-  color: var(--muted-foreground);
-  box-shadow: none;
 }
 
 [data-site-shell] [data-terms="error"]{

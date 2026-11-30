@@ -1,0 +1,14 @@
+import { Window } from "vibelang-runtime/experimental/Window"
+import { ExperimentalBrowserWindow } from "vibelang-runtime/experimental/platform-browser"
+
+export error ClipboardWriteFailed { cause: unknown }
+
+export effect function copyText(value: string) {
+  provide ExperimentalBrowserWindow.layer {
+    const page = try (try Window).current
+    try tryPromise({
+      try: () => page.navigator.clipboard.writeText(value),
+      catch: (cause) => new ClipboardWriteFailed({ cause }),
+    })
+  }
+}

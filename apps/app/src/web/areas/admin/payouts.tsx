@@ -1,9 +1,10 @@
 // spec/app/billing/payouts.md, "Story: Prepare a margin payout"
+import { CopyButton } from "../../../components/CopyButton.tsx";
 import { Suspense, use, useState, type FormEvent } from "react";
 import { z } from "zod";
-import { Button, Input, Textarea } from "@repo/ui";
+import { Select, Button, Input, Textarea } from "@repo/ui";
 import type { Payout, PayoutStatus } from "../../../../gen/app__billing__payouts.ts";
-import { CopyButton, creditBalance, dateTime, parseCreditAmount, shorten } from "../console/bits.tsx";
+import { creditBalance, dateTime, parseCreditAmount, shorten } from "../console/bits.tsx";
 import { EmptyState, Pill, adminErrorClass, adminGridClass, adminMetricGridClass, adminPanelClass } from "./ui.tsx";
 
 const positionSchema = z.object({
@@ -237,10 +238,10 @@ function PayoutDeskLoaded() {
           </label>
           <label>
             <span className="text-sm text-muted-foreground">Transaction version</span>
-            <select value={version} onChange={(event) => setVersion(Number(event.target.value) as 0 | 1)}>
+            <Select value={version} onChange={(event) => setVersion(Number(event.target.value) as 0 | 1)}>
               <option value={1}>v1</option>
               <option value={0}>v0</option>
-            </select>
+            </Select>
           </label>
           <Button type="submit" disabled={busy || !snapshot.enabled || position.availableMicros <= 0 || Boolean(live)}>
             Prepare payout
@@ -252,7 +253,7 @@ function PayoutDeskLoaded() {
             <h3>Unsigned transaction for {shorten(prepared.payout.reference)}</h3>
             <Textarea readOnly rows={7} value={prepared.transaction} aria-label="Unsigned payout transaction" />
             <div data-site-actions="">
-              <CopyButton value={prepared.transaction} label="Copy unsigned transaction" />
+              <CopyButton variant="ghost" value={prepared.transaction} label="Copy unsigned transaction" />
               {prepared.lastValidBlockHeight !== undefined && <span className="text-sm text-muted-foreground">Last valid block {prepared.lastValidBlockHeight.toLocaleString()}</span>}
             </div>
           </div>

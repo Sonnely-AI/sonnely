@@ -1,10 +1,10 @@
 // spec/app/admin/crm.md, "Story: Review customers"; spec/app/admin/index.md, "Story: Moderate accounts"; spec/app/session.md, "A reset ends the target wallet's sessions present at approval"; spec/app/keys.md, "Story: Revoke a key"
+import { CopyButton } from "../../../../components/CopyButton.tsx";
 import { Button, Input, Textarea, cn } from "@repo/ui";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import { creditBalance, parseCreditAmount } from "../../billing/shared.tsx";
 import { shorten } from "../../console/bits.tsx";
-import { CopyButton } from "../copy-button.tsx";
 import {
   addCustomerNote, adjustCustomerBalance, createFollowUp, readCustomer, readCustomerFlags, readFlags,
   resetCustomerSessions, setAccountSuspended, setCustomerFlag, updateFollowUp, type FollowUpAction,

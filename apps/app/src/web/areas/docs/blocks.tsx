@@ -1,11 +1,11 @@
 // spec/app/docs/index.md, "Story: Read the documentation"
+import { CopyButton } from "../../../components/CopyButton.tsx";
 import {
   ArrowDown,
   ArrowUpRight,
   Box,
   Braces,
   ChevronDown,
-  Copy,
   Fingerprint,
   LifeBuoy,
   Play,
@@ -259,7 +259,7 @@ function ApiReference() {
           </span>
           <code>{baseUrl}</code>
         </div>
-        <CopyBaseUrl value={baseUrl} />
+        <CopyButton variant="ghost" data-docs-part="copy-base" value={baseUrl} label="Copy base URL" />
       </div>
       <div data-docs-part="endpoints" className="grid gap-[9px]" role="list" aria-label="API endpoints">
         {rows.map((endpoint) => {
@@ -406,23 +406,6 @@ function TryPanel({
         </div>
       )}
     </div>
-  );
-}
-
-function CopyBaseUrl({ value }: { value: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <button
-      type="button"
-      data-docs-part="copy-base"
-      onClick={() => {
-        void navigator.clipboard.writeText(value).then(() => setCopied(true));
-      }}
-      onBlur={() => setCopied(false)}
-      onPointerLeave={() => setCopied(false)}
-    >
-      <Copy size={14} aria-hidden="true" /> {copied ? "Copied" : "Copy base URL"}
-    </button>
   );
 }
 

@@ -1,7 +1,7 @@
 // spec/app/site/index.md, "Story: Check the service status"
 import { ArrowUpRight, Fingerprint, ShieldCheck } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Input, Textarea } from "@repo/ui";
+import { Button, Input, Textarea } from "@repo/ui";
 import type { ReceiptEnvelope } from "./receipt.ts";
 import {
   compareReceiptBytes,
@@ -11,7 +11,7 @@ import {
 } from "./receipt.ts";
 import { creditBalance, providerNames, providerOfSlug } from "./data.ts";
 import { CorrespondenceHero } from "./chrome.tsx";
-import { buttonAccent, buttonQuiet, monoSm, textLink, siteContainer } from "./ui.ts";
+import { monoSm, textLink, siteContainer } from "./ui.ts";
 
 const nearDocs = "https://docs.near.ai/cloud/verification/cloud-api/response-signatures";
 const phalaDocs = "https://phala.com/confidential-ai-models/verification";
@@ -296,11 +296,11 @@ function ReceiptInspector() {
             </div>
           </details>
           <div data-verify-actions="" className="flex flex-wrap gap-3">
-            <button className={buttonAccent} type="submit">
+            <Button size="touch" type="submit">
               {busy ? "Inspecting…" : "Inspect receipt"}
-            </button>
-            <button
-              className={buttonQuiet}
+            </Button>
+            <Button
+              size="touch" variant="outline"
               type="reset"
               onClick={() => {
                 setReceiptText("");
@@ -311,7 +311,7 @@ function ReceiptInspector() {
               }}
             >
               Clear
-            </button>
+            </Button>
           </div>
         </fieldset>
         {error && (

@@ -18,6 +18,11 @@ export const cnFor = (groups: Record<string, unknown>) => {
 
 export const cn = cnFor(tokens);
 
-export const focusRing = "outline-none focus-visible:ring-2 focus-visible:ring-ring";
+export const focusRing = "outline-none focus-visible:ring-2 focus-visible:ring-ring forced-colors:focus-visible:outline-solid forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-offset-2";
 
-export const fieldFocus = "outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30";
+export const fieldFocus = "outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 forced-colors:focus-visible:outline-solid forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-offset-2";
+
+export const fieldSurface = cn(
+  fieldFocus,
+  "w-full rounded-control border border-input bg-card text-sm text-foreground transition-colors placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:focus-visible:ring-destructive [@media(width<=720px)]:text-base",
+);

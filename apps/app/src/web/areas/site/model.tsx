@@ -1,11 +1,11 @@
 // spec/app/models.md, "Story: Filter the catalog"; spec/app/nav.md, "Story: Move around"
+import { CopyButton } from "../../../components/CopyButton.tsx";
 import { Button, cn, focusRing } from "@repo/ui";
 import { NotFound } from "./notfound.tsx";
 import { ArrowLeft, ArrowUpRight, ChevronDown, Terminal } from "lucide-react";
 import { catalog } from "../../../../gen/app__models.ts";
 import type { CatalogEntry, RateUnit, Route } from "../../../../gen/app__models.ts";
 import { HighlightedCode } from "../../syntax.tsx";
-import { CopyButton } from "./chrome.tsx";
 import {
   contextFormat,
   endpointDocs,

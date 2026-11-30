@@ -1,3 +1,4 @@
+import { CopyButton } from "../../../components/CopyButton.tsx";
 import { Effect, Exit } from "effect";
 import { createPortal } from "react-dom";
 import { use, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
@@ -30,7 +31,6 @@ import type { PrivateChatSession } from "../../session.ts";
 import { useConsoleShell, useWorkspaceSession } from "./frame.tsx";
 import { readReceiptEnvelope, type ReceiptEnvelope } from "../site/receipt.ts";
 import { Playground, PlaygroundControls } from "./playground.tsx";
-import { PlaygroundCopyButton } from "./playground-copy.tsx";
 import { models, providerIds, providerNames, providerRoute, type ProviderId } from "./playground-data.ts";
 import { PlaygroundRoute } from "./playground-route.tsx";
 import { readPlaygroundReply } from "./playground-stream.ts";
@@ -350,7 +350,7 @@ function HistorySidebar({
           <Button variant="outline" size="sm" type="button" onClick={() => downloadTranscript(current)} disabled={busy}>
             <Download size={16} aria-hidden="true" /> Export
           </Button>
-          <PlaygroundCopyButton value={transcript(current, "txt")} label="Copy transcript" />
+          <CopyButton value={transcript(current, "txt")} label="Copy transcript" />
         </div>
       )}
       <a data-chat-link className="mt-7 inline-flex items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline" href="/console/keys">
@@ -465,7 +465,7 @@ function MessageFooter({
   ready: boolean;
   stopped: boolean;
 }) {
-  if (activeSample) return message.role === "Assistant" ? <PlaygroundCopyButton value={message.content} label="Copy response" /> : null;
+  if (activeSample) return message.role === "Assistant" ? <CopyButton value={message.content} label="Copy response" /> : null;
   return (
     <div data-chat-part="message-footer" className="mt-2.5 flex items-center justify-between gap-2.5">
       <span data-chat-part="message-stamp" className="text-xs text-muted-foreground">
@@ -473,7 +473,7 @@ function MessageFooter({
         {providerName}
       </span>
       <span data-chat-part="message-actions" className="ms-auto flex items-center gap-1">
-        {message.role === "Assistant" && !(busy && isLast) && <PlaygroundCopyButton value={message.content} label="Copy response" />}
+        {message.role === "Assistant" && !(busy && isLast) && <CopyButton value={message.content} label="Copy response" />}
         {message.role === "Assistant" && lastReceipt && lastReceipt.thread === currentId && isLast && (
           <>
             <Button variant="outline" size="sm" type="button" onClick={() => downloadReceipt(lastReceipt.envelope)}>

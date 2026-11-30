@@ -1,3 +1,4 @@
+import { Button } from "@repo/ui";
 // spec/app/session.md, "Story: Sign in with a wallet"
 import { useId, useRef, useState, useSyncExternalStore } from "react";
 import { z } from "zod";
@@ -218,10 +219,12 @@ export function WalletControl({
         closeWallet();
       }}
     >
-      <button
+      <Button
         type="button"
         ref={triggerRef}
         data-wallet-button=""
+        variant="outline"
+        size="touch"
         aria-label={signedInWallet ? `${walletLabel}, wallet options` : walletLabel}
         aria-controls={open ? panelId : undefined}
         aria-expanded={open}
@@ -237,7 +240,7 @@ export function WalletControl({
         <WalletIcon size={16} aria-hidden="true" />
         <span data-wallet-button-label="">{walletLabel}</span>
         <ChevronDown size={14} data-wallet-button-chevron="" aria-hidden="true" />
-      </button>
+      </Button>
       {open && (
         <div id={panelId} data-wallet-pop="">
           <strong>{signedInWallet ? "Wallet connection" : "Solana wallets"}</strong>
@@ -246,8 +249,8 @@ export function WalletControl({
             <p role="status">Looking for Solana wallets…</p>
           ) : wallets.length ? (
             wallets.map((wallet) => (
-              <button
-                data-wallet-action=""
+              <Button
+                data-wallet-action="" variant="outline" size="touch" className="w-full"
                 type="button"
                 key={wallet.name}
                 onClick={() => {
@@ -257,7 +260,7 @@ export function WalletControl({
                 disabled={busy}
               >
                 {wallet.name === mobileAdapterName ? "Solana mobile wallet" : wallet.name}
-              </button>
+              </Button>
             ))
           ) : (
             <>
@@ -268,8 +271,8 @@ export function WalletControl({
             </>
           )}
           {signedInWallet && (
-            <button
-              data-wallet-action=""
+            <Button
+              data-wallet-action="" variant="outline" size="touch" className="w-full"
               type="button"
               disabled={busy}
               onClick={() => {
@@ -278,7 +281,7 @@ export function WalletControl({
               }}
             >
               Sign out
-            </button>
+            </Button>
           )}
           {busy && <p role="status">Waiting for wallet or server…</p>}
           {failure && (

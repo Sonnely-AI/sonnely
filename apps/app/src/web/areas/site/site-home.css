@@ -46,10 +46,6 @@
   margin-top: 18px;
 }
 
-[data-site-shell] :is(.hero,[data-home-hero]) .button {
-  min-height: 46px;
-}
-
 [data-site-shell] [data-request-landscape] {
   width: min(1540px, calc(100% - 48px));
 }
@@ -384,11 +380,6 @@
     gap: 7px;
   }
 
-  [data-site-shell] :is(.hero,[data-home-hero]) .button {
-    gap: 6px;
-    padding-inline: 12px;
-  }
-
   [data-site-shell] [data-request-station-label] {
     min-height: 23px;
     padding-inline: 5px;
@@ -659,23 +650,6 @@
   height: 3px;
 }
 
-[data-site-shell] [data-quickstart-pane-head] :is(.button, [data-chrome-action="copy"]) {
-  min-height: 34px;
-  padding-inline: 9px;
-  border-radius: var(--radius-compact);
-  background: transparent;
-  font: 560 12px var(--font-mono);
-}
-
-[data-site-shell] [data-quickstart-pane-head] :is(.button, [data-chrome-action="copy"]):hover {
-  background: var(--secondary);
-}
-
-[data-site-shell] [data-quickstart-pane-head] :is(.button, [data-chrome-action="copy"])[aria-pressed="true"] {
-  color: var(--ring);
-  background: var(--accent);
-}
-
 [data-site-shell] [data-home-api-code] {
   --api-gutter: clamp(12px, 1.7vw, 20px);
 
@@ -790,8 +764,7 @@
     min-height: 44px;
   }
 
-  [data-site-shell] [data-quickstart-pane-head] :is(.button, [data-chrome-action="copy"]),
-[data-site-shell] [data-quickstart-response-foot] .text-link {
+  [data-site-shell] [data-quickstart-response-foot] .text-link {
     min-height: 44px;
   }
 }
@@ -2001,7 +1974,6 @@ html[data-initial-theme="light"] [data-site-shell] :is(.home,[data-home]) {
 [data-site-shell] [data-workspace-tab-index] {
   color: var(--ring);
   font-size: 10.5px;
-  opacity: 0.7;
 }
 
 [data-site-shell] [data-workspace-preview] {
@@ -2107,10 +2079,6 @@ html[data-initial-theme="light"] [data-site-shell] :is(.home,[data-home]) {
   margin: 0 26px 13px 0;
   color: var(--muted-foreground);
   font-size: 14px;
-}
-
-[data-site-shell] #request-path-detail p {
-  animation: settle-in 240ms var(--ease-standard) both;
 }
 
 [data-site-shell] :is(.preview-data,[data-site-preview]) dd {

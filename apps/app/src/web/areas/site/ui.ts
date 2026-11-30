@@ -2,10 +2,6 @@
 export const siteContainer = "mx-auto w-[min(1320px,calc(100%-96px))] [@media(width<=1120px)]:w-[calc(100%-64px)] [@media(width<=720px)]:w-[calc(100%-34px)]";
 export const caption = "caption";
 export const textLink = "text-link";
-export const button = "button";
-export const buttonAccent = "button accent";
-export const buttonQuiet = "button quiet";
-export const buttonSmall = "button quiet small";
 export const pill = "caption";
 export const panel = "panel";
 export const sectionHead = "section-head";

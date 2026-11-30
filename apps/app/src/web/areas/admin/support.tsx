@@ -1,5 +1,6 @@
 // spec/app/support.md, "Story: Converse on a request"; spec/app/support.md, "Story: Assign ownership"
-import { Button, Checkbox, Input, Textarea, cn } from "@repo/ui";
+import { CopyButton } from "../../../components/CopyButton.tsx";
+import { Select, Button, Checkbox, Input, Textarea, cn } from "@repo/ui";
 import { useState, type FormEvent } from "react";
 import { ArrowLeft, ChevronDown, Search } from "lucide-react";
 import { shorten } from "../console/bits.tsx";
@@ -8,7 +9,6 @@ import {
   type BulkSupportAction, type OperatorOption, type Thread, type Ticket, type TicketChange,
 } from "./api.ts";
 import { useAdminRead } from "./use-admin-read.ts";
-import { CopyButton } from "./copy-button.tsx";
 import { SearchField } from "../../search.tsx";
 import { EmptyState, Pill, Skeleton, Toolbar, usePolling } from "./ui.tsx";
 import {
@@ -263,19 +263,19 @@ function ThreadPane({
           >
             <label className="grid gap-1">
               Status
-              <select className="h-9 rounded-md border border-input bg-background px-2 text-sm" name="state" aria-label="Status" defaultValue={thread.state}>
+              <Select className="px-2" name="state" aria-label="Status" defaultValue={thread.state}>
                 {Object.entries(ticketStates).map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label className="grid gap-1">
               Assignment
-              <select className="h-9 rounded-md border border-input bg-background px-2 text-sm" name="assignment" aria-label="Assignment" defaultValue="keep">
+              <Select className="px-2" name="assignment" aria-label="Assignment" defaultValue="keep">
                 <AssignmentOptions assignable={assignable} />
-              </select>
+              </Select>
             </label>
             <Button type="submit" variant="outline" disabled={saving}>
               {saving ? "Saving…" : "Save request"}
@@ -472,7 +472,7 @@ export function SupportInbox({ open }: { open?: (account: string) => void }) {
             <Search size={16} /> Search
           </Button>
         </form>
-        <select
+        <Select
           className="h-9 rounded-md border border-input bg-background px-2 text-sm"
           aria-label="Support status"
           value={filter}
@@ -487,7 +487,7 @@ export function SupportInbox({ open }: { open?: (account: string) => void }) {
               {label}
             </option>
           ))}
-        </select>
+        </Select>
         <Button type="button" variant="outline" size="sm" onClick={refresh}>
           Refresh
         </Button>
@@ -671,19 +671,19 @@ export function TicketList({
               >
                 <label className="grid gap-1">
                   Status
-                  <select className="h-9 rounded-md border border-input bg-background px-2 text-sm" name="state" aria-label="Status" defaultValue={row.state}>
+                  <Select className="px-2" name="state" aria-label="Status" defaultValue={row.state}>
                     {Object.entries(ticketStates).map(([value, label]) => (
                       <option key={value} value={value}>
                         {label}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </label>
                 <label className="grid gap-1">
                   Assignment
-                  <select className="h-9 rounded-md border border-input bg-background px-2 text-sm" name="assignment" aria-label="Assignment" defaultValue="keep">
+                  <Select className="px-2" name="assignment" aria-label="Assignment" defaultValue="keep">
                     <AssignmentOptions assignable={assignable} />
-                  </select>
+                  </Select>
                 </label>
                 <Button type="submit" variant="outline" disabled={Boolean(saving)}>
                   {saving === row.id ? "Saving…" : "Save request"}

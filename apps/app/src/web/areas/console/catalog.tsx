@@ -1,4 +1,5 @@
 // spec/app/console/catalog.md, "Story: Browse the catalog"
+import { Select } from "@repo/ui";
 import { useState } from "react";
 import { Cpu } from "lucide-react";
 import { SearchField } from "../../search.tsx";
@@ -192,7 +193,6 @@ export function CatalogSection() {
   const filterSignature = [filter, sort, provider, workload, availability].join("|");
   const activeSurface = "border-primary bg-primary text-primary-foreground";
   const inactiveSurface = "border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground";
-  const selectClass = "h-9 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground";
 
   return (
     <div className="flex flex-col gap-4">
@@ -225,36 +225,37 @@ export function CatalogSection() {
         />
         <label className="grid gap-1 text-xs text-muted-foreground">
           <span>Provider</span>
-          <select className={selectClass} value={provider} onChange={(event) => setProvider(event.target.value)}>
+          <Select className="px-2" value={provider} onChange={(event) => setProvider(event.target.value)}>
             <option value="all">All providers</option>
             {providerIds.map((id) => (
               <option key={id} value={id}>
                 {providerNames[id]}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="grid gap-1 text-xs text-muted-foreground">
           <span>Workload</span>
-          <select className={selectClass} value={workload} onChange={(event) => setWorkload(event.target.value)}>
+          <Select className="px-2" value={workload} onChange={(event) => setWorkload(event.target.value)}>
             <option value="all">All workloads</option>
             {Object.entries(workloadNames).map(([id, label]) => (
               <option key={id} value={id}>
                 {label}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="grid gap-1 text-xs text-muted-foreground">
           <span>Sort models</span>
-          <select className={selectClass} value={sort} onChange={(event) => setSort(event.target.value)}>
+          <Select className="px-2" value={sort} onChange={(event) => setSort(event.target.value)}>
             <option value="default">Catalog order</option>
             <option value="name">Model name</option>
             <option value="input">Lowest input token rate</option>
             <option value="output">Lowest output token rate</option>
-          </select>
+          </Select>
         </label>
       </div>
+      <h2 className="sr-only">Model results</h2>
       <CatalogCards groups={displayed} filterSignature={filterSignature} />
       <aside className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
         Rates shown are the final Sonnely rates.{" "}

@@ -1,4 +1,5 @@
 // spec/app/keys.md, "Story: Issue a key"
+import { CopyButton } from "../../../components/CopyButton.tsx";
 import { ArrowUpRight, KeyRound, Plus } from "lucide-react";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Alert, Button, EmptyState, Input, Label, cn } from "@repo/ui";
@@ -6,7 +7,7 @@ import type { Page } from "../../../../gen/app__nav.ts";
 import type { Key } from "../../../../gen/app__keys.ts";
 import { reconnectMachine, useRemote } from "../../remote.ts";
 import { ConsoleFrame, useWorkspaceSession } from "../console/frame.tsx";
-import { CopyButton, WorkspaceHeading, creditBalance, date, day, parseCreditAmount } from "../console/bits.tsx";
+import { WorkspaceHeading, creditBalance, date, day, parseCreditAmount } from "../console/bits.tsx";
 
 const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-";
 const panelClass = "rounded-lg border border-border bg-card p-4";
@@ -319,7 +320,7 @@ function KeysConsole() {
             <code className="w-max max-w-full rounded-md border border-border bg-background px-2.5 py-2 font-mono text-xs break-all">{key}</code>
           </div>
           <div className={actionRowClass}>
-            <CopyButton value={key} label="Copy key" quiet={false} className={copyButtonClass} />
+            <CopyButton value={key} label="Copy key" className={copyButtonClass} />
             <Button type="button" variant="ghost" size="sm" onClick={() => { setKey(""); createButtonRef.current?.focus(); }}>Done</Button>
           </div>
         </section>

@@ -31,10 +31,6 @@
   margin-top: 22px;
 }
 
-[data-site-shell] [data-inference~="hero"] .button {
-  min-height: 46px;
-}
-
 [data-site-shell] [data-inference~="brief"] {
   margin: 0;
 }
@@ -385,10 +381,6 @@
 
   [data-site-shell] [data-inference~="hero"] h1 {
     font-size: clamp(44px, 13vw, 64px);
-  }
-
-  [data-site-shell] [data-inference~="hero"] .button {
-    min-height: 44px;
   }
 
   [data-site-shell] [data-inference~="section"] {

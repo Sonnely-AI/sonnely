@@ -1,13 +1,11 @@
 // spec/app/site/index.md, "Story: Check the service status"
 import {
   ArrowUpRight,
-  Check,
-  Copy,
   MonitorSmartphone,
   Moon,
   Sun,
 } from "lucide-react";
-import { Button } from "@repo/ui";
+import { Select, Button } from "@repo/ui";
 import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { footerGroups, headerLinks } from "./content.ts";
 import "./appearance.ts";
@@ -130,10 +128,10 @@ function MobileThemeCycle({ theme, choose }: ThemeControlProps) {
 
 function ThemePicker({ theme, choose }: ThemeControlProps) {
   return (
-    <select
+    <Select
       data-chrome-part="theme-picker"
       aria-label="Color theme"
-      className="h-11 min-w-20 shrink-0 rounded-md border border-input bg-card px-2 text-base font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(width>820px)]:hidden"
+      className="h-11 w-auto min-w-20 shrink-0 px-2 text-base font-medium [@media(width>820px)]:hidden"
       value={theme}
       onChange={({ currentTarget }) => {
         const selected = themes.find((option) => option === currentTarget.value);
@@ -141,7 +139,7 @@ function ThemePicker({ theme, choose }: ThemeControlProps) {
       }}
     >
       {themes.map((option) => <option key={option} value={option}>{themeLabel[option]}</option>)}
-    </select>
+    </Select>
   );
 }
 
@@ -204,7 +202,7 @@ function SiteNavigation({ current }: { current: string }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const navigationId = useId();
   const consoleAction = (
-    <Button asChild data-chrome-action="accent">
+    <Button asChild size="touch" className="rounded-full" data-chrome-action="accent">
       <a href="/console/chat" onClick={() => setMobileOpen(false)}>
         Open console <ArrowUpRight size={15} aria-hidden="true" />
       </a>
@@ -407,39 +405,5 @@ export function CorrespondenceHero({
         </dl>
       </aside>
     </header>
-  );
-}
-
-export function CopyButton({
-  value,
-  label = "Copy",
-  text = label,
-}: {
-  value: string;
-  label?: string;
-  text?: string;
-}) {
-  const [status, setStatus] = useState("");
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(value);
-      setStatus("Copied");
-    } catch {
-      setStatus("Copy failed");
-    }
-  }
-  return (
-    <Button
-      variant="outline"
-      size="sm"
-      data-chrome-action="copy"
-      onClick={() => void copy()}
-      onBlur={() => setStatus("")}
-      onPointerLeave={() => setStatus("")}
-      aria-label={status || label}
-    >
-      {status === "Copied" ? <Check size={15} /> : <Copy size={15} />}
-      <span>{status || text}</span>
-    </Button>
   );
 }

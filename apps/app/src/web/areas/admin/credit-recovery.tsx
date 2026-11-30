@@ -1,8 +1,9 @@
 // spec/app/usage.md, "Story: Resolve held credit"
+import { CopyButton } from "../../../components/CopyButton.tsx";
 import { SearchX } from "lucide-react";
 import { useState } from "react";
-import { Button, EmptyState, Input, Label, Textarea, cn, fieldFocus } from "@repo/ui";
-import { CopyButton, creditBalance, dateTime, parseCreditAmount, shorten } from "../console/bits.tsx";
+import { Select, Button, EmptyState, Input, Label, Textarea, cn } from "@repo/ui";
+import { creditBalance, dateTime, parseCreditAmount, shorten } from "../console/bits.tsx";
 import { models } from "./model-display.ts";
 
 import { resolveHeldCredit, type HeldCreditQueue } from "./api.ts";
@@ -21,7 +22,6 @@ const resolutionStyles: Record<Resolution, string> = {
   settle: "border-ok/40 bg-ok/10 text-ok",
 };
 const resolutionLabels: Record<Resolution, string> = { release: "Released", settle: "Settled" };
-const selectClass = "h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-50";
 
 function formText(fields: FormData, name: string) {
   const value = fields.get(name);
@@ -73,7 +73,7 @@ export function CreditRecovery({
                   <td>
                     <span className="inline-flex min-w-0 items-center gap-1.5">
                       <code className="truncate" title={item.wallet}>{shorten(item.wallet)}</code>
-                      <CopyButton value={item.wallet} label="Copy wallet" />
+                      <CopyButton variant="ghost" value={item.wallet} label="Copy wallet" />
                     </span>
                   </td>
                   <th scope="row">{models.find(({ id }) => id === item.model)?.name ?? item.model}</th>
@@ -126,21 +126,21 @@ export function CreditRecovery({
         >
           <p className={captionClass}>
             Request <code className="break-all" title={row.id}>{row.id}</code>{" "}
-            <CopyButton value={row.id} label="Copy request ID" />{" "}
+            <CopyButton variant="ghost" value={row.id} label="Copy request ID" />{" "}
             <span className={cn(pillClass, heldStatusStyles[row.status])}>{row.status}</span>
           </p>
           {row.providerRequest && (
             <p className={captionClass}>
               NEAR request <code className="break-all" title={row.providerRequest}>{row.providerRequest}</code>{" "}
-              <CopyButton value={row.providerRequest} label="Copy provider request ID" />
+              <CopyButton variant="ghost" value={row.providerRequest} label="Copy provider request ID" />
             </p>
           )}
           <div className="grid gap-2">
             <Label htmlFor="credit-resolution">Resolution</Label>
-            <select id="credit-resolution" name="resolution" className={cn(fieldFocus, selectClass)}>
+            <Select id="credit-resolution" name="resolution" >
               <option value="release">Release the full reservation</option>
               <option value="settle">Record the final charge and release the remainder</option>
-            </select>
+            </Select>
           </div>
           <div className="grid gap-2">
             <Label htmlFor="credit-charge">Final charge in USDC, if settling</Label>

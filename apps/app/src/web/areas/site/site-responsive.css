@@ -82,10 +82,6 @@ html:has([data-console-part="mobile-dock"]) { scroll-padding-block-end: calc(80p
 }
 
 @media (width <= 600px) {
-[data-site-shell] .checkout .button, [data-site-shell] .billing-grid .button, [data-site-shell] [data-wallet-pop] [data-wallet-action] { min-height: 44px }
-}
-
-@media (width <= 600px) {
 [data-site-shell] .checkout input, [data-site-shell] .billing-grid input { min-height: 44px;font-size: 16px }
 }
 
@@ -250,18 +246,11 @@ html:has([data-console-part="mobile-dock"]) { scroll-padding-block-end: calc(80p
 html.light [data-docs-part="shell"] { --art: var(--art-day);--feature-art: var(--feature-day);--brand-art: url("/brand/sonnely-blue.svg") }
 [data-site-shell] h1, [data-site-shell] h2, [data-site-shell] h3, [data-site-shell] p, [data-site-shell] dl, [data-site-shell] dd, [data-site-shell] pre { margin: 0 }
 [data-site-shell] h1, [data-site-shell] h2, [data-site-shell] h3 { line-height: 1.12;font-weight: 570;letter-spacing: -0.035em }
-[data-site-shell] a { color: inherit;text-decoration: none }
 
 [data-site-shell] code,
 [data-site-shell] pre { font-family: var(--font-mono) }
 [data-site-shell] .mono { font-family: var(--font-mono) }
 [data-site-shell] img { max-width: 100% }
-[data-site-shell] input:not([type="checkbox"], [type="radio"]) { width: 100%;border: 1px solid var(--shell-control-border, var(--input));background: var(--card);border-radius: var(--radius-control);padding: 10px 12px;min-height: 42px;transition: border-color var(--duration-base) var(--ease-standard),box-shadow var(--duration-base) var(--ease-standard) }
-
-[data-site-shell] textarea,
-[data-site-shell] select:where(:not([data-chrome-part="theme-picker"])) { width: 100%;border: 1px solid var(--shell-control-border, var(--input));background: var(--card);border-radius: var(--radius-control);padding: 10px 12px;min-height: 42px;transition: border-color var(--duration-base) var(--ease-standard),box-shadow var(--duration-base) var(--ease-standard) }
-[data-site-shell] textarea { resize: vertical }
-[data-site-shell] ::placeholder { color: var(--muted-foreground);opacity: 1 }
 [data-site-shell] form label { display: grid;gap: 6px;min-width: 0;font-size: 13px }
 html:has([data-chrome-part="site-header"]) { scroll-padding-block-start: var(--site-header-height) }
 
@@ -341,10 +330,6 @@ html:has([data-chrome-part="site-header"]) { scroll-padding-block-start: var(--s
 }
 
 @media (width <= 720px) {
-[data-site-shell] .prompts .button { white-space: normal }
-}
-
-@media (width <= 720px) {
 [data-site-shell] .billing-grid { grid-template-columns: minmax(0, 1fr) }
 }
 
@@ -375,7 +360,6 @@ html:has([data-chrome-part="site-header"]) { scroll-padding-block-start: var(--s
     opacity: 0;
   }
 }
-[data-site-shell] .icon-button { touch-action: manipulation }
 [data-site-shell] button { touch-action: manipulation }
 
 @keyframes settle-in {
@@ -470,18 +454,6 @@ html:has([data-chrome-part="site-header"]) { scroll-padding-block-start: var(--s
 
 @media (width <= 720px) {
 [data-site-shell] :is([data-chrome-part="workspace-scene"], [data-docs-part="scene"], [data-console-part="workspace-scene"]) { background-position: 64% 22% }
-}
-
-@media (width <= 720px) {
-[data-site-shell] [data-wallet-button] { min-height: 44px }
-[data-site-shell] .chat-tools .button { min-height: 44px }
-}
-
-@media (width <= 720px) {
-[data-site-shell] input,
-[data-site-shell] textarea,
-[data-site-shell] select { font-size: 16px }
-[data-site-shell] .sessions input { font-size: 16px }
 }
 
 @media (width <= 350px) {
