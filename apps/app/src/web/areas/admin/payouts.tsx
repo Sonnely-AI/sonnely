@@ -1,8 +1,7 @@
-/* eslint-disable better-tailwindcss/no-unknown-classes -- this area uses the migrated admin shell class names */
 // spec/app/billing/payouts.md, "Story: Prepare a margin payout"
 import { Suspense, use, useState, type FormEvent } from "react";
 import { z } from "zod";
-import { Input, Textarea } from "@repo/ui";
+import { Button, Input, Textarea } from "@repo/ui";
 import type { Payout, PayoutStatus } from "../../../../gen/app__billing__payouts.ts";
 import { CopyButton, creditBalance, dateTime, parseCreditAmount, shorten } from "../console/bits.tsx";
 import { EmptyState, Pill } from "./legacy/admin/ui.tsx";
@@ -197,20 +196,20 @@ function PayoutDeskLoaded() {
   }
 
   return (
-    <div className="admin-grid">
-      <section className="panel stack-panel">
-        <div className="section-head">
+    <div data-admin-overview-style="admin-grid">
+      <section data-admin-overview-style="panel stack">
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
           <div>
             <h2>Margin position</h2>
-            <p className="caption">
+            <p className="text-sm text-muted-foreground">
               Inference markup is one eleventh of customer charges. Customer credit and upstream-cost obligations stay in the treasury.
             </p>
           </div>
-          <button className="button quiet" type="button" disabled={busy} onClick={() => void run(async () => { await refresh(); return "Position refreshed."; })}>
+          <Button variant="outline" size="sm" type="button" disabled={busy} onClick={() => void run(async () => { await refresh(); return "Position refreshed."; })}>
             Refresh
-          </button>
+          </Button>
         </div>
-        <dl className="admin-metrics">
+        <dl data-admin-overview-style="admin-metrics">
           <Metric label="Net inference charges">{creditBalance(position.chargeTotal)}</Metric>
           <Metric label="Markup margin earned">{creditBalance(position.marginMicros)}</Metric>
           <Metric label="Live payouts">{creditBalance(position.liveMicros)}</Metric>
@@ -219,79 +218,79 @@ function PayoutDeskLoaded() {
           <Metric label="Customer credit liability">{creditBalance(position.creditLiabilityMicros)}</Metric>
           <Metric label="Ledger position">entry {position.throughEntry.toLocaleString()}</Metric>
         </dl>
-        <p className="caption">
+        <p className="text-sm text-muted-foreground">
           Treasury {snapshot.treasury ? shorten(snapshot.treasury) : "unconfigured"} · payout wallet {shorten(snapshot.payoutWallet)} · {snapshot.cluster ?? "cluster unavailable"}
         </p>
-        {error && <p className="error" role="alert">{error}</p>}
+        {error && <p data-admin-overview-style="error" role="alert">{error}</p>}
         {notice && <p role="status">{notice}</p>}
       </section>
 
-      <section className="panel stack-panel">
+      <section data-admin-overview-style="panel stack">
         <h2>Prepare unsigned payout</h2>
-        <p className="caption">
+        <p className="text-sm text-muted-foreground">
           Sonnely builds the exact USDC transfer from treasury to the configured payout wallet. It never accepts or stores the treasury key.
         </p>
-        <form className="admin-toolbar" onSubmit={submitPrepare}>
+        <form className="flex flex-wrap items-center gap-[9px]" onSubmit={submitPrepare}>
           <label>
-            <span className="caption">Amount in USDC</span>
+            <span className="text-sm text-muted-foreground">Amount in USDC</span>
             <Input value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="decimal" placeholder="0.00" />
           </label>
           <label>
-            <span className="caption">Transaction version</span>
+            <span className="text-sm text-muted-foreground">Transaction version</span>
             <select value={version} onChange={(event) => setVersion(Number(event.target.value) as 0 | 1)}>
               <option value={1}>v1</option>
               <option value={0}>v0</option>
             </select>
           </label>
-          <button className="button accent" type="submit" disabled={busy || !snapshot.enabled || position.availableMicros <= 0 || Boolean(live)}>
+          <Button type="submit" disabled={busy || !snapshot.enabled || position.availableMicros <= 0 || Boolean(live)}>
             Prepare payout
-          </button>
+          </Button>
         </form>
-        {live && <p className="caption">Finish, fail, or cancel the live payout before preparing another.</p>}
+        {live && <p className="text-sm text-muted-foreground">Finish, fail, or cancel the live payout before preparing another.</p>}
         {prepared?.transaction && prepared.payout && (
-          <div className="stack-panel">
+          <div data-admin-overview-style="stack">
             <h3>Unsigned transaction for {shorten(prepared.payout.reference)}</h3>
             <Textarea readOnly rows={7} value={prepared.transaction} aria-label="Unsigned payout transaction" />
-            <div className="actions">
+            <div data-site-actions="">
               <CopyButton value={prepared.transaction} label="Copy unsigned transaction" />
-              {prepared.lastValidBlockHeight !== undefined && <span className="caption">Last valid block {prepared.lastValidBlockHeight.toLocaleString()}</span>}
+              {prepared.lastValidBlockHeight !== undefined && <span className="text-sm text-muted-foreground">Last valid block {prepared.lastValidBlockHeight.toLocaleString()}</span>}
             </div>
           </div>
         )}
       </section>
 
-      <section className="panel stack-panel">
+      <section data-admin-overview-style="panel stack">
         <h2>Record execution</h2>
-        <p className="caption">
+        <p className="text-sm text-muted-foreground">
           After signing and submitting externally, paste the transaction signature. Sonnely reads the finalized chain transaction and records it only when signer, reference, destination, asset, and amount match.
         </p>
-        <form className="admin-toolbar" onSubmit={submitExecution}>
+        <form className="flex flex-wrap items-center gap-[9px]" onSubmit={submitExecution}>
           <label>
-            <span className="caption">Payout reference</span>
+            <span className="text-sm text-muted-foreground">Payout reference</span>
             <Input value={selectedReference} onChange={(event) => setReference(event.target.value)} placeholder="Reference" />
           </label>
           <label>
-            <span className="caption">Transaction signature</span>
+            <span className="text-sm text-muted-foreground">Transaction signature</span>
             <Input value={signature} onChange={(event) => setSignature(event.target.value)} placeholder="Signature" />
           </label>
-          <button className="button accent" type="submit" disabled={busy || !selectedReference || !signature.trim()}>
+          <Button type="submit" disabled={busy || !selectedReference || !signature.trim()}>
             Verify execution
-          </button>
+          </Button>
         </form>
       </section>
 
-      <section className="panel breakdown">
+      <section data-admin-overview-style="panel breakdown">
         <h2 id="payout-history">Payout history</h2>
         {snapshot.payouts.length === 0 ? (
           <EmptyState title="No payouts" hint="Prepared, executed, verified, failed, and cancelled payouts will appear here." />
         ) : (
-          <div className="table-wrap">
+          <div data-admin-overview-style="table-wrap">
             <table data-cards aria-labelledby="payout-history">
               <thead>
                 <tr>
                   <th>Reference</th>
                   <th>Status</th>
-                  <th className="num">Amount</th>
+                  <th className="text-right tabular-nums">Amount</th>
                   <th>Window</th>
                   <th>Prepared</th>
                   <th>Signature</th>
@@ -305,15 +304,15 @@ function PayoutDeskLoaded() {
                     <tr key={payout.reference}>
                       <th scope="row" data-label="Reference">{shorten(payout.reference)}</th>
                       <td data-label="Status"><Pill tone={statusTone(payout.status)}>{statusText(payout.status)}</Pill></td>
-                      <td className="num" data-label="Amount">{creditBalance(payout.amount)}</td>
+                      <td className="text-right tabular-nums" data-label="Amount">{creditBalance(payout.amount)}</td>
                       <td data-label="Window">entry {payout.throughEntry.toLocaleString()} · {creditBalance(payout.chargeTotal)}</td>
                       <td data-label="Prepared">{dateTime(payout.preparedAt)}{changed ? " · " + dateTime(changed) : ""}</td>
                       <td data-label="Signature">{signatureOf(payout.status) ? shorten(signatureOf(payout.status)) : "—"}</td>
                       <td data-label="Action">
                         {payout.status.tag === "Prepared" ? (
-                          <button className="button quiet small" type="button" disabled={busy} onClick={() => cancelPrepared(payout)}>
+                          <Button variant="outline" size="sm" type="button" disabled={busy} onClick={() => cancelPrepared(payout)}>
                             Cancel
-                          </button>
+                          </Button>
                         ) : (
                           "—"
                         )}
@@ -332,7 +331,7 @@ function PayoutDeskLoaded() {
 
 export function AdminPayouts() {
   return (
-    <Suspense fallback={<section className="panel stack-panel"><h2>Margin position</h2><p role="status">Loading payout position…</p></section>}>
+    <Suspense fallback={<section data-admin-overview-style="panel stack"><h2>Margin position</h2><p role="status">Loading payout position…</p></section>}>
       <PayoutDeskLoaded />
     </Suspense>
   );
