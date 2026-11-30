@@ -1,6 +1,6 @@
 import { Effect, Exit } from "effect";
 import { createPortal } from "react-dom";
-import { use, useRef, useState, type FormEvent, type RefObject } from "react";
+import { use, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import {
   ArrowUp,
   ArrowUpRight,
@@ -27,7 +27,7 @@ import { MarkdownContent } from "../../syntax.tsx";
 import { SearchField } from "../../search.tsx";
 import { useRemote } from "../../remote.ts";
 import type { PrivateChatSession } from "../../session.ts";
-import { useWorkspaceSession } from "./frame.tsx";
+import { useConsoleShell, useWorkspaceSession } from "./frame.tsx";
 import { readReceiptEnvelope, type ReceiptEnvelope } from "../site/receipt.ts";
 import { Playground, PlaygroundControls } from "./playground.tsx";
 import { PlaygroundCopyButton } from "./playground-copy.tsx";
@@ -501,6 +501,52 @@ function MessageFooter({
   );
 }
 
+function attachTranscript(viewport: HTMLDivElement | null) {
+  const content = viewport?.firstElementChild;
+  if (!viewport || !content) return;
+  let followingLatest = true;
+  let transcriptHeight = viewport.scrollHeight;
+  let viewportHeight = viewport.clientHeight;
+  const recordPosition = () => {
+    if (viewport.scrollHeight !== transcriptHeight || viewport.clientHeight !== viewportHeight) return;
+    followingLatest = transcriptHeight - viewport.scrollTop - viewportHeight <= 24;
+  };
+  const observer = new ResizeObserver(() => {
+    transcriptHeight = viewport.scrollHeight;
+    viewportHeight = viewport.clientHeight;
+    if (followingLatest) viewport.scrollTop = transcriptHeight;
+  });
+  viewport.addEventListener("scroll", recordPosition, { passive: true });
+  observer.observe(content);
+  observer.observe(viewport);
+  return () => {
+    observer.disconnect();
+    viewport.removeEventListener("scroll", recordPosition);
+  };
+}
+
+function ChatTranscript({ hasMessages, children }: { hasMessages: boolean; children: ReactNode }) {
+  const { chat } = use(PlaygroundControls);
+  const { playgroundNotices } = useConsoleShell();
+  const notices = chat ? playgroundNotices : null;
+  return (
+    <div
+      ref={hasMessages ? attachTranscript : undefined}
+      data-chat-part="transcript"
+      className="relative min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+      role="region"
+      aria-label="Messages"
+      tabIndex={0}
+    >
+      <div className="flow-root">
+        {!hasMessages && notices}
+        {children}
+        {hasMessages && notices}
+      </div>
+    </div>
+  );
+}
+
 function MessageList({
   activeSample,
   busy,
@@ -527,7 +573,7 @@ function MessageList({
   stopped: boolean;
 }) {
   return (
-    <section data-chat-part="messages" className="[margin:20px_0] [padding:12px_0] grid gap-3" aria-label="Messages">
+    <div data-chat-part="messages" className="grid gap-3 py-3">
       {activeSample && <p data-chat-part="sample-note" className="mb-2.5">Sample transcript</p>}
       {keyedMessages(messages).map(({ key, message }, index) => (
         <article data-chat-part="message" className="[padding:14px_18px] max-w-[94%] [overflow-wrap:anywhere] whitespace-pre-wrap" data-chat-role={message.role.toLowerCase()} key={key}>
@@ -564,13 +610,14 @@ function MessageList({
           <span /> {messages.at(-1)?.role === "Assistant" ? "Streaming response…" : "Waiting for model…"}
         </p>
       )}
-    </section>
+    </div>
   );
 }
 
 function ComposerPanel({
   abortRef,
   busy,
+  children,
   composerRef,
   editing,
   onCancelEdit,
@@ -582,6 +629,7 @@ function ComposerPanel({
 }: {
   abortRef: React.RefObject<AbortController | null>;
   busy: boolean;
+  children: ReactNode;
   composerRef: React.RefObject<HTMLTextAreaElement | null>;
   editing: boolean;
   onCancelEdit: () => void;
@@ -592,7 +640,7 @@ function ComposerPanel({
   text: string;
 }) {
   return (
-    <div data-chat-part="entry">
+    <div data-chat-part="entry" className="shrink-0">
       {editing && (
         <p data-chat-part="editing" className="flex items-center justify-between gap-2.5 m-0 [padding:8px_14px]" role="status">
           <span>Editing an earlier message. Sending replaces it and anything after it.</span>
@@ -622,6 +670,7 @@ function ComposerPanel({
         />
       </form>
       <div data-chat-part="composer-controls" className="flex items-center justify-between gap-2 p-2">
+        {children}
         {busy ? (
           <Button
             variant="outline"
@@ -629,7 +678,7 @@ function ComposerPanel({
             data-chat-part="send"
             className="min-h-11 px-3.5"
             onClick={() => {
-              composerRef.current?.focus();
+              composerRef.current?.focus({ preventScroll: true });
               abortRef.current?.abort();
             }}
             aria-label="Stop response"
@@ -699,53 +748,16 @@ function WorkloadShortcuts({ select }: { select: (endpoint: "audio/transcription
   );
 }
 
-function ChatBelowComposer({
-  busy,
-  empty,
-  error,
-  historyOn,
-  onSample,
-  ready,
-  rememberSelection,
-  select,
-  selection,
-  signedIn,
-}: {
-  busy: boolean;
-  empty: boolean;
-  error: string;
-  historyOn: boolean;
-  onSample: (index: number) => void;
-  ready: boolean;
-  rememberSelection: (selection: Selection) => void;
-  select: (endpoint: "audio/transcriptions" | "convert/file" | "redact") => void;
-  selection: Selection;
-  signedIn: boolean;
-}) {
+function ChatPrivacyNote({ historyOn, signedIn }: { historyOn: boolean; signedIn: boolean }) {
   return (
-    <>
-      {error && <Alert variant="destructive">{error}</Alert>}
-      <p data-chat-part="note" className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-        <BadgeCheck size={15} className="shrink-0" />
-        {!signedIn
-          ? "Connect a wallet to run live inference."
-          : historyOn
-            ? "History is kept server-side in this workspace. Turn it off or clear it in Settings."
-            : "Chat history is off: this conversation lives in this browser session only and is never written to the server."}
-      </p>
-      {ready && (
-        <Label data-chat-part="receipt-opt-in" className="mt-1 min-h-8 w-fit text-xs font-normal text-muted-foreground">
-          <Checkbox
-            checked={selection.receipt}
-            disabled={busy}
-            onCheckedChange={(checked) => rememberSelection({ ...selection, receipt: checked === true })}
-          />
-          Include verification receipt
-        </Label>
-      )}
-      {empty && ready && <WorkloadShortcuts select={select} />}
-      {empty && !ready && <EmptyPrompts onSelect={onSample} />}
-    </>
+    <p data-chat-part="note" className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+      <BadgeCheck size={15} className="shrink-0" />
+      {!signedIn
+        ? "Connect a wallet to run live inference."
+        : historyOn
+          ? "History is kept server-side in this workspace. Turn it off or clear it in Settings."
+          : "Chat history is off: this conversation lives in this browser session only and is never written to the server."}
+    </p>
   );
 }
 
@@ -849,7 +861,7 @@ function ChatPlayground({ local }: { local?: LocalChat }) {
       }
       setText("");
       setEditIndex(null);
-      composerRef.current?.focus();
+      composerRef.current?.focus({ preventScroll: true });
       setLastReceipt(null);
       const finished = await streamTurn(id, model, controller, local.login);
       setStoppedThread(finished.stopped ? id : "");
@@ -902,21 +914,21 @@ function ChatPlayground({ local }: { local?: LocalChat }) {
     setEditIndex(index);
     setText(message.content);
     setError("");
-    composerRef.current?.focus();
+    composerRef.current?.focus({ preventScroll: true });
   }
 
   function openThread(id: string) {
     void chat.send({ type: "open", id });
     setSample(null);
     setShowHistory(false);
-    composerRef.current?.focus();
+    composerRef.current?.focus({ preventScroll: true });
     setError("");
     setEditIndex(null);
     setLive(null);
   }
 
   return (
-    <div ref={noteModelHandoff} data-chat-part="layout" className="grid grid-cols-[232px_minmax(0,_1fr)] min-h-[calc(100dvh_-_109px)]" data-history={showHistory ? "open" : undefined}>
+    <div ref={noteModelHandoff} data-chat-part="layout" className="flex min-h-0 flex-1 flex-col" data-history={showHistory ? "open" : undefined}>
       <HistorySidebar
         activeId={state?.active}
         busy={busy}
@@ -931,7 +943,7 @@ function ChatPlayground({ local }: { local?: LocalChat }) {
         search={search}
         threads={threads}
       />
-      <section data-chat-part="main" className="min-h-[calc(100dvh_-_109px)] flex flex-col">
+      <section data-chat-part="main" className="flex min-h-0 flex-1 flex-col">
         <ChatToolbar
           busy={busy}
           controls={controls}
@@ -948,26 +960,36 @@ function ChatPlayground({ local }: { local?: LocalChat }) {
           }}
           provider={selection.provider}
         />
-        {!messages.length && (
-          <div data-chat-part="welcome" className="mb-5">
-            <h2 className="text-4xl leading-tight font-medium tracking-tight">What are you working on?</h2>
-          </div>
-        )}
-        {!!messages.length && (
-          <MessageList
-            activeSample={activeSample}
-            busy={busy}
-            currentId={current?.id}
-            fallbackModel={current?.model || model}
-            lastReceipt={lastReceipt}
-            messages={messages}
-            onEdit={edit}
-            onRetry={() => void retry()}
-            providerName={providerNames[selection.provider]}
-            ready={ready}
-            stopped={stoppedThread === current?.id}
-          />
-        )}
+        <ChatTranscript key={activeSample ? `sample:${sample}` : `thread:${current?.id ?? ""}`} hasMessages={messages.length > 0}>
+          {messages.length ? (
+            <MessageList
+              activeSample={activeSample}
+              busy={busy}
+              currentId={current?.id}
+              fallbackModel={current?.model || model}
+              lastReceipt={lastReceipt}
+              messages={messages}
+              onEdit={edit}
+              onRetry={() => void retry()}
+              providerName={providerNames[selection.provider]}
+              ready={ready}
+              stopped={stoppedThread === current?.id}
+            />
+          ) : (
+            <div data-chat-part="welcome" className="mb-5">
+              <h2 className="text-4xl leading-tight font-medium tracking-tight">What are you working on?</h2>
+              {ready ? <WorkloadShortcuts select={controls.select} /> : (
+                <EmptyPrompts onSelect={(index) => {
+                  setSample(index);
+                  setError("");
+                  setEditIndex(null);
+                }} />
+              )}
+            </div>
+          )}
+          <ChatPrivacyNote historyOn={historyOn} signedIn={signedIn} />
+          {error && <Alert variant="destructive">{error}</Alert>}
+        </ChatTranscript>
         <div role="status" className="sr-only">
           {announcement}
         </div>
@@ -982,23 +1004,18 @@ function ChatPlayground({ local }: { local?: LocalChat }) {
           ready={ready}
           routeReady={routeReady}
           text={text}
-        />
-        <ChatBelowComposer
-          busy={busy}
-          empty={!messages.length}
-          error={error}
-          historyOn={historyOn}
-          onSample={(index) => {
-            setSample(index);
-            setError("");
-            setEditIndex(null);
-          }}
-          ready={ready}
-          rememberSelection={rememberSelection}
-          select={controls.select}
-          selection={selection}
-          signedIn={signedIn}
-        />
+        >
+          {ready && (
+            <Label data-chat-part="receipt-opt-in" className="me-auto min-h-8 text-xs font-normal text-muted-foreground">
+              <Checkbox
+                checked={selection.receipt}
+                disabled={busy}
+                onCheckedChange={(checked) => rememberSelection({ ...selection, receipt: checked === true })}
+              />
+              Include verification receipt
+            </Label>
+          )}
+        </ComposerPanel>
       </section>
     </div>
   );
@@ -1013,7 +1030,7 @@ function SignedChat({ login }: { login: PrivateChatSession }) {
 export function ChatSection() {
   const { privateChat, revalidating } = useWorkspaceSession();
   return (
-    <div data-console-playground="" className={revalidating ? "hidden" : undefined}>
+    <div data-console-playground="" hidden={revalidating}>
       <Playground key={privateChat?.key} signedIn={privateChat !== undefined}>
         {privateChat ? <SignedChat login={privateChat} /> : <ChatPlayground />}
       </Playground>

@@ -25,7 +25,8 @@ export function setMotionPaused(value: boolean) {
   motionPaused = value;
 }
 
-export type Theme = "dark" | "light" | "system";
+const themes = ["light", "dark", "system"] as const;
+export type Theme = (typeof themes)[number];
 
 export function readTheme(): Theme {
   try {
@@ -103,31 +104,46 @@ function subscribeSystemLight(update: () => void) {
 }
 
 const nextTheme: Record<Theme, Theme> = { dark: "system", system: "light", light: "dark" };
+const themeLabel: Record<Theme, string> = { light: "Light", dark: "Dark", system: "System" };
 
 export function ThemeSwitch({ choose = setTheme }: { choose?: (theme: Theme) => void }) {
   const theme = useTheme();
   const light = useSyncExternalStore(subscribeSystemLight, systemLight, () => false);
   const on = theme === "light" || (theme === "system" && light);
   return (
-    <button
-      className="relative isolate grid grid-cols-3 place-items-center" data-chrome-part="theme-switch"
-      type="button"
-      aria-label={`Color theme: ${theme}. Activate for ${nextTheme[theme]}.`}
-      data-light={on}
-      data-theme-pos={theme}
-      onClick={() => choose(nextTheme[theme])}
-    >
-      <span className="absolute" data-chrome-part="theme-switch-thumb" aria-hidden="true" />
-      <span className="grid place-items-center" data-chrome-part="theme-switch-icon" data-theme-icon="moon" aria-hidden="true">
-        <Moon size={16} />
-      </span>
-      <span className="grid place-items-center" data-chrome-part="theme-switch-icon" data-theme-icon="system" aria-hidden="true">
-        <MonitorSmartphone size={15} />
-      </span>
-      <span className="grid place-items-center" data-chrome-part="theme-switch-icon" data-theme-icon="sun" aria-hidden="true">
-        <Sun size={17} />
-      </span>
-    </button>
+    <>
+      <select
+        data-chrome-part="theme-picker"
+        aria-label="Color theme"
+        className="h-11 min-w-20 shrink-0 rounded-md border border-input bg-card px-2 text-base font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(width>820px)]:hidden"
+        value={theme}
+        onChange={({ currentTarget }) => {
+          const selected = themes.find((option) => option === currentTarget.value);
+          if (selected) choose(selected);
+        }}
+      >
+        {themes.map((option) => <option key={option} value={option}>{themeLabel[option]}</option>)}
+      </select>
+      <button
+        className="relative isolate hidden grid-cols-3 place-items-center [@media(width>820px)]:grid" data-chrome-part="theme-switch"
+        type="button"
+        aria-label={`Color theme: ${theme}. Activate for ${nextTheme[theme]}.`}
+        data-light={on}
+        data-theme-pos={theme}
+        onClick={() => choose(nextTheme[theme])}
+      >
+        <span className="absolute" data-chrome-part="theme-switch-thumb" aria-hidden="true" />
+        <span className="grid place-items-center" data-chrome-part="theme-switch-icon" data-theme-icon="moon" aria-hidden="true">
+          <Moon size={16} />
+        </span>
+        <span className="grid place-items-center" data-chrome-part="theme-switch-icon" data-theme-icon="system" aria-hidden="true">
+          <MonitorSmartphone size={15} />
+        </span>
+        <span className="grid place-items-center" data-chrome-part="theme-switch-icon" data-theme-icon="sun" aria-hidden="true">
+          <Sun size={17} />
+        </span>
+      </button>
+    </>
   );
 }
 

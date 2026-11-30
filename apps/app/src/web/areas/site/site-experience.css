@@ -330,11 +330,6 @@ html[data-initial-theme="light"]:not(.dark) [data-docs-part="shell"]{
   box-shadow: inset 0 1px var(--effect-rim);
 }
 
-[data-site-shell] [data-console-part="console-chat"] > [data-terms="banner"]{
-  width: min(100%, 72rem);
-  margin: 14px auto 0;
-}
-
 [data-site-shell] [data-terms="layout"]{
   display: grid;
   align-items: center;
