@@ -66,7 +66,7 @@ function startVisualizer(canvas: HTMLCanvasElement, motion: boolean, theme: Them
       ctx.clearRect(0, 0, field.width, field.height);
       return;
     }
-    const footer = field.parentElement?.querySelector(".site-footer");
+    const footer = field.parentElement?.querySelector(":scope > footer");
     const contrast = matchMedia("(prefers-contrast: more)");
     const systemLight = matchMedia("(prefers-color-scheme: light)");
     let width = 0;

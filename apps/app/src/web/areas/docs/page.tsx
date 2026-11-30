@@ -88,7 +88,7 @@ export function DocsPage({ slug }: { slug: string }) {
   };
 
   return (
-    <div className="theme-root site" data-docs-part="shell" data-theme={theme} data-motion={motion ? "on" : "off"} data-collapsed={collapsed ? "" : undefined}>
+    <div data-site-shell="" data-docs-part="shell" data-theme={theme} data-motion={motion ? "on" : "off"} data-collapsed={collapsed ? "" : undefined}>
       <a href="#docs-page" data-docs-part="skip-link">
         Skip to documentation
       </a>

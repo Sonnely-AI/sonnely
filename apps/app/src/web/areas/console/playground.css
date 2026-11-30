@@ -325,7 +325,7 @@
     font-size: 1rem;
   }
 
-.theme-root.site .console-playground .composer textarea:focus-visible {
+[data-site-shell][data-theme] .console-playground .composer textarea:focus-visible {
     outline: none;
     box-shadow: none;
   }

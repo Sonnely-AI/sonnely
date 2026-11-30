@@ -66,7 +66,7 @@ it("highlights the route just opened, not the one before", async () => {
     await navigate(runtime, { tag: "Pricing" });
     await navigate(runtime, { tag: "Models" });
   });
-  const current = el.querySelector(".site-nav nav a[aria-current='page']");
+  const current = el.querySelector("nav[aria-label='Main navigation'] a[aria-current='page']");
   expect(current?.getAttribute("href")).toBe("/models");
 });
 
@@ -74,7 +74,7 @@ it("highlights the route just opened, not the one before", async () => {
 it("opens a public route at entry", async () => {
   const { el } = renderApp("/pricing");
   await eventually(() => {
-    expect(el.querySelector(".site-nav nav a[aria-current='page']")?.getAttribute("href")).toBe("/pricing");
+    expect(el.querySelector("nav[aria-label='Main navigation'] a[aria-current='page']")?.getAttribute("href")).toBe("/pricing");
   });
 });
 
@@ -99,7 +99,7 @@ it("uses browser history between public and console pages", async () => {
     history.back();
   });
   await eventually(() => {
-    expect(el.querySelector(".site-nav nav a[aria-current='page']")?.getAttribute("href")).toBe("/pricing");
+    expect(el.querySelector("nav[aria-label='Main navigation'] a[aria-current='page']")?.getAttribute("href")).toBe("/pricing");
   });
   act(() => {
     history.forward();

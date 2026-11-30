@@ -1,4 +1,4 @@
-.site :is(.directory-modules,[data-directory-modules]) {
+[data-site-shell] :is(.directory-modules,[data-directory-modules]) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--home-collection-gap);
@@ -7,12 +7,12 @@
   list-style: none;
 }
 
-.site :is(.directory-modules,[data-directory-modules]) > li {
+[data-site-shell] :is(.directory-modules,[data-directory-modules]) > li {
   display: grid;
   min-width: 0;
 }
 
-.site :is(.directory-modules,[data-directory-modules]) a {
+[data-site-shell] :is(.directory-modules,[data-directory-modules]) a {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -32,7 +32,7 @@
   transition: border-color 160ms, background 160ms;
 }
 
-.site :is(.directory-modules,[data-directory-modules]) a::before {
+[data-site-shell] :is(.directory-modules,[data-directory-modules]) a::before {
   content: "";
   position: absolute;
   inset: 0 0 auto;
@@ -45,12 +45,12 @@
   );
 }
 
-.site :is(.directory-modules,[data-directory-modules]) a:hover {
+[data-site-shell] :is(.directory-modules,[data-directory-modules]) a:hover {
   background: var(--home-chrome);
   border-color: color-mix(in oklch, var(--accent) 52%, var(--home-divider));
 }
 
-.site :is(.directory-module-head,[data-directory-module-head]) {
+[data-site-shell] :is(.directory-module-head,[data-directory-module-head]) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -60,12 +60,12 @@
   border-bottom: 1px solid var(--home-divider);
 }
 
-.site :is(.directory-module-head,[data-directory-module-head]) > svg {
+[data-site-shell] :is(.directory-module-head,[data-directory-module-head]) > svg {
   color: var(--muted);
   transition: color 160ms;
 }
 
-.site :is(.directory-path,[data-directory-path]) {
+[data-site-shell] :is(.directory-path,[data-directory-path]) {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -75,30 +75,30 @@
   letter-spacing: 0.05em;
 }
 
-.site :is(.directory-path,[data-directory-path]) svg {
+[data-site-shell] :is(.directory-path,[data-directory-path]) svg {
   color: var(--accent);
   opacity: 0.8;
 }
 
-.site :is(.directory-modules,[data-directory-modules]) a:hover :is(.directory-module-head,[data-directory-module-head]) > svg {
+[data-site-shell] :is(.directory-modules,[data-directory-modules]) a:hover :is(.directory-module-head,[data-directory-module-head]) > svg {
   color: var(--accent);
 }
 
-.site :is(.directory-modules,[data-directory-modules]) a > strong {
+[data-site-shell] :is(.directory-modules,[data-directory-modules]) a > strong {
   color: var(--ink);
   font-size: var(--home-card-title);
   font-weight: 660;
   letter-spacing: -0.032em;
 }
 
-.site :is(.directory-modules,[data-directory-modules]) a > small {
+[data-site-shell] :is(.directory-modules,[data-directory-modules]) a > small {
   max-width: 52ch;
   color: var(--muted);
   font-size: 0.875rem;
   line-height: 1.55;
 }
 
-.site :is(.directory-facts,[data-directory-facts]) {
+[data-site-shell] :is(.directory-facts,[data-directory-facts]) {
   display: grid;
   margin: 4px 0 0;
   border-top: 1px solid color-mix(in srgb, var(--home-divider) 66%, transparent);
@@ -107,7 +107,7 @@
   text-transform: lowercase;
 }
 
-.site :is(.directory-facts,[data-directory-facts]) div {
+[data-site-shell] :is(.directory-facts,[data-directory-facts]) div {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
@@ -115,26 +115,26 @@
   padding-block: 6.5px;
 }
 
-.site :is(.directory-facts,[data-directory-facts]) div + div {
+[data-site-shell] :is(.directory-facts,[data-directory-facts]) div + div {
   border-top: 1px solid color-mix(in srgb, var(--home-divider) 45%, transparent);
 }
 
-.site :is(.directory-facts,[data-directory-facts]) dt {
+[data-site-shell] :is(.directory-facts,[data-directory-facts]) dt {
   color: var(--muted);
 }
 
-.site :is(.directory-facts,[data-directory-facts]) dd {
+[data-site-shell] :is(.directory-facts,[data-directory-facts]) dd {
   margin: 0;
   color: var(--ink);
   text-align: end;
 }
 
-.site :is(.directory-modules,[data-directory-modules]):has(> li:only-child) {
+[data-site-shell] :is(.directory-modules,[data-directory-modules]):has(> li:only-child) {
   grid-template-columns: minmax(0, 1fr);
 }
 
 @media (width <= 720px) {
-  .site :is(.directory-modules,[data-directory-modules]) {
+  [data-site-shell] :is(.directory-modules,[data-directory-modules]) {
     grid-template-columns: minmax(0, 1fr);
   }
 }

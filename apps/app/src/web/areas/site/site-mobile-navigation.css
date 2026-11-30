@@ -1,22 +1,22 @@
 
-.site .nav-mobile-console {
+[data-site-shell] [data-chrome-part="nav-mobile-console"] {
   display: none;
 }
 
 @media (width <= 820px) {
-  .site .nav-mobile-console {
+  [data-site-shell] [data-chrome-part="nav-mobile-console"] {
     display: block;
     margin-top: 4px;
     padding-top: 8px;
     border-top: 1px solid var(--line);
   }
 
-  .site .nav-mobile-console a {
+  [data-site-shell] [data-chrome-part="nav-mobile-console"] a {
     width: 100%;
     min-height: 44px;
   }
 
-  .site .site-nav nav > a {
+  [data-site-shell] [data-chrome-part="site-nav"] nav > a {
     display: flex;
     align-items: center;
     min-height: 44px;

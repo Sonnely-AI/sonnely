@@ -1,7 +1,7 @@
 /* spec/app/site/index.md, "Site": element defaults that utility classes cannot express. */
 
 /** spec/app/site/index.md, "Story: Check the service status" **/
-.site {
+[data-site-shell] {
   --site-header-height: 88px;
   --focus-ring: var(--ring);
   --control-edge: light-dark(#7c86a1, #7e7182);
@@ -18,20 +18,20 @@
   color-scheme: dark;
 }
 
-html[data-initial-theme="light"] .theme-root {
+html[data-initial-theme="light"] [data-site-shell] {
   color-scheme: light;
 }
 
-.theme-root[data-theme="light"] {
+[data-site-shell][data-theme="light"] {
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: light) {
-  html[data-initial-theme="system"] .theme-root {
+  html[data-initial-theme="system"] [data-site-shell] {
     color-scheme: light;
   }
 
-  .theme-root[data-theme="system"] {
+  [data-site-shell][data-theme="system"] {
     color-scheme: light;
   }
 }

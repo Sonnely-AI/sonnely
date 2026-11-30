@@ -76,12 +76,12 @@
 }
 
 /* Triage cues: how long a support request has been waiting. */
-.site .aging-warn {
+[data-site-shell] .aging-warn {
   color: var(--warn);
   font-weight: 600;
 }
 
-.site .aging-late {
+[data-site-shell] .aging-late {
   color: var(--destructive);
   font-weight: 600;
 }
@@ -89,11 +89,11 @@
 /* Tables with data-label cells collapse into cards on narrow screens: the row
    becomes the card and each cell a labelled fact line. */
 @media (width <= 720px) {
-  .site table[data-cards] {
+  [data-site-shell] table[data-cards] {
     display: block;
   }
 
-  .site table[data-cards] thead {
+  [data-site-shell] table[data-cards] thead {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -102,12 +102,12 @@
     white-space: nowrap;
   }
 
-  .site table[data-cards] tbody {
+  [data-site-shell] table[data-cards] tbody {
     display: grid;
     gap: 10px;
   }
 
-  .site table[data-cards] tr {
+  [data-site-shell] table[data-cards] tr {
     display: grid;
     gap: 4px;
     padding: 12px 14px;
@@ -116,7 +116,7 @@
     background: var(--glass-solid);
   }
 
-  .site table[data-cards] :is(th, td) {
+  [data-site-shell] table[data-cards] :is(th, td) {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -127,7 +127,7 @@
     text-align: start;
   }
 
-  .site table[data-cards] :is(th, td)[data-label]::before {
+  [data-site-shell] table[data-cards] :is(th, td)[data-label]::before {
     content: attr(data-label);
     flex-shrink: 0;
     color: var(--muted);
@@ -137,24 +137,24 @@
     text-transform: uppercase;
   }
 
-  .site table[data-cards] td.num,
-  .site table[data-cards] th.num {
+  [data-site-shell] table[data-cards] td.num,
+  [data-site-shell] table[data-cards] th.num {
     text-align: start;
   }
 
-  .site table[data-cards] th[scope="row"] {
+  [data-site-shell] table[data-cards] th[scope="row"] {
     order: -1;
     white-space: normal;
   }
 
-  .site table[data-cards] .table-wrap {
+  [data-site-shell] table[data-cards] .table-wrap {
     overflow-x: visible;
   }
 }
 
 @media (width <= 720px) {
-  .site .table-wrap:has(table[data-cards]),
-  .site [data-cards-wrap]:has(table[data-cards]) {
+  [data-site-shell] .table-wrap:has(table[data-cards]),
+  [data-site-shell] [data-cards-wrap]:has(table[data-cards]) {
     border: 0;
     background: transparent;
     overflow-x: visible;
@@ -164,7 +164,7 @@
 
 /* The gateway report header keeps its controls beside the title on wide screens
    and wraps cleanly below them on narrow ones. */
-.site .gateway-report-head {
+[data-site-shell] .gateway-report-head {
   flex-wrap: wrap;
 }
 
@@ -177,7 +177,7 @@
 
 /* The gateway panels reuse the editorial .section-head class; inside admin it is a
    compact panel header instead of a marketing headline. */
-.site [data-admin-area] .section-head {
+[data-site-shell] [data-admin-area] .section-head {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
@@ -186,11 +186,11 @@
   margin-bottom: 0;
 }
 
-.site [data-admin-area] .section-head h2 {
+[data-site-shell] [data-admin-area] .section-head h2 {
   font-size: 21px;
   letter-spacing: -0.02em;
 }
 
-.site [data-admin-area] .section-head h3 {
+[data-site-shell] [data-admin-area] .section-head h3 {
   font-size: 16px;
 }

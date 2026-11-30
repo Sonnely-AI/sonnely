@@ -97,7 +97,7 @@
   white-space: nowrap;
 }
 
-.telemetry-legacy .button {
+.telemetry-legacy :is(.button, [data-chrome-action="copy"]) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -113,7 +113,7 @@
   transition: background 0.18s, border-color 0.18s, transform 0.18s;
 }
 
-.telemetry-legacy .button:not(:disabled):active {
+.telemetry-legacy :is(.button, [data-chrome-action="copy"]):not(:disabled):active {
   transform: translateY(1px);
 }
 
@@ -128,16 +128,16 @@
   background: var(--action-hover);
 }
 
-.telemetry-legacy .button.quiet {
+.telemetry-legacy :is(.button.quiet, [data-chrome-action="copy"]) {
   background: var(--card);
   border-color: var(--line);
 }
 
-.telemetry-legacy .button.quiet:hover {
+.telemetry-legacy :is(.button.quiet, [data-chrome-action="copy"]):hover {
   background: var(--raised);
 }
 
-.telemetry-legacy .button.small {
+.telemetry-legacy :is(.button.small, [data-chrome-action="copy"]) {
   padding: 6px 9px;
   min-height: 33px;
   font-size: 12px;

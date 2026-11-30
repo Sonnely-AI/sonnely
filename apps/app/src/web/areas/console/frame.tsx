@@ -508,7 +508,7 @@ export function ConsoleFrame({ section, children }: { section: Section; children
   const inviteUrl = profile?.referral ? `${window.location.origin}/console?ref=${profile.referral}` : undefined;
   const showSetup = Boolean(serviceEnabled && (setupOpen || (signedIn && crmProfile?.onboarding === "pending" && signedIn !== dismissedWallet)));
   return (
-    <div ref={attachConsole} className="theme-root site" data-area="console" data-theme={theme} data-motion={motion ? "on" : "off"} style={accentTokenAliases}>
+    <div ref={attachConsole} data-site-shell="" data-area="console" data-theme={theme} data-motion={motion ? "on" : "off"} style={accentTokenAliases}>
       <div data-console-part="console">
       <ShellRules />
       <a href="#console-content" data-console-part="skip">

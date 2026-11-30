@@ -1,24 +1,24 @@
 /* spec/app/models.md, "Story: Filter the catalog" — the pricing page's scoped
    layout in the terminal register shared with the home page and docs. */
-.site [data-pricing="page"] {
+[data-site-shell] [data-pricing="page"] {
   --pricing-section-gap: clamp(64px, 8vw, 112px);
 
   padding-block: clamp(30px, 4.4vw, 64px) clamp(72px, 8.5vw, 118px);
 }
 
-.site [data-pricing="page"] [data-site-section] {
+[data-site-shell] [data-pricing="page"] [data-site-section] {
   padding: 0;
   margin-top: var(--pricing-section-gap);
 }
 
-.site [data-pricing="page"] .section-head {
+[data-site-shell] [data-pricing="page"] .section-head {
   flex-wrap: wrap;
   gap: 12px 30px;
   margin-bottom: clamp(24px, 3.4vw, 44px);
 }
 
-.site [data-pricing="page"] .section-head h2,
-.site [data-pricing="page"] [data-site-intro] h2 {
+[data-site-shell] [data-pricing="page"] .section-head h2,
+[data-site-shell] [data-pricing="page"] [data-site-intro] h2 {
   font-size: var(--home-title);
   font-weight: 660;
   line-height: 1.04;
@@ -26,32 +26,32 @@
   text-wrap: balance;
 }
 
-.site [data-pricing="page"] .section-head > .text-link {
+[data-site-shell] [data-pricing="page"] .section-head > .text-link {
   min-height: 36px;
   align-self: end;
   color: var(--accent);
 }
 
 /* ---- hero: display copy beside the account summary data panel ---- */
-.site [data-pricing="hero"] {
+[data-site-shell] [data-pricing="hero"] {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(300px, 390px);
   align-items: end;
   gap: 26px clamp(24px, 4.5vw, 70px);
 }
 
-.site [data-pricing="hero-copy"] {
+[data-site-shell] [data-pricing="hero-copy"] {
   display: grid;
   justify-items: start;
   min-width: 0;
 }
 
-.site [data-pricing="hero"] .eyebrow {
+[data-site-shell] [data-pricing="hero"] .eyebrow {
   margin-bottom: 14px;
   color: var(--accent);
 }
 
-.site [data-pricing="hero"] h1 {
+[data-site-shell] [data-pricing="hero"] h1 {
   max-width: 12ch;
   font-size: clamp(46px, 6.2vw, 88px);
   font-weight: 660;
@@ -60,11 +60,11 @@
   text-wrap: balance;
 }
 
-.site [data-pricing="hero"] h1 span {
+[data-site-shell] [data-pricing="hero"] h1 span {
   color: var(--accent);
 }
 
-.site [data-pricing="hero-description"] {
+[data-site-shell] [data-pricing="hero-description"] {
   max-width: 44ch;
   margin-top: 16px;
   color: var(--muted);
@@ -72,27 +72,27 @@
   line-height: 1.55;
 }
 
-.site [data-pricing="hero"] [data-site-actions] {
+[data-site-shell] [data-pricing="hero"] [data-site-actions] {
   margin-top: 22px;
 }
 
-.site [data-pricing="hero"] .button {
+[data-site-shell] [data-pricing="hero"] .button {
   min-height: 46px;
 }
 
-.site [data-pricing="hero-facts"] {
+[data-site-shell] [data-pricing="hero-facts"] {
   align-self: end;
 }
 
 /* the workspace preview splits .preview-body into two columns for its
    number-plus-facts composition; the summary here is one column of facts */
-.site [data-pricing="hero-facts"] [data-preview-part="body"] {
+[data-site-shell] [data-pricing="hero-facts"] [data-preview-part="body"] {
   grid-template-columns: minmax(0, 1fr);
 }
 
 /* ---- terms tiles reuse the gateway tile; without a sample row the link
    settles at the foot of the card ---- */
-.site [data-pricing="terms-grid"] {
+[data-site-shell] [data-pricing="terms-grid"] {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--home-collection-gap);
@@ -101,45 +101,45 @@
   list-style: none;
 }
 
-.site [data-pricing="terms-grid"] [data-gateway-tile] {
+[data-site-shell] [data-pricing="terms-grid"] [data-gateway-tile] {
   grid-template-rows: auto 1fr;
 }
 
-.site [data-pricing="terms-grid"] [data-gateway-tile] .text-link {
+[data-site-shell] [data-pricing="terms-grid"] [data-gateway-tile] .text-link {
   align-self: end;
 }
 
 /* ---- estimate: one terminal window, inputs beside the charge readout ---- */
-.site [data-pricing="estimate-note"] {
+[data-site-shell] [data-pricing="estimate-note"] {
   margin-inline-start: auto;
   color: var(--muted);
 }
 
-.site [data-pricing="estimate-grid"] {
+[data-site-shell] [data-pricing="estimate-grid"] {
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(290px, 0.95fr);
   gap: clamp(18px, 2.6vw, 34px);
   padding: clamp(16px, 2.2vw, 26px) var(--home-inset);
 }
 
-.site [data-pricing="estimate-inputs"] {
+[data-site-shell] [data-pricing="estimate-inputs"] {
   display: grid;
   gap: 15px;
   align-content: start;
 }
 
-.site [data-pricing="estimate-inputs"] label {
+[data-site-shell] [data-pricing="estimate-inputs"] label {
   display: grid;
   gap: 7px;
 }
 
-.site [data-pricing="estimate-inputs"] label > span {
+[data-site-shell] [data-pricing="estimate-inputs"] label > span {
   color: var(--muted);
   font: 550 11px var(--mono);
   letter-spacing: 0.05em;
 }
 
-.site [data-pricing="estimate-inputs"] :is(input, select) {
+[data-site-shell] [data-pricing="estimate-inputs"] :is(input, select) {
   width: 100%;
   min-height: 42px;
   padding-inline: 12px;
@@ -151,12 +151,12 @@
   box-shadow: inset 0 1px 0 var(--rim);
 }
 
-.site [data-pricing="estimate-inputs"] input[type="number"] {
+[data-site-shell] [data-pricing="estimate-inputs"] input[type="number"] {
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
 }
 
-.site [data-pricing="estimate-inputs"] select {
+[data-site-shell] [data-pricing="estimate-inputs"] select {
   appearance: none;
   background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
     linear-gradient(135deg, var(--muted) 50%, transparent 50%);
@@ -168,25 +168,25 @@
   padding-inline-end: 34px;
 }
 
-.site [data-pricing="estimate-inputs"] :is(input, select):focus-visible {
+[data-site-shell] [data-pricing="estimate-inputs"] :is(input, select):focus-visible {
   outline: none;
   border-color: var(--field-focus-edge);
   box-shadow: 0 0 0 3px var(--field-focus-glow);
 }
 
-.site [data-pricing="estimate-inputs"] input[aria-invalid="true"] {
+[data-site-shell] [data-pricing="estimate-inputs"] input[aria-invalid="true"] {
   border-color: var(--destructive);
 }
 
-.site [data-pricing="invoice"] {
+[data-site-shell] [data-pricing="invoice"] {
   align-self: start;
 }
 
-.site [data-pricing="invoice"] output {
+[data-site-shell] [data-pricing="invoice"] output {
   font: inherit;
 }
 
-.site [data-pricing="invoice-note"] {
+[data-site-shell] [data-pricing="invoice-note"] {
   margin: 0;
   color: var(--muted);
   font-size: 12px;
@@ -194,7 +194,7 @@
 }
 
 /* ---- rates: the catalog list already carries the terminal register ---- */
-.site [data-pricing="rates-copy"] {
+[data-site-shell] [data-pricing="rates-copy"] {
   max-width: 62ch;
   margin-top: 10px;
   color: var(--muted);
@@ -203,32 +203,32 @@
 }
 
 /* ---- questions reuse the home faq composition ---- */
-.site [data-pricing="faq"] {
+[data-site-shell] [data-pricing="faq"] {
   margin-bottom: 0;
 }
 
 @media (width <= 900px) {
-  .site [data-pricing="terms-grid"] {
+  [data-site-shell] [data-pricing="terms-grid"] {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .site [data-pricing="estimate-grid"] {
+  [data-site-shell] [data-pricing="estimate-grid"] {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (width <= 780px) {
-  .site [data-pricing="hero"] {
+  [data-site-shell] [data-pricing="hero"] {
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
     gap: 24px;
   }
 
-  .site [data-pricing="hero"] h1 {
+  [data-site-shell] [data-pricing="hero"] h1 {
     font-size: clamp(40px, 11.5vw, 64px);
   }
 
-  .site [data-pricing="hero-facts"] {
+  [data-site-shell] [data-pricing="hero-facts"] {
     width: 100%;
   }
 }
