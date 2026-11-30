@@ -1,3 +1,4 @@
+import { readDeviceValue, writeDeviceValue } from "../../device-store.vibe";
 import { browserRequest } from "../../browser-transport.vibe";
 import { CopyButton } from "../../../components/CopyButton.tsx";
 import { Effect, Exit } from "effect";
@@ -142,7 +143,7 @@ type Selection = { provider: ProviderId; fallbacks: ProviderId[]; receipt: boole
 
 function readSelection(): Selection {
   try {
-    const parsed = JSON.parse(localStorage.getItem("sonnely.playground.selection") ?? "") as Partial<Selection>;
+    const parsed = JSON.parse(readDeviceValue("sonnely.playground.selection") ?? "") as Partial<Selection>;
     return {
       provider: providerIds.includes(parsed.provider as ProviderId) ? (parsed.provider as ProviderId) : "near-ai",
       fallbacks: Array.isArray(parsed.fallbacks) ? parsed.fallbacks.filter((id): id is ProviderId => providerIds.includes(id)) : [],
@@ -819,7 +820,7 @@ function ChatPlayground({ local }: { local?: LocalChat }) {
 
   function rememberSelection(next: Selection) {
     setSelection(next);
-    localStorage.setItem("sonnely.playground.selection", JSON.stringify(next));
+    writeDeviceValue("sonnely.playground.selection", JSON.stringify(next));
   }
 
   function start() {

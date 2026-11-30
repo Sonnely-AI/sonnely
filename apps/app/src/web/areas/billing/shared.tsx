@@ -1,4 +1,5 @@
 // spec/app/billing/deposits.md, "Story: Open a payment intent"
+import { readDeviceValue, writeDeviceValue } from "../../device-store.vibe";
 import { z } from "zod";
 import type { Intent } from "../../../../gen/app__billing__deposits.ts";
 
@@ -91,14 +92,14 @@ const paymentMetaSchema = z.record(
 
 export function readPaymentMeta() {
   try {
-    return paymentMetaSchema.parse(JSON.parse(localStorage.getItem("sonnely.billing.paymentMeta") ?? "{}"));
+    return paymentMetaSchema.parse(JSON.parse(readDeviceValue("sonnely.billing.paymentMeta") ?? "{}"));
   } catch {
     return {};
   }
 }
 
 export function writePaymentMeta(value: Record<string, PaymentMeta>) {
-  localStorage.setItem("sonnely.billing.paymentMeta", JSON.stringify(value));
+  writeDeviceValue("sonnely.billing.paymentMeta", JSON.stringify(value));
 }
 
 export function paymentUri(intent: Intent, recipient: string, mint: string) {

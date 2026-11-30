@@ -1,4 +1,4 @@
-import { browserRequest } from "../../browser-transport.vibe";
+import { blobDataUrl, browserRequest } from "../../browser-transport.vibe";
 import { CopyButton } from "../../../components/CopyButton.tsx";
 import { createPortal } from "react-dom";
 import { ArrowRight, FileUp, History } from "lucide-react";
@@ -94,15 +94,6 @@ function formText(value: FormDataEntryValue | null) {
   return typeof value === "string" ? value : "";
 }
 
-function blobDataUrl(blob: Blob) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
-    reader.onerror = () => reject(reader.error instanceof Error ? reader.error : new Error("Could not read audio."));
-    reader.readAsDataURL(blob);
-  });
-}
-
 async function performPlaygroundRequest({
   endpoint,
   workload,
@@ -148,7 +139,7 @@ async function performPlaygroundRequest({
     signal,
   });
   const requestId = response.headers.get("X-Sonnely-Request-Id");
-  if (response.ok && endpoint === "audio/speech") return { audioUrl: await blobDataUrl(await response.blob()), requestId };
+  if (response.ok && endpoint === "audio/speech") return { audioUrl: await blobDataUrl(await response.blob(), signal), requestId };
 
   const parsed = responseSchema.safeParse(await response.json());
   if (!parsed.success) throw new SyntaxError("Unreadable response");
@@ -202,10 +193,10 @@ function RunHistory({
         <div data-playground-run-list className="grid gap-1.5 [margin-block-start:.5rem] absolute z-3 [min-inline-size:min(16rem,_calc(100vw_-_3rem))] p-2.5">
           <p>Available in this session</p>
           {runs.map((run) => (
-            <button type="button" key={run.id} disabled={busy} aria-pressed={selectedRun?.id === run.id} onClick={() => choose(run)}>
+            <Button variant="ghost" size="auto" type="button" key={run.id} disabled={busy} aria-pressed={selectedRun?.id === run.id} onClick={() => choose(run)}>
               <strong>{run.title}</strong>
               <time dateTime={new Date(run.at).toISOString()}>{new Date(run.at).toLocaleTimeString()}</time>
-            </button>
+            </Button>
           ))}
         </div>
       )}

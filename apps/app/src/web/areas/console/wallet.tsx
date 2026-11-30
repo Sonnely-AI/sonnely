@@ -258,7 +258,7 @@ export function WalletControl({
           ) : (
             <>
               <p>Open this page in your Solana wallet’s browser on mobile. On Seeker, use Chrome.</p>
-              <a data-wallet-guide="" href="/docs/quickstart#set-up-your-workspace">
+              <a className="text-link" data-wallet-guide="" href="/docs/quickstart#set-up-your-workspace">
                 Wallet setup guide
               </a>
             </>

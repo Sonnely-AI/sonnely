@@ -1,4 +1,6 @@
 // spec/app/docs/index.md, "Story: Read the documentation"
+import { readDeviceValue, writeDeviceValue } from "../../device-store.vibe";
+import { Button } from "@repo/ui";
 import { CopyButton } from "../../../components/CopyButton.tsx";
 import {
   ArrowUpRight,
@@ -43,7 +45,7 @@ const sidebarChevronClass = "text-ring opacity-0 group-hover/sidebar-link:opacit
 
 function readSidebarCollapsed(): boolean {
   try {
-    return localStorage.getItem(sidebarKey) === "collapsed";
+    return readDeviceValue(sidebarKey) === "collapsed";
   } catch {
     return false;
   }
@@ -51,7 +53,7 @@ function readSidebarCollapsed(): boolean {
 
 function writeSidebarCollapsed(next: boolean) {
   try {
-    localStorage.setItem(sidebarKey, next ? "collapsed" : "expanded");
+    writeDeviceValue(sidebarKey, next ? "collapsed" : "expanded");
   } catch {
     return;
   }
@@ -100,12 +102,12 @@ export function DocsPage({ slug }: { slug: string }) {
       </div>
       <SiteHeader current={slug === "index" ? "/docs" : `/docs/${slug}`} />
       <div data-docs-part="sidebar-pill" role="group" aria-label="Sidebar actions">
-        <button type="button" aria-label="Open sidebar" onClick={() => reopen("docs-sidebar-collapse")}>
+        <Button variant="ghost" size="auto" type="button" aria-label="Open sidebar" onClick={() => reopen("docs-sidebar-collapse")}>
           <PanelLeftOpen size={15} aria-hidden="true" />
-        </button>
-        <button type="button" aria-label="Search documentation" onClick={() => reopen("docs-search-input")}>
+        </Button>
+        <Button variant="ghost" size="auto" type="button" aria-label="Search documentation" onClick={() => reopen("docs-search-input")}>
           <Search size={15} aria-hidden="true" />
-        </button>
+        </Button>
       </div>
       <div data-docs-part="layout" className="relative z-1 grid min-h-[calc(100dvh-var(--site-header-height))] grid-cols-[267px_minmax(0,1fr)_250px] [@media(width<=820px)]:block [@media(width<=1180px)]:grid-cols-[240px_minmax(0,1fr)]">
         <Sidebar slug={slug} onCollapse={() => setCollapsed(true)} onOpenEnd={focusOpened} />
@@ -202,12 +204,12 @@ function Sidebar({ slug, onCollapse, onOpenEnd }: { slug: string; onCollapse: ()
           <a href="/docs" data-docs-part="sidebar-brand" className="flex min-h-6 min-w-0 flex-1 items-center gap-2 font-[650]">
             <BookOpen size={18} /> Documentation
           </a>
-          <button type="button" data-docs-part="sidebar-collapse" id="docs-sidebar-collapse" aria-label="Collapse sidebar" onClick={onCollapse}>
+          <Button variant="ghost" size="auto" type="button" data-docs-part="sidebar-collapse" id="docs-sidebar-collapse" aria-label="Collapse sidebar" onClick={onCollapse}>
             <PanelLeftClose size={15} aria-hidden="true" />
-          </button>
+          </Button>
         </div>
         <SearchDocs />
-        <button
+        <Button variant="ghost" size="auto"
           type="button"
           data-docs-part="nav-toggle"
           aria-expanded={open}
@@ -219,7 +221,7 @@ function Sidebar({ slug, onCollapse, onOpenEnd }: { slug: string; onCollapse: ()
             <strong>{docAt(slug).title}</strong>
           </span>
           <ChevronDown size={16} aria-hidden="true" />
-        </button>
+        </Button>
       </div>
       <nav data-docs-part="sidebar-nav" className="grid gap-1" id="docs-sidebar-nav" aria-label="Documentation">
         <a href="/docs" data-docs-part="sidebar-link" className={`${sidebarLinkClass} border border-border bg-secondary font-semibold text-foreground`} aria-current={slug === "index" ? "page" : undefined} onClick={close}>
@@ -303,9 +305,9 @@ function SearchDocs() {
         aria-controls={showResults ? "docs-search-results" : undefined}
       />
       {query !== "" && (
-        <button type="button" data-docs-part="search-clear" className="absolute top-1/2 right-1.25 grid size-6 -translate-y-1/2 place-items-center rounded-compact p-0 text-[17px]/none text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground" aria-label="Clear search" onClick={() => setQuery("")}>
+        <Button variant="ghost" size="auto" type="button" data-docs-part="search-clear" className="absolute top-1/2 right-1.25 grid size-6 -translate-y-1/2 place-items-center rounded-compact p-0 text-[17px]/none text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground" aria-label="Clear search" onClick={() => setQuery("")}>
           ×
-        </button>
+        </Button>
       )}
       {showResults && (
         <div data-docs-part="search-results" className="absolute top-[calc(100%+7px)] left-0 z-40 max-h-[330px] w-[min(360px,74vw)] overflow-auto rounded-sm border border-border bg-popover shadow-lg" id="docs-search-results" role="region" aria-label="Documentation search results">

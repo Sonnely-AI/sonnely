@@ -1,4 +1,6 @@
 // spec/app/console/batch.md, "Story: Prepare and run a batch"
+import { waitUnlessAborted } from "../../schedule.vibe";
+import { loadBatchCheckpoint, saveBatchCheckpoint, withBatchWallet } from "./batch-storage.vibe";
 import { browserRequest } from "../../browser-transport.vibe";
 import { ArrowUpRight, Download, Files, KeyRound, Pause, Play, RefreshCw, Upload } from "lucide-react";
 import { Suspense, use, useCallback, useRef, useState, type ChangeEvent, type FormEvent } from "react";
@@ -155,41 +157,17 @@ function downloadFile(filename: string, text: string) {
 
 type BatchBoot = { job: BatchJob | undefined; error: string };
 
-const storeName = "wallets";
-
-function openBatchDatabase() {
-  return new Promise<IDBDatabase>((resolve, reject) => {
-    const opening = indexedDB.open("sonnely-batch-inference", 1);
-    opening.onupgradeneeded = () => opening.result.createObjectStore(storeName);
-    opening.onerror = () => reject(new Error("Batch storage is unavailable on this device."));
-    opening.onsuccess = () => resolve(opening.result);
-  });
-}
-
 function savedBatchJob(value: unknown): BatchJob | undefined {
   const parsed = batchJobSchema.safeParse(value);
   return parsed.success ? parsed.data : undefined;
 }
 
 async function readBatch(wallet: string) {
-  const database = await openBatchDatabase();
-  try {
-    return await new Promise<BatchJob | undefined>((resolve, reject) => {
-      const reading = database.transaction(storeName).objectStore(storeName).get(wallet);
-      reading.onsuccess = () => {
-        if (reading.result === undefined) {
-          resolve(undefined);
-          return;
-        }
-        const job = savedBatchJob(reading.result);
-        if (!job) reject(new Error("This device’s saved batch cannot be opened."));
-        else resolve(job);
-      };
-      reading.onerror = () => reject(new Error("Could not read this device’s saved batch."));
-    });
-  } finally {
-    database.close();
-  }
+  const checkpoint = await loadBatchCheckpoint(wallet);
+  if (checkpoint === undefined) return;
+  const job = savedBatchJob(checkpoint);
+  if (!job) throw new Error("This device’s saved batch cannot be opened.");
+  return job;
 }
 
 function rememberBatch(wallet: string, job: BatchJob | undefined, error = "") {
@@ -201,21 +179,8 @@ function rememberBatch(wallet: string, job: BatchJob | undefined, error = "") {
 }
 
 async function writeBatch(wallet: string, job?: BatchJob) {
-  const database = await openBatchDatabase();
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const writing = database.transaction(storeName, "readwrite");
-      if (job) writing.objectStore(storeName).put(job, wallet);
-      else writing.objectStore(storeName).delete(wallet);
-      writing.oncomplete = () => {
-        rememberBatch(wallet, job);
-        resolve();
-      };
-      writing.onerror = () => reject(new Error("Could not save this device’s batch checkpoint."));
-    });
-  } finally {
-    database.close();
-  }
+  await saveBatchCheckpoint(wallet, job);
+  rememberBatch(wallet, job);
 }
 
 function replaceRow(job: BatchJob, index: number, row: BatchRow) {
@@ -234,27 +199,10 @@ function resetInFlight(job: BatchJob) {
   return changed ? { ...job, rows } : job;
 }
 
-async function withBatchWallet<T>(wallet: string, work: () => Promise<T>) {
-  if (!navigator.locks) throw new Error("Open Batch in a browser that supports local workspace locking.");
-  return navigator.locks.request("sonnely-batch:" + wallet, { ifAvailable: true }, async (lock) => {
-    if (!lock) throw new Error("This wallet’s batch is open in another tab. Pause it there before continuing.");
-    return work();
-  });
-}
-
 function waitForBatchSlot(lastSentAt: number | undefined, signal: AbortSignal) {
   const delay = Math.max(0, (lastSentAt ?? 0) + batchLimits.delayMs - Date.now());
   if (!delay || signal.aborted) return;
-  return new Promise<void>((resolve) => {
-    const slot = AbortSignal.timeout(delay);
-    const done = () => {
-      slot.removeEventListener("abort", done);
-      signal.removeEventListener("abort", done);
-      resolve();
-    };
-    slot.addEventListener("abort", done, { once: true });
-    signal.addEventListener("abort", done, { once: true });
-  });
+  return waitUnlessAborted(delay, signal);
 }
 
 function record(value: unknown): value is Record<string, unknown> {

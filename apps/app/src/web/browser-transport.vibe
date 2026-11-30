@@ -5,6 +5,7 @@ import type { HttpMethod } from "effect/http/HttpMethod"
 type BrowserRequestOptions = Omit<RequestInit, "method"> & { method?: HttpMethod }
 
 error BrowserResponseUnavailable { path: string }
+error AudioReadFailure { message: string, cause: unknown }
 
 type JsonRequest = (
   | { method: "GET" }
@@ -16,6 +17,19 @@ module browser {
     return (input, init) => globalThis.fetch(input, signal
       ? { ...init, signal: init?.signal ? AbortSignal.any([init.signal, signal]) : signal }
       : init)
+  }
+
+  export function readDataUrl(blob: Blob, signal: AbortSignal) {
+    return new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      const abort = () => reader.abort()
+      signal.addEventListener("abort", abort, { once: true })
+      reader.onloadend = () => signal.removeEventListener("abort", abort)
+      reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "")
+      reader.onabort = () => reject(signal.reason)
+      reader.onerror = () => reject(reader.error)
+      reader.readAsDataURL(blob)
+    })
   }
 
   export interface StreamHandlers {
@@ -40,7 +54,7 @@ module browser {
   }
 }
 
-import { bindFetch, listen, openChannel, type StreamHandlers } from browser
+import { bindFetch, listen, openChannel, readDataUrl, type StreamHandlers } from browser
 
 export function subscribeEvents(path: string, handlers: StreamHandlers): () => void {
   return runCallback(scoped(effect {
@@ -101,4 +115,12 @@ effect function requestJson(path: string, options: JsonRequest = { method: "GET"
 
 export function browserJson(path: string, options?: JsonRequest) {
   return runPromise(requestJson(path, options))
+}
+
+// spec/app/gateway/requests.md, "Story: Serve a metered completion"
+export function blobDataUrl(blob: Blob, signal: AbortSignal) {
+  return Effect.runPromise(tryPromise({
+    try: (localSignal) => readDataUrl(blob, localSignal),
+    catch: (cause) => new AudioReadFailure({ message: cause instanceof Error ? cause.message : "Could not read audio.", cause }),
+  }), { signal })
 }

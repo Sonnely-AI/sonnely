@@ -1,4 +1,5 @@
 // spec/app/support.md, "Story: Open a request"; spec/app/support.md, "Story: Converse on a request"
+import { readDeviceValue, writeDeviceValue } from "../../device-store.vibe";
 import { LifeBuoy } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Select, Alert, Button, Card, EmptyState, Input, Label, Textarea, cn, fieldFocus } from "@repo/ui";
@@ -40,7 +41,7 @@ export function render(page: Page): ReactNode {
 
 function readSeen() {
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(seenKey) ?? "{}");
+    const parsed: unknown = JSON.parse(readDeviceValue(seenKey) ?? "{}");
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
     return Object.fromEntries(
       Object.entries(parsed).filter((entry): entry is [string, number] => typeof entry[1] === "number" && Number.isFinite(entry[1])),
@@ -202,7 +203,7 @@ function SignedInSupport({ wallet, reload }: { wallet: string; reload: () => voi
       if ((current[id] ?? 0) >= time) return current;
       const next = { ...current, [id]: time };
       try {
-        localStorage.setItem(seenKey, JSON.stringify(next));
+        writeDeviceValue(seenKey, JSON.stringify(next));
       } catch {
         return next;
       }

@@ -2,7 +2,7 @@
 import { CopyButton } from "../../../components/CopyButton.tsx";
 import { useState, type FormEvent } from "react";
 import { z } from "zod";
-import { Select, Button, Input, Textarea } from "@repo/ui";
+import { Table, Select, Button, Input, Textarea } from "@repo/ui";
 import type { Payout, PayoutStatus } from "../../../../gen/app__billing__payouts.ts";
 import { creditBalance, dateTime, parseCreditAmount, shorten } from "../console/bits.tsx";
 import { browserJson } from "../../browser-transport.vibe";
@@ -273,7 +273,7 @@ function PayoutDeskLoaded({ first }: { first: Snapshot }) {
           <EmptyState title="No payouts" hint="Prepared, executed, verified, failed, and cancelled payouts will appear here." />
         ) : (
           <div className="w-full overflow-x-auto" data-cards-wrap>
-            <table data-cards aria-labelledby="payout-history">
+            <Table data-cards aria-labelledby="payout-history">
               <thead>
                 <tr>
                   <th>Reference</th>
@@ -309,7 +309,7 @@ function PayoutDeskLoaded({ first }: { first: Snapshot }) {
                   );
                 })}
               </tbody>
-            </table>
+            </Table>
           </div>
         )}
       </section>

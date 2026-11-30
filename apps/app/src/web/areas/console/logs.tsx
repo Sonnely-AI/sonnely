@@ -19,7 +19,6 @@ import {
   mobileCardTable,
 } from "./bits.tsx";
 import { providerIds, providerNames } from "./logs-shared.tsx";
-import "./logs.css";
 
 const defaults = { days: "7", provider: "", model: "", keyName: "", status: "" };
 const statusLabels: Record<LogStatus, string> = {
@@ -201,7 +200,7 @@ function RequestDetail({ id, row, loaded, close, restoreFocus }: {
     <Dialog open onOpenChange={(open) => {
       if (!open) close();
     }}>
-      <DialogContent data-log-part="drawer" closeLabel="Close request details" onCloseAutoFocus={restoreFocus} className="gap-0 overflow-y-auto p-0">
+      <DialogContent data-log-part="drawer" closeLabel="Close request details" onCloseAutoFocus={restoreFocus} className="inset-[12px_12px_12px_auto] w-[min(39rem,calc(100%-24px))] max-w-none translate-none gap-0 overflow-y-auto p-0 [@media(width<=460px)]:inset-x-3 [@media(width<=460px)]:w-auto">
         <div className="sticky top-0 border-b border-border bg-popover px-5 py-4 pr-14">
           <DialogTitle className="text-lg font-semibold">Request details</DialogTitle>
           {row && (

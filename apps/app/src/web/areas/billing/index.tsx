@@ -13,7 +13,7 @@ import {
   getTransactionDecoder,
   isTransactionSendingSigner,
 } from "@solana/kit";
-import { Select, Alert, Button, Card, Input, Label, cn } from "@repo/ui";
+import { Table, Select, Alert, Button, Card, Input, Label, cn } from "@repo/ui";
 import type { Intent } from "../../../../gen/app__billing__deposits.ts";
 import { balanceOf } from "../../../../gen/app__billing__ledger.ts";
 import type { Page } from "../../../../gen/app__nav.ts";
@@ -1067,7 +1067,7 @@ function PaymentHistory({
             tabIndex={0}
             className="w-full overflow-x-auto rounded-md border border-border focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <table className="w-full border-collapse text-left text-sm">
+            <Table className="w-full border-collapse text-left text-sm">
               <thead className="bg-secondary font-mono text-xs uppercase tracking-wider text-secondary-foreground">
                 <tr>
                   <th className={tableHeadCellClass}>Date (UTC)</th>
@@ -1094,7 +1094,7 @@ function PaymentHistory({
                   />
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
         ) : (
           <p className={captionClass} role="status">

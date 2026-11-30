@@ -1,4 +1,6 @@
 // spec/app/docs/index.md, "Story: Read the documentation"
+import { browserRequest } from "../../browser-transport.vibe";
+import { readDeviceValue, writeDeviceValue } from "../../device-store.vibe";
 import { CopyButton } from "../../../components/CopyButton.tsx";
 import {
   ArrowDown,
@@ -15,7 +17,7 @@ import {
 } from "lucide-react";
 import { isValidElement, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { defaultComponents, type Components } from "streamdown";
-import { Input, Textarea } from "@repo/ui";
+import { Button, Input, Textarea } from "@repo/ui";
 import { apiEndpoints, type Endpoint } from "../../../../gen/app__docs.ts";
 import { apiBasePath, apiOrigin, slugify, type Block } from "../../../docs.ts";
 import { HighlightedCode, MarkdownContent } from "../../syntax.tsx";
@@ -160,7 +162,7 @@ function Tabs({ block }: { block: Block & { kind: "tabs" } }) {
     <div data-docs-part="tabs" className="my-[18px] overflow-hidden rounded-md border border-border bg-card">
       <div data-docs-part="tabs-list" className="flex gap-1 border-b border-border bg-secondary p-[7px]" role="tablist">
         {tabs.map((t, i) => (
-          <button
+          <Button variant="ghost" size="auto"
             key={t.label}
             type="button"
             role="tab"
@@ -179,7 +181,7 @@ function Tabs({ block }: { block: Block & { kind: "tabs" } }) {
             }}
           >
             {t.label}
-          </button>
+          </Button>
         ))}
       </div>
       {tab && (
@@ -237,7 +239,7 @@ function ApiReference() {
   const [open, setOpen] = useState("");
   const [apiKey, setApiKey] = useState(() => {
     try {
-      return localStorage.getItem(TRYIT_KEY_STORAGE) ?? "";
+      return readDeviceValue(TRYIT_KEY_STORAGE) ?? "";
     } catch {
       return "";
     }
@@ -245,7 +247,7 @@ function ApiReference() {
   const rememberApiKey = (key: string) => {
     setApiKey(key);
     try {
-      localStorage.setItem(TRYIT_KEY_STORAGE, key);
+      writeDeviceValue(TRYIT_KEY_STORAGE, key);
     } catch {
       return;
     }
@@ -266,7 +268,7 @@ function ApiReference() {
           const expanded = open === endpoint.path;
           return (
             <div data-docs-part="endpoint" key={endpoint.path} data-open={expanded ? "" : undefined} role="listitem">
-              <button
+              <Button variant="ghost" size="auto"
                 type="button"
                 data-docs-part="endpoint-row"
                 aria-expanded={expanded}
@@ -281,7 +283,7 @@ function ApiReference() {
                   <small>{endpoint.description}</small>
                 </span>
                 <ChevronDown size={16} aria-hidden="true" />
-              </button>
+              </Button>
               {expanded && <TryPanel endpoint={endpoint} apiKey={apiKey} onKeyChange={rememberApiKey} baseUrl={baseUrl} />}
             </div>
           );
@@ -328,8 +330,8 @@ function TryPanel({
       const headers: Record<string, string> = {};
       if (parsed !== undefined) headers["Content-Type"] = "application/json";
       if (apiKey.trim() !== "") headers.Authorization = `Bearer ${apiKey.trim()}`;
-      const response = await fetch(apiBasePath + endpoint.path, {
-        method: endpoint.method,
+      const response = await browserRequest(apiBasePath + endpoint.path, {
+        method: endpoint.method === "POST" ? "POST" : "GET",
         headers,
         body: parsed,
       });
@@ -386,9 +388,9 @@ function TryPanel({
       {bodyError !== "" && <p data-docs-part="tryit-error">{bodyError}</p>}
       {testable ? (
         <div data-docs-part="tryit-actions" className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
-          <button type="button" data-docs-part="tryit-send" disabled={sending} onClick={() => void send()}>
+          <Button variant="ghost" size="auto" type="button" data-docs-part="tryit-send" disabled={sending} onClick={() => void send()}>
             <Play size={13} aria-hidden="true" /> {sending ? "Sending…" : `Send ${endpoint.method}`}
-          </button>
+          </Button>
           {endpoint.method !== "GET" && apiKey.trim() === "" && <small>Without a key the gateway answers 401 — itself a live response.</small>}
         </div>
       ) : (

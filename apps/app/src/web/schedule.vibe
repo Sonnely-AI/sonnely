@@ -5,3 +5,8 @@ export function scheduleAfter(delayMs: number, action: () => void): () => void {
     try sync(action)
   })
 }
+
+// spec/app/gateway/batch.md, "Story: Run a resumable batch"
+export function waitUnlessAborted(delayMs: number, signal: AbortSignal) {
+  return Effect.runPromise(Effect.sleep(delayMs), { signal }).catch(() => undefined)
+}

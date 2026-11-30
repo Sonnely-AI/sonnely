@@ -1,17 +1,15 @@
 /* The classes of every component: an application's Tailwind entry imports this beside the theme. */
 @source "./src";
 
-@layer components {
-  .text-link {
-    display: inline-flex;
-    align-items: center;
-    gap: calc(var(--spacing) * 1.75);
-    min-height: calc(var(--spacing) * 6);
-    font-size: 0.8125rem;
-    font-weight: 560;
-  }
+@utility text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 1.75);
+  min-height: calc(var(--spacing) * 6);
+  font-size: 0.8125rem;
+  font-weight: 560;
 
-  .text-link:hover {
+  &:hover {
     text-decoration: underline;
     text-underline-offset: 4px;
   }

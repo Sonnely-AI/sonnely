@@ -1,4 +1,5 @@
 // spec/app/site/index.md, "Story: Check the service status"
+import { readDeviceValue, writeDeviceValue } from "../../device-store.vibe";
 import {
   ArrowUpRight,
   MonitorSmartphone,
@@ -28,7 +29,7 @@ export type Theme = (typeof themes)[number];
 
 export function readTheme(): Theme {
   try {
-    const stored = localStorage.getItem(themeKey);
+    const stored = readDeviceValue(themeKey);
     if (stored === "light" || stored === "system") return stored;
   } catch {
     return "dark";
@@ -59,7 +60,7 @@ export function useTheme() {
 
 export function setTheme(theme: Theme) {
   try {
-    localStorage.setItem(themeKey, theme);
+    writeDeviceValue(themeKey, theme);
   } catch {
     applyTheme(theme);
   }
@@ -85,7 +86,7 @@ function subscribeMotion(update: () => void) {
 function motionEnabled() {
   if (reducedMotion()) return false;
   try {
-    return localStorage.getItem(motionKey) !== "off";
+    return readDeviceValue(motionKey) !== "off";
   } catch {
     return !motionPaused;
   }
@@ -147,7 +148,7 @@ function ThemeCycle({ theme, choose }: ThemeControlProps) {
   const light = useSyncExternalStore(subscribeSystemLight, systemLight, () => false);
   const on = theme === "light" || (theme === "system" && light);
   return (
-    <button
+    <Button variant="ghost" size="auto"
       className="relative isolate hidden grid-cols-3 place-items-center [@media(width>820px)]:grid" data-chrome-part="theme-switch"
       type="button"
       aria-label={`Color theme: ${theme}. Activate for ${nextTheme[theme]}.`}
@@ -165,7 +166,7 @@ function ThemeCycle({ theme, choose }: ThemeControlProps) {
       <span className="grid place-items-center" data-chrome-part="theme-switch-icon" data-theme-icon="sun" aria-hidden="true">
         <Sun size={17} />
       </span>
-    </button>
+    </Button>
   );
 }
 
@@ -217,7 +218,7 @@ function SiteNavigation({ current }: { current: string }) {
   return (
     <>
       {mobileOpen && (
-        <button
+        <Button variant="ghost" size="auto"
           className="pointer-events-auto fixed p-0 [@media(width>820px)]:hidden"
           type="button"
           data-chrome-part="nav-dismiss"
@@ -243,7 +244,7 @@ function SiteNavigation({ current }: { current: string }) {
       >
         <Brand onClick={() => setMobileOpen(false)} />
         <MobileThemeCycle theme={theme} choose={setTheme} />
-        <button
+        <Button variant="ghost" size="auto"
           ref={triggerRef}
           className="hidden"
           data-chrome-part="mobile-menu-control"
@@ -256,7 +257,7 @@ function SiteNavigation({ current }: { current: string }) {
           <span data-chrome-part="mobile-menu-glyph" aria-hidden="true">
             <span />
           </span>
-        </button>
+        </Button>
         <nav id={navigationId} aria-label="Main navigation" data-mobile-open={mobileOpen || undefined}>
           {headerLinks.map(([href, label]) => (
             <a

@@ -1,4 +1,5 @@
 // spec/app/site/index.md, "Story: Check the service status"
+import { writeDeviceValue } from "../../device-store.vibe";
 import { Button } from "@repo/ui";
 import { AudioLines } from "lucide-react";
 import { useCallback, useSyncExternalStore } from "react";
@@ -27,19 +28,17 @@ export function MotionSwitch({ icon = false }: { icon?: boolean }) {
   function toggle() {
     setMotionPaused(motion);
     try {
-      localStorage.setItem(motionKey, motion ? "off" : "on");
+      writeDeviceValue(motionKey, motion ? "off" : "on");
     } catch {
       setMotionPaused(motion);
     }
     window.dispatchEvent(new Event(motionChangeEvent));
   }
 
-  const Control = icon ? Button : "button";
-  const appearance = icon ? { variant: "outline", size: "sm" } as const : {};
-
   return (
-    <Control
-      {...appearance}
+    <Button
+      variant={icon ? "outline" : "ghost"}
+      size={icon ? "sm" : "auto"}
       type="button"
       role="switch"
       aria-label="Ambient motion"
@@ -57,7 +56,7 @@ export function MotionSwitch({ icon = false }: { icon?: boolean }) {
       ) : (
         <span />
       )}
-    </Control>
+    </Button>
   );
 }
 

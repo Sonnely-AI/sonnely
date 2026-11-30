@@ -156,7 +156,7 @@ the boundary that runs it.
 | Wallet sign-in, workspace preferences, API keys, teams and support | [Session spec](spec/app/session.md), [console spec](spec/app/console/index.md), [keys](spec/app/keys.md), [teams](spec/app/teams.md), [support](spec/app/support.md) | The [session shell](apps/app/src/api/session.vibe) verifies Solana signatures before sending typed events. The [machine transport](apps/app/src/machines.vibe) streams authorized snapshots to React. |
 | Chat, API inference, batch, realtime and usage | [Gateway specs](spec/app/gateway/index.md), [console specs](spec/app/console/index.md), [usage spec](spec/app/usage.md) | The [gateway shell](apps/app/src/api/gateway.vibe) connects the HTTP API and provider I/O to generated request and metering transitions. The [gateway journey](apps/app/test/gateway-inference.test.ts) exercises this boundary. |
 | Deposits, balances, payouts and operations | [Billing specs](spec/app/billing/index.md), [admin specs](spec/app/admin/index.md) | The [billing shell](apps/app/src/api/billing.vibe) supplies chain evidence to the generated deposit and ledger machines. The [admin shell](apps/app/src/api/admin.vibe) enforces wallet roles when applying operator transitions. |
-| Persistence and recovery | [Server composition](apps/app/src/main.vibe), [storage adapter](apps/app/src/store.ts), [PostgreSQL adapter](apps/app/src/postgres-store.ts) | Generated `stored(key)` layers consume Effect's `KeyValueStore`. Sonnely supplies file or PostgreSQL storage, including the data cutover and writer policy. |
+| Persistence and recovery | [Server composition](apps/app/src/main.vibe), [storage adapter](apps/app/src/store.vibe), [PostgreSQL adapter](apps/app/src/postgres-store.vibe) | Generated `stored(key)` layers consume Effect's `KeyValueStore`. Sonnely supplies file or PostgreSQL storage, including the data cutover and writer policy. |
 
 The [upstream full-stack example](https://github.com/lalalune/vibestack/tree/v0.2.1/examples/fullstack)
 implements HTTP synchronization in its shell and uses generated React hooks
@@ -181,10 +181,10 @@ inference key and checkpoint ID so the gateway looks up the same attempt.
 `KeyValueStore` to the generated machines, background workers and readiness
 endpoint. Separately started PostgreSQL runtimes acquire their own writer lock.
 
-The [file store](apps/app/src/store.ts) uses Effect's `KeyValueStore.layerFileSystem`
+The [file store](apps/app/src/store.vibe) uses Effect's `KeyValueStore.layerFileSystem`
 and replaces its direct writes with same-directory atomic renames. An upstream
 atomic write option would let Sonnely use the layer directly. Moving the
-[PostgreSQL store](apps/app/src/postgres-store.ts) to Effect's `KeyValueStore.layerSql`
+[PostgreSQL store](apps/app/src/postgres-store.vibe) to Effect's `KeyValueStore.layerSql`
 requires migrating existing `machine_state` rows to Effect's storage schema.
 Keep the advisory writer lock and file cutover guard around either SQL layer.
 

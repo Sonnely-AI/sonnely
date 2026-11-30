@@ -2,7 +2,6 @@ import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import { Button, EmptyState, cn } from "@repo/ui";
-import "./data-rows.css";
 
 export const mobileCardTable = cn(
   "max-[721px]:overflow-x-visible max-[721px]:border-0",
