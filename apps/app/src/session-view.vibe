@@ -11,7 +11,7 @@ schema SignedOut { tag: "SignedOut" }
 
 schema SignedIn {
   tag: "SignedIn"
-  wallet: string
+  wallet: Schema.NonEmptyString
   sessions?: WorkspaceLogin[]
 }
 

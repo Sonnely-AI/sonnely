@@ -1,4 +1,3 @@
-import { Effect } from "effect";
 import { useCallback, useSyncExternalStore } from "react";
 import { z } from "zod";
 import { parseState as parseAdmin } from "../../gen/app__admin.ts";
@@ -15,7 +14,7 @@ import { parseState as parseSite } from "../../gen/app__site.ts";
 import { parseState as parseTeams } from "../../gen/app__teams.ts";
 import { parseState as parseUsage } from "../../gen/app__usage.ts";
 import { parseSupportState } from "../support-model.ts";
-import { requestJson, subscribeEvents } from "./browser-transport.vibe";
+import { browserJson, subscribeEvents } from "./browser-transport.vibe";
 import { scheduleAfter } from "./schedule.vibe";
 
 export interface Remote<T> {
@@ -278,7 +277,7 @@ export function reconnectMachine(name: MachineName) {
 export async function readRemoteState<Name extends MachineName>(name: Name, wallet: string): Promise<MachineState[Name] | undefined> {
   const generation = walletGeneration;
   if (walletSuspended || boundWallet !== wallet) return undefined;
-  const response = await Effect.runPromise(requestJson(base(name)));
+  const response = await browserJson(base(name));
   if (!response.ok) return undefined;
   return generation === walletGeneration ? decode[name](response.value) : undefined;
 }
@@ -292,11 +291,11 @@ export function useRemote<Name extends MachineName>(name: Name, chatDigest?: str
       if (walletSuspended || (expectedWallet !== undefined && expectedWallet !== boundWallet)) return false;
       const generation = walletGeneration;
       try {
-        const response = await Effect.runPromise(requestJson(base(name), {
+        const response = await browserJson(base(name), {
           method: "POST",
           headers: chatDigest ? { "x-sonnely-chat-session": chatDigest } : {},
           value: input,
-        }));
+        });
         const parsed = postAnswerSchema.safeParse(response.value);
         if (generation !== walletGeneration) return false;
         const answer = parsed.success ? parsed.data : undefined;

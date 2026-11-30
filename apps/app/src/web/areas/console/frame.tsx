@@ -34,6 +34,7 @@ import { CommandMenu } from "./command-menu.tsx";
 import { Onboarding } from "./onboarding.tsx";
 import { TermsAcceptance, termsVersion } from "./terms-acceptance.tsx";
 import { useBillingCluster, WalletControl } from "./wallet.tsx";
+import { browserJson } from "../../browser-transport.vibe";
 import "./console.css";
 
 export type { WorkspaceSession };
@@ -327,12 +328,9 @@ function useInviteCapture(signedIn: string) {
     const request = JSON.stringify([signedIn, code]);
     if (inFlightRef.current.has(request)) return;
     inFlightRef.current.add(request);
-    void fetch("/api/session/referral", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: "{}",
-      cache: "no-store",
-    }).catch(() => undefined).finally(() => inFlightRef.current.delete(request));
+    void browserJson("/api/session/referral", { method: "POST", value: {} })
+      .catch(() => undefined)
+      .finally(() => inFlightRef.current.delete(request));
   }, [signedIn]);
 }
 

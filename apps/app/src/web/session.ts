@@ -1,8 +1,8 @@
-import { Effect, ManagedRuntime } from "effect";
+import { ManagedRuntime } from "effect";
 import { useSyncExternalStore } from "react";
 import { machine as chatMachine, type Machine as ChatMachine } from "../../gen/app__console__chat.effect.vibe";
 import { parseSession, type WorkspaceSession } from "../session-view.vibe";
-import { requestJson, subscribeEvents } from "./browser-transport.vibe";
+import { browserJson, subscribeChannel, subscribeEvents } from "./browser-transport.vibe";
 import { bindSessionWallet, suspendSessionWallet, type Remote } from "./remote.ts";
 
 export type { WorkspaceSession } from "../session-view.vibe";
@@ -29,7 +29,7 @@ function holdChat(key: string, digest: string | undefined, runtime = ManagedRunt
 }
 
 async function readSession(): Promise<WorkspaceSession> {
-  const response = await Effect.runPromise(requestJson("/api/session"));
+  const response = await browserJson("/api/session");
   if (!response.ok) throw new Error(`session request failed (HTTP ${response.status})`);
   const session = parseSession(response.value);
   if (!session) throw new Error("session snapshot malformed");
@@ -40,7 +40,7 @@ let current: SessionSnapshot & { privateChat?: HeldChat };
 const listeners = new Set<() => void>();
 let source: (() => void) | undefined;
 let refreshGeneration = 0;
-let channel: BroadcastChannel | undefined;
+let channel: ReturnType<typeof subscribeChannel> | undefined;
 const sessionChanged = "changed";
 
 // spec/app/session.md, "Only an active session can sign out"
@@ -108,7 +108,7 @@ async function refresh(): Promise<WorkspaceSession | undefined> {
 async function send(input: unknown) {
   if (typeof input !== "object" || input === null || !("type" in input) || input.type !== "signOut") return false;
   try {
-    const response = await Effect.runPromise(requestJson("/api/session/signout", { method: "POST" }));
+    const response = await browserJson("/api/session/signout", { method: "POST" });
     if (!response.ok) throw new Error(`sign out failed (HTTP ${response.status})`);
     refreshGeneration += 1;
     publish({ tag: "SignedOut" });
@@ -156,15 +156,13 @@ function revalidateSession() {
 }
 
 function openSessionChannel() {
-  if (channel || typeof window === "undefined" || typeof window.BroadcastChannel !== "function") return;
-  channel = new window.BroadcastChannel("sonnely-session");
-  channel.onmessage = (event) => {
-    if (event.data === sessionChanged) revalidateSession();
-  };
+  channel ??= subscribeChannel("sonnely-session", (message) => {
+    if (message === sessionChanged) revalidateSession();
+  });
 }
 
 export function notifySessionChange() {
-  channel?.postMessage(sessionChanged);
+  channel?.post(sessionChanged);
 }
 
 function subscribe(listener: () => void) {
@@ -179,6 +177,8 @@ function subscribe(listener: () => void) {
     if (listeners.size === 0) {
       source?.();
       source = undefined;
+      channel?.close();
+      channel = undefined;
     }
   };
 }
