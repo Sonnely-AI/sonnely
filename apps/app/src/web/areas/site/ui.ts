@@ -16,7 +16,7 @@ export const monoSm = "mono font-mono";
 export const cardLinkArrow = "ms-auto text-muted-foreground";
 
 export const siteShell = [
-  "isolate m-0 min-h-dvh bg-background font-sans text-[15px] leading-[1.5] text-foreground [background-image:radial-gradient(ellipse_78%_38%_at_68%_12%,var(--effect-haze),transparent)]",
+  "isolate m-0 min-h-dvh bg-background font-sans text-[15px] leading-[1.5] text-foreground [:where(&)]:[background-image:radial-gradient(ellipse_78%_38%_at_68%_12%,var(--effect-haze),transparent)]",
   "[--site-header-height:88px] [--site-mobile-header-height:calc(72px+env(safe-area-inset-top))] [--site-section-gap:clamp(46px,7vw,100px)] [--site-anchor-offset:24px] [--market-inset:clamp(15px,2.5vw,32px)] [--workspace-scene-opacity:0.46]",
   "[--field-focus-edge:var(--control-focus-edge)] [--field-focus-glow:--alpha(var(--ring)_/_15%)] [--primary-hover:var(--primary-over)]",
   "[--effect-glass:--alpha(var(--effect-glass-tone)_/_84%)] dark:[--effect-glass:--alpha(var(--effect-glass-tone)_/_82%)]",
@@ -52,7 +52,7 @@ export const workspaceScene = [
 export const chromeGlass = "border border-border [background:var(--effect-glass)] [backdrop-filter:blur(19px)_saturate(1.3)] shadow-chrome-glass [@media(prefers-reduced-transparency:reduce),_(prefers-contrast:more)]:bg-popover [@media(prefers-reduced-transparency:reduce),_(prefers-contrast:more)]:[backdrop-filter:none]";
 
 export const siteBrandIcon = "mr-[3px] grid size-[38px] shrink-0 place-items-center [background:var(--brand-art,url(/brand/sonnely-crimson.svg))_center_/_contain_no-repeat]";
-export const siteWordmark = "block w-25 shrink-0 aspect-[180/47] [--wordmark-color:var(--wordmark-ink,var(--foreground))] bg-gradient-wordmark [mask:url(/brand/sonnely-wordmark.svg?v=2)_center_/_contain_no-repeat] forced-colors:[background:LinkText] forced-colors:[forced-color-adjust:none]";
+export const siteWordmark = "block w-25 shrink-0 aspect-[180/47] bg-gradient-wordmark [[data-onboarding-part=scene]_&]:bg-gradient-onboarding-wordmark [mask:url(/brand/sonnely-wordmark.svg?v=2)_center_/_contain_no-repeat] forced-colors:[background:LinkText] forced-colors:[forced-color-adjust:none]";
 
 export const siteQuestions = "grid min-w-0 gap-[9px]";
 export const siteQuestion = "rounded-sm border border-border bg-card [padding-inline:var(--home-inset,clamp(14px,2.1vw,28px))] shadow-edge-highlight open:border-expanded-question-edge";
@@ -98,3 +98,11 @@ export const gatewayTile = [
   "[&_.text-link]:justify-self-start [&_.text-link]:text-ring [&_.text-link]:after:absolute [&_.text-link]:after:inset-0 [&_.text-link]:after:rounded-lg [&_.text-link]:after:content-[''] [&_.text-link:focus-visible]:after:[outline:2px_solid_var(--shell-focus-color,var(--ring))] [&_.text-link:focus-visible]:after:outline-offset-[-2px]",
   "[&_h3]:text-[length:var(--home-card-title)] [&_h3]:leading-[1.2] [&_h3]:tracking-[-0.032em] [&_h3]:font-[660]",
 ].join(" ");
+
+export const gatewayTraceHead = "flex flex-wrap items-center justify-between gap-x-3.5 gap-y-1.5 font-mono text-[11.5px] font-medium tracking-[0.045em]";
+export const gatewayTraceLabel = "inline-flex items-center gap-2 text-muted-foreground";
+export const gatewayTraceDot = "size-1.5 rounded-full bg-ring motion-safe:[[data-site-shell][data-motion='on']_&]:animate-terminal-pulse";
+export const gatewayTraceOutcome = "inline-flex items-center gap-[5px] text-ring lowercase";
+export const gatewayTraceBar = "relative flex h-[7px] rounded-compact bg-border/52";
+export const gatewayTraceSegment = "absolute inset-y-0 rounded-compact data-[gateway-trace-segment=reserve]:bg-muted-foreground/58 data-[gateway-trace-segment=inference]:bg-gradient-trace-signal data-[gateway-trace-segment=verify]:bg-trace-progress data-[gateway-trace-segment=write]:bg-trace-active";
+export const gatewayTraceScan = "absolute inset-y-[-2.5px] w-[9px] rounded-full bg-ring opacity-0 shadow-route-glow motion-safe:[[data-site-shell][data-motion='on']_&]:animate-gateway-trace";

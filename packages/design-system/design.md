@@ -132,43 +132,44 @@ this prose into tokens. To change the design, describe it, and have the change w
 | `shadow.md` | 0 4px 12px rgb(26 38 94 / 12%) |
 | `shadow.lg` | 0 12px 32px rgb(26 38 94 / 18%) |
 | `shadow.request-frame` | inset 0 -25px 29px -27px color-mix(in srgb,var(--art-black) 70%,transparent),inset 0 1px 0 color-mix(in srgb,var(--art-pure) 23%,transparent) |
-| `shadow.request-pulse` | 0 0 4px 2px var(--route),0 0 18px 6px var(--route) |
+| `shadow.request-pulse` | 0 0 4px 2px var(--art-route),0 0 18px 6px var(--art-route) |
 | `shadow.station-control` | 0 1px 8px color-mix(in srgb,var(--art-black) 44%,transparent) |
 | `shadow.station-selected` | 0 0 0 4px color-mix(in srgb,var(--effect-rim-tone) 28%,transparent),0 2px 14px color-mix(in srgb,var(--art-black) 44%,transparent) |
-| `shadow.request-caption` | 0 22px 38px -32px var(--effect-shadow),inset 0 1px 0 var(--effect-rim) |
-| `shadow.home-panel` | inset 0 1px 0 var(--effect-rim), var(--shadow-home-elevation) |
-| `shadow.segment-selected` | inset 0 0 0 1px var(--border),0 2px 5px var(--effect-shadow) |
+| `shadow.request-caption` | 0 22px 38px -32px light-dark(color-mix(in srgb,var(--effect-shadow-tone) 12%,transparent),color-mix(in srgb,var(--effect-shadow-tone) 42%,transparent)),inset 0 1px 0 light-dark(color-mix(in srgb,var(--effect-rim-tone) 95%,transparent),color-mix(in srgb,var(--effect-rim-tone) 13%,transparent)) |
+| `shadow.home-panel` | inset 0 1px 0 light-dark(color-mix(in srgb,var(--effect-rim-tone) 95%,transparent),color-mix(in srgb,var(--effect-rim-tone) 13%,transparent)), var(--shadow-home-elevation) |
+| `shadow.segment-selected` | inset 0 0 0 1px var(--border),0 2px 5px light-dark(color-mix(in srgb,var(--effect-shadow-tone) 12%,transparent),color-mix(in srgb,var(--effect-shadow-tone) 42%,transparent)) |
 | `shadow.route-glow` | 0 0 8px color-mix(in oklch,var(--ring) 65%,transparent) |
-| `shadow.edge-highlight` | inset 0 1px 0 var(--effect-rim) |
+| `shadow.edge-highlight` | inset 0 1px 0 light-dark(color-mix(in srgb,var(--effect-rim-tone) 95%,transparent),color-mix(in srgb,var(--effect-rim-tone) 13%,transparent)) |
 | `shadow.platform-inline-divider` | -1px 0 0 var(--border) |
 | `shadow.platform-block-divider` | 0 -1px 0 var(--border) |
-| `shadow.theme-switch` | inset 0 2px 5px var(--effect-shadow),0 1px 0 var(--effect-rim) |
-| `shadow.theme-switch-lamp` | inset 0 1px 0 color-mix(in srgb,var(--switch-glow) 42%,transparent),0 0 12px color-mix(in srgb,var(--switch-glow) 36%,transparent) |
-| `shadow.mobile-navigation` | 0 16px 46px var(--effect-shadow),inset 0 1px var(--effect-rim) |
-| `shadow.menu-control` | inset 0 1px 0 var(--effect-rim),0 1px 2px var(--effect-shadow) |
+| `shadow.theme-switch` | inset 0 2px 5px light-dark(color-mix(in srgb,var(--effect-shadow-tone) 12%,transparent),color-mix(in srgb,var(--effect-shadow-tone) 42%,transparent)),0 1px 0 light-dark(color-mix(in srgb,var(--effect-rim-tone) 95%,transparent),color-mix(in srgb,var(--effect-rim-tone) 13%,transparent)) |
+| `shadow.theme-switch-lamp` | inset 0 1px 0 color-mix(in srgb,var(--theme-switch-glow) 42%,transparent),0 0 12px color-mix(in srgb,var(--theme-switch-glow) 36%,transparent) |
+| `shadow.mobile-navigation` | 0 16px 46px light-dark(color-mix(in srgb,var(--effect-shadow-tone) 12%,transparent),color-mix(in srgb,var(--effect-shadow-tone) 42%,transparent)),inset 0 1px light-dark(color-mix(in srgb,var(--effect-rim-tone) 95%,transparent),color-mix(in srgb,var(--effect-rim-tone) 13%,transparent)) |
+| `shadow.menu-control` | inset 0 1px 0 light-dark(color-mix(in srgb,var(--effect-rim-tone) 95%,transparent),color-mix(in srgb,var(--effect-rim-tone) 13%,transparent)),0 1px 2px light-dark(color-mix(in srgb,var(--effect-shadow-tone) 12%,transparent),color-mix(in srgb,var(--effect-shadow-tone) 42%,transparent)) |
 | `shadow.home-elevation` | 0 10px 25px light-dark(color-mix(in srgb,var(--effect-shadow-tone) 7%,transparent),color-mix(in srgb,var(--art-black) 21%,transparent)) |
 | `shadow.scene-ember` | 0 0 10px 2px var(--ring) |
-| `shadow.chrome-glass` | inset 0 1px 0 var(--effect-rim),0 10px 36px var(--effect-shadow) |
-| `shadow.panel-depth` | inset 0 1px 0 var(--effect-rim), 0 7px 24px var(--effect-shadow) |
-| `shadow.primary-highlight` | inset 0 1px 0 color-mix(in srgb, var(--art-pure) 22%, transparent), 0 6px 15px var(--effect-shadow) |
+| `shadow.chrome-glass` | inset 0 1px 0 light-dark(color-mix(in srgb,var(--effect-rim-tone) 95%,transparent),color-mix(in srgb,var(--effect-rim-tone) 13%,transparent)),0 10px 36px light-dark(color-mix(in srgb,var(--effect-shadow-tone) 12%,transparent),color-mix(in srgb,var(--effect-shadow-tone) 42%,transparent)) |
+| `shadow.panel-depth` | inset 0 1px 0 light-dark(color-mix(in srgb,var(--effect-rim-tone) 95%,transparent),color-mix(in srgb,var(--effect-rim-tone) 13%,transparent)), 0 7px 24px light-dark(color-mix(in srgb,var(--effect-shadow-tone) 12%,transparent),color-mix(in srgb,var(--effect-shadow-tone) 42%,transparent)) |
+| `shadow.primary-highlight` | inset 0 1px 0 color-mix(in srgb, var(--art-pure) 22%, transparent), 0 6px 15px light-dark(color-mix(in srgb,var(--effect-shadow-tone) 12%,transparent),color-mix(in srgb,var(--effect-shadow-tone) 42%,transparent)) |
 | `shadow.correspondence-paper` | 0 22px 48px color-mix(in oklch,var(--primary) 9%,transparent) |
 | `shadow.correspondence-paper-light` | 0 24px 55px color-mix(in oklch,var(--primary) 11%,transparent) |
 | `shadow.correspondence-sheet-light` | 0 26px 60px color-mix(in oklch,var(--primary) 12%,transparent) |
 | `shadow.correspondence-paper-dark` | 0 26px 60px color-mix(in oklch,var(--primary) 7%,transparent), 0 18px 40px color-mix(in srgb,var(--art-black) 24%,transparent) |
-| `shadow.workspace-preview-depth` | 0 14px 26px -14px var(--effect-shadow) |
+| `shadow.workspace-preview-depth` | 0 14px 26px -14px light-dark(color-mix(in srgb,var(--effect-shadow-tone) 12%,transparent),color-mix(in srgb,var(--effect-shadow-tone) 42%,transparent)) |
+| `shadow.theme-switch-active-lamp` | inset 0 1px 0 color-mix(in srgb,var(--theme-switch-active-glow) 42%,transparent),0 0 12px color-mix(in srgb,var(--theme-switch-active-glow) 36%,transparent) |
 | `breakpoint.sm` | 40rem |
 | `breakpoint.md` | 48rem |
 | `breakpoint.lg` | 64rem |
 | `breakpoint.xl` | 80rem |
 | `dropShadow.request-track` | 0 1px 1px color-mix(in srgb,var(--art-track-shadow) 82%,transparent) |
-| `dropShadow.theme-switch-icon` | 0 0 3px var(--switch-glow) |
+| `dropShadow.theme-switch-icon` | 0 0 3px var(--theme-switch-glow) |
+| `dropShadow.theme-switch-active-icon` | 0 0 3px var(--theme-switch-active-glow) |
 | `rounded.line` | 1px |
 | `rounded.detail` | 3px |
 | `rounded.compact` | 6px |
 | `rounded.control` | 8px |
 | `rounded.panel` | 24px |
 | `rounded.pill` | 9999px |
-| `gradient.request-scrim` | radial-gradient(ellipse 24% 41% at var(--station-x) var(--station-y),color-mix(in srgb,var(--art-scrim) 1%,transparent),color-mix(in srgb,var(--art-scrim) 18%,transparent)),linear-gradient(180deg,transparent 62%,color-mix(in srgb,var(--art-scrim) 24%,transparent) 100%) |
 | `gradient.terminal-edge` | linear-gradient(90deg,transparent,color-mix(in oklch,var(--ring) 62%,var(--border)) 50%,transparent) |
 | `gradient.terminal-scan` | linear-gradient(100deg,transparent 36%,color-mix(in oklch,var(--ring) 7%,transparent) 50%,transparent 64%) |
 | `gradient.terminal-toolbar` | linear-gradient(90deg,color-mix(in oklch,var(--ring) 9%,transparent),transparent 42%) |
@@ -179,10 +180,12 @@ this prose into tokens. To change the design, describe it, and have the change w
 | `gradient.feature-banner` | linear-gradient(90deg,var(--background) 3%,light-dark(color-mix(in srgb,var(--art-page-overlay) 93%,transparent),color-mix(in srgb,var(--art-page-overlay) 89%,transparent)) 43%,light-dark(color-mix(in srgb,var(--art-page-fade) 57%,transparent),color-mix(in srgb,var(--art-page-fade) 48%,transparent))) |
 | `gradient.inference-banner` | linear-gradient(90deg,light-dark(color-mix(in srgb,var(--art-inference-overlay) 97%,transparent),color-mix(in srgb,var(--art-inference-overlay) 96%,transparent)),light-dark(color-mix(in srgb,var(--art-inference-overlay) 89%,transparent),color-mix(in srgb,var(--art-inference-overlay) 86%,transparent)) 36%,transparent 76%) |
 | `gradient.inference-banner-mobile` | linear-gradient(180deg,transparent 12%,light-dark(color-mix(in srgb,var(--art-inference-overlay) 78%,transparent),color-mix(in srgb,var(--art-inference-overlay) 65%,transparent)) 53%,light-dark(color-mix(in srgb,var(--art-inference-overlay) 98%,transparent),color-mix(in srgb,var(--art-inference-overlay) 97%,transparent)) 92%) |
-| `gradient.wordmark` | linear-gradient(175deg,var(--wordmark-color) 32%,color-mix(in srgb,var(--wordmark-color) 84%,var(--ring))) |
+| `gradient.wordmark` | linear-gradient(175deg,var(--foreground) 32%,color-mix(in srgb,var(--foreground) 84%,var(--ring))) |
 | `gradient.footer-divider` | linear-gradient(90deg,var(--border),color-mix(in oklch,var(--ring) 62%,var(--border)) 50%,var(--border)) |
 | `gradient.footer-scan` | linear-gradient(100deg,transparent 34%,color-mix(in oklch,var(--ring) 8%,transparent) 50%,transparent 66%) |
-| `gradient.onboarding-scene` | linear-gradient(175deg,light-dark(color-mix(in srgb,var(--onboarding-scene-high) 86%,transparent),color-mix(in srgb,var(--onboarding-scene-high) 45%,transparent)),light-dark(color-mix(in srgb,var(--onboarding-scene-mid) 49%,transparent),color-mix(in srgb,var(--onboarding-scene-mid) 64%,transparent)) 49%,light-dark(color-mix(in srgb,var(--onboarding-scene-low) 94%,transparent),color-mix(in srgb,var(--onboarding-scene-low) 88%,transparent)) 89%),var(--art) |
+| `gradient.onboarding-scene` | linear-gradient(175deg,light-dark(color-mix(in srgb,var(--onboarding-scene-high) 86%,transparent),color-mix(in srgb,var(--onboarding-scene-high) 45%,transparent)),light-dark(color-mix(in srgb,var(--onboarding-scene-mid) 49%,transparent),color-mix(in srgb,var(--onboarding-scene-mid) 64%,transparent)) 49%,light-dark(color-mix(in srgb,var(--onboarding-scene-low) 94%,transparent),color-mix(in srgb,var(--onboarding-scene-low) 88%,transparent)) 89%) |
+| `gradient.request-veil` | linear-gradient(180deg,transparent 62%,color-mix(in srgb,var(--art-scrim) 24%,transparent) 100%) |
+| `gradient.onboarding-wordmark` | linear-gradient(175deg,var(--onboarding-scene-ink) 32%,color-mix(in srgb,var(--onboarding-scene-ink) 84%,var(--ring))) |
 | `keyframes.footer-scan` | to{translate:115% 0} |
 | `keyframes.footer-cursor-blink` | 0%, 54%{opacity:0.8} 55%, 100%{opacity:0} |
 | `keyframes.footer-pulse` | 0%{box-shadow:0 0 0 0 color-mix(in oklch, var(--ring) 45%, transparent)} 70%{box-shadow:0 0 0 6px transparent} 100%{box-shadow:0 0 0 0 transparent} |
