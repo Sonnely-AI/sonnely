@@ -271,6 +271,7 @@ function SearchDocs() {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const results = useMemo(() => searchDocs(query).results.slice(0, 8), [query]);
+  const showResults = open && query.trim() !== "";
   return (
     <div
       data-docs-part="search"
@@ -290,25 +291,24 @@ function SearchDocs() {
         }}
         onFocus={() => setOpen(true)}
         onKeyDown={(event) => {
-          if (event.key !== "ArrowDown" || results.length === 0) return;
+          if (event.key !== "ArrowDown" || !showResults || results.length === 0) return;
           event.preventDefault();
           document.getElementById("docs-search-results")?.querySelector("a")?.focus();
         }}
         placeholder="Search"
         aria-label="Search documentation"
-        aria-controls="docs-search-results"
-        aria-expanded={open && query.trim() !== ""}
+        aria-controls={showResults ? "docs-search-results" : undefined}
       />
       {query !== "" && (
         <button type="button" data-docs-part="search-clear" aria-label="Clear search" onClick={() => setQuery("")}>
           ×
         </button>
       )}
-      {open && query.trim() !== "" && (
-        <div data-docs-part="search-results" id="docs-search-results" role="listbox" aria-label="Documentation search results">
+      {showResults && (
+        <div data-docs-part="search-results" id="docs-search-results" role="region" aria-label="Documentation search results">
           {results.length === 0 && <p data-docs-part="search-empty">No results for “{query}”.</p>}
           {results.map((r) => (
-            <a key={r.id} href={r.url} role="option" aria-selected="false" onClick={() => setOpen(false)}>
+            <a key={r.id} href={r.url} onClick={() => setOpen(false)}>
               <strong>{r.type === "page" ? r.content.split(" — ")[0] : docTitle(r.url)}</strong>
               <span>{r.content}</span>
             </a>

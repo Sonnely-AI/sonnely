@@ -461,26 +461,6 @@ a[data-docs-part="page-action"] {
   background: color-mix(in srgb, var(--accent) 46%, transparent);
 }
 
-[data-docs-part="http-method"] {
-  display: inline-grid;
-  place-items: center;
-  min-width: 34px;
-  height: 24px;
-  padding-inline: 7px;
-  border-radius: var(--radius-compact);
-  font: 700 12px var(--font-mono);
-}
-
-[data-docs-part="http-method"][data-method="GET"] {
-  background: color-mix(in srgb, var(--ok) 18%, var(--card));
-  color: var(--ok);
-}
-
-[data-docs-part="http-method"][data-method="POST"] {
-  background: var(--accent);
-  color: var(--ring);
-}
-
 [data-docs-part="endpoints"] code {
   max-width: 100%;
   padding: 2px 5px;
@@ -848,6 +828,8 @@ a[data-docs-part="page-action"] {
   padding: 0;
   border: 0;
   background: transparent;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 

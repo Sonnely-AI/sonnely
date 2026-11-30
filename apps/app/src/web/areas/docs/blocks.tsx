@@ -273,7 +273,7 @@ function ApiReference() {
                 aria-controls={`tryit-${endpoint.path.replaceAll("/", "-")}`}
                 onClick={() => setOpen(expanded ? "" : endpoint.path)}
               >
-                <span data-docs-part="http-method" data-method={endpoint.method}>
+                <span className="inline-grid h-6 min-w-[34px] place-items-center rounded-compact bg-accent px-[7px] font-mono text-xs font-bold text-ring data-[method=GET]:bg-ok/15 data-[method=GET]:text-foreground" data-method={endpoint.method}>
                   {endpoint.method}
                 </span>
                 <span className="grid min-w-0 gap-1">
@@ -402,7 +402,7 @@ function TryPanel({
           <span data-docs-part="tryit-status" data-ok={result.ok ? "" : undefined}>
             {result.status === 0 ? "Network error" : `HTTP ${result.status}`}
           </span>
-          <pre>{result.json ? <HighlightedCode source={result.text} language="json" /> : result.text}</pre>
+          <pre tabIndex={0} aria-label="API response">{result.json ? <HighlightedCode source={result.text} language="json" /> : result.text}</pre>
         </div>
       )}
     </div>
