@@ -33,6 +33,11 @@
       "outputs": [],
       "env": ["VIBESTACK_QUINT_EVALUATOR"]
     },
+    "@repo/app#test:browser": {
+      "dependsOn": ["typecheck", "gen", "//#gen", "@repo/design-system#build"],
+      "outputs": [],
+      "env": ["VIBESTACK_QUINT_EVALUATOR"]
+    },
     "check": {
       "dependsOn": ["build", "typecheck", "test", "test:browser"],
       "cache": false
