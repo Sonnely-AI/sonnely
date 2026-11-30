@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { createSignableMessage, generateKeyPairSigner } from "@solana/kit";
+import { createSignableMessage, generateKeyPairSigner, getOffchainMessageV1Encoder } from "@solana/kit";
 import { ConfigProvider, Effect, Layer, Scheduler, Schema } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -274,7 +274,7 @@ function postReferral(handler: RequestHandler, body: unknown, cookie: string, or
   }));
 }
 
-async function verifyNewSession(handler: RequestHandler, signer: Awaited<ReturnType<typeof generateKeyPairSigner>>, ...cookies: string[]) {
+async function verifyNewSession(handler: RequestHandler, signer: Awaited<ReturnType<typeof generateKeyPairSigner>>, options: { cookies: string[]; offchain?: boolean }) {
   const headers = { origin: "http://localhost", "content-type": "application/json" };
   const challenge = await handler(new Request("http://localhost/api/session/challenge", {
     method: "POST",
@@ -282,13 +282,23 @@ async function verifyNewSession(handler: RequestHandler, signer: Awaited<ReturnT
     body: JSON.stringify({ wallet: signer.address }),
   }));
   const { message } = Schema.decodeUnknownSync(Schema.Struct({ message: Schema.String }))(await challenge.json());
-  const [signed] = await signer.signMessages([createSignableMessage(new TextEncoder().encode(message))]);
+  const signedMessage = options.offchain
+    ? new Uint8Array(getOffchainMessageV1Encoder().encode({ version: 1, requiredSignatories: [{ address: signer.address }], content: message }))
+    : new TextEncoder().encode(message);
+  const [signed] = await signer.signMessages([createSignableMessage(signedMessage)]);
   const signature = signed[signer.address];
   if (!signature) throw new Error("Test signer did not sign the challenge");
   return handler(new Request("http://localhost/api/session/verify", {
     method: "POST",
-    headers: { ...headers, cookie: [issuedCookie(challenge, "sonnely_challenge"), ...cookies].join("; ") },
-    body: JSON.stringify({ wallet: signer.address, signature: Array.from(signature) }),
+    headers: { ...headers, cookie: [issuedCookie(challenge, "sonnely_challenge"), ...options.cookies].join("; ") },
+    body: JSON.stringify({
+      wallet: signer.address,
+      signature: Array.from(signature),
+      ...(options.offchain ? {
+        signedMessage: Array.from(signedMessage),
+        signedMessageFormat: { kind: "offchainMessage", messageVersion: 1 },
+      } : {}),
+    }),
   }));
 }
 
@@ -854,7 +864,7 @@ describe("row-level access", () => {
     const issued = await postMachine(handler, "admin-referrals", { type: "issueCode", code, wallet: walletB }, tokenB);
     expect(issued.status).toBe(200);
 
-    const verified = await verifyNewSession(handler, signer, invite, "sonnely_session=" + tokenA);
+    const verified = await verifyNewSession(handler, signer, { cookies: [invite, "sonnely_session=" + tokenA] });
     expect({ status: verified.status, expired: expiredReferral(verified) }).toEqual({ status: 200, expired: true });
 
     const file = join(dir, "admin-referrals");
@@ -863,7 +873,7 @@ describe("row-level access", () => {
     mkdirSync(file);
     const retryCookie = await (async () => {
       try {
-        const signedIn = await verifyNewSession(handler, retrySigner, invite);
+        const signedIn = await verifyNewSession(handler, retrySigner, { cookies: [invite], offchain: true });
         const cookie = issuedCookie(signedIn, "sonnely_session");
         const unavailable = await postReferral(handler, {}, cookie + "; " + invite);
         expect({

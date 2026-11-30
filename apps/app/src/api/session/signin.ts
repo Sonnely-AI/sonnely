@@ -2,14 +2,12 @@ import {
   address,
   assertOffchainMessageV1Equal,
   getOffchainMessageDecoder,
-  getPublicKeyFromAddress,
-  verifySignature,
   type SignatureBytes,
 } from "@solana/kit";
 import type { SolanaSignInInput } from "@solana/wallet-standard-features";
-import { createSignInMessageText, verifySignIn } from "@solana/wallet-standard-util";
+import { createSignInMessageText } from "@solana/wallet-standard-util";
 import bs58 from "bs58";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 
 export type SignInMessageInput = SolanaSignInInput & { address: string; domain: string };
 export type OffchainSignInFormat = { kind: "offchainMessage"; messageVersion: 1 };
@@ -22,16 +20,6 @@ export function validWallet(wallet: unknown): wallet is string {
   } catch {
     return false;
   }
-}
-
-/** @throws {never} */
-export function newNonce() {
-  return randomBytes(20).toString("hex");
-}
-
-/** @throws {never} */
-export function newSessionToken() {
-  return randomBytes(32).toString("base64url");
 }
 
 /** @throws {never} */
@@ -54,36 +42,39 @@ function offchainFormat(input: unknown): OffchainSignInFormat | undefined {
   return format?.kind === "offchainMessage" && format.messageVersion === 1 ? format : undefined;
 }
 
-export async function verifyWalletSignIn(
+export function parseWalletSignIn(
   input: SignInMessageInput,
   signatureInput: unknown,
   signedMessageInput?: unknown,
   signedMessageFormatInput?: unknown,
 ) {
   const signature = bytes(signatureInput);
-  if (!signature || signature.length !== 64) return false;
+  if (!signature || signature.length !== 64) return undefined;
   const signedMessage = bytes(signedMessageInput);
   const signedMessageFormat = offchainFormat(signedMessageFormatInput);
   const expectedMessage = createSignInMessageText(input);
   if (!signedMessageFormat) {
-    return verifySignIn(input, {
-      account: { address: input.address, publicKey: bs58.decode(input.address), chains: [], features: [] },
-      signedMessage: signedMessage ?? new TextEncoder().encode(expectedMessage),
-      signature,
-    });
+    return {
+      kind: "walletStandard" as const,
+      output: {
+        account: { address: input.address, publicKey: bs58.decode(input.address), chains: [], features: [] },
+        signedMessage: signedMessage ?? new TextEncoder().encode(expectedMessage),
+        signature,
+      },
+    };
   }
-  if (!signedMessage || signedMessage.length === 0 || signedMessage.length > 2048) return false;
+  if (!signedMessage || signedMessage.length === 0 || signedMessage.length > 2048) return undefined;
   try {
     const signer = address(input.address);
     const message = getOffchainMessageDecoder().decode(signedMessage);
-    if (message.version !== 1) return false;
+    if (message.version !== 1) return undefined;
     assertOffchainMessageV1Equal(message, {
       version: 1,
       requiredSignatories: [{ address: signer }],
       content: expectedMessage,
     });
-    return await verifySignature(await getPublicKeyFromAddress(signer), signature as SignatureBytes, signedMessage);
+    return { kind: "offchainMessage" as const, signer, signature: signature as SignatureBytes, signedMessage };
   } catch {
-    return false;
+    return undefined;
   }
 }

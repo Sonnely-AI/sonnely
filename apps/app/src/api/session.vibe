@@ -4,6 +4,21 @@ import * as Referrals from "../../gen/app__admin__referrals.effect.vibe"
 import * as Session from "../../gen/app__session.effect.vibe"
 import { sseResponse } from "../machines.vibe"
 import * as signin from "./session/signin.ts"
+import { getPublicKeyFromAddress, verifySignature } from "@solana/kit"
+import { verifySignIn } from "@solana/wallet-standard-util"
+
+module node {
+  import { randomBytes } from "node:crypto"
+
+  export function newNonce() {
+    return randomBytes(20).toString("hex")
+  }
+
+  export function newSessionToken() {
+    return randomBytes(32).toString("base64url")
+  }
+}
+import { newNonce, newSessionToken } from node
 
 const noStore = { "cache-control": "no-store" }
 const challengeMs = 300_000
@@ -12,7 +27,28 @@ const referralCookie = "sonnely_referral"
 const ReferralClaim = Schema.Struct({ code: Schema.optional(Schema.NonEmptyString) })
 const statement = "Sign in to Sonnely. This message does not move any funds."
 
+
 error VerifyUnavailable {}
+
+effect function verifyWalletSignIn(
+  input: signin.SignInMessageInput,
+  signatureInput: unknown,
+  signedMessageInput?: unknown,
+  signedMessageFormatInput?: unknown,
+): boolean!VerifyUnavailable {
+  const proof = try Effect.try({
+    try: () => signin.parseWalletSignIn(input, signatureInput, signedMessageInput, signedMessageFormatInput),
+    catch: () => new VerifyUnavailable(),
+  })
+  if (proof === undefined) return false
+  if (proof.kind === "walletStandard") {
+    return try Effect.try({ try: () => verifySignIn(input, proof.output), catch: () => new VerifyUnavailable() })
+  }
+  return effect {
+    const key = try Effect.tryPromise(() => getPublicKeyFromAddress(proof.signer))
+    return try Effect.tryPromise(() => verifySignature(key, proof.signature, proof.signedMessage))
+  } catch () => false
+}
 
 effect function reply(value: unknown, status: number = 200) {
   return try HttpServerResponse.json(value, { status, headers: noStore })
@@ -116,7 +152,7 @@ effect function postChallenge() {
   const wallet = typeof input?.wallet == "string" ? input.wallet : ""
   if (!signin.validWallet(wallet)) return try reply({ ok: false, error: "A Solana wallet is required." }, 400)
   const now = try Clock.currentTimeMillis
-  const nonce = signin.newNonce()
+  const nonce = try Effect.try({ try: newNonce, catch: () => new VerifyUnavailable() })
   const sessions = try Session.Machine
   const issued = sessions.send({ type: "issue", nonce, wallet, domain: where.domain, uri: where.uri, issuedAt: now, expiresAt: now + challengeMs }) catch (e) => e
   if (issued instanceof Session.Rejected) return try reply({ ok: false, error: "This challenge could not be issued." }, 409)
@@ -200,12 +236,9 @@ effect function postVerify() {
     issuedAt: new Date(challenge.issuedAt).toISOString(),
     expirationTime: new Date(challenge.expiresAt).toISOString(),
   }
-  const verified = try tryPromise({
-    try: () => signin.verifyWalletSignIn(messageInput, input?.signature, input?.signedMessage, input?.signedMessageFormat),
-    catch: () => new VerifyUnavailable(),
-  })
+  const verified = try verifyWalletSignIn(messageInput, input?.signature, input?.signedMessage, input?.signedMessageFormat)
   if (!verified) return try reply({ ok: false, error: "Wallet signature could not be verified." }, 401)
-  const token = signin.newSessionToken()
+  const token = try Effect.try({ try: newSessionToken, catch: () => new VerifyUnavailable() })
   const digest = signin.sessionDigest(token)
   const established = sessions.send({ type: "establish", nonce: challenge.nonce, digest, wallet: challenge.wallet, now, expiresAt: now + sessionMs }) catch (e) => e
   if (established instanceof Session.Rejected) return try reply({ ok: false, error: "Start a new sign-in challenge." }, 401)
