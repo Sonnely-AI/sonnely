@@ -77,11 +77,21 @@ pnpm -C apps/app exec vitest run test/admin-api.test.ts test/row-security.test.t
 
 ## Verification
 
+Install PostgreSQL 16 server binaries and put `initdb` and `pg_ctl` on
+`PATH`. On macOS, run `brew install postgresql@16` and
+`export PATH="$(brew --prefix postgresql@16)/bin:$PATH"`. On Ubuntu 24.04,
+install `postgresql-16` and
+`export PATH="/usr/lib/postgresql/16/bin:$PATH"`. Run verification as
+your regular user.
+
 ```sh
 pnpm exec vibestack doctor --install-dafny
 pnpm -C apps/app exec playwright install chromium
 pnpm verify
 ```
+
+On a fresh Ubuntu machine, add `--with-deps` to the Playwright install
+command to install Chromium’s system libraries.
 
 - `pnpm build` generates the spec output and builds the workspace app.
 - `pnpm check` runs the spec checks, including simulation, replay, Dafny proofs,
@@ -91,12 +101,11 @@ pnpm verify
 - `pnpm gen` refreshes derived code after changing the spec.
   `pnpm accept` records reviewed rules.
 
-Run the PostgreSQL persistence cases against a disposable local database.
-Pass its connection URL only to the persistence suite.
-
-```sh
-DATABASE_URL="$TEST_POSTGRES_URL" pnpm -C apps/app exec vitest run test/store-persistence.test.ts
-```
+The persistence suite creates a fresh PostgreSQL cluster on a private Unix
+socket and removes it after the tests. The app test task runs on every
+`pnpm verify`, including warm runs. GitHub Actions runs the same command
+on pull requests and pushes to `main`. Verification requires no database
+service setup or credentials.
 
 ## Vibestack Studio
 

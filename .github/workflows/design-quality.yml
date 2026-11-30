@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   design:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -31,5 +31,11 @@ jobs:
         run: pnpm -C packages/design-system check
       - name: Check generated UI stories
         run: pnpm -C packages/ui gen
-      - name: Lint JavaScript and CSS
-        run: pnpm lint
+      - name: Add PostgreSQL server binaries to PATH
+        run: echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
+      - name: Install Chromium and system dependencies
+        run: pnpm -C apps/app exec playwright install --with-deps chromium
+      - name: Install Dafny and check the Vibestack toolchain
+        run: pnpm exec vibestack doctor --install-dafny
+      - name: Verify
+        run: pnpm verify
