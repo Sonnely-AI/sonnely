@@ -57,11 +57,11 @@ const machineRegistry = Layer.effect(MachineRegistry, effect {
   }
 })
 
-function registrationLayer(name: string, entry: RegisteredMachine) {
-  return Layer.effectDiscard(effect {
+export function machineStreamRegistration(name: string, entry: RegisteredMachine) {
+  return Layer.provideMerge(Layer.effectDiscard(effect {
     const registry = try MachineRegistry
     try registry.register(name, entry)
-  })
+  }), machineRegistry)
 }
 
 export function machineRegistration<T>(name: string, machine: MachineReader<T>, scoping: Scoping<T> = { visibility: "user" }) {
@@ -69,7 +69,7 @@ export function machineRegistration<T>(name: string, machine: MachineReader<T>, 
     visibility: scoping.visibility,
     changesFor: (wallet) => Stream.map(machine.changes, (state) => scopedState(state, wallet, scoping)),
   }
-  return Layer.provideMerge(registrationLayer(name, entry), machineRegistry)
+  return machineStreamRegistration(name, entry)
 }
 
 const noStore = { "cache-control": "no-store" }

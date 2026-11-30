@@ -969,6 +969,58 @@ describe("row-level access", () => {
     return withDeadline(reading, ms, "timeout").then(outcome => ({ outcome, text: collected.join("") }));
   }
 
+  // spec/app/admin/operators.md, "Operator roles"; spec/app/admin/crm.md, "Customer profiles are keyed by wallet"
+  it("updates multiplexed operator views after the operator loses access", async () => {
+    const handler = makeApp();
+    const other = await postMachine(handler, "admin-crm", {
+      type: "saveProfile", wallet: walletA, name: "Customer A", username: "", joined: 1,
+      onboarding: "pending", termsVersion: "", termsAcceptedAt: 0, inviter: "", now: 1,
+    }, tokenA);
+    const code = await postMachine(handler, "admin-referrals", { type: "issueCode", code: "customer-only-code", wallet: walletA }, tokenA);
+    expect([other.status, code.status]).toEqual([200, 200]);
+    const response = await get(handler, "/api/machines/stream", tokenOp);
+    expect(response.status).toBe(200);
+    if (!response.body) throw new Error("Expected the multiplexed machine stream");
+    const reader = response.body.getReader();
+    const frame = Schema.decodeUnknownOption(Schema.Struct({
+      machine: Schema.Literals(["admin", "admin-crm", "admin-referrals"]), state: Schema.Unknown,
+    }));
+    const decoder = new TextDecoder();
+    let remaining = "";
+    const snapshots = async () => {
+      const found = new Map<string, unknown>();
+      while (found.size < 3) {
+        const next = await reader.read();
+        if (next.done) break;
+        remaining += decoder.decode(next.value, { stream: true });
+        const lines = remaining.split("\n\n");
+        remaining = lines.pop() ?? "";
+        for (const line of lines) {
+          if (!line.startsWith("data: ")) continue;
+          const parsed = frame(JSON.parse(line.slice(6)) as unknown);
+          if (parsed._tag === "Some") found.set(parsed.value.machine, parsed.value.state);
+        }
+      }
+      return found;
+    };
+    try {
+      const full = await withDeadline(snapshots, 5000, undefined);
+      const revoked = await postMachine(handler, "admin", { type: "revoke", wallet: walletOp, at: 2 }, tokenAdm);
+      const scoped = await withDeadline(snapshots, 5000, undefined);
+      expect({
+        roleHeld: JSON.stringify(full?.get("admin"))?.includes(walletOp),
+        canSeeProfile: JSON.stringify(full?.get("admin-crm"))?.includes("Customer A"),
+        canSeeCode: JSON.stringify(full?.get("admin-referrals"))?.includes("customer-only-code"),
+        revokedStatus: revoked.status,
+        registryCleared: scoped?.get("admin") === null,
+        profileHidden: JSON.stringify(scoped?.get("admin-crm"))?.includes("Customer A") === false,
+        codeHidden: JSON.stringify(scoped?.get("admin-referrals"))?.includes("customer-only-code") === false,
+      }).toEqual({ roleHeld: true, canSeeProfile: true, canSeeCode: true, revokedStatus: 200, registryCleared: true, profileHidden: true, codeHidden: true });
+    } finally {
+      await reader.cancel();
+    }
+  }, 15_000);
+
   // spec/app/session.md, "Only an active session can sign out"
   it("terminates a wallet's machine stream when its session signs out", async () => {
     const handler = makeApp();

@@ -41,7 +41,7 @@ type Connection =
   | { kind: "streaming"; source: EventSource }
   | { kind: "backoff"; cancel: () => void };
 const connections = new Map<StreamKey, Connection>();
-const scopedMachines = new Set(["workspace-keys", "usage", "admin", "admin-crm", "admin-referrals"]);
+const scopedMachines = new Set(["workspace-keys", "usage"]);
 let streamError: string | undefined;
 
 function parseFrame(raw: string): MachineFrame | undefined {

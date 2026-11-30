@@ -113,7 +113,10 @@ consume a local Effect runtime. A shared remote adapter would need a typed
 snapshot and event protocol for persisted machines, including per-session
 authorization and reconnect behavior. Sonnely owns that protocol in
 [the server transport](apps/app/src/machines.vibe) and
-[the React client](apps/app/src/web/remote.ts).
+[the React client](apps/app/src/web/remote.ts). The console shares a single
+session-bound connection for its registered machines. The admin registry,
+CRM and referrals project each frame against the current operator roster, so
+a role change also updates what the open browser session can see.
 
 The billing shell supplies the on-chain verifier with Effect's
 `HttpRouter.provideRequest`. Both recovery loops use scoped fibers supplied
@@ -121,10 +124,10 @@ by the same application machine layer that serves HTTP requests.
 
 ## Migration status
 
-The JavaScript lint gate still reports outstanding findings during
-`pnpm verify`. The build, app tests, and browser tests can also run
-individually through `pnpm build`, `pnpm -C apps/app test`, and
-`pnpm test:browser`.
+Run `pnpm verify` before staging the migration. The `review` stage lists
+changed rules and stories whose prose and Quint models need sign-off. The
+build, app tests, and browser tests can also run individually through
+`pnpm build`, `pnpm -C apps/app test`, and `pnpm test:browser`.
 
 The operator console uses the [account security audit](spec/app/admin/index.md),
 [provider-cost report](apps/app/src/api/billing/reconciliation.vibe), and

@@ -8,7 +8,7 @@ import * as Operators from "../../gen/app__admin__operators.effect.vibe"
 import * as Referrals from "../../gen/app__admin__referrals.effect.vibe"
 import * as WorkspaceKeys from "../../gen/app__keys.effect.vibe"
 import * as Session from "../../gen/app__session.effect.vibe"
-import { sessionBoundSse } from "../machines.vibe"
+import { machineStreamRegistration, sessionBoundSse } from "../machines.vibe"
 import { stateStore } from "../serve.vibe"
 import { authenticatedSession, authenticatedWallet } from "./session.vibe"
 
@@ -35,6 +35,27 @@ function projectCrm(state: { profiles?: { wallet: string }[] }, wallet: string) 
   }
 }
 
+function listedOperator(registry: Admin.Registry, wallet: string): boolean {
+  return wallet != "" && registry.ops.roster.some((operator) => operator.wallet == wallet)
+}
+
+function operatorChanges(admin: Admin.Machine.Shape, wallet: string): Stream.Stream<Admin.Registry | null> {
+  return admin.changes.pipe(
+    Stream.mapEffect(effect (state) => listedOperator(try admin.get(), wallet) ? state : null),
+    Stream.changes,
+  )
+}
+
+function scopedChanges<State>(admin: Admin.Machine.Shape, machine: ScopedMachine<State>, wallet: string, project: (state: State, wallet: string) => unknown): Stream.Stream<unknown> {
+  const access = admin.changes.pipe(Stream.map((registry) => listedOperator(registry, wallet)), Stream.changes)
+  return Stream.zipLatest(machine.changes, access).pipe(
+    Stream.mapEffect(effect (item) => {
+      const [state] = item
+      return listedOperator(try admin.get(), wallet) ? state : project(state, wallet)
+    }),
+  )
+}
+
 effect function getScopedState<State>(admin: Admin.Machine.Shape, m: ScopedMachine<State>, project: (state: State, wallet: string) => unknown) {
   const wallet = try authenticatedWallet()
   if (wallet == "") return try HttpServerResponse.json({ error: "sign in required" }, { status: 401, headers: noStore })
@@ -47,16 +68,14 @@ effect function getScopedStream<State>(admin: Admin.Machine.Shape, m: ScopedMach
   const session = try authenticatedSession()
   const wallet = session.wallet
   if (wallet == "") return try HttpServerResponse.json({ error: "sign in required" }, { status: 401, headers: noStore })
-  const operator = try operatorRequired(admin)
-  const full = operator != ""
-  const pushes = Stream.map(m.changes, (raw) => `data: ${JSON.stringify(full ? raw : project(raw, wallet))}\n\n`)
+  const pushes = Stream.map(scopedChanges(admin, m, wallet, project), (state) => `data: ${JSON.stringify(state)}\n\n`)
   return try sessionBoundSse(pushes, wallet, session.digest)
 }
 
-effect function getState(admin: Admin.Machine.Shape, m: Admin.Machine.Shape) {
+effect function getState(admin: Admin.Machine.Shape) {
   const operator = try operatorRequired(admin)
   if (operator == "") return try HttpServerResponse.json({ error: "operator access required" }, { status: 403, headers: noStore })
-  return try HttpServerResponse.json(try m.get(), { headers: noStore })
+  return try HttpServerResponse.json(try admin.get(), { headers: noStore })
 }
 
 const adminUserEvents = ["grant", "revoke", "suspend", "reinstate", "register"]
@@ -117,10 +136,7 @@ effect function postResetSessions(admin: Admin.Machine.Shape) {
 
 export effect function operatorRequired(admin: Admin.Machine.Shape) {
   const operator = try authenticatedWallet()
-  if (operator == "") return ""
-  const registry = try admin.get()
-  if (!registry.ops.roster.some((o) => o.wallet == operator)) return ""
-  return operator
+  return listedOperator(try admin.get(), operator) ? operator : ""
 }
 
 effect function postSender(m: Admin.Machine.Shape) {
@@ -184,11 +200,11 @@ effect function postOperatorEvent<State>(admin: Admin.Machine.Shape, m: ScopedMa
   return try HttpServerResponse.json({ ok: true, state: operator != "" ? sent.success : project(sent.success, wallet) }, { headers: noStore })
 }
 
-effect function getStream(admin: Admin.Machine.Shape, m: Admin.Machine.Shape) {
+effect function getStream(admin: Admin.Machine.Shape) {
   const session = try authenticatedSession()
   const operator = try operatorRequired(admin)
   if (operator == "") return try HttpServerResponse.json({ error: "operator access required" }, { status: 403, headers: noStore })
-  const pushes = Stream.map(m.changes, (s) => `data: ${JSON.stringify(s)}\n\n`)
+  const pushes = Stream.map(operatorChanges(admin, operator), (state) => `data: ${JSON.stringify(state)}\n\n`)
   return try sessionBoundSse(pushes, operator, session.digest)
 }
 
@@ -400,11 +416,14 @@ export const adminApi = Layer.unwrap(effect {
   const referrals = try Referrals.Machine
   try bootstrapOperators(admin)
   return Layer.mergeAll(
+    machineStreamRegistration("admin", { visibility: "user", changesFor: (wallet) => operatorChanges(admin, wallet) }),
+    machineStreamRegistration("admin-crm", { visibility: "user", changesFor: (wallet) => scopedChanges(admin, crm, wallet, projectCrm) }),
+    machineStreamRegistration("admin-referrals", { visibility: "user", changesFor: (wallet) => scopedChanges(admin, referrals, wallet, projectReferrals) }),
     HttpRouter.add("POST", "/api/admin/reset-sessions", provideService(postResetSessions(admin), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(16))),
     HttpRouter.add("POST", "/api/admin/adjust", provideService(postAdjust(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(16))),
-    HttpRouter.add("GET", "/api/machines/admin", getState(admin, admin)),
+    HttpRouter.add("GET", "/api/machines/admin", getState(admin)),
     HttpRouter.add("POST", "/api/machines/admin", provideService(postSender(admin), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
-    HttpRouter.add("GET", "/api/machines/admin/stream", getStream(admin, admin)),
+    HttpRouter.add("GET", "/api/machines/admin/stream", getStream(admin)),
     HttpRouter.add("GET", "/api/admin/overview", overview(admin)),
     HttpRouter.add("POST", "/api/admin/revoke-key", provideService(postRevokeCustomerKey(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(16))),
     HttpRouter.add("GET", "/api/machines/admin-crm", getScopedState(admin, crm, projectCrm)),
