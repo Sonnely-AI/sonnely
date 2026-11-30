@@ -488,8 +488,8 @@ const tableClasses = [
 
 const mdComponents: Components = {
   code: DocsCode,
-  h2: ({ children }) => <h2 id={slugify(textOf(children))} className="mt-[34px] mb-3 scroll-mt-[105px] text-[clamp(24px,2.5vw,31px)] tracking-[-0.035em]">{children}</h2>,
-  h3: ({ children }) => <h3 id={slugify(textOf(children))} className="mt-7 mb-2.5 scroll-mt-[105px] text-[21px]">{children}</h3>,
+  h2: ({ children }) => <h2 id={slugify(textOf(children))} className="mt-[34px] mb-3 scroll-mt-[17px] [@media(width<=820px)]:scroll-mt-[33px] text-[clamp(24px,2.5vw,31px)] tracking-[-0.035em]">{children}</h2>,
+  h3: ({ children }) => <h3 id={slugify(textOf(children))} className="mt-7 mb-2.5 scroll-mt-[17px] [@media(width<=820px)]:scroll-mt-[33px] text-[21px]">{children}</h3>,
   a: ({ href = "", children }) => (
     <a href={href} target={href.startsWith("http") ? "_blank" : undefined} rel={href.startsWith("http") ? "noreferrer" : undefined}>
       {children}
