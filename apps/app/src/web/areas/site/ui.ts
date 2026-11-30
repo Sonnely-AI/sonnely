@@ -65,7 +65,7 @@ export const terminal = [
   "data-[scan]:after:pointer-events-none data-[scan]:after:absolute data-[scan]:after:inset-0 data-[scan]:after:z-1 data-[scan]:after:bg-gradient-terminal-scan data-[scan]:after:[translate:-115%_0] data-[scan]:after:content-['']",
   "motion-safe:[[data-site-shell][data-motion='on']_&[data-scan]]:after:animate-terminal-scan",
 ].join(" ");
-export const terminalChrome = "relative flex flex-wrap items-center [gap:7px_14px] [padding:10px_clamp(13px,1.8vw,20px)] border-b border-border bg-secondary bg-gradient-terminal-toolbar text-muted-foreground font-mono text-[11.5px] font-medium tracking-[0.05em]";
+export const terminalChrome = "relative flex flex-wrap items-center [gap:7px_14px] [padding:10px_clamp(13px,1.8vw,20px)] border-b border-border bg-secondary bg-gradient-terminal-toolbar text-muted-foreground font-mono text-[11.5px] leading-[normal] font-medium tracking-[0.05em]";
 export const terminalPath = "inline-flex min-w-0 items-center gap-[7px] whitespace-nowrap [&_svg]:shrink-0 [&_svg]:text-ring [&_svg]:opacity-85";
 export const terminalCaret = "inline-block h-[13px] w-[7px] shrink-0 bg-ring opacity-80 motion-safe:[[data-site-shell][data-motion='on']_&]:animate-terminal-cursor";
 
@@ -79,7 +79,7 @@ export const siteReveal = [
 
 export const sitePreview = [
   "grid m-0 w-full overflow-hidden rounded-sm border border-border bg-workspace-preview-hover shadow-workspace-preview-depth",
-  "[&_figcaption]:flex [&_figcaption]:flex-wrap [&_figcaption]:items-center [&_figcaption]:gap-[7px] [&_figcaption]:border-b [&_figcaption]:border-border [&_figcaption]:bg-gradient-workspace-preview-edge [&_figcaption]:[padding:10px_clamp(13px,1.8vw,20px)] [&_figcaption]:font-mono [&_figcaption]:text-[11.5px] [&_figcaption]:font-medium [&_figcaption]:tracking-[0.045em] [&_figcaption]:lowercase",
+  "[&_figcaption]:flex [&_figcaption]:flex-wrap [&_figcaption]:items-center [&_figcaption]:gap-[7px] [&_figcaption]:border-b [&_figcaption]:border-border [&_figcaption]:bg-gradient-workspace-preview-edge [&_figcaption]:[padding:10px_clamp(13px,1.8vw,20px)] [&_figcaption]:font-mono [&_figcaption]:text-[11.5px] [&_figcaption]:leading-[normal] [&_figcaption]:font-medium [&_figcaption]:tracking-[0.045em] [&_figcaption]:lowercase",
   "[&_figcaption_small]:ms-auto [&_figcaption_small]:text-muted-foreground [&_figcaption_svg]:text-ring",
   "[&_dl]:m-0 [&_dl]:grid [&_dl]:content-start [&_dl]:font-mono [&_dl]:text-xs [&_dl]:font-medium [&_dl]:tracking-[0.02em]",
   "[&_dl_div]:flex [&_dl_div]:flex-wrap [&_dl_div]:items-baseline [&_dl_div]:justify-between [&_dl_div]:gap-x-3 [&_dl_div]:gap-y-1 [&_dl_div]:py-[7.5px] [&_dl_div+div]:border-t [&_dl_div+div]:border-border/66",
