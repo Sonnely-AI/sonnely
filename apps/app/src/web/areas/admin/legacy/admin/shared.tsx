@@ -1,3 +1,6 @@
+// spec/app/admin/crm.md, "Story: Review customers"
+import { Card } from "@repo/ui";
+import { ChevronDown } from "lucide-react";
 import { useCallback, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { useSession } from "../../../../session.ts";
 import { shorten } from "../lib/models.ts";
@@ -71,11 +74,11 @@ export function Identity({
   customer: { name: string; username?: string; wallet: string };
 }) {
   return (
-    <span className="crm-identity">
+    <span className="grid min-w-0 gap-0.5 [overflow-wrap:anywhere]">
       <strong>
         {customer.name || (customer.username ? "@" + customer.username : shorten(customer.wallet))}
       </strong>
-      <span className="caption">
+      <span className="text-sm text-muted-foreground">
         {customer.name && customer.username ? "@" + customer.username + " · " : ""}
         {shorten(customer.wallet)}
       </span>
@@ -93,11 +96,14 @@ export function CrmSection({
   open?: boolean;
 }) {
   return (
-    <details className="panel stack-panel" open={open}>
-      <summary className="crm-section-head">
-        <h2>{title}</h2>
-      </summary>
-      {children}
-    </details>
+    <Card asChild className="group grid min-w-0 gap-3 p-4">
+      <details open={open}>
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+          <h2 className="m-0">{title}</h2>
+          <ChevronDown size={14} className="shrink-0 text-muted-foreground group-open:rotate-180" aria-hidden />
+        </summary>
+        {children}
+      </details>
+    </Card>
   );
 }

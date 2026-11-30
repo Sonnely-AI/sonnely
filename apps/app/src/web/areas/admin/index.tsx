@@ -1,6 +1,7 @@
-// spec/app/admin/index.md
+// spec/app/admin/index.md, "Story: Grant and revoke access"
 import "../site/site.css";
 import "./admin.css";
+import { Button, Card } from "@repo/ui";
 import type { Page } from "../../../../gen/app__nav.ts";
 import { useAdmin, useSession } from "./data.ts";
 import { adminAreas, type AdminArea } from "./legacy/admin-areas.ts";
@@ -11,15 +12,17 @@ function ReferralRedirect() {
   return (
     <ConsoleFrame section="Admin">
       <meta httpEquiv="refresh" content="0;url=/console/referrals" />
-      <section className="panel stack-panel">
-        <h2>Referrals moved</h2>
-        <p className="caption">
-          Referral tracking is a personal workspace surface, not an admin operations page.
-        </p>
-        <a className="button quiet" href="/console/referrals">
-          Open referrals
-        </a>
-      </section>
+      <Card asChild className="items-start">
+        <section>
+          <h2>Referrals moved</h2>
+          <p className="text-sm text-muted-foreground">
+            Referral tracking is a personal workspace surface, not an admin operations page.
+          </p>
+          <Button asChild variant="outline">
+            <a href="/console/referrals">Open referrals</a>
+          </Button>
+        </section>
+      </Card>
     </ConsoleFrame>
   );
 }

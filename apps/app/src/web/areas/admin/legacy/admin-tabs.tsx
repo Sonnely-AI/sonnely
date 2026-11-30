@@ -1,4 +1,3 @@
-// @ts-nocheck — legacy Convex return types are reconstructed by the admin migration adapter.
 import type { LucideIcon } from "lucide-react";
 import {
   BarChart3,

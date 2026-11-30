@@ -1,3 +1,4 @@
+import { Button } from "@repo/ui";
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 
@@ -20,16 +21,17 @@ export function CopyButton({
     }
   }
   return (
-    <button
+    <Button
       type="button"
-      className="button quiet small"
+      variant="outline"
+      size="sm"
       onClick={() => void copy()}
       onBlur={() => setStatus("")}
       onPointerLeave={() => setStatus("")}
       aria-label={status || label}
     >
-      {status === "Copied" ? <Check size={15} /> : <Copy size={15} />}
+      {status === "Copied" ? <Check size={15} aria-hidden /> : <Copy size={15} aria-hidden />}
       <span>{status || text}</span>
-    </button>
+    </Button>
   );
 }

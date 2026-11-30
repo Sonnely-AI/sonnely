@@ -765,13 +765,6 @@ html[data-initial-theme="light"]:not(.dark) [data-docs-part="shell"]{
   max-width: 100%;
 }
 
-.site .crm-identity{
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
 .site :is(.crm-record, [data-admin-overview-style~="crm-record"]){
   min-width: 0;
   padding: 12px 14px;
@@ -896,33 +889,6 @@ html[data-initial-theme="light"]:not(.dark) [data-docs-part="shell"]{
   color: light-dark(#782135, #ffbbbf);
 }
 
-.site details:is(.stack-panel, [data-admin-overview-style~="stack"]) > summary.crm-section-head{
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  cursor: pointer;
-  list-style: none;
-}
-
-.site details:is(.stack-panel, [data-admin-overview-style~="stack"]) > summary.crm-section-head::-webkit-details-marker{
-  display: none;
-}
-
-.site details:is(.stack-panel, [data-admin-overview-style~="stack"]) > summary.crm-section-head::after{
-  content: "";
-  width: 6px;
-  height: 6px;
-  flex-shrink: 0;
-  border: solid var(--muted);
-  border-width: 0 1px 1px 0;
-  transform: rotate(45deg);
-}
-
-.site details:is(.stack-panel, [data-admin-overview-style~="stack"])[open] > summary.crm-section-head::after{
-  transform: rotate(225deg);
-}
-
 .site .crm-check{
   display: inline-flex;
   align-items: center;
@@ -1028,10 +994,6 @@ html[data-initial-theme="light"]:not(.dark) [data-docs-part="shell"]{
 
 .site .journal-list a:hover h2{
   color: var(--accent);
-}
-
-.site details:is(.stack-panel, [data-admin-overview-style~="stack"]) > summary.crm-section-head h2{
-  margin: 0;
 }
 
 .site .crm-head-pills{
