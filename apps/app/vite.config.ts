@@ -6,6 +6,6 @@ import { defineConfig } from "vite";
 export default defineConfig({
   root: "src/web",
   plugins: [vibelang(), react(), tailwindcss()],
-  server: { proxy: { "/api": "http://localhost:3010" } },
+  server: { proxy: { "/api": { target: "http://localhost:3010", ws: true } } },
   build: { outDir: "../../dist/web", emptyOutDir: true },
 });
