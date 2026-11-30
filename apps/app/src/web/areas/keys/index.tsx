@@ -3,7 +3,7 @@ import { ArrowUpRight, KeyRound, Plus } from "lucide-react";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Alert, Button, EmptyState, Input, Label, cn } from "@repo/ui";
 import type { Page } from "../../../../gen/app__nav.ts";
-import type { Key, Keys } from "../../../../gen/app__keys.ts";
+import type { Key } from "../../../../gen/app__keys.ts";
 import { reconnectMachine, useRemote } from "../../remote.ts";
 import { ConsoleFrame, useWorkspaceSession } from "../console/frame.tsx";
 import { CopyButton, WorkspaceHeading, creditBalance, date, day, parseCreditAmount } from "../console/bits.tsx";
@@ -154,7 +154,7 @@ function KeysTable({
 
 function KeysConsole() {
   const session = useWorkspaceSession();
-  const remote = useRemote<Keys>("workspace-keys");
+  const remote = useRemote("workspace-keys");
   const { state, error } = remote;
   const [open, setOpen] = useState(false);
   const [key, setKey] = useState("");

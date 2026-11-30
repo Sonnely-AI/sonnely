@@ -2,7 +2,8 @@
 import { Alert, Button, Card } from "@repo/ui";
 import { useState, type FormEvent } from "react";
 import { Search } from "lucide-react";
-import { request } from "./wallet.tsx";
+import { deleteCustomerSegment, readCustomers, readFlags, readSegments, saveCustomerSegment, setCustomerFlag } from "../api.ts";
+import { useAdminRead } from "../use-admin-read.ts";
 import { SearchField } from "../../../search.tsx";
 import {
   BulkFlagBar,
@@ -11,14 +12,13 @@ import {
   ExportCustomers,
   SegmentChips,
   type CustomerSort,
-} from "./admin/customers.tsx";
-import { CustomerWorkspace } from "./admin/customer.tsx";
-import { useCrm, type CrmPage, type CrmView, type Customer, type Segment } from "./admin/shared.tsx";
-import { SupportInbox } from "./admin/support.tsx";
-import { TracesPanel } from "./admin/traces.tsx";
-import { Skeleton } from "./admin/ui.tsx";
+} from "./customers.tsx";
+import { CustomerWorkspace } from "./customer.tsx";
+import { type CrmView, type Customer, type Segment } from "./shared.tsx";
+import { SupportInbox } from "../support.tsx";
+import { TracesPanel } from "../traces.tsx";
+import { Skeleton } from "../ui.tsx";
 
-export { useCrm };
 export type { CrmView };
 
 function formText(fields: FormData, name: string) {
@@ -42,16 +42,16 @@ export function AdminCrm({ view, canOpenCustomer = true }: { view: CrmView; canO
   const [account, setAccount] = useState("");
   const [revision, setRevision] = useState(0);
   const cursor = trail.at(-1);
-  const params = new URLSearchParams({ view, search, ...(cursor ? { cursor } : {}) });
+  const params = new URLSearchParams({ search, ...(cursor ? { cursor } : {}) });
   if (view === "customers") {
     if (flag) params.set("flag", flag);
     if (funded !== "any") params.set("funded", funded);
     if (activeOnly) params.set("active", "true");
     if (sort !== "recent") params.set("sort", sort);
   }
-  const state = useCrm<Omit<CrmPage, "page"> & { page: Customer[] }>(view === "customers" ? "admin-crm?" + params.toString() : "", revision);
-  const segments = useCrm<Segment[]>(view === "customers" ? "admin-crm?view=segments" : "", revision);
-  const flagOptions = useCrm<string[]>(view === "customers" ? "admin-crm?view=flags" : "", revision);
+  const state = useAdminRead(view === "customers" ? readCustomers : undefined, params.toString(), revision);
+  const segments = useAdminRead(view === "customers" ? readSegments : undefined, undefined, revision);
+  const flagOptions = useAdminRead(view === "customers" ? readFlags : undefined, undefined, revision);
   const refresh = () => setRevision((value) => value + 1);
   function applySegment(segment: Segment) {
     try {
@@ -80,7 +80,7 @@ export function AdminCrm({ view, canOpenCustomer = true }: { view: CrmView; canO
     if (!name) return;
     setSegmentError("");
     try {
-      const saved = await request<Segment>("admin-segment-save", {
+      const saved = await saveCustomerSegment({
         name,
         definition: JSON.stringify({ search, flag, funded, active: activeOnly }),
       });
@@ -96,7 +96,7 @@ export function AdminCrm({ view, canOpenCustomer = true }: { view: CrmView; canO
     if (!segmentId) return;
     setSegmentError("");
     try {
-      await request("admin-segment-delete", { id: segmentId });
+      await deleteCustomerSegment(segmentId);
       setSegmentId("");
       refresh();
     } catch (error) {
@@ -111,7 +111,7 @@ export function AdminCrm({ view, canOpenCustomer = true }: { view: CrmView; canO
     setBulkBusy(true);
     setBulkError("");
     try {
-      for (const accountId of selected) await request("admin-flag", { account: accountId, flag: value });
+      for (const accountId of selected) await setCustomerFlag({ account: accountId, flag: value, set: true });
       setSelected([]);
       setBulkFlag("");
       refresh();

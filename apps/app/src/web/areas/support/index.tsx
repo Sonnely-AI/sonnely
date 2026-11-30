@@ -4,7 +4,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Alert, Button, Card, EmptyState, Input, Label, Textarea, cn, fieldFocus } from "@repo/ui";
 import type { Page } from "../../../../gen/app__nav.ts";
 import { useSession } from "../../session.ts";
-import type { Ticket, TicketState, Tickets } from "../../../../gen/app__support.ts";
+import type { Ticket, TicketState } from "../../../../gen/app__support.ts";
 import { useRemote } from "../../remote.ts";
 import { ConsoleFrame } from "../console/frame.tsx";
 import { WorkspaceHeading, dateTime } from "../console/bits.tsx";
@@ -192,7 +192,7 @@ function NewRequest({ email, wallet, send }: { email?: string; wallet: string; s
 }
 
 function SignedInSupport({ wallet, reload }: { wallet: string; reload: () => void }) {
-  const support = useRemote<Tickets>("support");
+  const support = useRemote("support");
   const [seen, setSeen] = useState<Record<string, number>>(readSeen);
   const tickets = [...(support.state?.tickets ?? [])].filter((row) => row.wallet === wallet).reverse();
 

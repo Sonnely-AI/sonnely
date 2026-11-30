@@ -32,10 +32,10 @@ const stateLayer = () =>
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   delete process.env.NEAR_AI_API_KEY;
   delete process.env.PHALA_AI_API_KEY;
   delete process.env.TINFOIL_API_KEY;
-  delete process.env.VERCEL_ENV;
   delete process.env.SONNELY_PUBLIC_INFERENCE;
 });
 
@@ -328,7 +328,7 @@ describe("gateway inference", () => {
 
   // spec/app/gateway/requests.md, "A request that cannot be served fails without a charge"
   it("fails closed with 503 and no reservation in production when no provider is configured", async () => {
-    process.env.VERCEL_ENV = "production";
+    vi.stubEnv("NODE_ENV", "production");
     const program = Effect.gen(function* () {
       const keys = yield* WorkspaceKeys.Machine;
       yield* keys.send({ type: "create", id: "key-prod", label: "Inference", prefix: "sonnely_live_prod", hash: "prod-hash", project: "", scopes: ["inference"], cap: 0, dailyCap: 0, expiresAt: 0, now: 1 }, wallet);
@@ -351,7 +351,7 @@ describe("gateway inference", () => {
 
   // spec/app/gateway/requests.md, "Story: Serve a metered completion"
   it("still serves a metered staging answer outside production when no provider is configured", async () => {
-    delete process.env.VERCEL_ENV;
+    vi.stubEnv("NODE_ENV", "test");
     const program = Effect.gen(function* () {
       const keys = yield* WorkspaceKeys.Machine;
       yield* keys.send({ type: "create", id: "key-staging", label: "Inference", prefix: "sonnely_live_staging", hash: "staging-hash", project: "", scopes: ["inference"], cap: 0, dailyCap: 0, expiresAt: 0, now: 1 }, wallet);

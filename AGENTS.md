@@ -401,19 +401,17 @@ How `pnpm check` runs them, in its `tests` stage:
 
 ## Project: Sonnely on Vibestack
 
-This branch (`vibestack`) is a full migration of the Sonnely platform — a
-confidential AI inference gateway on Solana — from Next.js + Convex to
-Vibestack. The legacy code lives on `main` and in git history; port features
-1:1 into `spec/` and `apps/app`, then delete the legacy directories. Nothing
-legacy ships on this branch.
+Sonnely is a confidential AI inference gateway on Solana built on Vibestack.
+`spec/index.md` is the root of the product specification. `apps/app` connects
+its generated machines to the VibeLang HTTP shell and React interface.
 
 ### Git workflow on this branch
 
-- Agents work in git worktrees on `codex/vibestack-*` branches, then rebase
-  onto `origin/vibestack` and push `HEAD:vibestack` directly. Retry the
-  rebase+push if it is rejected.
-- `vibestack` is the staging line for a Vercel A:B deploy; it is not merged
-  to `main`.
+- Agents work in git worktrees on `codex/vibestack-*` branches. Use a separate
+  review branch or the local worktree for the review diff.
+- Railway deploys pushes to `vibestack` to `sonnely.com`. Rebase an authorized
+  release on `origin/vibestack`, verify the exact commit, then publish it
+  to `vibestack`.
 
 ### Upstream tools
 

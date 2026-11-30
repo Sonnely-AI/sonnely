@@ -11,8 +11,8 @@ import {
   isTransactionSendingSigner,
 } from "@solana/kit";
 import { Alert, Button, Card, Input, Label, cn, fieldFocus } from "@repo/ui";
-import type { Deposits, Intent } from "../../../../gen/app__billing__deposits.ts";
-import { balanceOf, type Ledger } from "../../../../gen/app__billing__ledger.ts";
+import type { Intent } from "../../../../gen/app__billing__deposits.ts";
+import { balanceOf } from "../../../../gen/app__billing__ledger.ts";
 import type { Page } from "../../../../gen/app__nav.ts";
 import { useRemote } from "../../remote.ts";
 import { ConsoleFrame, useWorkspaceSession } from "../console/frame.tsx";
@@ -235,8 +235,8 @@ function usePaymentMeta(config: BillingConfig, cluster: string) {
 
 function useBillingState(wallet: string | undefined) {
   const config = use(billingConfig());
-  const ledger = useRemote<Ledger>("billing-ledger");
-  const deposits = useRemote<Deposits>("billing-deposits");
+  const ledger = useRemote("billing-ledger");
+  const deposits = useRemote("billing-deposits");
   const [dollars, setDollars] = useState("5");
   const [method, setMethod] = useState<PaymentMethod>("usdc");
   const [fund, setFund] = useState<IntentFund>("sol");

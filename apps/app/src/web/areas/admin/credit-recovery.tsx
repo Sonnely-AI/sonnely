@@ -2,34 +2,13 @@
 import { SearchX } from "lucide-react";
 import { useState } from "react";
 import { Button, EmptyState, Input, Label, Textarea, cn, fieldFocus } from "@repo/ui";
-import { CopyButton, creditBalance, dateTime, parseCreditAmount, shorten } from "../../console/bits.tsx";
-import { models } from "./lib/models.ts";
-import { request } from "./wallet.tsx";
+import { CopyButton, creditBalance, dateTime, parseCreditAmount, shorten } from "../console/bits.tsx";
+import { models } from "./model-display.ts";
+
+import { resolveHeldCredit, type HeldCreditQueue } from "./api.ts";
 
 type HeldStatus = "pending" | "unreported";
 type Resolution = "release" | "settle";
-
-export type HeldCreditQueue = {
-  held: {
-    id: string;
-    wallet: string;
-    model: string;
-    created: number;
-    cost: number;
-    status: HeldStatus;
-    providerRequest?: string;
-  }[];
-  recent: {
-    id: string;
-    usage: string;
-    admin: string;
-    created: number;
-    resolution: Resolution;
-    evidence: string;
-    held: number;
-    charged: number;
-  }[];
-};
 
 const captionClass = "text-sm text-muted-foreground";
 const pillClass = "inline-flex rounded-full border px-2.5 py-1 font-mono text-xs whitespace-nowrap";
@@ -132,7 +111,7 @@ export function CreditRecovery({
             void act(async () => {
               if (charged === null || charged > row.cost)
                 throw new Error("Enter a positive USDC amount up to " + creditBalance(row.cost) + ".");
-              await request("admin-resolve-credit", {
+              await resolveHeldCredit({
                 id: row.id,
                 resolution,
                 charged,

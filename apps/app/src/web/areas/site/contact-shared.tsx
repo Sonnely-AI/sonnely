@@ -3,7 +3,6 @@ import { useId, useState, type FormEvent } from "react";
 import type { LucideIcon } from "lucide-react";
 import { Code2, CreditCard, Handshake, MessageSquare } from "lucide-react";
 import { Button, Input, Textarea } from "@repo/ui";
-import type { Tickets } from "../../../../gen/app__support.ts";
 import { useRemote } from "../../remote.ts";
 import { useSession } from "../../session.ts";
 import { useBillingCluster, WalletControl } from "../console/wallet.tsx";
@@ -116,7 +115,7 @@ function recoverable(setSubmission: (value: ContactSubmission) => void) {
 
 export function useSupportRequest(): SupportRequestController {
   const session = useSession();
-  const support = useRemote<Tickets>("support");
+  const support = useRemote("support");
   const cluster = useBillingCluster();
   const [topicId, setTopicId] = useState<ContactTopicId>("workspace");
   const [email, setEmail] = useState("");

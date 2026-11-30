@@ -1,28 +1,14 @@
 // spec/app/usage.md, "Story: Roll usage up"
 import { cn } from "@repo/ui";
 import { useState } from "react";
-import type { Customer } from "../../../../../gen/app__admin__crm.ts";
-import { models, shorten, usd } from "./lib/models.ts";
-import { providerNames, type ProviderId } from "./lib/provider-catalog.ts";
-import { EmptyState, Skeleton } from "./admin/ui.tsx";
-import { useCrm } from "./admin/shared.tsx";
-import { CopyButton } from "./shared.tsx";
+import { models, usd } from "./model-display.ts";
+import { shorten } from "../console/bits.tsx";
+import { providerNames } from "../console/playground-data.ts";
+import { EmptyState, Skeleton } from "./ui.tsx";
+import { readAnalytics } from "./api.ts";
+import { useAdminRead } from "./use-admin-read.ts";
+import { CopyButton } from "./copy-button.tsx";
 
-type Spend = { requests: number; spend: number };
-type DailyActivity = Spend & {
-  day: string;
-  completed: number;
-  signups: number;
-  deposits: number;
-  depositUsd: number;
-};
-type Analytics = {
-  days: DailyActivity[];
-  topModels: (Spend & { model: string })[];
-  topCustomers: (Spend & Pick<Customer, "id" | "wallet" | "name" | "username">)[];
-  providerSplit: { provider: ProviderId; requests: number }[];
-  truncated: boolean;
-};
 type Point = { day: string; value: number };
 type AnalyticsRange = 7 | 30 | 90;
 
@@ -93,7 +79,7 @@ function Series({
 
 export function AdminAnalytics() {
   const [range, setRange] = useState<AnalyticsRange>(30);
-  const state = useCrm<Analytics>("admin-crm?view=analytics&days=" + range, 0);
+  const state = useAdminRead(readAnalytics, range);
   const data = state?.data;
   const totals = data?.days.reduce(
     (sum, day) => ({

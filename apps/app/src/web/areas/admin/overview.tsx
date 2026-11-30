@@ -10,12 +10,12 @@ import {
   ShieldAlert,
   type LucideIcon,
 } from "lucide-react";
-import { creditBalance } from "../console/bits.tsx";
-import { EmptyState, Skeleton } from "./legacy/admin/ui.tsx";
-import { useCrm, type Task } from "./legacy/admin/shared.tsx";
-import { CreditRecovery } from "./legacy/credit-recovery.tsx";
-import { models, shorten } from "./legacy/lib/models.ts";
-import { request } from "./legacy/wallet.tsx";
+import { creditBalance, shorten } from "../console/bits.tsx";
+import { EmptyState, Skeleton } from "./ui.tsx";
+import { useAdminRead } from "./use-admin-read.ts";
+import { CreditRecovery } from "./credit-recovery.tsx";
+import { models } from "./model-display.ts";
+import { readBadges, readFollowUps, readOverview, reconcileProviderCosts } from "./api.ts";
 
 type ModelMetric = {
   requests: number;
@@ -61,7 +61,7 @@ export type AdminOverviewData = {
   creditLiability: number | null;
   treasuryMicros: number | null;
   gateway?: {
-    state: "ready" | "unavailable" | "disabled";
+    state: "ready";
     count: number;
     completed: number;
     errors: number;
@@ -72,7 +72,7 @@ export type AdminOverviewData = {
     latestSettledAt: number | null;
     truncated: boolean;
     latestReceiptUrl?: string;
-  };
+  } | { state: "unavailable" } | { state: "disabled" };
   payouts: Payout[];
   finance?: {
     reconciled: number;
@@ -90,12 +90,12 @@ export type NavBadges = { openTickets: number; overdueTasks: number };
 type Act = (action: () => Promise<string>) => Promise<void>;
 
 export function useNavBadges(authorized: boolean) {
-  const state = useCrm<NavBadges>(authorized ? "admin-crm?view=nav-badges" : "", 0);
+  const state = useAdminRead(authorized ? readBadges : undefined, undefined);
   return state?.data;
 }
 
 function FollowUpsDue() {
-  const state = useCrm<Task[]>("admin-crm?view=tasks", 0);
+  const state = useAdminRead(readFollowUps, undefined);
   if (!state?.data?.length) return null;
   const rows = state.data;
   const now = state.readAt ?? 0;
@@ -511,7 +511,7 @@ function TreasuryPanel({ data, busy, act }: { data: AdminOverviewData; busy: boo
             variant="outline"
             disabled={busy || data.finance.pending === 0}
             onClick={() => void act(async () => {
-              const { count } = await request<{ count: number }>("admin-reconcile");
+              const { count } = await reconcileProviderCosts();
               return `${count.toLocaleString()} provider cost reports recorded.`;
             })}
           >
@@ -552,7 +552,7 @@ function InferencePanel({ inference }: { inference: ReturnType<typeof metricRows
 
 export function AdminOverview({ badges }: { wallet: string; badges: NavBadges | undefined }) {
   const [revision, setRevision] = useState(0);
-  const read = useCrm<AdminOverviewData>("admin", revision);
+  const read = useAdminRead(readOverview, undefined, revision);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [mutating, setMutating] = useState(false);

@@ -2,18 +2,20 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Button, Checkbox, Label } from "@repo/ui";
 import { ChevronDown, Download, RefreshCw, Search } from "lucide-react";
-import { creditBalance, creditDecimal } from "../../../billing/shared.tsx";
-import { models, shorten } from "../lib/models.ts";
-import { providerIds, providerNames, type ProviderId } from "../lib/provider-catalog.ts";
-import { CopyButton } from "../shared.tsx";
-import { SearchField } from "../../../../search.tsx";
+import { creditBalance, creditDecimal } from "../billing/shared.tsx";
+import { models } from "./model-display.ts";
+import { shorten } from "../console/bits.tsx";
+import { providerIds, providerNames, type ProviderId } from "../console/playground-data.ts";
+import { CopyButton } from "./copy-button.tsx";
+import { SearchField } from "../../search.tsx";
 import {
   localTime,
   outcomes,
   traceStates,
-  useCrm,
   type Trace,
-} from "./shared.tsx";
+} from "./crm/shared.tsx";
+import { readTraces } from "./api.ts";
+import { useAdminRead } from "./use-admin-read.ts";
 import { EmptyState, Pill, Skeleton, Toolbar, usePollingSnapshot } from "./ui.tsx";
 
 const tones = { pending: "warn", complete: "ok", failed: "error", unreported: "muted" } as const;
@@ -27,7 +29,6 @@ const rangeMs = { "24h": 86_400_000, "7d": 604_800_000, "30d": 2_592_000_000 } a
 const selectClass = "h-9 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-sm text-foreground";
 
 type Range = keyof typeof ranges;
-type TracePage = { page: Trace[]; isDone: boolean; continueCursor: string };
 
 const isRange = (value: string): value is Range => Object.hasOwn(ranges, value);
 const isProviderId = (value: string): value is ProviderId => providerIds.some((id) => id === value);
@@ -202,15 +203,15 @@ export function TracesPanel({ open }: { open?: (id: string) => void }) {
     const at = Date.now();
     setManual(({ revision }) => ({ revision: revision + 1, at }));
   }
-  const route = useMemo(() => {
-    const params = new URLSearchParams({ view: "traces", filter: status, search });
+  const filters = useMemo(() => {
+    const params = new URLSearchParams({ filter: status, search });
     if (model) params.set("model", model);
     if (provider) params.set("provider", provider);
     if (since !== undefined) params.set("since", String(since));
     if (cursor) params.set("cursor", cursor);
-    return "admin-crm?" + params.toString();
+    return params.toString();
   }, [status, search, model, provider, since, cursor]);
-  const state = useCrm<TracePage>(route, revision);
+  const state = useAdminRead(readTraces, filters, revision);
   const page = state?.data;
   const rows = page?.page ?? [];
   const reset = () => setTrail([]);

@@ -10,12 +10,12 @@ import {
   Users,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import type { AdminArea } from "./admin-areas.ts";
-import { AdminAnalytics } from "./admin-analytics.tsx";
-import { AdminCrm } from "./admin-crm.tsx";
-import { AdminLogs } from "./admin-logs.tsx";
-import { AdminOperators } from "./admin-operators.tsx";
-import { AdminPayouts } from "../payouts.tsx";
+import type { AdminArea } from "./areas.ts";
+import { AdminAnalytics } from "./analytics.tsx";
+import { AdminCrm } from "./crm/index.tsx";
+import { AdminLogs } from "./audit.tsx";
+import { AdminOperators } from "./operators.tsx";
+import { AdminPayouts } from "./payouts.tsx";
 
 export type AdminTab = {
   id: AdminArea;
@@ -77,4 +77,3 @@ export const adminTabs: AdminTab[] = [
     render: (wallet) => <AdminLogs key={wallet} />,
   },
 ];
-

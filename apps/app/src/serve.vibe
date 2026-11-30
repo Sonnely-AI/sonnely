@@ -1,16 +1,13 @@
 module node {
   import { createServer } from "node:http"
-  import { readFileSync } from "node:fs"
   import { NodeHttpServer } from "@effect/platform-node"
   const drainUnderRailwaySigtermWindow = "25 seconds" as const
   export function listening(port: number, create = createServer) {
     return NodeHttpServer.layer(create, { port, gracefulShutdownTimeout: drainUnderRailwaySigtermWindow })
   }
-  export function indexHtml(web: string) {
-    return readFileSync(web + "/index.html")
-  }
 }
-import { indexHtml, listening } from node
+import { listening } from node
+import { HttpPlatform } from "effect/http/HttpPlatform"
 import { stateStore, store } from "./store.ts"
 import { validWallet } from "./api/session/signin.ts"
 
@@ -28,14 +25,18 @@ function seededWallets(seed: string) {
   return seed.split(",").map((wallet) => wallet.trim()).filter((wallet) => wallet != "")
 }
 
+export effect function operatorWallets() {
+  return {
+    admins: seededWallets(try setting("SONNELY_ADMIN_WALLETS")),
+    support: seededWallets(try setting("SONNELY_SUPPORT_WALLETS")),
+    finance: seededWallets(try setting("SONNELY_FINANCE_WALLETS")),
+  }
+}
+
 export effect function validateStartup() {
-  const nodeEnv = setting("NODE_ENV") catch () => ""
-  const vercelEnv = setting("VERCEL_ENV") catch () => ""
-  if (nodeEnv != "production" && vercelEnv != "production") return
+  if ((try setting("NODE_ENV")) != "production") return
   const missing: string[] = []
-  const admins = seededWallets((try setting("SONNELY_ADMIN_WALLETS")) + "," + (try setting("SONNELY_OPERATORS")))
-  const support = seededWallets(try setting("SONNELY_SUPPORT_WALLETS"))
-  const finance = seededWallets(try setting("SONNELY_FINANCE_WALLETS"))
+  const { admins, support, finance } = try operatorWallets()
   if (admins.length == 0) {
     missing.push("SONNELY_ADMIN_WALLETS must seed at least one operator wallet")
   }
@@ -73,29 +74,23 @@ function isNavigationRequest(request: HttpServerRequest.HttpServerRequest) {
     ((request.headers["accept"] ?? "").includes("text/html") || !/\.[A-Za-z0-9]+$/.test(path))
 }
 
-const staticFiles = (web: string) => {
-  let index: Buffer | undefined
-  return Layer.unwrap(
-    Effect.map(HttpStaticServer.make({ root: web }), (app) =>
-      HttpRouter.add(
-        "GET",
-        "/*",
-        HttpEffect.withPreResponseHandler(
-          app.pipe(Effect.catch(HttpServerRespondable.toResponse)),
-          (request, response) =>
-            response.status === 404 && isNavigationRequest(request)
-              ? Effect.try(() => (index ??= indexHtml(web))).pipe(
-                  Effect.map((body) =>
-                    HttpServerResponse.uint8Array(body, { contentType: "text/html" })
-                  ),
-                  Effect.catch(() => Effect.succeed(response)),
-                )
-              : Effect.succeed(response),
-        ),
-      ),
+const staticFiles = (web: string) => Layer.unwrap(effect {
+  const app = try HttpStaticServer.make({ root: web })
+  const path = try Path.Path
+  const platform = try HttpPlatform
+  const index = path.join(web, "index.html")
+  return HttpRouter.add(
+    "GET",
+    "/*",
+    HttpEffect.withPreResponseHandler(
+      app.pipe(Effect.catch(HttpServerRespondable.toResponse)),
+      (request, response) =>
+        response.status === 404 && isNavigationRequest(request)
+          ? platform.fileResponse(index, { contentType: "text/html" }).pipe(Effect.catch(() => Effect.succeed(response)))
+          : Effect.succeed(response),
     ),
   )
-}
+})
 
 export function serve<
   ApiServices, ApiError, ApiRequirements,

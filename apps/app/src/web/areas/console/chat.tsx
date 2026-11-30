@@ -23,7 +23,6 @@ import { Alert, Button, Checkbox, Label, Textarea } from "@repo/ui";
 import { Machine } from "../../../../gen/app__console__chat.effect.vibe";
 import { useMachine } from "../../../../gen/app__console__chat.react.ts";
 import type { Chat, Event as ChatEvent, Message, Thread } from "../../../../gen/app__console__chat.ts";
-import type { Console as ConsoleSettings } from "../../../../gen/app__console.ts";
 import { MarkdownContent } from "../../syntax.tsx";
 import { SearchField } from "../../search.tsx";
 import { useRemote } from "../../remote.ts";
@@ -751,8 +750,8 @@ function ChatBelowComposer({
 }
 
 function ChatPlayground({ local }: { local?: LocalChat }) {
-  const settings = useRemote<ConsoleSettings>("console");
-  const remote = useRemote<Chat>("console__chat", local?.login.digest);
+  const settings = useRemote("console");
+  const remote = useRemote("console__chat", local?.login.digest);
   const historyOn = settings.state?.history ?? true;
   const chat: ChatView = historyOn ? remote : local?.view ?? emptyChat;
   const controls = use(PlaygroundControls);

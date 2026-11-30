@@ -81,7 +81,7 @@
     },
     "@repo/ui#typecheck": {
       "dependsOn": ["@repo/design-system#build"],
-      "outputs": [".vibe/declarations/**"]
+      "outputs": []
     },
     "@repo/design-system#build": {
       "dependsOn": [],

@@ -29,7 +29,7 @@ const providerUrls: Record<ProviderId, string> = {
   tinfoil: "https://inference.tinfoil.sh",
 };
 
-const production = () => process.env.VERCEL_ENV === "production" || process.env.NODE_ENV === "production";
+const production = () => process.env.NODE_ENV === "production";
 export const publicInference = () => !production() || process.env.SONNELY_PUBLIC_INFERENCE === "true";
 export const stagingInference = () => !production();
 const pausedProviders = () => new Set((process.env.SONNELY_PAUSED_PROVIDERS ?? "").split(",").map((provider) => provider.trim()).filter(Boolean));

@@ -4,9 +4,9 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Alert, Button, Card, Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger, EmptyState, Input } from "@repo/ui";
 import type { Page } from "../../../../gen/app__nav.ts";
 import { useSession } from "../../session.ts";
-import type { Project, Role, Team, Teams } from "../../../../gen/app__teams.ts";
-import type { Key, Keys } from "../../../../gen/app__keys.ts";
-import type { Row, Status, Usage } from "../../../../gen/app__usage.ts";
+import type { Project, Role, Team } from "../../../../gen/app__teams.ts";
+import type { Key } from "../../../../gen/app__keys.ts";
+import type { Row, Status } from "../../../../gen/app__usage.ts";
 import { reconnectMachine, useRemote } from "../../remote.ts";
 import { ConsoleFrame } from "../console/frame.tsx";
 import { CopyButton, WorkspaceHeading, creditBalance, creditDecimal, date, dateTime, day, parseCreditAmount, shorten } from "../console/bits.tsx";
@@ -679,9 +679,9 @@ function TeamWorkspace({
 }
 
 function SignedInTeams({ wallet, retry }: { wallet: string; retry: () => void }) {
-  const teams = useRemote<Teams>("teams");
-  const keys = useRemote<Keys>("workspace-keys");
-  const usage = useRemote<Usage>("usage");
+  const teams = useRemote("teams");
+  const keys = useRemote("workspace-keys");
+  const usage = useRemote("usage");
   const [selectedTeam, setSelectedTeam] = useState("");
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState("");

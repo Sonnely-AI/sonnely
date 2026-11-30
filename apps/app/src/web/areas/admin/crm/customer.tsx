@@ -2,23 +2,26 @@
 import { Button, Input, Textarea, cn } from "@repo/ui";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
-import { creditBalance, parseCreditAmount } from "../../../billing/shared.tsx";
-import { shorten } from "../lib/models.ts";
-import { CopyButton } from "../shared.tsx";
-import { request } from "../wallet.tsx";
-import { revokeCustomerKey } from "../../data.ts";
+import { creditBalance, parseCreditAmount } from "../../billing/shared.tsx";
+import { shorten } from "../../console/bits.tsx";
+import { CopyButton } from "../copy-button.tsx";
+import {
+  addCustomerNote, adjustCustomerBalance, createFollowUp, readCustomer, readCustomerFlags, readFlags,
+  resetCustomerSessions, setAccountSuspended, setCustomerFlag, updateFollowUp, type FollowUpAction,
+} from "../api.ts";
+import { useAdminRead } from "../use-admin-read.ts";
+import { revokeCustomerKey } from "../data.ts";
 import {
   CrmSection,
   Identity,
   localTime,
-  useCrm,
   type CustomerDetail,
   type Task,
 } from "./shared.tsx";
-import { TicketList } from "./support.tsx";
-import { TraceList } from "./traces.tsx";
+import { TicketList } from "../support.tsx";
+import { TraceList } from "../traces.tsx";
 import { customerAvatarTone } from "./customers.tsx";
-import { Pill, Skeleton } from "./ui.tsx";
+import { Pill, Skeleton } from "../ui.tsx";
 
 type PendingAction = { kind: "suspend" } | { kind: "sessions" } | { kind: "key"; id: string; name: string };
 type RecordTab = "activity" | "requests" | "billing" | "support" | "keys" | "notes";
@@ -120,7 +123,7 @@ function AccountActions({ id, data, refresh }: { id: string; data: CustomerDetai
     void run(async () => {
       if (parsed === null || parsed > 1_000_000_000)
         throw new Error("Enter a USD amount up to $1,000 with up to six decimal places.");
-      await request("admin-adjust-balance", {
+      await adjustCustomerBalance({
         account: id,
         delta: negative ? -parsed : parsed,
         reason: formText(fields, "reason"),
@@ -132,10 +135,9 @@ function AccountActions({ id, data, refresh }: { id: string; data: CustomerDetai
 
   function suspend(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const note = formText(new FormData(event.currentTarget), "note").trim();
     const suspended = !data.suspended;
     void run(async () => {
-      await request("admin-suspend", { account: id, suspended, ...(note ? { note } : {}) });
+      await setAccountSuspended({ account: id, suspended });
       return suspended ? "Inference access suspended." : "Inference access restored.";
     });
   }
@@ -270,7 +272,7 @@ function AccountActions({ id, data, refresh }: { id: string; data: CustomerDetai
               disabled={busy}
               onClick={() =>
                 void run(async () => {
-                  await request("admin-reset-sessions", { account: id });
+                  await resetCustomerSessions(id);
                   return "All customer sessions were signed out.";
                 })
               }
@@ -322,7 +324,7 @@ function FollowUpList({
   rows: Task[];
   busy: boolean;
   readAt: number;
-  update: (action: string, id: string) => void;
+  update: (action: FollowUpAction, id: string) => void;
 }) {
   const open = rows.filter((row) => row.doneAt === undefined);
   const done = rows.filter((row) => row.doneAt !== undefined);
@@ -355,7 +357,7 @@ function FollowUpList({
               size="sm"
               disabled={busy}
               onClick={() =>
-                update(row.doneAt === undefined ? "admin-task-done" : "admin-task-reopen", row.id)
+                update(row.doneAt === undefined ? "complete" : "reopen", row.id)
               }
             >
               {row.doneAt === undefined ? "Done" : "Reopen"}
@@ -738,7 +740,7 @@ function NotesPanel({
   setFlagDraft: (flag: string) => void;
   addNote: (event: FormEvent<HTMLFormElement>) => Promise<void>;
   addTask: (event: FormEvent<HTMLFormElement>) => Promise<void>;
-  updateTask: (action: string, task: string) => Promise<void>;
+  updateTask: (action: FollowUpAction, task: string) => Promise<void>;
   flagAccount: (event: FormEvent<HTMLFormElement>) => Promise<void>;
   unflagAccount: (flag: string) => Promise<void>;
 }) {
@@ -870,12 +872,9 @@ export function CustomerWorkspace({
   const [tab, setTab] = useState<RecordTab>("activity");
   const [visited, setVisited] = useState<Partial<Record<RecordTab, boolean>>>({ activity: true });
   const [prevId, setPrevId] = useState(id);
-  const state = useCrm<CustomerDetail | null>(
-    "admin-crm?view=customer&id=" + encodeURIComponent(id),
-    revision,
-  );
-  const flagState = useCrm<string[]>("admin-crm?view=customer-flags&id=" + encodeURIComponent(id), revision);
-  const flagOptions = useCrm<string[]>("admin-crm?view=flags", revision);
+  const state = useAdminRead(readCustomer, id, revision);
+  const flagState = useAdminRead(readCustomerFlags, id, revision);
+  const flagOptions = useAdminRead(readFlags, undefined, revision);
   const data = state?.data;
   const flags = flagState?.data;
   const refresh = () => setRevision((value) => value + 1);
@@ -897,7 +896,7 @@ export function CustomerWorkspace({
     setBusy(true);
     setNoteError("");
     try {
-      await request("admin-note", { account: id, note: formText(new FormData(form), "note") });
+      await addCustomerNote({ account: id, note: formText(new FormData(form), "note") });
       form.reset();
       refresh();
     } catch (error) {
@@ -915,7 +914,7 @@ export function CustomerWorkspace({
     setBusy(true);
     setTaskError("");
     try {
-      await request("admin-task-create", {
+      await createFollowUp({
         account: id,
         title: formText(fields, "title"),
         ...(due ? { dueAt: new Date(due + "T23:59:59").getTime() } : {}),
@@ -936,7 +935,7 @@ export function CustomerWorkspace({
     setBusy(true);
     setFlagError("");
     try {
-      await request("admin-flag", { account: id, flag });
+      await setCustomerFlag({ account: id, flag, set: true });
       setFlagDraft("");
       refresh();
     } catch (error) {
@@ -946,11 +945,11 @@ export function CustomerWorkspace({
     }
   }
 
-  async function updateTask(action: string, task: string) {
+  async function updateTask(action: FollowUpAction, task: string) {
     setBusy(true);
     setTaskError("");
     try {
-      await request(action, { id: task });
+      await updateFollowUp(task, action);
       refresh();
     } catch (error) {
       setTaskError(error instanceof Error ? error.message : "Could not update the follow-up.");
@@ -963,7 +962,7 @@ export function CustomerWorkspace({
     setBusy(true);
     setFlagError("");
     try {
-      await request("admin-unflag", { account: id, flag });
+      await setCustomerFlag({ account: id, flag, set: false });
       refresh();
     } catch (error) {
       setFlagError(error instanceof Error ? error.message : "Could not remove the flag.");

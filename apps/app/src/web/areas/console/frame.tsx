@@ -24,7 +24,6 @@ import type { Section } from "../../../../gen/app__nav.ts";
 import type { Console as ConsoleSettings, Theme as ConsoleTheme } from "../../../../gen/app__console.ts";
 import { balanceOf, type Ledger } from "../../../../gen/app__billing__ledger.ts";
 import type { Referrals as ReferralState } from "../../../../gen/app__admin__referrals.ts";
-import type { Registry as AdminRegistry } from "../../../../gen/app__admin.ts";
 import type { Crm } from "../../../../gen/app__admin__crm.ts";
 import { useRemote, type Remote } from "../../remote.ts";
 import { useSession, type SessionSnapshot, type WorkspaceSession } from "../../session.ts";
@@ -70,7 +69,6 @@ function walletBalance(ledger: Ledger | undefined, wallet: string) {
   return ledger ? balanceOf(ledger, wallet) : 0;
 }
 
-const inviteParamKey = "sonnely:invite";
 const referralCookie = "sonnely_referral";
 
 function readReferralCookie() {
@@ -83,28 +81,12 @@ function readReferralCookie() {
   }
 }
 
-function readInvite() {
-  try {
-    return sessionStorage.getItem(inviteParamKey);
-  } catch {
-    return null;
-  }
-}
-
-function forgetInvite() {
-  try {
-    sessionStorage.removeItem(inviteParamKey);
-  } catch {
-    return;
-  }
-}
-
 // spec/app/admin/referrals.md, "Story: Invite a wallet"
 function pendingInvite() {
   const url = new URL(window.location.href);
   const incoming = url.searchParams.get("ref");
   const parked = readReferralCookie();
-  const code = incoming || parked || readInvite();
+  const code = incoming || parked;
   if (!code) return "";
   if (code !== parked) {
     const secure = url.protocol === "https:" ? "; Secure" : "";
@@ -119,7 +101,6 @@ function pendingInvite() {
     url.searchParams.delete("ref");
     window.history.replaceState(window.history.state, "", url);
   }
-  forgetInvite();
   return code;
 }
 
@@ -351,11 +332,11 @@ function useInviteCapture(signedIn: string) {
 
 export function ConsoleFrame({ section, children }: { section: Section; children: ReactNode }) {
   const session = useSession();
-  const settings = useRemote<ConsoleSettings>("console");
-  const ledger = useRemote<Ledger>("billing-ledger");
-  const referrals = useRemote<ReferralState>("admin-referrals");
-  const admin = useRemote<AdminRegistry>("admin");
-  const crm = useRemote<Crm>("admin-crm");
+  const settings = useRemote("console");
+  const ledger = useRemote("billing-ledger");
+  const referrals = useRemote("admin-referrals");
+  const admin = useRemote("admin");
+  const crm = useRemote("admin-crm");
   const theme = useTheme();
   const motion = useAmbientMotion();
   const [palette, setPalette] = useState(false);

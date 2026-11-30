@@ -4,7 +4,7 @@ import "./admin.css";
 import { Button, Card } from "@repo/ui";
 import type { Page } from "../../../../gen/app__nav.ts";
 import { useAdmin, useSession } from "./data.ts";
-import { adminAreas, type AdminArea } from "./legacy/admin-areas.ts";
+import { adminAreas, type AdminArea } from "./areas.ts";
 import { AdminWorkspace } from "./shell.tsx";
 import { ConsoleFrame } from "../console/frame.tsx";
 

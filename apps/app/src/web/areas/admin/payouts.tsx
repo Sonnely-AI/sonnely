@@ -4,7 +4,7 @@ import { z } from "zod";
 import { Button, Input, Textarea } from "@repo/ui";
 import type { Payout, PayoutStatus } from "../../../../gen/app__billing__payouts.ts";
 import { CopyButton, creditBalance, dateTime, parseCreditAmount, shorten } from "../console/bits.tsx";
-import { EmptyState, Pill } from "./legacy/admin/ui.tsx";
+import { EmptyState, Pill } from "./ui.tsx";
 
 const positionSchema = z.object({
   throughEntry: z.number(),

@@ -1,9 +1,9 @@
 // spec/app/admin/index.md, "Story: Grant and revoke access"
 import { ShieldCheck } from "lucide-react";
 import { WorkspaceHeading } from "../console/bits.tsx";
-import { adminTabs, type AdminTab } from "./legacy/admin-tabs.tsx";
-import type { AdminArea } from "./legacy/admin-areas.ts";
-import { AdminCrm } from "./legacy/admin-crm.tsx";
+import { adminTabs, type AdminTab } from "./tabs.tsx";
+import type { AdminArea } from "./areas.ts";
+import { AdminCrm } from "./crm/index.tsx";
 import { AdminPayouts } from "./payouts.tsx";
 import { AdminOverview, useNavBadges } from "./overview.tsx";
 

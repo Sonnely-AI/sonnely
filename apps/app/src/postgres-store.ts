@@ -12,21 +12,13 @@ export interface PostgresStoreOptions {
   readonly schema?: string;
 }
 
-interface SharedPostgres {
+interface PostgresConnection {
   readonly sql: Sql;
   readonly schema: string;
   readonly migrationDir: string;
   readonly lockKey: bigint;
-  ready: Promise<void>;
-  references: number;
   lockHeld: boolean;
   lockPromise: Promise<void> | undefined;
-  ended: boolean;
-}
-
-interface AcquiredPostgres {
-  readonly key: string;
-  readonly shared: SharedPostgres;
 }
 
 const tableName = "machine_state";
@@ -35,7 +27,6 @@ const migrationDoneKey = "file-import";
 export const cutoverMarkerName = ".postgres-cutover";
 const archivedSuffix = ".migrated";
 const identifierPattern = /^[A-Za-z_][A-Za-z0-9_]*$/;
-const sharedStores = new Map<string, SharedPostgres>();
 const advisoryLockWaitMilliseconds = 60_000;
 
 function validSchema(schema: string) {
@@ -60,13 +51,13 @@ function queryCanceled(cause: unknown) {
   return Predicate.isObject(cause) && "code" in cause && cause.code === "57014";
 }
 
-async function ensureSingleWriter(shared: SharedPostgres) {
-  if (shared.lockHeld) return;
-  shared.lockPromise ??= (async () => {
+async function ensureSingleWriter(connection: PostgresConnection) {
+  if (connection.lockHeld) return;
+  connection.lockPromise ??= (async () => {
     try {
-      await shared.sql.begin(async (sql) => {
+      await connection.sql.begin(async (sql) => {
         await sql`select set_config('statement_timeout', ${String(advisoryLockWaitMilliseconds)}, true)`;
-        await sql`select pg_advisory_lock(${shared.lockKey}::bigint)`;
+        await sql`select pg_advisory_lock(${connection.lockKey}::bigint)`;
       });
     } catch (cause) {
       if (queryCanceled(cause)) {
@@ -74,11 +65,11 @@ async function ensureSingleWriter(shared: SharedPostgres) {
       }
       throw cause;
     }
-    shared.lockHeld = true;
+    connection.lockHeld = true;
   })().finally(() => {
-    shared.lockPromise = undefined;
+    connection.lockPromise = undefined;
   });
-  await shared.lockPromise;
+  await connection.lockPromise;
 }
 
 function decodeFileKey(file: string) {
@@ -111,131 +102,97 @@ async function migrationEntries(dir: string) {
   return migrated;
 }
 
-async function migrationDone(shared: SharedPostgres) {
-  const rows = await shared.sql<{ value: string }[]>`
-    select value from ${shared.sql.identifier(shared.schema, migrationTableName)}
+async function migrationDone(connection: PostgresConnection) {
+  const rows = await connection.sql<{ value: string }[]>`
+    select value from ${connection.sql.identifier(connection.schema, migrationTableName)}
     where key = ${migrationDoneKey}
   `;
   return rows.length > 0;
 }
 
-async function migrateFiles(shared: SharedPostgres) {
-  if (await migrationDone(shared)) return;
-  const entries = await migrationEntries(shared.migrationDir);
-  await shared.sql.begin(async (sql) => {
+async function migrateFiles(connection: PostgresConnection) {
+  if (await migrationDone(connection)) return;
+  const entries = await migrationEntries(connection.migrationDir);
+  await connection.sql.begin(async (sql) => {
     for (const entry of entries) {
       await sql`
-        insert into ${sql.identifier(shared.schema, tableName)} (key, value)
+        insert into ${sql.identifier(connection.schema, tableName)} (key, value)
         values (${entry.key}, ${entry.value})
         on conflict (key) do nothing
       `;
     }
     await sql`
-      insert into ${sql.identifier(shared.schema, migrationTableName)} (key, value)
+      insert into ${sql.identifier(connection.schema, migrationTableName)} (key, value)
       values (${migrationDoneKey}, ${new Date().toISOString()})
       on conflict (key) do nothing
     `;
   });
   for (const entry of entries) {
-    await rename(join(shared.migrationDir, entry.file), join(shared.migrationDir, entry.file + archivedSuffix)).catch(() => undefined);
+    await rename(join(connection.migrationDir, entry.file), join(connection.migrationDir, entry.file + archivedSuffix)).catch(() => undefined);
   }
 }
 
-async function initialize(shared: SharedPostgres) {
-  await ensureSingleWriter(shared);
-  if (shared.schema !== "public") {
-    await shared.sql`create schema if not exists ${shared.sql.identifier(shared.schema)}`;
+async function initialize(connection: PostgresConnection) {
+  await ensureSingleWriter(connection);
+  if (connection.schema !== "public") {
+    await connection.sql`create schema if not exists ${connection.sql.identifier(connection.schema)}`;
   }
-  await shared.sql`
-    create table if not exists ${shared.sql.identifier(shared.schema, tableName)} (
+  await connection.sql`
+    create table if not exists ${connection.sql.identifier(connection.schema, tableName)} (
       key text primary key,
       value text not null,
       updated_at timestamptz not null default now()
     )
   `;
-  await shared.sql`
-    create table if not exists ${shared.sql.identifier(shared.schema, migrationTableName)} (
+  await connection.sql`
+    create table if not exists ${connection.sql.identifier(connection.schema, migrationTableName)} (
       key text primary key,
       value text not null
     )
   `;
-  await migrateFiles(shared);
+  await migrateFiles(connection);
   try {
-    await mkdir(shared.migrationDir, { recursive: true });
+    await mkdir(connection.migrationDir, { recursive: true });
     await writeFile(
-      join(shared.migrationDir, cutoverMarkerName),
+      join(connection.migrationDir, cutoverMarkerName),
       `PostgreSQL holds the machine state for this deployment since this boot. Without DATABASE_URL these files are stale: booting the file store against them would roll the state back.\n`,
     );
   } catch (error) {
     Effect.runSync(
-      Effect.logWarning(`cutover marker not written to ${shared.migrationDir}: the file-rollback guard is inactive on this deployment`, error).pipe(
-        Effect.annotateLogs({ audit: "postgres-cutover", migrationDir: shared.migrationDir }),
+      Effect.logWarning(`cutover marker not written to ${connection.migrationDir}: the file-rollback guard is inactive on this deployment`, error).pipe(
+        Effect.annotateLogs({ audit: "postgres-cutover", migrationDir: connection.migrationDir }),
       ),
     );
   }
 }
 
-function createShared(databaseUrl: string, migrationDir: string, schema: string): SharedPostgres {
-  const sql = postgres(databaseUrl, {
+function makeConnection(options: PostgresStoreOptions): PostgresConnection {
+  const schema = validSchema(options.schema ?? "public");
+  const sql = postgres(options.databaseUrl, {
     max: 1,
     idle_timeout: null,
     max_lifetime: null,
     onnotice: false,
     onclose: () => {
-      shared.lockHeld = false;
+      connection.lockHeld = false;
     },
   });
-  const shared: SharedPostgres = {
+  const connection: PostgresConnection = {
     sql,
     schema,
-    migrationDir,
+    migrationDir: options.migrationDir,
     lockKey: lockKeyFor(schema),
-    ready: Promise.resolve(),
-    references: 0,
     lockHeld: false,
     lockPromise: undefined,
-    ended: false,
   };
-  shared.ready = initialize(shared);
-  return shared;
+  return connection;
 }
 
-async function releaseShared(acquired: AcquiredPostgres) {
-  const { key, shared } = acquired;
-  shared.references -= 1;
-  if (shared.references > 0) return;
-  if (sharedStores.get(key) === shared) sharedStores.delete(key);
-  if (shared.ended) return;
-  shared.ended = true;
-  await shared.sql.end().catch(() => undefined);
-}
-
-async function acquireShared(options: PostgresStoreOptions): Promise<AcquiredPostgres> {
-  const schema = validSchema(options.schema ?? "public");
-  const key = JSON.stringify([options.databaseUrl, schema, options.migrationDir]);
-  let shared = sharedStores.get(key);
-  if (shared === undefined) {
-    const created = createShared(options.databaseUrl, options.migrationDir, schema);
-    sharedStores.set(key, created);
-    shared = created;
-  }
-  shared.references += 1;
-  const acquired = { key, shared };
-  try {
-    await shared.ready;
-    return acquired;
-  } catch (cause) {
-    await releaseShared(acquired);
-    throw cause;
-  }
-}
-
-function run<A>(shared: SharedPostgres, method: string, key: string | undefined, query: (sql: Sql) => Promise<A>) {
+function run<A>(connection: PostgresConnection, method: string, key: string | undefined, query: (sql: Sql) => Promise<A>) {
   return Effect.tryPromise({
     try: async () => {
-      await shared.ready;
-      await ensureSingleWriter(shared);
-      return await query(shared.sql);
+      await ensureSingleWriter(connection);
+      return await query(connection.sql);
     },
     catch: (cause) => storeError(method, key, cause),
   });
@@ -250,12 +207,12 @@ function bytesFromString(value: string) {
   });
 }
 
-function makePostgresStore(shared: SharedPostgres) {
+function makePostgresStore(connection: PostgresConnection) {
   const modifyString = (key: string, f: (value: string) => string) =>
-    run(shared, "modify", key, async (sql) =>
+    run(connection, "modify", key, async (sql) =>
       sql.begin(async (tx) => {
         const rows = await tx<{ value: string }[]>`
-          select value from ${tx.identifier(shared.schema, tableName)}
+          select value from ${tx.identifier(connection.schema, tableName)}
           where key = ${key}
           for update
         `;
@@ -263,7 +220,7 @@ function makePostgresStore(shared: SharedPostgres) {
         if (row === undefined) return undefined;
         const next = f(row.value);
         await tx`
-          update ${tx.identifier(shared.schema, tableName)}
+          update ${tx.identifier(connection.schema, tableName)}
           set value = ${next}, updated_at = now()
           where key = ${key}
         `;
@@ -272,57 +229,57 @@ function makePostgresStore(shared: SharedPostgres) {
 
   return KeyValueStore.makeStringOnly({
     get: (key) =>
-      run(shared, "get", key, async (sql) => {
+      run(connection, "get", key, async (sql) => {
         const rows = await sql<{ value: string }[]>`
-          select value from ${sql.identifier(shared.schema, tableName)}
+          select value from ${sql.identifier(connection.schema, tableName)}
           where key = ${key}
         `;
         return rows[0]?.value;
       }),
     set: (key, value) =>
-      run(shared, "set", key, async (sql) => {
+      run(connection, "set", key, async (sql) => {
         await sql`
-          insert into ${sql.identifier(shared.schema, tableName)} (key, value)
+          insert into ${sql.identifier(connection.schema, tableName)} (key, value)
           values (${key}, ${value})
           on conflict (key) do update
           set value = excluded.value, updated_at = now()
         `;
       }),
     remove: (key) =>
-      run(shared, "remove", key, async (sql) => {
+      run(connection, "remove", key, async (sql) => {
         await sql`
-          delete from ${sql.identifier(shared.schema, tableName)}
+          delete from ${sql.identifier(connection.schema, tableName)}
           where key = ${key}
         `;
       }),
-    clear: run(shared, "clear", undefined, async (sql) => {
-      await sql`delete from ${sql.identifier(shared.schema, tableName)}`;
+    clear: run(connection, "clear", undefined, async (sql) => {
+      await sql`delete from ${sql.identifier(connection.schema, tableName)}`;
     }),
     clearPrefix: (prefix) =>
-      run(shared, "clearPrefix", prefix, async (sql) => {
+      run(connection, "clearPrefix", prefix, async (sql) => {
         await sql`
-          delete from ${sql.identifier(shared.schema, tableName)}
+          delete from ${sql.identifier(connection.schema, tableName)}
           where starts_with(key, ${prefix})
         `;
       }),
-    size: run(shared, "size", undefined, async (sql) => {
+    size: run(connection, "size", undefined, async (sql) => {
       const rows = await sql<{ count: number }[]>`
-        select count(*)::int as count from ${sql.identifier(shared.schema, tableName)}
+        select count(*)::int as count from ${sql.identifier(connection.schema, tableName)}
       `;
       return rows[0]?.count ?? 0;
     }),
-    keys: run(shared, "keys", undefined, async (sql) => {
+    keys: run(connection, "keys", undefined, async (sql) => {
       const rows = await sql<{ key: string }[]>`
-        select key from ${sql.identifier(shared.schema, tableName)}
+        select key from ${sql.identifier(connection.schema, tableName)}
       `;
       return rows.map((row) => row.key);
     }),
     modify: modifyString,
     modifyUint8Array: (key, f) =>
-      run(shared, "modifyUint8Array", key, async (sql) =>
+      run(connection, "modifyUint8Array", key, async (sql) =>
         sql.begin(async (tx) => {
           const rows = await tx<{ value: string }[]>`
-            select value from ${tx.identifier(shared.schema, tableName)}
+            select value from ${tx.identifier(connection.schema, tableName)}
             where key = ${key}
             for update
           `;
@@ -330,7 +287,7 @@ function makePostgresStore(shared: SharedPostgres) {
           if (row === undefined) return undefined;
           const next = f(bytesFromString(row.value));
           await tx`
-            update ${tx.identifier(shared.schema, tableName)}
+            update ${tx.identifier(connection.schema, tableName)}
             set value = ${Base64.encode(next)}, updated_at = now()
             where key = ${key}
           `;
@@ -343,14 +300,18 @@ export function postgresStore(options: PostgresStoreOptions) {
   return Layer.effect(
     KeyValueStore.KeyValueStore,
     Effect.gen(function* () {
-      const acquired = yield* Effect.acquireRelease(
-        Effect.tryPromise({
-          try: () => acquireShared(options),
+      const connection = yield* Effect.acquireRelease(
+        Effect.try({
+          try: () => makeConnection(options),
           catch: (cause) => storeError("connect", undefined, cause),
         }),
-        (acquired) => Effect.promise(() => releaseShared(acquired)),
+        (connection) => Effect.promise(() => connection.sql.end().catch(() => undefined)),
       );
-      return makePostgresStore(acquired.shared);
+      yield* Effect.tryPromise({
+        try: () => initialize(connection),
+        catch: (cause) => storeError("connect", undefined, cause),
+      });
+      return makePostgresStore(connection);
     }),
   );
 }

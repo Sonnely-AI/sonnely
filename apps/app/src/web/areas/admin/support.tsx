@@ -2,23 +2,22 @@
 import { Button, Checkbox, Input, Textarea, cn } from "@repo/ui";
 import { useState, type FormEvent } from "react";
 import { ArrowLeft, ChevronDown, Search } from "lucide-react";
-import { shorten } from "../lib/models.ts";
-import { request, type OperatorOption, type Thread, type Ticket } from "../wallet.tsx";
-import { CopyButton } from "../shared.tsx";
-import { SearchField } from "../../../../search.tsx";
+import { shorten } from "../console/bits.tsx";
+import {
+  readOperators, readSupportInbox, readSupportThread, sendSupportReply, updateSupportTicket, updateSupportTickets,
+  type BulkSupportAction, type OperatorOption, type Thread, type Ticket, type TicketChange,
+} from "./api.ts";
+import { useAdminRead } from "./use-admin-read.ts";
+import { CopyButton } from "./copy-button.tsx";
+import { SearchField } from "../../search.tsx";
 import { EmptyState, Pill, Skeleton, Toolbar, usePolling } from "./ui.tsx";
 import {
   Identity,
   localTime,
   ticketStates,
-  useCrm,
-  type CrmPage,
-} from "./shared.tsx";
+} from "./crm/shared.tsx";
 
-type SupportPage = Omit<CrmPage, "page"> & { page: Ticket[] };
-type BulkOperation = "claim" | "unassign" | "resolve";
-
-function ticketUpdate(id: Ticket["id"], form: FormData) {
+function ticketUpdate(id: Ticket["id"], form: FormData): TicketChange {
   const state = form.get("state");
   const selection = form.get("assignment") ?? "keep";
   if (state !== "open" && state !== "in_progress" && state !== "resolved") {
@@ -73,7 +72,7 @@ function ThreadBody({
       const body = fields.get("body");
       if (typeof body !== "string") throw new Error("Enter a reply.");
       const visibility = fields.get("visibility") === "internal" ? "internal" : "public";
-      await request("admin-reply", { id, body, visibility });
+      await sendSupportReply({ id, body, visibility });
       form.reset();
       refresh();
     } catch (error) {
@@ -137,7 +136,7 @@ function ThreadBody({
 
 function TicketThread({ id, refresh }: { id: string; refresh: () => void }) {
   const [revision, setRevision] = useState(0);
-  const state = useCrm<Thread | null>("admin-crm?view=support-thread&id=" + encodeURIComponent(id), revision);
+  const state = useAdminRead(readSupportThread, id, revision);
   const reload = () => setRevision((value) => value + 1);
 
   return (
@@ -196,8 +195,8 @@ function ThreadPane({
   const [revision, setRevision] = useState(0);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState("");
-  const state = useCrm<Thread | null>("admin-crm?view=support-thread&id=" + encodeURIComponent(id), revision);
-  const directory = useCrm<OperatorOption[]>("admin-crm?view=operator-list", 0);
+  const state = useAdminRead(readSupportThread, id, revision);
+  const directory = useAdminRead(readOperators, undefined);
   const assignable = directory?.data ?? [];
   const reload = () => setRevision((value) => value + 1);
   const thread = state?.data;
@@ -208,7 +207,7 @@ function ThreadPane({
     setSaving(true);
     setFailure("");
     try {
-      await request("admin-ticket", ticketUpdate(id, fields));
+      await updateSupportTicket(ticketUpdate(id, fields));
       reload();
       refresh();
     } catch (error) {
@@ -363,7 +362,7 @@ function BulkBar({
   setSelected: (ids: Ticket["id"][]) => void;
   busy: boolean;
   error: string;
-  apply: (op: BulkOperation) => Promise<void>;
+  apply: (op: BulkSupportAction) => Promise<void>;
 }) {
   return (
     <div className="flex flex-wrap items-end gap-2" role="group" aria-label="Bulk actions">
@@ -416,26 +415,22 @@ export function SupportInbox({ open }: { open?: (account: string) => void }) {
   const [notice, setNotice] = useState("");
   const cursor = trail.at(-1);
   const params = new URLSearchParams({
-    view: "support",
     filter,
     search,
     ...(cursor ? { cursor } : {}),
   }).toString();
   const autoRevision = usePolling(30_000);
-  const state = useCrm<SupportPage>("admin-crm?" + params, revision + autoRevision);
+  const state = useAdminRead(readSupportInbox, params, revision + autoRevision);
   const page = state?.data;
   const refresh = () => setRevision((value) => value + 1);
 
-  async function apply(op: BulkOperation) {
+  async function apply(op: BulkSupportAction) {
     if (!selected.length) return;
     setBulkBusy(true);
     setBulkError("");
     setNotice("");
     try {
-      const result = await request<{ applied: number; skipped: number }>("admin-ticket-bulk", {
-        ids: selected,
-        op,
-      });
+      const result = await updateSupportTickets({ ids: selected, action: op });
       setSelected([]);
       setNotice(
         op +
@@ -606,7 +601,7 @@ export function TicketList({
   const [saving, setSaving] = useState("");
   const [notice, setNotice] = useState("");
   const [failure, setFailure] = useState("");
-  const directory = useCrm<OperatorOption[]>("admin-crm?view=operator-list", 0);
+  const directory = useAdminRead(readOperators, undefined);
   const assignable = directory?.data ?? [];
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   async function update(event: FormEvent<HTMLFormElement>, id: string) {
@@ -616,7 +611,7 @@ export function TicketList({
     setFailure("");
     setNotice("");
     try {
-      await request("admin-ticket", ticketUpdate(id, fields));
+      await updateSupportTicket(ticketUpdate(id, fields));
       setNotice("Support request updated.");
       refresh();
     } catch (error) {

@@ -9,8 +9,8 @@ import * as Referrals from "../../gen/app__admin__referrals.effect.vibe"
 import * as WorkspaceKeys from "../../gen/app__keys.effect.vibe"
 import * as Session from "../../gen/app__session.effect.vibe"
 import { listedOperator, machineStreamRegistration, sessionBoundSse } from "../machines.vibe"
-import { stateStore } from "../serve.vibe"
 import { authenticatedSession, authenticatedWallet } from "./session.vibe"
+import { operatorWallets } from "../serve.vibe"
 
 const noStore = { "cache-control": "no-store" }
 
@@ -64,8 +64,7 @@ effect function getScopedStream<State>(admin: Admin.Machine.Shape, m: ScopedMach
   const session = try authenticatedSession()
   const wallet = session.wallet
   if (wallet == "") return try HttpServerResponse.json({ error: "sign in required" }, { status: 401, headers: noStore })
-  const pushes = Stream.map(scopedChanges(admin, m, wallet, project), (state) => `data: ${JSON.stringify(state)}\n\n`)
-  return try sessionBoundSse(pushes, wallet, session.digest)
+  return try sessionBoundSse(scopedChanges(admin, m, wallet, project), wallet, session.digest)
 }
 
 effect function getState(admin: Admin.Machine.Shape) {
@@ -201,8 +200,7 @@ effect function getStream(admin: Admin.Machine.Shape) {
   const session = try authenticatedSession()
   const operator = try operatorRequired(admin)
   if (operator == "") return try HttpServerResponse.json({ error: "operator access required" }, { status: 403, headers: noStore })
-  const pushes = Stream.map(operatorChanges(admin, operator), (state) => `data: ${JSON.stringify(state)}\n\n`)
-  return try sessionBoundSse(pushes, operator, session.digest)
+  return try sessionBoundSse(operatorChanges(admin, operator), operator, session.digest)
 }
 
 effect function overview(admin: Admin.Machine.Shape) {
@@ -370,19 +368,12 @@ effect function postAdjust() {
 }
 
 // spec/app/admin/operators.md, "Only an operator can grant access"
-function seededWallets(seed: string) {
-  return seed.split(",").map((w) => w.trim()).filter((w) => w != "")
-}
-
 effect function seededGrants() {
-  const admins = Config.withDefault(Config.String("SONNELY_ADMIN_WALLETS"), "") catch () => ""
-  const legacy = Config.withDefault(Config.String("SONNELY_OPERATORS"), "") catch () => ""
-  const support = Config.withDefault(Config.String("SONNELY_SUPPORT_WALLETS"), "") catch () => ""
-  const finance = Config.withDefault(Config.String("SONNELY_FINANCE_WALLETS"), "") catch () => ""
+  const { admins, support, finance } = try operatorWallets()
   const grants = [
-    ...seededWallets(admins + "," + legacy).map((wallet) => ({ wallet, role: "Admin" })),
-    ...seededWallets(support).map((wallet) => ({ wallet, role: "Support" })),
-    ...seededWallets(finance).map((wallet) => ({ wallet, role: "Finance" })),
+    ...admins.map((wallet) => ({ wallet, role: "Admin" })),
+    ...support.map((wallet) => ({ wallet, role: "Support" })),
+    ...finance.map((wallet) => ({ wallet, role: "Finance" })),
   ]
   const seen: string[] = []
   return grants.filter((grant) => {
@@ -432,17 +423,11 @@ export const adminApi = Layer.unwrap(effect {
   )
 })
 
-export function adminState(dir: string) {
-  return Layer.mergeAll(
-    Layer.provide(Admin.stored("admin"), stateStore(dir)),
-    Layer.provide(Crm.stored("admin-crm"), stateStore(dir)),
-    Layer.provide(Referrals.stored("admin-referrals"), stateStore(dir)),
-  )
-}
-
 export const admin = Admin.stored("admin")
 
 export const referrals = Referrals.stored("admin-referrals")
+
+export const adminState = Layer.mergeAll(admin, Crm.stored("admin-crm"), referrals)
 
 export effect function dispatch(input: unknown, by: unknown) {
   const machine = try Admin.Machine

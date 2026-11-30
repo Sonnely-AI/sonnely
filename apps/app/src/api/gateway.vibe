@@ -12,7 +12,6 @@ import * as Referrals from "../../gen/app__admin__referrals.effect.vibe"
 import { authenticatedWallet } from "./session.vibe"
 import { Fleet } from "../fleet.vibe"
 import { listedOperator, operatorBoundSse } from "../machines.vibe"
-import { stateStore } from "../serve.vibe"
 import { type StreamFinal, cachedTokens, callChatCandidates, callSpecialized, settleUsageCost, sliceTopResults, multipartForm, multipartInput, validateMultipart, parseSpecialized, specializedInputTokens, specializedRoute, chatSseNodeResponse, configuredProviders, stagingInference, keyStatusPayload, idempotentRef, validIdempotencyKey, modelsPayload, parseChatCompletion, parseChatInput, nearEvidence, phalaEvidence, providerModelsPayload, providerRequestReference, publicUsage, selectChat, sha256, tokenCharge } from "./gateway/providers.ts"
 import { bindNearBillingId } from "./billing/reconciliation.vibe"
 
@@ -907,8 +906,4 @@ export const gatewayApi = Layer.unwrap(effect {
   )
 })
 
-export function gatewayState(dir: string) {
-  return Layer.mergeAll(
-    Layer.provide(Requests.stored("gateway-requests"), stateStore(dir)),
-  )
-}
+export const gatewayState = Requests.stored("gateway-requests")
