@@ -99,7 +99,7 @@
   height: 42px;
   flex: 0 0 auto;
   border: 1px solid var(--border);
-  border-radius: 11px;
+  border-radius: var(--radius-sm);
   color: var(--ring);
   background: var(--accent);
 }
@@ -142,7 +142,7 @@
   gap: 7px;
   padding: clamp(14px, 2.2vw, 26px);
   border: 1px solid var(--border);
-  border-radius: 13px;
+  border-radius: var(--radius-md);
   background: radial-gradient(ellipse at top right, var(--accent), transparent 78%), var(--card);
 }
 
@@ -208,7 +208,7 @@
   align-items: center;
   min-height: 37px;
   padding: 5px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-compact);
   color: var(--muted-foreground);
   font-size: 13px;
 }
@@ -299,7 +299,7 @@
 }
 
 [data-site-shell] [data-chrome-part="footer-group"] a:focus-visible{
-  border-radius: 4px;
+  border-radius: var(--radius-detail);
 }
 
 [data-site-shell] .pricing-questions :is(.faq,[data-site-questions]){
@@ -308,7 +308,7 @@
 }
 
 [data-site-shell] .pricing-questions :is(.faq,[data-site-questions]) details{
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   background: var(--card);
 }
 

@@ -76,7 +76,7 @@
     width: 100%;
     border: 1px solid var(--input);
     background: var(--card);
-    border-radius: 9px;
+    border-radius: var(--radius-control);
     padding: 10px 12px;
     min-height: 42px;
   }
@@ -128,7 +128,7 @@
     min-height: 43px;
     padding: 9px 16px;
     border: 1px solid transparent;
-    border-radius: 9px;
+    border-radius: var(--radius-control);
     font-weight: 550;
     font-size: 13px;
     text-align: center;
@@ -178,7 +178,7 @@
     height: 34px;
     background: transparent;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--radius-control);
   }
 
 [data-console-playground] .icon-button:hover {
@@ -300,7 +300,7 @@
 
 [data-console-playground] [data-chat-part="message"] {
     border: 1px solid var(--border);
-    border-radius: 14px;
+    border-radius: var(--radius-md);
   }
 
 [data-console-playground] [data-chat-part="message"][data-chat-role="user"] {
@@ -317,7 +317,7 @@
 [data-console-playground] .error {
     border: 1px solid color-mix(in srgb, var(--destructive) 52%, var(--card));
     padding: 11px 14px;
-    border-radius: 8px;
+    border-radius: var(--radius-control);
     overflow-wrap: anywhere;
     color: var(--destructive);
     background: color-mix(in srgb, var(--destructive) 12%, var(--card));
@@ -350,7 +350,7 @@
 [data-console-playground] :is([data-playground-entry],[data-chat-part="entry"]) {
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: 1.25rem;
+    border-radius: var(--radius-xl);
     box-shadow: 0 8px 20px color-mix(in srgb, var(--effect-shadow) 20%, transparent);
   }
 
@@ -361,7 +361,7 @@
 [data-console-playground] [data-chat-part="composer-controls"] {
     border-top: 1px solid var(--border);
     background: color-mix(in srgb, var(--card) 60%, var(--background));
-    border-radius: 0 0 17px 17px;
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
   }
 
 [data-console-playground] [data-playground-route-trigger] {
@@ -375,7 +375,7 @@
     padding: 5px 9px 5px 5px;
     background: transparent;
     border: 1px solid transparent;
-    border-radius: 10px;
+    border-radius: var(--radius-sm);
     text-align: start;
     cursor: pointer;
   }
@@ -395,7 +395,7 @@
     place-items: center;
     width: 32px;
     height: 32px;
-    border-radius: 8px;
+    border-radius: var(--radius-control);
     background: var(--accent);
     color: var(--ring);
     font: 660 0.83rem var(--font-mono);
@@ -497,7 +497,7 @@
     min-height: 44px;
     gap: 8px;
     padding: 8px 10px;
-    border-radius: 9px;
+    border-radius: var(--radius-control);
   }
 
 [data-console-playground] [data-chat-part="starters"] [data-chat-part="prompt"]:hover {
@@ -584,7 +584,7 @@
       width: 100%;
       max-width: none;
       max-height: min(700px, calc(100dvh - 8px));
-      border-radius: 18px 18px 0 0;
+      border-radius: var(--radius-xl) var(--radius-xl) 0 0;
       translate: -50% 0;
     }
 
@@ -678,7 +678,7 @@
 
 [data-console-playground] [data-playground-file] {
     border: 1px dashed var(--border);
-    border-radius: .75rem;
+    border-radius: var(--radius-sm);
   }
 
 [data-console-playground] [data-playground-file] p {
@@ -708,7 +708,7 @@
     overflow-wrap: anywhere;
     background: var(--background);
     border: 1px solid var(--border);
-    border-radius: .625rem;
+    border-radius: var(--radius-sm);
     font-size: .875rem;
   }
 
@@ -719,7 +719,7 @@
   }
 
 [data-console-playground] [data-playground-result] img {
-    border-radius: .625rem;
+    border-radius: var(--radius-sm);
   }
 
 [data-console-playground] [data-playground-result-footer] {
@@ -804,7 +804,7 @@
     max-block-size: min(28rem, 65vh);
     overflow: auto;
     border: 1px solid var(--border);
-    border-radius: .875rem;
+    border-radius: var(--radius-md);
     background: var(--card);
     box-shadow: 0 12px 35px var(--effect-shadow);
   }
@@ -884,7 +884,7 @@
 [data-console-playground] [data-chat-part="workload-shortcuts"] button {
     min-block-size: 2.75rem;
     padding-inline: .875rem;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
   }
 
 [data-console-playground] [data-chat-part="workload-shortcuts"] svg {
@@ -960,7 +960,7 @@
 
 
 [data-console-playground] [data-playground-editor] [data-playground-request] textarea {
-    border-radius: .625rem;
+    border-radius: var(--radius-sm);
     min-block-size: 6rem;
   }
 
@@ -1064,7 +1064,7 @@
     min-block-size: 2.75rem;
     padding: .5rem .625rem;
     border: 1px solid var(--border);
-    border-radius: .5rem;
+    border-radius: var(--radius-control);
     background: var(--background);
     overflow-wrap: anywhere;
     text-align: start;
@@ -1079,7 +1079,7 @@
     text-align: left;
     padding: 5px;
     font-size: 13px;
-    border-radius: 5px;
+    border-radius: var(--radius-compact);
   }
 
 [data-console-playground] [data-chat-part="thread-item"] > button[aria-current="true"] {
@@ -1117,7 +1117,7 @@
     gap: .75rem;
     padding: .625rem .75rem;
     border: 1px solid var(--border);
-    border-radius: .5rem;
+    border-radius: var(--radius-control);
     overflow-wrap: anywhere;
   }
 
@@ -1169,7 +1169,7 @@
     inset-inline-end: 0;
     inset-block-start: 100%;
     border: 1px solid var(--border);
-    border-radius: .625rem;
+    border-radius: var(--radius-sm);
     background: var(--card);
     box-shadow: 0 12px 32px var(--effect-shadow);
   }

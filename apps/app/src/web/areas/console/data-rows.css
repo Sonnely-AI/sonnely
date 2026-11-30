@@ -34,7 +34,7 @@
     margin-block: 10px;
     padding: 13px 14px;
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--radius-sm);
     background: var(--card);
   }
 
@@ -89,7 +89,7 @@
     min-height: 44px;
     padding: 9px 13px;
     border: 1px solid var(--border);
-    border-radius: 9px;
+    border-radius: var(--radius-control);
     background: var(--card);
     font-weight: 550;
     font-size: 13px;
@@ -109,7 +109,7 @@
     min-width: 20px;
     height: 20px;
     padding-inline: 5px;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--accent);
     color: var(--ring);
     font: 600 11px var(--font-mono);

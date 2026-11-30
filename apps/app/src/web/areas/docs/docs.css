@@ -29,7 +29,7 @@
   width: 24px;
   height: 24px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-compact);
   padding: 0;
   background: transparent;
   color: var(--muted-foreground);
@@ -51,7 +51,7 @@
   max-height: 330px;
   overflow: auto;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   background: var(--popover);
   box-shadow: 0 18px 50px var(--effect-shadow);
 }
@@ -76,7 +76,7 @@
   min-height: 26px;
   margin: 0 0 2px;
   padding: 0 8px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--secondary);
   color: var(--muted-foreground);
   font: 650 12px var(--font-mono);
@@ -94,7 +94,7 @@
   gap: 7px;
   min-height: 28px;
   padding: 2px 7px 2px 9px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   color: var(--muted-foreground);
   font-size: 13.5px;
   line-height: 1.35;
@@ -135,7 +135,7 @@
   margin-bottom: 24px;
   padding: clamp(24px, 3.5vw, 42px);
   border: 1px solid var(--border);
-  border-radius: 18px;
+  border-radius: var(--radius-xl);
   background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 54%, transparent), var(--card) 52%);
   box-shadow: inset 0 1px 0 var(--effect-rim);
 }
@@ -161,7 +161,7 @@
   min-height: 34px;
   padding: 6px 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--secondary);
   color: var(--foreground);
   font-size: 13px;
@@ -194,7 +194,7 @@ a[data-docs-part="page-action"] {
 
 [data-docs-part="toc"] a {
   padding: 4px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-compact);
   color: var(--muted-foreground);
 }
 
@@ -257,7 +257,7 @@ a[data-docs-part="page-action"] {
   margin: 18px 0;
   padding: 16px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   background: var(--background);
   font-size: 13px;
   line-height: 1.6;
@@ -272,7 +272,7 @@ a[data-docs-part="page-action"] {
   min-height: 132px;
   padding: 18px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--card) 88%, transparent);
   color: var(--foreground);
   box-shadow: inset 0 1px 0 var(--effect-rim);
@@ -282,7 +282,7 @@ a[data-docs-part="page-action"] {
   width: 34px;
   height: 34px;
   padding: 8px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--accent);
   color: var(--ring);
 }
@@ -317,7 +317,7 @@ a[data-docs-part="page-action"] {
 [data-docs-part="guide-group"] {
   min-width: 0;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   padding: 18px;
   background: color-mix(in srgb, var(--card) 84%, transparent);
 }
@@ -336,7 +336,7 @@ a[data-docs-part="page-action"] {
   justify-content: space-between;
   min-height: 38px;
   padding: 5px 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-compact);
   color: var(--foreground);
   font-size: 14px;
   text-decoration: none;
@@ -387,7 +387,7 @@ a[data-docs-part="page-action"] {
 [data-docs-part="tabs-list"] button {
   min-height: 34px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-compact);
   padding: 5px 10px;
   background: transparent;
   color: var(--muted-foreground);
@@ -403,7 +403,7 @@ a[data-docs-part="page-action"] {
   max-width: 100%;
   padding: 5px 8px;
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--radius-compact);
   background: var(--background);
   font-size: 14px;
   overflow-wrap: anywhere;
@@ -416,7 +416,7 @@ a[data-docs-part="page-action"] {
   min-height: 36px;
   padding: 7px 12px;
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius-control);
   background: var(--accent);
   color: var(--foreground);
   font-size: 13px;
@@ -425,7 +425,7 @@ a[data-docs-part="page-action"] {
 [data-docs-part="endpoint"] {
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--card) 91%, transparent);
 }
 
@@ -467,7 +467,7 @@ a[data-docs-part="page-action"] {
   min-width: 34px;
   height: 24px;
   padding-inline: 7px;
-  border-radius: 6px;
+  border-radius: var(--radius-compact);
   font: 700 12px var(--font-mono);
 }
 
@@ -484,7 +484,7 @@ a[data-docs-part="page-action"] {
 [data-docs-part="endpoints"] code {
   max-width: 100%;
   padding: 2px 5px;
-  border-radius: 5px;
+  border-radius: var(--radius-compact);
   background: var(--secondary);
   font-size: 14px;
   overflow-wrap: anywhere;
@@ -500,7 +500,7 @@ a[data-docs-part="page-action"] {
   min-width: min(100%, 260px);
   padding: 5px 8px;
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--radius-compact);
   background: var(--background);
   font-size: 12.5px;
   overflow-wrap: anywhere;
@@ -508,7 +508,7 @@ a[data-docs-part="page-action"] {
 
 [data-docs-part="prose"] :not(pre) > code,
 [data-docs-part="guide"] :not(pre) > code {
-  border-radius: 5px;
+  border-radius: var(--radius-compact);
   padding: 2px 5px;
   background: var(--secondary);
   font-size: 0.88em;
@@ -548,7 +548,7 @@ a[data-docs-part="page-action"] {
   width: min(100%, 380px);
   height: 38px;
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius-control);
   padding: 0 12px;
   background: var(--background);
   color: var(--foreground);
@@ -559,7 +559,7 @@ a[data-docs-part="page-action"] {
 [data-docs-part="tryit-body"] textarea {
   width: 100%;
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius-control);
   padding: 10px 12px;
   background: var(--background);
   color: var(--foreground);
@@ -581,7 +581,7 @@ a[data-docs-part="page-action"] {
   min-height: 38px;
   padding: 7px 14px;
   border: 1px solid color-mix(in srgb, var(--ring) 46%, var(--border));
-  border-radius: 9px;
+  border-radius: var(--radius-control);
   background: var(--accent);
   color: var(--ring);
   font-size: 13.5px;
@@ -749,7 +749,7 @@ a[data-docs-part="page-action"] {
   min-height: 44px;
   padding: 7px 13px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--card);
   color: var(--foreground);
   font-size: 14px;
@@ -772,7 +772,7 @@ a[data-docs-part="page-action"] {
   padding: 13px 16px;
   border: 1px solid var(--border);
   border-left: 3px solid var(--ring);
-  border-radius: 11px;
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--card) 82%, var(--accent));
   color: var(--muted-foreground);
   font-style: normal;
@@ -874,7 +874,7 @@ a[data-docs-part="page-action"] {
 [data-docs-part="guide"] [data-streamdown="code-block-copy-button"] {
   width: 22px;
   height: 22px;
-  border-radius: 5px;
+  border-radius: var(--radius-compact);
 }
 
 [data-docs-part="prose"] [data-streamdown="code-block-copy-button"]:is(:hover, :focus-visible),
@@ -970,7 +970,7 @@ a[data-docs-part="page-action"] {
   min-height: 42px;
   width: 100%;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   padding: 7px 12px;
   background: var(--secondary);
   color: var(--foreground);
@@ -1016,7 +1016,7 @@ a[data-docs-part="page-action"] {
   display: none;
   margin: 0 0 22px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--card) 88%, transparent);
   box-shadow: inset 0 1px 0 var(--effect-rim);
 }
@@ -1083,7 +1083,7 @@ a[data-docs-part="page-action"] {
 
 [data-docs-part="minitoc"] nav a {
   padding: 6px 8px;
-  border-radius: 7px;
+  border-radius: var(--radius-compact);
   color: var(--muted-foreground);
   font-size: 13.5px;
   text-decoration: none;
@@ -1141,7 +1141,7 @@ a[data-docs-part="page-action"] {
   width: 26px;
   height: 26px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-compact);
   padding: 0;
   background: transparent;
   color: var(--muted-foreground);
@@ -1161,7 +1161,7 @@ a[data-docs-part="page-action"] {
   gap: 2px;
   padding: 3px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--popover) 86%, transparent);
   box-shadow: 0 10px 32px var(--effect-shadow), inset 0 1px 0 var(--effect-rim);
   backdrop-filter: blur(14px);
@@ -1178,7 +1178,7 @@ a[data-docs-part="page-action"] {
   width: 28px;
   height: 28px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   padding: 0;
   background: transparent;
   color: var(--muted-foreground);

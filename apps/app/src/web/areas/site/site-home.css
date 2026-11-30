@@ -76,7 +76,7 @@
   max-height: 540px;
   aspect-ratio: 3.08;
   border: 1px solid var(--border);
-  border-radius: 6px 6px 0 0;
+  border-radius: var(--radius-compact) var(--radius-compact) 0 0;
   background: var(--art-stage);
 }
 
@@ -191,7 +191,7 @@
   left: calc(100% + 1px);
   min-height: 28px;
   padding: 3px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-compact);
   font-size: 12px;
   font-weight: 570;
   white-space: nowrap;
@@ -250,7 +250,7 @@
   padding: 15px clamp(14px, 2vw, 27px);
   border: 1px solid var(--border);
   border-top: 0;
-  border-radius: 0 0 19px 19px;
+  border-radius: 0 0 var(--radius-xl) var(--radius-xl);
   background: linear-gradient(180deg, var(--popover), var(--card));
   box-shadow:
     0 22px 38px -32px var(--effect-shadow),
@@ -545,7 +545,7 @@
 
 [data-site-shell] [data-quickstart-method] {
   padding: 2.5px 6px;
-  border-radius: 5px;
+  border-radius: var(--radius-compact);
   background: var(--accent);
   color: var(--api-method-foreground);
   font-weight: 650;
@@ -575,7 +575,7 @@
 [data-site-shell] [data-home-api-segments] {
   padding: 3px;
   border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
-  border-radius: 9px;
+  border-radius: var(--radius-control);
   background: var(--secondary);
 }
 
@@ -585,7 +585,7 @@
   inset: 3px auto 3px 3px;
   z-index: -1;
   width: calc((100% - 6px) / 3);
-  border-radius: 6px;
+  border-radius: var(--radius-compact);
   background: var(--card);
   box-shadow:
     inset 0 0 0 1px var(--border),
@@ -597,7 +597,7 @@
   min-height: 34px;
   padding: 3px clamp(6px, 1vw, 13px);
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-compact);
   background: transparent;
   color: var(--muted-foreground);
   font: 560 12px var(--font-mono);
@@ -662,7 +662,7 @@
 [data-site-shell] [data-quickstart-pane-head] :is(.button, [data-chrome-action="copy"]) {
   min-height: 34px;
   padding-inline: 9px;
-  border-radius: 6px;
+  border-radius: var(--radius-compact);
   background: transparent;
   font: 560 12px var(--font-mono);
 }
@@ -888,7 +888,7 @@ html[data-initial-theme="light"] [data-site-shell]:has(> #content > :is(.hero,[d
   grid-template-columns: 34px minmax(0, 1fr) auto;
   padding: 12px clamp(12px, 2vw, 26px);
   min-height: 68px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
 }
 
 [data-site-shell] [data-home-platform-icon] {
@@ -896,7 +896,7 @@ html[data-initial-theme="light"] [data-site-shell]:has(> #content > :is(.hero,[d
   height: 34px;
   color: var(--ring);
   background: var(--accent);
-  border-radius: 9px;
+  border-radius: var(--radius-control);
 }
 
 [data-site-shell] [data-home-platform] strong,
@@ -1032,14 +1032,14 @@ html[data-initial-theme="light"] [data-site-shell]:has(> #content > :is(.hero,[d
   position: relative;
   display: flex;
   height: 7px;
-  border-radius: 5px;
+  border-radius: var(--radius-compact);
   background: color-mix(in srgb, var(--border) 52%, transparent);
 }
 
 [data-site-shell] :is(.gateway-trace-segment,[data-gateway-trace-segment]) {
   position: absolute;
   inset-block: 0;
-  border-radius: 5px;
+  border-radius: var(--radius-compact);
 }
 
 [data-site-shell] [data-gateway-trace-segment="reserve"] {
@@ -1179,7 +1179,7 @@ html[data-initial-theme="light"] [data-site-shell]:has(> #content > :is(.hero,[d
   position: absolute;
   inset: 0 0 auto;
   height: 1px;
-  border-radius: 1px;
+  border-radius: var(--radius-line);
   background: linear-gradient(
     90deg,
     transparent,
@@ -1223,7 +1223,7 @@ html[data-initial-theme="light"] [data-site-shell]:has(> #content > :is(.hero,[d
   height: 38px;
   flex: 0 0 auto;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--secondary);
   color: var(--ring);
 }
@@ -1261,7 +1261,7 @@ html[data-initial-theme="light"] [data-site-shell]:has(> #content > :is(.hero,[d
   align-self: stretch;
   padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius-control);
   background: color-mix(in srgb, var(--background) 73%, var(--card));
   font-family: var(--font-mono);
   font-size: 12px;
@@ -1325,7 +1325,7 @@ html[data-initial-theme="light"] [data-site-shell]:has(> #content > :is(.hero,[d
   flex-wrap: wrap;
   gap: 8px;
   padding: 6px 9px;
-  border-radius: 6px;
+  border-radius: var(--radius-compact);
   color: var(--muted-foreground);
 }
 
@@ -1413,13 +1413,13 @@ html[data-initial-theme="light"] [data-site-shell]:has(> #content > :is(.hero,[d
 [data-site-shell] [data-home-model-row] .model-mark {
   width: 32px;
   height: 32px;
-  border-radius: 7px;
+  border-radius: var(--radius-compact);
   font-size: 14px;
 }
 
 [data-site-shell] [data-home-model-route] {
   padding: 4px 7px;
-  border-radius: 6px;
+  border-radius: var(--radius-compact);
   background: color-mix(in srgb, var(--accent) 73%, transparent);
   font-size: 11px;
   font-weight: 630;
@@ -1504,7 +1504,7 @@ html[data-initial-theme="light"] [data-site-shell]:has(> #content > :is(.hero,[d
   margin: 0;
   padding: 13px 14px;
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius-control);
   background: color-mix(in srgb, var(--background) 73%, var(--card));
   color: var(--foreground);
   font: 480 13px / 1.65 var(--font-mono);
@@ -1635,7 +1635,7 @@ html[data-initial-theme="light"] [data-site-shell]:has(> #content > :is(.hero,[d
 [data-site-shell] :is([data-site-faq]) :is(.faq,[data-site-questions]) details {
   padding: 0 var(--home-inset);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   background: var(--card);
 }
 
@@ -1776,7 +1776,7 @@ html[data-initial-theme="light"] [data-site-shell] :is(.home,[data-home]) {
   padding: 8px 14px;
   text-align: left;
   border: 1px solid transparent;
-  border-radius: 9px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--muted-foreground);
   font: 500 12.5px var(--font-mono);
@@ -2018,7 +2018,7 @@ html[data-initial-theme="light"] [data-site-shell] :is(.home,[data-home]) {
   width: 100%;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 11px;
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--background) 55%, var(--card));
   box-shadow: 0 14px 26px -14px var(--effect-shadow);
 }
@@ -2157,7 +2157,7 @@ html[data-initial-theme="light"] [data-site-shell] :is(.home,[data-home]) {
 }
 
 [data-site-shell] [data-preview-usage-bar] span {
-  border-radius: 5px;
+  border-radius: var(--radius-compact);
   background: color-mix(in srgb, var(--border) 62%, transparent);
   flex: 1;
 }

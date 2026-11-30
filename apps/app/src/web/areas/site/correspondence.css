@@ -61,7 +61,7 @@
   position: absolute;
   inset: -26px 0 auto;
   height: 178px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: radial-gradient(ellipse, color-mix(in oklch, var(--primary) 10%, transparent), transparent 70%);
   pointer-events: none;
 }

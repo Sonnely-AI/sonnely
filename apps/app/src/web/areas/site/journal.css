@@ -69,7 +69,7 @@
   gap: 13px;
   padding: clamp(24px, 3.5vw, 42px);
   border: 1px solid var(--border);
-  border-radius: 18px;
+  border-radius: var(--radius-xl);
   background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 54%, transparent), var(--card) 52%);
   box-shadow: inset 0 1px 0 var(--effect-rim);
   color: var(--foreground);
@@ -121,7 +121,7 @@
   gap: 10px clamp(12px, 2vw, 22px);
   margin-inline: -12px;
   padding: 19px 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   color: var(--foreground);
   text-decoration: none;
 }
@@ -179,7 +179,7 @@
   margin-bottom: clamp(26px, 3.6vw, 44px);
   padding: clamp(24px, 3.5vw, 42px);
   border: 1px solid var(--border);
-  border-radius: 18px;
+  border-radius: var(--radius-xl);
   background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 54%, transparent), var(--card) 52%);
   box-shadow: inset 0 1px 0 var(--effect-rim);
 }
@@ -187,7 +187,7 @@
 [data-site-shell] [data-journal-part="chip"] {
   width: 26px;
   height: 26px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--accent);
   color: var(--ring);
 }
@@ -242,7 +242,7 @@
   min-height: 44px;
   padding: 7px 13px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--card);
   color: var(--foreground);
   font-size: 14px;
@@ -308,7 +308,7 @@
 
 [data-site-shell] [data-journal-part="toc"] a {
   padding: 4px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-compact);
   color: var(--muted-foreground);
   line-height: 1.4;
   text-decoration: none;
@@ -317,7 +317,7 @@
 [data-site-shell] [data-journal-part="minitoc"] {
   margin: 0 0 22px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--card) 88%, transparent);
   box-shadow: inset 0 1px 0 var(--effect-rim);
 }
@@ -373,7 +373,7 @@
 
 [data-site-shell] [data-journal-part="minitoc"] nav a {
   padding: 6px 8px;
-  border-radius: 7px;
+  border-radius: var(--radius-compact);
   color: var(--muted-foreground);
   font-size: 13.5px;
   text-decoration: none;

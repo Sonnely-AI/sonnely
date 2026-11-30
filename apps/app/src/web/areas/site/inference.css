@@ -245,7 +245,7 @@
   min-height: 34px;
   padding: 4px 7px;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: var(--radius-compact);
   background: transparent;
   font: 500 11.5px var(--font-mono);
   letter-spacing: 0.045em;

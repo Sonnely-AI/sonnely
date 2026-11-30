@@ -155,7 +155,7 @@
 [data-teams-root] [data-teams-part="status"],
 [data-teams-root] [data-teams-part="self"] {
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--secondary);
   color: var(--muted-foreground);
   font: 500 11px var(--font-mono);
@@ -200,7 +200,7 @@
 
 [data-teams-root] [data-teams-part="budget-meter"] {
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--secondary);
 }
 
@@ -222,7 +222,7 @@
 [data-teams-root] [data-teams-part="table-wrap"]:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: var(--radius-detail);
 }
 
 [data-teams-root] [data-teams-part="table-wrap"] table {
@@ -395,7 +395,7 @@
     margin-block: 10px;
     padding: 13px 14px;
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--radius-sm);
     background: var(--card);
   }
 

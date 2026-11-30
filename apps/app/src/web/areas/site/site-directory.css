@@ -36,7 +36,7 @@
   margin-block: clamp(22px, 3.2vw, 38px) clamp(16px, 2.2vw, 26px);
   padding: 9px 15px;
   border: 1px solid var(--border);
-  border-radius: 11px;
+  border-radius: var(--radius-sm);
   background: color-mix(in oklch, var(--secondary) 72%, transparent);
   font: 500 11.5px var(--font-mono);
   letter-spacing: 0.05em;
@@ -111,7 +111,7 @@
   margin: 0;
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--background) 68%, var(--card));
 }
 
@@ -201,7 +201,7 @@
   min-height: 40px;
   padding: 5px 10px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--foreground);
   text-align: start;
@@ -230,7 +230,7 @@
   position: relative;
   min-width: 0;
   height: 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-detail);
   background: color-mix(in srgb, var(--border) 52%, transparent);
 }
 
@@ -378,7 +378,7 @@
 [data-verify-panel] input[type="file"]::file-selector-button {
   margin-right: 10px;
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--radius-compact);
   padding: 6px 10px;
   background: var(--card);
   color: var(--foreground);
@@ -464,7 +464,7 @@
   display: inline-flex;
   align-items: center;
   border: 1px solid currentcolor;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   padding: 2px 9px;
   font-size: 12px;
   font-weight: 560;

@@ -77,7 +77,7 @@
   min-width: 0;
   padding: 12px 13px;
   border: 1px solid var(--border);
-  border-radius: 11px;
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--secondary) 42%, var(--card));
   cursor: pointer;
   transition:
@@ -107,7 +107,7 @@
 
 [data-site-shell] [data-contact~="topic-icon"]{
   flex: 0 0 auto;
-  border-radius: 9px;
+  border-radius: var(--radius-control);
   background: var(--accent);
   color: var(--ring);
 }
@@ -129,7 +129,7 @@
 
 [data-site-shell] [data-contact~="wallet"]{
   border: 1px solid var(--border);
-  border-radius: 11px;
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--secondary) 42%, var(--card));
 }
 
@@ -169,7 +169,7 @@
   color: var(--foreground);
   background: var(--background);
   border-color: var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius-control);
   box-shadow: none;
   transition: border-color var(--duration-base) var(--ease-standard), box-shadow var(--duration-base) var(--ease-standard);
 }
@@ -215,7 +215,7 @@
 
 [data-site-shell] [data-contact~="submit"]{
   border: 1px solid transparent;
-  border-radius: 9px;
+  border-radius: var(--radius-control);
   background: var(--primary);
   color: var(--primary-foreground);
   font-size: 13px;
@@ -328,7 +328,7 @@
   color: var(--destructive);
   background: color-mix(in oklch, var(--destructive) 10%, transparent);
   border: 1px solid color-mix(in oklch, var(--destructive) 34%, transparent);
-  border-radius: 11px;
+  border-radius: var(--radius-sm);
   font-size: 13px;
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -346,7 +346,7 @@
 
 [data-site-shell] [data-contact~="error-action"]{
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--card);
   color: var(--foreground);
   font-size: 12px;
@@ -361,7 +361,7 @@
 
 [data-site-shell] [data-contact~="confirmation"]{
   border: 1px solid color-mix(in oklch, var(--ok) 34%, var(--border));
-  border-radius: 11px;
+  border-radius: var(--radius-sm);
   background: color-mix(in oklch, var(--ok) 8%, var(--card));
   overflow-wrap: anywhere;
 }
@@ -381,7 +381,7 @@
 
 [data-site-shell] [data-contact~="reference"]{
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--radius-compact);
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-mono);
