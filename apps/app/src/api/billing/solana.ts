@@ -620,26 +620,3 @@ export async function findFinalizedPayment(
 ): Promise<VerifiedPayment | null> {
   return findPayment(rpc, wallet, order, cluster, "finalized", signature);
 }
-
-const ticker = z.object({ price: z.string().max(26), time: z.iso.datetime() });
-
-export async function quoteSolPayment(
-  creditMicros: number,
-): Promise<{ atomic: number; expiresAt: number; priceUsd: string } | null> {
-  try {
-    const response = await fetch("https://api.exchange.coinbase.com/products/SOL-USD/ticker", {
-      cache: "no-store",
-      signal: AbortSignal.timeout(4000),
-      redirect: "error",
-    });
-    const parsed = ticker.safeParse(response.ok ? await response.json() : null);
-    const now = Date.now();
-    const time = parsed.success ? Date.parse(parsed.data.time) : NaN;
-    if (!parsed.success || !Number.isFinite(time) || time < now - 60_000 || time > now + 5_000) return null;
-    const atomic = solAtomic(creditMicros, parsed.data.price);
-    if (atomic === null) return null;
-    return { atomic, expiresAt: now + 5 * 60_000, priceUsd: parsed.data.price };
-  } catch {
-    return null;
-  }
-}

@@ -23,7 +23,7 @@ const providerKeys: Record<ProviderId, string> = {
   phala: "PHALA_AI_API_KEY",
   tinfoil: "TINFOIL_API_KEY",
 };
-const providerUrls: Record<ProviderId, string> = {
+export const providerUrls: Record<ProviderId, string> = {
   "near-ai": "https://cloud-api.near.ai",
   phala: "https://inference.phala.com",
   tinfoil: "https://inference.tinfoil.sh",
@@ -44,17 +44,8 @@ const billingReport = z.object({
   requests: z.array(z.object({ requestId: z.uuid(), costNanoUsd: z.number().int().nonnegative() })),
 });
 
-export async function nearBillingCosts(key: string, requestIds: readonly string[]) {
-  const response = await fetch(providerUrls["near-ai"] + "/v1/billing/costs", {
-    method: "POST",
-    cache: "no-store",
-    redirect: "error",
-    signal: AbortSignal.timeout(12_000),
-    headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
-    body: JSON.stringify({ requestIds }),
-  });
-  if (!response.ok) throw new Error("NEAR billing did not return a cost report.");
-  const report = billingReport.parse(await response.json());
+export function parseNearBillingCosts(payload: unknown, requestIds: readonly string[]) {
+  const report = billingReport.parse(payload);
   const requested = new Set(requestIds);
   const costs = new Map<string, number>();
   for (const row of report.requests) {
@@ -231,47 +222,6 @@ export type ChatAttempt = UpstreamCall & { candidate: ChatRoute; body: string };
 
 export const upstreamTimeouts = { headersMs: 30_000, totalMs: 120_000, streamIdleMs: 60_000, streamTotalMs: 600_000 } as const;
 
-function untilProviderHeaders<T>(start: (signal: AbortSignal) => Promise<T>, stream: boolean, parent?: AbortSignal) {
-  const signals = [
-    ...(stream ? [] : [AbortSignal.timeout(upstreamTimeouts.totalMs)]),
-    ...(parent ? [parent] : []),
-  ];
-  return withinDeadline(
-    (signal) => start(AbortSignal.any([signal, ...signals])),
-    upstreamTimeouts.headersMs,
-    () => "The provider did not return headers before its deadline.",
-  );
-}
-
-export async function callChatCandidates(input: ChatInput, candidates: ChatRoute[], cacheSecret: string, signal?: AbortSignal): Promise<ChatAttempt> {
-  const fallback = input.provider?.allow_fallbacks === true;
-  for (const [index, candidate] of candidates.entries()) {
-    const body = upstreamChatBody(input, candidate, cacheSecret);
-    const attempt = await callChat(candidate, body, input.stream === true, signal);
-    if (
-      !fallback ||
-      attempt.response.status !== 429 ||
-      index === candidates.length - 1 ||
-      attempt.response.headers.has("inference-id") ||
-      attempt.response.headers.has("x-receipt-id")
-    ) return { ...attempt, candidate, body };
-    void attempt.response.body?.cancel().catch(() => null);
-  }
-  throw new Error("No chat candidate was available.");
-}
-export async function callChat(candidate: ChatRoute, body: string, stream = false, signal?: AbortSignal): Promise<UpstreamCall> {
-  return untilProviderHeaders(async (requestSignal) => {
-    const init = {
-      method: "POST",
-      headers: { Authorization: "Bearer " + candidate.key, "Content-Type": "application/json" },
-      body,
-      signal: requestSignal,
-    } satisfies RequestInit;
-    if (candidate.provider === "tinfoil") return fetchTinfoil(init);
-    return { response: await fetch(providerUrls[candidate.provider] + "/v1/chat/completions", init) };
-  }, stream, signal);
-}
-
 const usageSchema = z.object({
   prompt_tokens: z.int().nonnegative(),
   completion_tokens: z.int().nonnegative(),
@@ -323,21 +273,7 @@ const nearSignatureSchema = z.object({
   signature: z.string().regex(/^(0x)?[a-f0-9]{130}$/i),
   text: z.string().max(256),
 });
-export async function nearEvidence(completionId: string, key: string, model: string, requestHash: string, responseHash: string) {
-  if (!/^[a-zA-Z0-9_-]{1,200}$/.test(completionId)) return { status: "unavailable" as const };
-  const url = new URL(providerUrls["near-ai"] + "/v1/signature/" + completionId);
-  url.searchParams.set("signing_algo", "ecdsa");
-  let payload: unknown;
-  try {
-    const response = await fetch(url, { headers: { Accept: "application/json", Authorization: "Bearer " + key }, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(2_500) });
-    if (!response.ok) {
-      await response.body?.cancel();
-      return { status: "unavailable" as const };
-    }
-    payload = await response.json();
-  } catch {
-    return { status: "unavailable" as const };
-  }
+export function verifyNearEvidence(payload: unknown, model: string, requestHash: string, responseHash: string) {
   const parsed = nearSignatureSchema.safeParse(payload);
   if (!parsed.success) return { status: "unavailable" as const };
   const evidence = parsed.data;
@@ -375,12 +311,13 @@ const phalaReceiptSchema = z.object({
   workload_keyset_digest: digestSchema,
   event_log: z.array(receiptEventSchema).max(30),
 });
-export async function phalaEvidence(reference: string | undefined, key: string, completionId: string, upstreamModel: string, requestHash: string, responseHash: string) {
-  const receiptId = reference?.startsWith("phala:") ? reference.slice(6) : undefined;
-  if (!receiptId || !receiptIdPattern.test(receiptId)) return { status: "unavailable" as const };
-  const response = await fetch(providerUrls.phala + "/v1/aci/receipts/" + receiptId, { headers: { Authorization: "Bearer " + key }, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(2_500) }).catch(() => null);
-  if (!response?.ok) return { status: "unavailable" as const };
-  const parsed = phalaReceiptSchema.safeParse(await response.json().catch(() => null));
+export function phalaReceiptId(reference: string | undefined) {
+  const id = reference?.startsWith("phala:") ? reference.slice(6) : undefined;
+  return id && receiptIdPattern.test(id) ? id : undefined;
+}
+
+export function verifyPhalaEvidence(payload: unknown, receiptId: string, completionId: string, upstreamModel: string, requestHash: string, responseHash: string) {
+  const parsed = phalaReceiptSchema.safeParse(payload);
   if (!parsed.success) return { status: "unavailable" as const };
   const receipt = parsed.data;
   const find = (type: string) => receipt.event_log.find((event) => event.type === type);
@@ -777,25 +714,17 @@ export function validateMultipart(endpoint: string, form: FormData): Result<true
   }
   return ok(true);
 }
-export async function callSpecialized(endpoint: string, selection: SpecializedSelection, input: Record<string, unknown> | FormData) {
-  const providerPath = endpoint === "redact" ? "/redact" : "/v1/" + endpoint;
-  const headers: Record<string, string> = { Authorization: "Bearer " + selection.key };
-  let body: BodyInit;
+export type UpstreamBody = { kind: "json"; body: string } | { kind: "multipart"; body: FormData };
+
+export function specializedBody(selection: SpecializedSelection, input: Record<string, unknown> | FormData): UpstreamBody {
   if (input instanceof FormData) {
     const outbound = new FormData();
     for (const [name, value] of input.entries()) if (!(value instanceof File) || value.size > 0) outbound.append(name, value);
     outbound.delete("max_cost_microusd");
     outbound.set("model", selection.upstreamModel);
-    body = outbound;
-  } else {
-    headers["content-type"] = "application/json";
-    body = JSON.stringify({ ...input, model: selection.upstreamModel, max_cost_microusd: undefined });
+    return { kind: "multipart", body: outbound };
   }
-  return untilProviderHeaders(async (signal) => {
-    const init = { method: "POST", headers, body, signal };
-    if (selection.provider === "tinfoil") return fetchTinfoil(init, providerPath as "/redact" | `/v1/${string}`);
-    return { response: await fetch(providerUrls[selection.provider] + providerPath, init) };
-  }, false);
+  return { kind: "json", body: JSON.stringify({ ...input, model: selection.upstreamModel, max_cost_microusd: undefined }) };
 }
 export function sliceTopResults(endpoint: string, body: Record<string, unknown>, topN: unknown): Record<string, unknown> {
   if (endpoint !== "rerank" || typeof topN !== "number" || !Array.isArray(body.results)) return body;

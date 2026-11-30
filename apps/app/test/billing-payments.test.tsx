@@ -1,4 +1,5 @@
 // spec/app/billing/deposits.md, "A finalized transfer is bound to wallet, asset, exact amounts and reference"
+import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
 import bs58 from "bs58";
 import { z } from "zod";
@@ -164,7 +165,7 @@ describe("server-prepared deposits", () => {
 
 describe("NEAR Intents server quotes", () => {
   it("binds prepared quotes to the echoed request and deposit details", async () => {
-    const { quoteIntentFunding } = await import("../src/api/billing/intents.ts");
+    const { quoteIntentFunding } = await import("../src/api/billing/quotes.vibe");
     const wallet = payer;
     const amount = "1.5";
     const amountIn = "1500000000";
@@ -184,7 +185,7 @@ describe("NEAR Intents server quotes", () => {
     };
     vi.stubGlobal("fetch", async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
       const sent = quoteRequestBody.parse(await new Request(input, init).json());
-      expect(init?.headers).toMatchObject({ Authorization: "Bearer token-fixture" });
+      expect(new Headers(init?.headers).get("authorization")).toBe("Bearer token-fixture");
       return Response.json({
         quoteRequest: { ...quoteRequest, deadline: sent.deadline },
         quote: {
@@ -196,14 +197,14 @@ describe("NEAR Intents server quotes", () => {
         },
       });
     });
-    const quote = await quoteIntentFunding(wallet, { asset: "sol", amount, prepare: true }, "token-fixture", "mainnet");
+    const quote = await Effect.runPromise(quoteIntentFunding(wallet, { asset: "sol", amount, prepare: true }, "token-fixture", "mainnet"));
     expect(quote).toMatchObject({ amountOut: "1490000", depositAddress: order.recipient, recipient: wallet });
     expect("amountIn" in quote).toBe(false);
     vi.unstubAllGlobals();
   });
 
   it("refuses a prepared quote whose echoed request or input amount changed", async () => {
-    const { quoteIntentFunding, IntentQuoteRejected } = await import("../src/api/billing/intents.ts");
+    const { quoteIntentFunding, IntentQuoteRejected } = await import("../src/api/billing/quotes.vibe");
     vi.stubGlobal("fetch", async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
       const sent = quoteRequestBody.parse(await new Request(input, init).json());
       return Response.json({
@@ -211,7 +212,7 @@ describe("NEAR Intents server quotes", () => {
         quote: { amountIn: sent.amount, amountOut: "1", minAmountOut: "1", depositAddress: order.recipient, deadline: sent.deadline },
       });
     });
-    await expect(quoteIntentFunding(payer, { asset: "sol", amount: "1", prepare: true }, "token-fixture", "mainnet")).rejects.toBeInstanceOf(
+    await expect(Effect.runPromise(quoteIntentFunding(payer, { asset: "sol", amount: "1", prepare: true }, "token-fixture", "mainnet"))).rejects.toBeInstanceOf(
       IntentQuoteRejected,
     );
     vi.unstubAllGlobals();

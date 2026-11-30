@@ -12,7 +12,8 @@ import * as Referrals from "../gen/app__admin__referrals.effect.vibe";
 import * as Teams from "../gen/app__teams.effect.vibe";
 import * as Usage from "../gen/app__usage.effect.vibe";
 import { inferChat, openMeter, settleMeter } from "../src/api/gateway.vibe";
-import { callChatCandidates, chatSseResponse, keyStatusPayload, parseSpecialized, sliceTopResults, upstreamTimeouts, type ChatRoute, type StreamFinal } from "../src/api/gateway/providers.ts";
+import { callChatCandidates } from "../src/api/gateway/provider-io.vibe";
+import { chatSseResponse, keyStatusPayload, parseSpecialized, sliceTopResults, upstreamTimeouts, type ChatRoute, type StreamFinal } from "../src/api/gateway/providers.ts";
 
 const wallet = "test-wallet";
 const stateLayer = () =>
@@ -61,11 +62,12 @@ describe("gateway inference", () => {
   it("sends a NEAR-shaped upstream request and settles usage instead of the whole reserve", async () => {
     process.env.NEAR_AI_API_KEY = "test-provider-key";
     const calls: { url: string; authorization: string; body: Record<string, unknown> }[] = [];
-    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
       calls.push({
-        url: typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url,
-        authorization: new Headers(init?.headers).get("authorization") ?? "",
-        body: JSON.parse(typeof init?.body === "string" ? init.body : "") as Record<string, unknown>,
+        url: request.url,
+        authorization: request.headers.get("authorization") ?? "",
+        body: await request.json() as Record<string, unknown>,
       });
       return Promise.resolve(new Response(
         JSON.stringify({
@@ -276,7 +278,7 @@ describe("gateway inference", () => {
         rate: { endpoint: "chat/completions", modelId: "deepseek-ai/DeepSeek-V4.1-Flash-1017", input: 1, cache: -1, output: 1, request: -1, session: -1 },
         estimate: 1,
       };
-      const attempt = callChatCandidates({ model: "deepseek-ai/DeepSeek-V4.1-Flash-1017", messages: [{ role: "user", content: "hello" }] }, [route], "secret");
+      const attempt = Effect.runPromise(callChatCandidates({ model: "deepseek-ai/DeepSeek-V4.1-Flash-1017", messages: [{ role: "user", content: "hello" }] }, [route], "secret"));
       const rejection = expect(attempt).rejects.toThrow();
       await vi.advanceTimersByTimeAsync(upstreamTimeouts.headersMs);
       await rejection;
@@ -286,7 +288,7 @@ describe("gateway inference", () => {
         providerSignal = init?.signal;
         return Promise.resolve(new Response("stream", { headers: { "content-type": "text/event-stream" } }));
       });
-      const response = await callChatCandidates({ model: "deepseek-ai/DeepSeek-V4.1-Flash-1017", messages: [{ role: "user", content: "hello" }], stream: true }, [route], "secret");
+      const response = await Effect.runPromise(callChatCandidates({ model: "deepseek-ai/DeepSeek-V4.1-Flash-1017", messages: [{ role: "user", content: "hello" }], stream: true }, [route], "secret"));
       await vi.advanceTimersByTimeAsync(upstreamTimeouts.headersMs);
       expect(providerSignal?.aborted).toBe(false);
       expect(await response.response.text()).toBe("stream");

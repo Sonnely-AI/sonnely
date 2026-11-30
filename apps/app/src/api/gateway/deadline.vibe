@@ -2,15 +2,16 @@
 error TransportFailed { cause: unknown }
 error DeadlineElapsed { message: string }
 
+export function withDeadline<A, E, R>(request: A!E!R, milliseconds: number, expired: () => string) {
+  return Effect.raceFirst(request, effect {
+    try sleep(milliseconds)
+    throw new DeadlineElapsed({ message: try sync(expired) })
+  })
+}
+
 export async function withinDeadline<T>(start: (signal: AbortSignal) => Promise<T>, milliseconds: number, expired: () => string) {
   try {
-    return await runPromise(Effect.raceFirst(
-      tryPromise({ try: start, catch: cause => new TransportFailed({ cause }) }),
-      effect {
-        try sleep(milliseconds)
-        throw new DeadlineElapsed({ message: try sync(expired) })
-      },
-    ))
+    return await runPromise(withDeadline(tryPromise({ try: start, catch: cause => new TransportFailed({ cause }) }), milliseconds, expired))
   } catch (error) {
     if (error instanceof TransportFailed) throw error.cause
     throw error

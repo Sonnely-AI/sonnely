@@ -12,7 +12,8 @@ import * as Referrals from "../../gen/app__admin__referrals.effect.vibe"
 import { authenticatedWallet } from "./session.vibe"
 import { Fleet } from "../fleet.vibe"
 import { listedOperator, operatorBoundSse } from "../machines.vibe"
-import { type StreamFinal, cachedTokens, callChatCandidates, callSpecialized, settleUsageCost, sliceTopResults, multipartForm, multipartInput, validateMultipart, parseSpecialized, specializedInputTokens, specializedRoute, chatSseNodeResponse, configuredProviders, stagingInference, keyStatusPayload, idempotentRef, validIdempotencyKey, modelsPayload, parseChatCompletion, parseChatInput, nearEvidence, phalaEvidence, providerModelsPayload, providerRequestReference, publicUsage, selectChat, sha256, tokenCharge } from "./gateway/providers.ts"
+import { type StreamFinal, cachedTokens, settleUsageCost, sliceTopResults, multipartForm, multipartInput, validateMultipart, parseSpecialized, specializedInputTokens, specializedRoute, chatSseNodeResponse, configuredProviders, stagingInference, keyStatusPayload, idempotentRef, validIdempotencyKey, modelsPayload, parseChatCompletion, parseChatInput, providerModelsPayload, providerRequestReference, publicUsage, selectChat, sha256, tokenCharge } from "./gateway/providers.ts"
+import { callChatCandidates, callSpecialized, nearEvidence, phalaEvidence } from "./gateway/provider-io.vibe"
 import { bindNearBillingId } from "./billing/reconciliation.vibe"
 
 module node {
@@ -296,10 +297,10 @@ effect function receiptFor(input: unknown, candidate: unknown, completionId: str
   const requested = input as { model: string }
   let evidence: unknown = tinfoilEvidence ?? { status: "unavailable" }
   if (selected.provider == "near-ai") {
-    evidence = tryPromise(() => nearEvidence(completionId, selected.key, selected.upstreamModel, requestHash, responseHash)) catch () => ({ status: "unavailable" })
+    evidence = try nearEvidence(completionId, selected.key, selected.upstreamModel, requestHash, responseHash)
   }
   if (selected.provider == "phala") {
-    evidence = tryPromise(() => phalaEvidence(providerReference, selected.key, completionId, selected.upstreamModel, requestHash, responseHash)) catch () => ({ status: "unavailable" })
+    evidence = phalaEvidence(providerReference, selected.key, completionId, selected.upstreamModel, requestHash, responseHash) catch () => ({ status: "unavailable" })
   }
   return {
     version: "v1",
@@ -367,7 +368,7 @@ export effect function inferChat(raw: unknown, key: WorkspaceKeys.Key | undefine
   const meter = opened.meter
   const cacheSecret = key?.hash ?? wallet
   const providerAt = try Clock.currentTimeMillis
-  const upstream = tryPromise(() => callChatCandidates(selection.input, selection.candidates, cacheSecret)) catch () => undefined
+  const upstream = callChatCandidates(selection.input, selection.candidates, cacheSecret) catch () => undefined
   const providerMs = try Clock.currentTimeMillis - providerAt
   if (upstream == undefined) {
     try failMeter(meter, false)
@@ -391,7 +392,10 @@ export effect function inferChat(raw: unknown, key: WorkspaceKeys.Key | undefine
     const cost = try Effect.try(() => tokenCharge(candidate.rate, usage.prompt_tokens, cached, usage.completion_tokens))
     const providerReference = try Effect.try(() => providerRequestReference(candidate.provider, response, completed.completion.id))
     if (candidate.provider == "phala") {
-      const evidence = tryPromise(() => phalaEvidence(providerReference, candidate.key, completed.completion.id, candidate.upstreamModel, sha256(requestBody), completed.responseHash)) catch () => ({ status: "unavailable" })
+      const evidence = effect {
+        const requestHash = try Effect.try(() => sha256(requestBody))
+        return try phalaEvidence(providerReference, candidate.key, completed.completion.id, candidate.upstreamModel, requestHash, completed.responseHash)
+      } catch () => ({ status: "unavailable" })
       if ((evidence as { status?: string }).status != "aci_payload_matched") {
         try failMeter(meter, false)
         return try inferenceFailure("Phala did not return matching evidence for the requested private route.", 502, ref)
@@ -646,7 +650,7 @@ export effect function inferSpecialized(path: string, endpoint: Requests.Endpoin
   }
   const meter = opened.meter
   const providerAt = try Clock.currentTimeMillis
-  const upstream = tryPromise(() => callSpecialized(path, selected, form ?? fields)) catch () => undefined
+  const upstream = callSpecialized(path, selected, form ?? fields) catch () => undefined
   const providerMs = try Clock.currentTimeMillis - providerAt
   if (upstream == undefined) {
     // spec/app/gateway/requests.md, "A request that cannot be served fails without a charge"

@@ -1,0 +1,48 @@
+// spec/app/gateway/requests.md, "Story: Serve a metered completion"; spec/app/billing/deposits.md, "Story: Open a payment intent"
+import { FetchHttpClient, HttpClient, HttpClientResponse, type HttpClientRequest } from "effect/http"
+
+module node {
+  export function requestSignal(signal: AbortSignal, parent?: AbortSignal) {
+    return parent === undefined ? signal : AbortSignal.any([signal, parent])
+  }
+
+  export function fetchWithLifetime(lifetime?: AbortSignal): typeof globalThis.fetch {
+    return (input, init) => {
+      if (lifetime === undefined) return globalThis.fetch(input, init)
+      const signal = init?.signal ? requestSignal(init.signal, lifetime) : lifetime
+      return globalThis.fetch(input, { ...init, signal })
+    }
+  }
+
+  export function requestLifetime(deadline?: number, parent?: AbortSignal) {
+    if (deadline === undefined) return parent
+    const elapsed = AbortSignal.timeout(deadline)
+    return parent === undefined ? elapsed : AbortSignal.any([elapsed, parent])
+  }
+}
+
+import { fetchWithLifetime, requestLifetime, requestSignal } from node
+export { requestLifetime, requestSignal }
+
+error OutboundResponseUnavailable
+
+export effect function outboundJson(request: HttpClientRequest.HttpClientRequest, deadline: number) {
+  const fetch = try sync(() => fetchWithLifetime())
+  provide FetchHttpClient.layer, FetchHttpClient.Fetch = fetch, FetchHttpClient.RequestInit = { cache: "no-store", redirect: "error" }, HttpClient.TracerPropagationEnabled = false {
+    const client = HttpClient.withScope(HttpClient.filterStatusOk(try HttpClient.HttpClient))
+    return try timeout(scoped(effect {
+      const response = try client.execute(request)
+      return try response.json
+    }), deadline)
+  }
+}
+
+export effect function outboundResponse(request: HttpClientRequest.HttpClientRequest, lifetime?: AbortSignal) {
+  const fetch = try sync(() => fetchWithLifetime(lifetime))
+  provide FetchHttpClient.layer, FetchHttpClient.Fetch = fetch, HttpClient.TracerPropagationEnabled = false {
+    const response = try (try HttpClient.HttpClient).execute(request)
+    const web = HttpClientResponse.toWeb(response)
+    if (Option.isNone(web)) throw new OutboundResponseUnavailable()
+    return web.value
+  }
+}
