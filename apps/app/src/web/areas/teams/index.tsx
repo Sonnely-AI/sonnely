@@ -39,14 +39,14 @@ const statuses = {
   Unreported: "border-warn/48 bg-warn/10 text-warn",
 } satisfies Record<Status, string>;
 const tableRegion = "w-full overflow-x-auto focus-visible:rounded-detail focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(width<=720px)]:overflow-x-visible";
-const teamTable = "text-left text-[0.82rem] [&_:is(th,td)]:py-[0.86rem] [&_thead_th]:py-[0.72rem] [@media(width<=720px)]:block";
+const teamTable = "text-left text-[0.82rem] [&_:is(th,td)]:py-[0.86rem] [&_thead_th]:py-[0.72rem] [@media(width<=720px)]:block [@media(width<=720px)]:[&_tbody_tr_:is(th,td)]:p-0";
 const teamTableHead = "[@media(width<=720px)]:sr-only";
 const teamTableBody = "[@media(width<=720px)]:block [@media(width<=720px)]:w-full";
 const teamTableRow = [
   "transition-colors duration-[160ms] [@media(width>720px)]:[&:hover]:bg-accent/30",
   "[@media(width<=720px)]:my-2.5 [@media(width<=720px)]:grid [@media(width<=720px)]:grid-cols-2 [@media(width<=720px)]:gap-x-3.5 [@media(width<=720px)]:gap-y-[11px] [@media(width<=720px)]:rounded-sm [@media(width<=720px)]:border [@media(width<=720px)]:border-border [@media(width<=720px)]:bg-card [@media(width<=720px)]:px-3.5 [@media(width<=720px)]:py-[13px]",
 ].join(" ");
-const teamTableCell = "align-top [@media(width<=720px)]:min-w-0 [@media(width<=720px)]:border-0 [@media(width<=720px)]:p-0 [@media(width<=720px)]:wrap-anywhere [@media(width<=720px)]:whitespace-normal";
+const teamTableCell = "align-top [@media(width<=720px)]:min-w-0 [@media(width<=720px)]:border-0 [@media(width<=720px)]:wrap-anywhere [@media(width<=720px)]:whitespace-normal";
 const teamRowHeading = cn(teamTableCell, "[@media(width<=720px)]:col-span-full [@media(width<=720px)]:font-[550]");
 const teamLabeledCell = cn(
   teamTableCell,
