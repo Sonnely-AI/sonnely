@@ -335,7 +335,7 @@ function SiteNavigation({ current }: { current: string }) {
           </span>
         </Button>
         <nav className={cn(
-          "z-1 flex items-center gap-6.5 text-sm font-[520] [@media(820px<width<=930px)]:gap-3",
+          "z-1 flex items-center gap-6.5 text-[14px] font-[520] [@media(820px<width<=930px)]:gap-3",
           "[@media(width<=820px)]:absolute [@media(width<=820px)]:[inset:calc(100%_+_7px)_0_auto] [@media(width<=820px)]:gap-0.5 [@media(width<=820px)]:min-w-0 [@media(width<=820px)]:[max-height:calc(100dvh_-_var(--site-mobile-header-height)_-_16px_-_env(safe-area-inset-bottom))] [@media(width<=820px)]:overflow-auto [@media(width<=820px)]:overscroll-contain [@media(width<=820px)]:p-2 [@media(width<=820px)]:border [@media(width<=820px)]:border-border [@media(width<=820px)]:rounded-lg [@media(width<=820px)]:bg-popover [@media(width<=820px)]:shadow-mobile-navigation",
           mobileOpen ? "[@media(width<=820px)]:grid" : "[@media(width<=820px)]:hidden",
         )} id={navigationId} aria-label="Main navigation" data-mobile-open={mobileOpen || undefined}>
