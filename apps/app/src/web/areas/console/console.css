@@ -100,10 +100,6 @@
   isolation: isolate;
 }
 
-[data-site-shell][data-theme] [data-console-part="console"] .workspace-surface select {
-  background-image: none;
-}
-
 [data-site-shell][data-theme] [data-console-part="console"] .console-title {
   display: flex;
   flex-wrap: wrap;
@@ -1014,7 +1010,7 @@
 }
 
 
-[data-site-shell][data-theme] [data-console-part="console"] :is(input:not([type="radio"], [type="checkbox"]), select, textarea) {
+[data-site-shell][data-theme] [data-console-part="console"] :is(input:not([type="radio"], [type="checkbox"]), select, textarea):where(:not([data-chrome-part="theme-picker"])) {
   font-size: var(--console-text);
 }
 
@@ -1531,7 +1527,7 @@
   }
 }
 
-[data-site-shell][data-theme] [data-console-part="console"] :is([data-onboarding-part="dialog"], [data-terms="banner"]) :is(button, input, textarea, select) {
+[data-site-shell][data-theme] [data-console-part="console"] :is([data-onboarding-part="dialog"], [data-terms="banner"]) :is(button, input, textarea) {
   font: inherit;
   color: inherit;
 }
@@ -1566,16 +1562,11 @@
   font-size: 13px;
 }
 
-[data-site-shell][data-theme] [data-console-part="console"] :is([data-onboarding-part="dialog"], [data-terms="banner"]) select {
-  appearance: none;
-  padding-inline-end: 34px;
-}
-
 [data-site-shell][data-theme] [data-console-part="console"] :is(.chart-panel, .breakdown) .control-label select {
   min-width: 0;
 }
 
-[data-site-shell][data-theme] [data-console-part="console"] :is([data-onboarding-part="dialog"], [data-terms="banner"]) :is(input:not([type="checkbox"], [type="radio"]), textarea, select) {
+[data-site-shell][data-theme] [data-console-part="console"] :is([data-onboarding-part="dialog"], [data-terms="banner"]) :is(input:not([type="checkbox"], [type="radio"]), textarea) {
   width: 100%;
   border: 1px solid var(--input);
   background: var(--card);

@@ -22,7 +22,7 @@
   line-height: 1.55;
 }
 
-[data-site-shell] :is(button, input, textarea, select){
+[data-site-shell] :is(button, input, textarea, select):where(:not([data-chrome-part="theme-picker"])){
   font: inherit;
   color: inherit;
 }
