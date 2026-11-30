@@ -1,5 +1,5 @@
 // spec/app/console/catalog.md, "Story: Browse the catalog"
-import { Select } from "@repo/ui";
+import { Button, Select } from "@repo/ui";
 import { useState } from "react";
 import { Cpu } from "lucide-react";
 import { SearchField } from "../../search.tsx";
@@ -198,22 +198,22 @@ export function CatalogSection() {
     <div className="flex flex-col gap-4">
       <WorkspaceHeading icon={Cpu} title="Models" description="Browse the providers' models, their routes and their Sonnely rates." />
       <div className="flex flex-wrap items-center gap-2" aria-label="Catalog inventory">
-        <button
+        <Button variant="ghost" size="auto"
           type="button"
           aria-pressed={!inventory}
           onClick={() => setAvailability("available")}
           className={"min-h-10 rounded-full border px-4 text-sm font-medium transition-colors " + (inventory ? inactiveSurface : activeSurface)}
         >
           On Sonnely · {routableCount}
-        </button>
-        <button
+        </Button>
+        <Button variant="ghost" size="auto"
           type="button"
           aria-pressed={inventory}
           onClick={() => setAvailability("catalog")}
           className={"min-h-10 rounded-full border px-4 text-sm font-medium transition-colors " + (inventory ? activeSurface : inactiveSurface)}
         >
           Provider inventory · {inventoryCount}
-        </button>
+        </Button>
       </div>
       <div className="grid grid-cols-2 gap-2 xl:grid-cols-[minmax(220px,1.4fr)_repeat(3,minmax(0,1fr))]">
         <SearchField

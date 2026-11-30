@@ -498,7 +498,7 @@ function CustomerTabBar({
           },
         ] satisfies { id: RecordTab; label: string; badge?: number }[]
       ).map((item) => (
-        <button
+        <Button variant="ghost" size="auto"
           key={item.id}
           type="button"
           role="tab"
@@ -517,7 +517,7 @@ function CustomerTabBar({
           {item.badge ? (
             <span className={badgeClass}>{item.badge > 99 ? "99+" : item.badge}</span>
           ) : null}
-        </button>
+        </Button>
       ))}
     </div>
   );
@@ -809,7 +809,7 @@ function NotesPanel({
                 className="inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-sm"
               >
                 {flag}
-                <button
+                <Button variant="ghost" size="auto"
                   type="button"
                   className="text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
                   aria-label={"Remove flag " + flag}
@@ -817,7 +817,7 @@ function NotesPanel({
                   onClick={() => void unflagAccount(flag)}
                 >
                   ×
-                </button>
+                </Button>
               </span>
             ))
           ) : (

@@ -1,5 +1,6 @@
 // spec/app/models.md, "Story: Filter the catalog"
-import { Select, Button, cn, focusRing } from "@repo/ui";
+import { Button, Label, Select, cn, focusRing } from "@repo/ui";
+import { useId } from "react";
 import { ArrowDown, ArrowRight, ArrowUpRight, Terminal } from "lucide-react";
 import { SearchField } from "../../search.tsx";
 import { useMachine } from "../../../../gen/app__models.react.ts";
@@ -49,6 +50,7 @@ function CatalogTools({
   filter: CatalogFilter;
   send: (event: Event) => unknown;
 }) {
+  const fieldId = useId();
   const providerValue = filter.provider.tag === "Only" ? filter.provider.provider : "";
   const workloadValue = filter.workload.tag === "OnEndpoint" ? filter.workload.endpoint : "";
   return (
@@ -61,10 +63,10 @@ function CatalogTools({
           placeholder="Find a model"
           aria-label="Find a model"
         />
-        <label className={filterLabelClass}>
-          <span>provider</span>
+        <div className={filterLabelClass}>
+          <Label htmlFor={fieldId + "-provider"} className="text-inherit">provider</Label>
           <Select
-
+            id={fieldId + "-provider"}
             value={providerValue}
             onChange={(event) =>
               void send({
@@ -82,11 +84,11 @@ function CatalogTools({
               </option>
             ))}
           </Select>
-        </label>
-        <label className={filterLabelClass}>
-          <span>workload</span>
+        </div>
+        <div className={filterLabelClass}>
+          <Label htmlFor={fieldId + "-workload"} className="text-inherit">workload</Label>
           <Select
-
+            id={fieldId + "-workload"}
             value={workloadValue}
             onChange={(event) =>
               void send({
@@ -104,11 +106,11 @@ function CatalogTools({
               </option>
             ))}
           </Select>
-        </label>
-        <label className={filterLabelClass}>
-          <span>sort models</span>
+        </div>
+        <div className={filterLabelClass}>
+          <Label htmlFor={fieldId + "-sort"} className="text-inherit">sort models</Label>
           <Select
-
+            id={fieldId + "-sort"}
             value={filter.sort}
             onChange={(event) =>
               void send({ type: "chooseSort", sort: event.target.value as Sort })
@@ -119,7 +121,7 @@ function CatalogTools({
             <option value="ByInputRate">Lowest input token rate</option>
             <option value="ByOutputRate">Lowest output token rate</option>
           </Select>
-        </label>
+        </div>
       </div>
     </div>
   );

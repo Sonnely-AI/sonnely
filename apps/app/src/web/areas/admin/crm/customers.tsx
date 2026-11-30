@@ -193,7 +193,7 @@ export function SegmentChips({
       {items.map((segment) => {
         const selected = segment.id === segmentId;
         return (
-          <button
+          <Button variant="ghost" size="auto"
             key={segment.id}
             type="button"
             className={cn(
@@ -206,7 +206,7 @@ export function SegmentChips({
             onClick={() => (selected ? setSegmentId("") : applySegment(segment))}
           >
             {segment.name}
-          </button>
+          </Button>
         );
       })}
     </div>

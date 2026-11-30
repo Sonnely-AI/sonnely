@@ -138,9 +138,9 @@ export function Onboarding({
             </ol>
             <div data-onboarding-part="toolbar-controls" className="flex items-center flex-none gap-[0.45rem]">
               <ThemeSwitch choose={(next) => void onChooseTheme(next)} />
-              <button data-onboarding-part="close" className="grid place-items-center min-w-11 min-h-11" type="button" onClick={close} disabled={busy} aria-label="Close setup">
+              <Button variant="ghost" size="auto" data-onboarding-part="close" className="grid place-items-center min-w-11 min-h-11" type="button" onClick={close} disabled={busy} aria-label="Close setup">
                 <X size={19} />
-              </button>
+              </Button>
             </div>
           </header>
           <div data-onboarding-part="step" className="my-auto [padding-block:1.6rem_0.75rem] grid gap-4" key={step}>
@@ -201,9 +201,9 @@ export function Onboarding({
                 </p>
                 <div data-onboarding-part="tour-nav" className="flex flex-wrap gap-[0.4rem]" aria-label="Tour stops">
                   {tour.map(({ name, Icon }, index) => (
-                    <button key={name} type="button" aria-pressed={index === page} onClick={() => setPage(index)}>
+                    <Button variant="ghost" size="auto" key={name} type="button" aria-pressed={index === page} onClick={() => setPage(index)}>
                       <Icon size={16} aria-hidden /> {name}
-                    </button>
+                    </Button>
                   ))}
                 </div>
                 <div data-onboarding-part="actions" className="flex flex-wrap gap-[0.55rem]">

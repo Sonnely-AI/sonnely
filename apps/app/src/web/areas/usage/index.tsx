@@ -130,7 +130,7 @@ function Segmented<T extends string>({
   return (
     <div className="inline-flex flex-wrap gap-1 rounded-md border border-border bg-card p-1" aria-label={label}>
       {options.map((option) => (
-        <button
+        <Button variant="ghost" size="auto"
           type="button"
           key={option.value}
           aria-pressed={option.value === value}
@@ -141,7 +141,7 @@ function Segmented<T extends string>({
           onClick={() => onChoose(option.value)}
         >
           {option.label}
-        </button>
+        </Button>
       ))}
     </div>
   );

@@ -256,7 +256,7 @@ function AttentionList({ attention, busy }: { attention: AttentionItem[]; busy: 
             <ArrowRight size={14} aria-hidden="true" className="shrink-0 text-muted-foreground" />
           </a>
         ) : (
-          <button
+          <Button variant="ghost" size="auto"
             key={item.label}
             type="button"
             className={attentionClass}
@@ -266,7 +266,7 @@ function AttentionList({ attention, busy }: { attention: AttentionItem[]; busy: 
             <item.Icon className="shrink-0 text-ring" size={15} aria-hidden="true" />
             <span className="min-w-0 flex-1">{item.label}</span>
             <ArrowRight size={14} aria-hidden="true" className="shrink-0 text-muted-foreground" />
-          </button>
+          </Button>
         ),
       )}
     </div>

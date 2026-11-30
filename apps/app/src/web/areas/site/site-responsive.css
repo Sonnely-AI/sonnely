@@ -70,10 +70,6 @@ html:has([data-console-part="mobile-dock"]) { scroll-padding-block-end: calc(80p
 }
 
 @media (width <= 600px) {
-[data-site-shell] .checkout input { min-height: 44px;font-size: 16px }
-}
-
-@media (width <= 600px) {
 [data-site-shell] [data-wallet-pop] { max-width: calc(100vw - 26px) }
 }
 
@@ -211,7 +207,7 @@ html.light [data-docs-part="shell"] { --art: var(--art-day);--feature-art: var(-
 [data-site-shell] pre { font-family: var(--font-mono) }
 [data-site-shell] .mono { font-family: var(--font-mono) }
 [data-site-shell] img { max-width: 100% }
-[data-site-shell] form label { display: grid;gap: 6px;min-width: 0;font-size: 13px }
+[data-site-shell] form label:not([data-search-field]) { display: grid;gap: 6px;min-width: 0;font-size: 13px }
 html:has([data-chrome-part="site-header"]) { scroll-padding-block-start: var(--site-header-height) }
 
 @media (width <= 820px) {
@@ -271,7 +267,6 @@ html:has([data-chrome-part="site-header"]) { scroll-padding-block-start: var(--s
     opacity: 0;
   }
 }
-[data-site-shell] button { touch-action: manipulation }
 
 @keyframes settle-in {
   from {

@@ -166,7 +166,7 @@ function RequestPath() {
         </div>
         <div data-request-stations="" role="group" aria-labelledby="request-path-title">
           {requestPathSteps.map(({ point, label, short, icon }, index) => (
-            <button
+            <Button variant="ghost" size="auto"
               className="absolute grid place-items-center p-0" type="button"
               data-request-station=""
               key={label}
@@ -183,7 +183,7 @@ function RequestPath() {
                 <ProductIcon name={icon} size={16} />
               </span>
               <span className="absolute content-center" data-request-station-label="">{short}</span>
-            </button>
+            </Button>
           ))}
         </div>
       </div>
@@ -287,14 +287,14 @@ function HomeDemo() {
             style={{ "--segment": active } as CSSProperties}
           >
             {demoExamples.map(({ label }, index) => (
-              <button
+              <Button variant="ghost" size="auto"
                 type="button"
                 key={label}
                 aria-pressed={active === index}
                 onClick={() => setActive(index)}
               >
                 {label}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -311,14 +311,14 @@ function HomeDemo() {
                 style={{ "--segment": demoLanguages.indexOf(language) } as CSSProperties}
               >
                 {demoLanguages.map((option) => (
-                  <button
+                  <Button variant="ghost" size="auto"
                     type="button"
                     key={option}
                     aria-pressed={language === option}
                     onClick={() => setLanguage(option)}
                   >
                     {option}
-                  </button>
+                  </Button>
                 ))}
               </div>
               <CopyButton variant="ghost" className="h-8.5 rounded-compact px-2.5 font-mono text-xs [@media(width<=780px)]:min-h-11" key={language + active} value={source} label="Copy request" />
@@ -854,7 +854,7 @@ function WorkspacePreview() {
           aria-label="Workspace preview"
         >
           {workspaceCards.map(({ id, label, icon: Icon }, index) => (
-            <button
+            <Button variant="ghost" size="auto"
               id={"workspace-tab-" + id}
               type="button"
               role="tab"
@@ -869,7 +869,7 @@ function WorkspacePreview() {
                 {String(index + 1).padStart(2, "0")}
               </span>
               <Icon size={18} aria-hidden="true" /> {label}
-            </button>
+            </Button>
           ))}
         </div>
         {workspaceCards.map(

@@ -22,14 +22,6 @@
   line-height: 1.55;
 }
 
-[data-site-shell] button{
-  cursor: pointer;
-}
-
-[data-site-shell] button:disabled{
-  cursor: not-allowed;
-}
-
 [data-site-shell] svg{
   flex-shrink: 0;
   vertical-align: middle;
@@ -448,39 +440,6 @@
   margin: 12px 0;
 }
 
-/* A search field is one bordered box: the label carries the boundary and the
-   focus state, the magnifier sits inside it and the field is borderless chrome.
-   The label in the selector keeps these above the site-wide input rules. */
-[data-site-shell][data-theme] [data-search-field]{
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 42px;
-  padding-inline: 12px;
-  background: var(--card);
-  border: 1px solid var(--shell-control-border, var(--input));
-  border-radius: var(--radius-control);
-  color: var(--muted-foreground);
-  transition: border-color var(--duration-base) var(--ease-standard), box-shadow var(--duration-base) var(--ease-standard);
-}
-
-[data-site-shell][data-theme] label[data-search-field] input{
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  color: var(--foreground);
-}
-
-[data-site-shell][data-theme] label[data-search-field] input:focus-visible{
-  outline: none;
-  box-shadow: none;
-}
-
 [data-site-shell] :is(.faq,[data-site-questions]){
   margin-top: 45px;
   max-width: 820px;
@@ -660,33 +619,6 @@
 
 [data-site-shell] [data-command-menu]::backdrop{
   background: color-mix(in srgb, var(--art-black) 66.6667%, transparent);
-}
-
-[data-site-shell][data-theme] [data-search-field]:focus-within{
-  border-color: var(--field-focus-edge);
-  box-shadow: 0 0 0 3px var(--field-focus-glow);
-}
-
-@media (forced-colors: active) {
-  [data-site-shell][data-theme] [data-search-field]:focus-within{
-    outline: 2px solid var(--shell-focus-color, var(--ring));
-    outline-offset: 1px;
-    box-shadow: none;
-  }
-}
-
-[data-site-shell] .composer{
-  padding: 12px;
-  border-radius: var(--radius-panel);
-  margin-top: auto;
-  animation: settle-in 0.42s var(--ease-standard) both;
-}
-
-[data-site-shell] .composer textarea{
-  background: transparent;
-  border: 0;
-  min-height: 76px;
-  max-height: 240px;
 }
 
 [data-site-shell] .messages{

@@ -264,7 +264,7 @@ function TracePreview() {
       <ol className="grid grid-cols-4 gap-[8px_14px] p-0" data-inference="trace-stages">
         {traceStages.map(({ name, start, end, icon }, index) => (
           <li key={name}>
-            <button
+            <Button variant="ghost" size="auto"
               type="button"
               aria-pressed={active === index}
               aria-controls="inference-trace-detail"
@@ -273,7 +273,7 @@ function TracePreview() {
               <ProductIcon name={icon} size={13} aria-hidden="true" />
               <span data-inference="trace-name">{name}</span>
               <span data-inference="trace-ms">{end - start} ms</span>
-            </button>
+            </Button>
           </li>
         ))}
       </ol>

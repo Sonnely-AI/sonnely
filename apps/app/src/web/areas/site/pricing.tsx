@@ -62,7 +62,7 @@ function CostExample() {
           <div className="grid content-start" data-pricing="estimate-inputs">
             <label>
               <span>model</span>
-              <Select value={modelId} onChange={(event) => setModelId(event.target.value)}>
+              <Select className="bg-background" value={modelId} onChange={(event) => setModelId(event.target.value)}>
                 {chatModels.map((model) => {
                   const route = chatModelRoute(model)!;
                   return (
@@ -76,6 +76,7 @@ function CostExample() {
             <label>
               <span>input tokens</span>
               <Input
+                className="bg-background font-mono tabular-nums"
                 type="number"
                 inputMode="numeric"
                 min={0}
@@ -89,6 +90,7 @@ function CostExample() {
             <label>
               <span>output tokens</span>
               <Input
+                className="bg-background font-mono tabular-nums"
                 type="number"
                 inputMode="numeric"
                 min={0}

@@ -117,33 +117,6 @@
   letter-spacing: 0.05em;
 }
 
-[data-site-shell] [data-pricing="estimate-inputs"] :is(input, select) {
-  width: 100%;
-  min-height: 42px;
-  padding-inline: 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--background) 62%, var(--card));
-  color: var(--foreground);
-  font-size: 14px;
-  box-shadow: inset 0 1px 0 var(--effect-rim);
-}
-
-[data-site-shell] [data-pricing="estimate-inputs"] input[type="number"] {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-}
-
-[data-site-shell] [data-pricing="estimate-inputs"] :is(input, select):focus-visible {
-  outline: none;
-  border-color: var(--field-focus-edge);
-  box-shadow: 0 0 0 3px var(--field-focus-glow);
-}
-
-[data-site-shell] [data-pricing="estimate-inputs"] input[aria-invalid="true"] {
-  border-color: var(--destructive);
-}
-
 [data-site-shell] [data-pricing="invoice"] output {
   font: inherit;
 }

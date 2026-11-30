@@ -260,6 +260,7 @@ export function ContactFields({ request, messageRows = 6 }: { request: SupportRe
       <label data-contact="field">
         <span>Email</span>
         <Input
+          className="min-h-11 bg-background placeholder:opacity-75"
           name="email"
           type="email"
           maxLength={254}
@@ -277,6 +278,7 @@ export function ContactFields({ request, messageRows = 6 }: { request: SupportRe
       <label data-contact="field message-field">
         <span>Message</span>
         <Textarea
+          className="min-h-42 bg-background py-2.5 leading-relaxed placeholder:opacity-75"
           name="message"
           rows={messageRows}
           maxLength={3000}
@@ -300,8 +302,8 @@ export function ContactFields({ request, messageRows = 6 }: { request: SupportRe
 export function SubmitButton({ request, children = "Submit request" }: { request: SupportRequestController; children?: string }) {
   return (
     <Button
-      className="min-h-[43px] p-[9px_17px]" type="submit"
-      size="lg"
+      className="min-h-[43px] rounded-control px-[17px] py-[9px] active:translate-y-px" type="submit"
+      size="touch"
       loading={request.submission.kind === "sending"}
       disabled={request.sessionState.kind !== "ready"}
       data-contact="submit"
@@ -318,7 +320,7 @@ export function SupportFeedback({ request }: { request: SupportRequestController
         <p>{request.submission.message}</p>
         <small>Nothing was lost. The message above is still editable.</small>
         <div className="flex gap-2 mt-2.5" data-contact="error-actions">
-          <button className="inline-flex items-center min-h-[33px] p-[6px_10px]" type="button" data-contact="error-action" onClick={() => void request.submit()}>Try again</button>
+          <Button variant="ghost" size="auto" className="inline-flex items-center min-h-[33px] p-[6px_10px]" type="button" data-contact="error-action" onClick={() => void request.submit()}>Try again</Button>
           <a className="inline-flex items-center min-h-[33px] p-[6px_10px]" data-contact="error-action" href={mailtoFor(request.destination)}>Email instead</a>
         </div>
       </div>
