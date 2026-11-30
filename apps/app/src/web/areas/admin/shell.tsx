@@ -1,4 +1,5 @@
 // spec/app/admin/index.md, "Story: Grant and revoke access"
+import { cn } from "@repo/ui";
 import { ShieldCheck } from "lucide-react";
 import { WorkspaceHeading } from "../console/bits.tsx";
 import { adminTabs, type AdminTab } from "./tabs.tsx";
@@ -95,7 +96,14 @@ export function AdminWorkspace({ area, wallet, role }: { area: AdminArea; wallet
           title="Admin"
           description="Manage customers, support, request traces, and treasury operations."
         />
-        <section data-admin-access="">
+        <section className={cn(([
+          "[&:is([data-admin-access])_h2]:text-[21px]",
+          "p-5 grid gap-3 [align-content:start]",
+          "[&:is([data-admin-access],_[data-wallet-pop])]:bg-card [&:is([data-admin-access],_[data-wallet-pop])]:border [&:is([data-admin-access],_[data-wallet-pop])]:border-border [&:is([data-admin-access],_[data-wallet-pop])]:[border-radius:var(--radius)] [&:is([data-admin-access],_[data-wallet-pop])]:[box-shadow:inset_0_1px_0_var(--effect-rim),_0_7px_24px_var(--effect-shadow)]",
+        ].join(" ")), ([
+          "[&:is([data-chat-part='composer'],_[data-admin-access],_[data-wallet-pop])]:[box-shadow:none]",
+          "[&:is([data-admin-access])_svg]:shrink-0 [&:is([data-admin-access])_svg]:text-ring",
+        ].join(" ")))} data-admin-access="">
           <ShieldCheck size={21} aria-hidden="true" />
           <h2>Administrator access required</h2>
           <p>Connect an authorized Solana wallet to view this workspace.</p>

@@ -1,5 +1,5 @@
 import { browserJson } from "../../browser-transport.vibe";
-import { Button } from "@repo/ui";
+import { cn, Button } from "@repo/ui";
 // spec/app/site/index.md, "Story: Check the service status"
 import { ArrowUpRight, CircleAlert, CircleCheck, Clock, RefreshCw, Activity } from "lucide-react";
 import { useState } from "react";
@@ -7,8 +7,10 @@ import { overall, routingUp } from "../../../../gen/app__site.effect.vibe";
 import type { ProbeState, Report } from "../../../../gen/app__site.ts";
 import { useRemote } from "../../remote.ts";
 import { useSession } from "../../session.ts";
-import { CorrespondenceHero } from "./chrome.tsx";
-import { caption, textLink, siteContainer } from "./ui.ts";
+import { CorrespondenceHero, correspondenceHeading, correspondenceLabel, correspondenceLinks, correspondencePage, correspondenceSheet, correspondenceSheetHeading, correspondenceStamp } from "./CorrespondenceHero.tsx";
+import { caption, textLink } from "./ui.ts";
+
+const statusProbe = "flex flex-wrap gap-2 m-0 p-0 list-none";
 
 const checkExplanations: Record<string, string> = {
   "Account service": "The workspace store behind sign-in, API keys, and billing records.",
@@ -84,7 +86,7 @@ export function StatusPage() {
   const upCount = report ? services(report).filter(([, ok]) => ok).length : 0;
 
   return (
-    <div className={siteContainer} data-cor-page="">
+    <div className={correspondencePage} data-cor-page="">
       <CorrespondenceHero
         eyebrow="Service status · Sonnely"
         title="Live checks, on the record."
@@ -108,13 +110,13 @@ export function StatusPage() {
         </a>
       </CorrespondenceHero>
 
-      <section data-cor-sheet="" data-cor-status-board="" aria-labelledby="status-checks">
-        <header data-cor-sheet-head="">
+      <section className={cn(correspondenceSheet, "[&>*:not(:is(_[data-cor-sheet-head]))]:mx-[clamp(18px,3vw,26px)] [&>*:last-child]:mb-[clamp(18px,3vw,26px)] [&>*:first-of-type:not(:is(_[data-cor-sheet-head]))]:mt-[clamp(16px,2.4vw,24px)] [&_dl]:my-0 [&_dl>div]:flex [&_dl>div]:justify-between [&_dl>div]:gap-2 [&_dl>div]:items-center [&_dl>div]:min-h-11.5 [&_dl>div]:[border-bottom:1px_solid_var(--border)] [&_dd]:inline-flex [&_dd]:items-center [&_dd]:gap-1.5 [&_dd]:m-0 [&_dd]:text-muted-foreground [&_dd]:text-[13px] [&_dd>svg]:text-ring [&_dt_small]:block [&_dt_small]:text-muted-foreground [&_dt_small]:font-[400] [&_dt_small]:text-[0.78rem] [&_dt_small]:leading-[1.45]")} data-cor-sheet="" data-cor-status-board="" aria-labelledby="status-checks">
+        <header className={correspondenceSheetHeading} data-cor-sheet-head="">
           <div>
             <span>Workspace checks</span>
             <h2 id="status-checks">What the board measures</h2>
           </div>
-          <span data-cor-stamp="" aria-hidden="true"><Activity size={20} /></span>
+          <span className={correspondenceStamp} data-cor-stamp="" aria-hidden="true"><Activity size={20} /></span>
         </header>
         <dl>
           {(report ? services(report) : []).map(([name, ok, ready, unavailable]) => (
@@ -136,18 +138,18 @@ export function StatusPage() {
         </dl>
         {report && (
           <>
-            <h3 data-status-subhead="">Provider connectivity</h3>
-            <ul data-status-probes="" role="list" aria-label="Provider connectivity">
+            <h3 className="[margin:8px_0_0] text-[0.85rem] font-[640]" data-status-subhead="">Provider connectivity</h3>
+            <ul className={statusProbe} data-status-probes="" role="list" aria-label="Provider connectivity">
               {report.probes.map((probe) => (
-                <li key={probe.provider} data-state={probe.state} data-status-probe="">
+                <li className="inline-flex items-center [border:1px_solid_currentcolor] rounded-pill [padding:2px_9px] text-[12px] font-[560] leading-[1.5] data-[state=Ok]:bg-ok/10 data-[state=Ok]:text-ok data-[state=Down]:bg-warn/10 data-[state=Down]:text-warn [&:is([data-state=Pending],[data-state=Disabled])]:bg-accent/45 [&:is([data-state=Pending],[data-state=Disabled])]:text-muted-foreground" key={probe.provider} data-state={probe.state} data-status-probe="">
                   {probe.label} · {probe.state === "Ok" ? "Reachable" : probe.state}
                 </li>
               ))}
             </ul>
-            <ul data-status-legend="" role="list" aria-label="What the provider states mean">
+            <ul className="grid gap-2.5 m-0 p-0 list-none [&_li]:grid [&_li]:grid-cols-[max-content_minmax(0,1fr)] [&_li]:[gap:4px_12px] [&_li]:items-center [&_p]:m-0 [&_p]:text-muted-foreground [&_p]:text-[0.8rem] [&_p]:leading-[1.5]" data-status-legend="" role="list" aria-label="What the provider states mean">
               {(Object.keys(stateExplanations) as ProbeState[]).map((state) => (
                 <li key={state}>
-                  <span data-state={state} data-status-probe="">
+                  <span className="inline-flex items-center [border:1px_solid_currentcolor] rounded-pill [padding:2px_9px] text-[12px] font-[560] leading-[1.5] data-[state=Ok]:bg-ok/10 data-[state=Ok]:text-ok data-[state=Down]:bg-warn/10 data-[state=Down]:text-warn [&:is([data-state=Pending],[data-state=Disabled])]:bg-accent/45 [&:is([data-state=Pending],[data-state=Disabled])]:text-muted-foreground" data-state={state} data-status-probe="">
                     {stateExplanations[state][0]}
                   </span>
                   <p>{stateExplanations[state][1]}</p>
@@ -156,7 +158,7 @@ export function StatusPage() {
             </ul>
           </>
         )}
-        <footer data-status-meta="">
+        <footer className="flex flex-wrap [gap:8px_16px] items-center justify-between [border-top:1px_solid_var(--border)] pt-3 [&_p]:inline-flex [&_p]:gap-1.5 [&_p]:items-center [&_p]:m-0 [&_svg]:flex-none" data-status-meta="">
           <p className={caption}>
             <Clock size={13} aria-hidden="true" />
             {report && receivedAt !== undefined
@@ -186,10 +188,10 @@ export function StatusPage() {
         {(error || refreshError) && <p className={caption}>{error || refreshError}</p>}
       </section>
 
-      <section className="grid grid-cols-[minmax(180px,_0.32fr)_minmax(0,_1fr)] gap-[clamp(20px,_4vw,_42px)] mb-[clamp(28px,_4vw,_44px)]" data-cor-terms="" aria-labelledby="status-notes">
+      <section className={correspondenceLinks} data-cor-terms="" aria-labelledby="status-notes">
         <header>
-          <span>Reading this page</span>
-          <h2 id="status-notes">Notes on checks</h2>
+          <span className={correspondenceLabel}>Reading this page</span>
+          <h2 className={correspondenceHeading} id="status-notes">Notes on checks</h2>
         </header>
         <div>
           <article>

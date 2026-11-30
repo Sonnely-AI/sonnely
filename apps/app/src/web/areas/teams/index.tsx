@@ -2,7 +2,7 @@
 import { CopyButton } from "../../../components/CopyButton.tsx";
 import { Activity, KeyRound, UsersRound } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Table, Select, Alert, Button, Card, Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger, EmptyState, Input } from "@repo/ui";
+import { cn, Table, Select, Alert, Button, Card, Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger, EmptyState, Input } from "@repo/ui";
 import type { Page } from "../../../../gen/app__nav.ts";
 import { useSession } from "../../session.ts";
 import type { Project, Role, Team } from "../../../../gen/app__teams.ts";
@@ -11,7 +11,6 @@ import type { Row, Status } from "../../../../gen/app__usage.ts";
 import { reconnectMachine, useRemote } from "../../remote.ts";
 import { ConsoleFrame } from "../console/frame.tsx";
 import { WorkspaceHeading, creditBalance, creditDecimal, date, dateTime, day, parseCreditAmount, shorten } from "../console/bits.tsx";
-import "./teams.css";
 
 const roles: Record<Role, string> = { Owner: "Owner", Admin: "Admin", Member: "Member" };
 const usageStatuses: Record<Status, string> = {
@@ -20,6 +19,37 @@ const usageStatuses: Record<Status, string> = {
   Pending: "Reserved",
   Unreported: "Under review",
 };
+
+const teamCaption = "text-[length:var(--console-caption)] text-muted-foreground";
+const teamLabel = "grid min-w-0 gap-[0.42rem] text-[length:var(--console-caption)] font-[560] text-muted-foreground";
+const teamRow = "flex flex-wrap items-center gap-[0.55rem]";
+const teamListItem = "flex flex-wrap items-center justify-between gap-[0.55rem] border-b border-border px-[0.15rem] py-[0.78rem] last:border-b-0 [&>div]:min-w-0 [&>div]:[overflow-wrap:anywhere] [@media(width<=720px)]:items-stretch [@media(width<=720px)]:rounded-sm [@media(width<=720px)]:border-[1px] [@media(width<=720px)]:bg-secondary/40 [@media(width<=720px)]:px-[0.8rem] [@media(width<=720px)]:py-3 [@media(width<=720px)]:last:border-b [@media(width<=720px)]:[&_[data-teams-part=row]]:w-full [@media(width<=720px)]:[&_[data-teams-part=row]_button]:flex-[1_1_8rem]";
+const teamWallet = "font-mono text-[0.83rem] font-[620] tracking-[-0.015em]";
+const teamDisclosure = "group/disclosure min-w-0 overflow-clip rounded-sm border border-border bg-secondary/40";
+const teamSummary = "flex min-h-11 cursor-pointer list-none items-center px-[0.9rem] py-[0.68rem] font-[620] after:ml-auto after:font-mono after:text-base/none after:font-[620] after:text-ring after:content-['+'] group-open/disclosure:border-b group-open/disclosure:border-border group-open/disclosure:after:content-['−'] [&::-webkit-details-marker]:hidden";
+const teamMetric = "grid min-w-0 content-start gap-[0.35rem] rounded-sm border border-border bg-secondary/35 p-[0.9rem]";
+const teamMetricLabel = "font-mono text-[0.67rem]/[1.4] font-[610] tracking-[0.075em] text-muted-foreground uppercase";
+const teamMetricValue = "m-0 text-[clamp(1.35rem,1.7vw,1.85rem)] font-[630] tracking-[-0.045em] tabular-nums";
+const readonlyKey = "font-mono text-[0.72rem] font-medium text-muted-foreground [overflow-wrap:anywhere]";
+const statusPill = "inline-flex w-max items-center rounded-pill border border-border bg-secondary px-[9px] py-1 font-mono text-[11px] font-medium whitespace-nowrap text-muted-foreground";
+const statuses = {
+  Complete: "border-ok/42 bg-ok/9 text-ok",
+  Failed: "border-destructive/42 bg-destructive/9 text-destructive",
+  Pending: "border-info/42 bg-info/9 text-info",
+  Unreported: "border-warn/48 bg-warn/10 text-warn",
+} satisfies Record<Status, string>;
+const tableRegion = "w-full overflow-x-auto focus-visible:rounded-detail focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(width<=720px)]:overflow-x-visible";
+const teamTable = [
+  "text-left text-[0.82rem] [&_:is(th,td)]:align-top [&_:is(th,td)]:py-[0.86rem] [&_thead_th]:py-[0.72rem]",
+  "[&_tbody_tr]:transition-colors [&_tbody_tr]:duration-[160ms] [@media(width>720px)]:[&_tbody_tr:hover]:bg-accent/30",
+  "[@media(width<=720px)]:block [@media(width<=720px)]:[&_tbody]:block [@media(width<=720px)]:[&_tbody]:w-full [@media(width<=720px)]:[&_thead]:sr-only",
+  "[@media(width<=720px)]:[&_tbody_tr]:my-2.5 [@media(width<=720px)]:[&_tbody_tr]:grid [@media(width<=720px)]:[&_tbody_tr]:grid-cols-2 [@media(width<=720px)]:[&_tbody_tr]:gap-x-3.5 [@media(width<=720px)]:[&_tbody_tr]:gap-y-[11px] [@media(width<=720px)]:[&_tbody_tr]:rounded-sm [@media(width<=720px)]:[&_tbody_tr]:border [@media(width<=720px)]:[&_tbody_tr]:border-border [@media(width<=720px)]:[&_tbody_tr]:bg-card [@media(width<=720px)]:[&_tbody_tr]:px-3.5 [@media(width<=720px)]:[&_tbody_tr]:py-[13px]",
+  "[@media(width<=720px)]:[&_tbody_tr_:is(th,td)]:min-w-0 [@media(width<=720px)]:[&_tbody_tr_:is(th,td)]:border-0 [@media(width<=720px)]:[&_tbody_tr_:is(th,td)]:p-0 [@media(width<=720px)]:[&_tbody_tr_:is(th,td)]:whitespace-normal [@media(width<=720px)]:[&_tbody_tr_:is(th,td)]:[overflow-wrap:anywhere]",
+  "[@media(width<=720px)]:[&_th[scope=row]]:col-span-full [@media(width<=720px)]:[&_th[scope=row]]:font-[550] [@media(width<=720px)]:[&_td[data-span]]:col-span-full",
+  "[@media(width<=720px)]:[&_td[data-label]]:grid [@media(width<=720px)]:[&_td[data-label]]:content-start [@media(width<=720px)]:[&_td[data-label]]:justify-items-start [@media(width<=720px)]:[&_td[data-label]]:gap-[3px]",
+  "[@media(width<=720px)]:[&_td[data-label]]:before:font-mono [@media(width<=720px)]:[&_td[data-label]]:before:text-[10.5px] [@media(width<=720px)]:[&_td[data-label]]:before:font-[540] [@media(width<=720px)]:[&_td[data-label]]:before:tracking-[0.07em] [@media(width<=720px)]:[&_td[data-label]]:before:text-muted-foreground [@media(width<=720px)]:[&_td[data-label]]:before:uppercase [@media(width<=720px)]:[&_td[data-label]]:before:content-[attr(data-label)]",
+].join(" ");
+
 const sevenDays = 7 * 86_400_000;
 const budgetWarningRatio = 0.8;
 
@@ -73,10 +103,10 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <Card asChild data-teams-part="panel" className="grid min-w-0 content-start gap-4 p-[clamp(1rem,_2vw,_1.35rem)]" data-layout={layout}>
+    <Card asChild data-teams-part="panel" className="grid min-w-0 content-start gap-4 p-[clamp(1rem,2vw,1.35rem)] [&_:is(h2,h3,p,dl)]:my-0 [&_input:not([type=checkbox],[type=radio])]:min-w-0 [&_select]:min-w-0 [@media(width<=720px)]:p-[0.95rem] [@media(width>720px)]:data-[layout=overview]:grid-cols-2 [@media(width>720px)]:data-[layout=overview]:items-end [@media(width>720px)]:data-[layout=overview]:[&>[data-teams-part=panel-head]]:col-span-full" data-layout={layout}>
       <section aria-label={title}>
         <div data-teams-part="panel-head" className="flex flex-wrap items-center justify-between [gap:0.6rem_1rem] min-h-[1.9rem]">
-          <h2>{title}</h2>
+          <h2 className="text-[1.04rem] font-[640] tracking-[-0.018em]">{title}</h2>
           {aside}
         </div>
         {children}
@@ -102,10 +132,10 @@ function FieldForm({
   }
   return (
     <form data-teams-part="form" className="min-w-0 my-0" onSubmit={handle}>
-      <fieldset disabled={pending}>
+      <fieldset disabled={pending} className="m-0 grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] items-end gap-3 border-0 p-0 [@media(width>720px)]:[&>label:first-of-type]:col-span-2">
         <legend className="sr-only">{label}</legend>
         {children}
-        <Button type="submit" size="sm">
+        <Button type="submit" size="sm" className="min-w-max justify-self-start">
           {label}
         </Button>
       </fieldset>
@@ -165,7 +195,7 @@ function MoneyInput({
   required?: boolean;
 }) {
   return (
-    <label>
+    <label className={teamLabel}>
       {label}
       <Input
         type="number"
@@ -184,7 +214,7 @@ function MoneyInput({
 function ProjectBudgetFields({ project }: { project?: Project }) {
   return (
     <>
-      <label>
+      <label className={teamLabel}>
         Project name
         <Input name="name" defaultValue={project?.name} maxLength={60} required />
       </label>
@@ -259,17 +289,17 @@ function ProjectWorkspace({
         title={project.name}
         aside={
           project.archived && (
-            <span data-teams-part="status" className="inline-flex items-center w-max [padding:4px_9px] whitespace-nowrap" data-status="Archived">Archived</span>
+            <span data-teams-part="status" className={cn(statusPill, statuses.Unreported)} data-status="Archived">Archived</span>
           )
         }
       >
         <dl data-teams-part="metrics" className="grid grid-cols-[repeat(auto-fit,_minmax(min(100%,_8.5rem),_1fr))] gap-3">
-          <div><dt>Budget</dt><dd>{creditBalance(project.budget)}</dd></div>
-          <div><dt>Used and held</dt><dd>{creditBalance(project.spent)}</dd></div>
-          <div><dt>Budget remaining</dt><dd>{creditBalance(Math.max(project.budget - project.spent, 0))}</dd></div>
+          <div className={teamMetric}><dt className={teamMetricLabel}>Budget</dt><dd className={teamMetricValue}>{creditBalance(project.budget)}</dd></div>
+          <div className={teamMetric}><dt className={teamMetricLabel}>Used and held</dt><dd className={teamMetricValue}>{creditBalance(project.spent)}</dd></div>
+          <div className={teamMetric}><dt className={teamMetricLabel}>Budget remaining</dt><dd className={teamMetricValue}>{creditBalance(Math.max(project.budget - project.spent, 0))}</dd></div>
         </dl>
         <div
-          data-teams-part="budget-meter" className="h-[0.55rem] overflow-hidden"
+          data-teams-part="budget-meter" className="h-[0.55rem] overflow-hidden rounded-pill border border-border bg-secondary"
           data-state={budgetState}
           role="meter"
           aria-label="Project budget used and held"
@@ -277,12 +307,12 @@ function ProjectWorkspace({
           aria-valuemax={100}
           aria-valuenow={Math.round(Math.min(budgetRatio, 1) * 100)}
         >
-          <span style={{ width: `${budgetPercent}%` }} />
+          <span className={cn("block h-full rounded-pill bg-ring", budgetState === "warning" && "bg-warn", budgetState === "over" && "bg-destructive")} style={{ width: `${budgetPercent}%` }} />
         </div>
         {canManage && (
-          <details data-teams-part="disclosure" className="min-w-0 overflow-clip">
-            <summary>Project settings</summary>
-            <div data-teams-part="disclosure-body" className="grid gap-[0.85rem] p-[0.9rem]">
+          <details data-teams-part="disclosure" className={teamDisclosure}>
+            <summary className={teamSummary}>Project settings</summary>
+            <div data-teams-part="disclosure-body" className="grid gap-[0.85rem] p-[0.9rem] [&>button]:justify-self-start">
               <FieldForm
                 label="Save project"
                 pending={pending}
@@ -322,17 +352,17 @@ function ProjectWorkspace({
       {role !== "Member" && (
         <Section title="Project API keys">
           {canManage && (
-            <details data-teams-part="disclosure" className="min-w-0 overflow-clip">
-              <summary>New project key</summary>
-              <div data-teams-part="disclosure-body" className="grid gap-[0.85rem] p-[0.9rem]">
+            <details data-teams-part="disclosure" className={teamDisclosure}>
+              <summary className={teamSummary}>New project key</summary>
+              <div data-teams-part="disclosure-body" className="grid gap-[0.85rem] p-[0.9rem] [&>button]:justify-self-start">
                 <FieldForm label="Create project key" pending={pending} submit={(fields) => void createKey(fields)}>
-                  <label>
+                  <label className={teamLabel}>
                     Key name
                     <Input name="name" maxLength={60} required />
                   </label>
                   <MoneyInput label="Lifetime key cap in USD" name="cap" />
                   <MoneyInput label="Daily key cap in USD" name="dailyCap" />
-                  <label>
+                  <label className={teamLabel}>
                     Expires at end of day UTC
                     <Input name="expiresOn" type="date" min={day(now)} />
                   </label>
@@ -341,10 +371,10 @@ function ProjectWorkspace({
             </details>
           )}
           {newKey && canManage && (
-            <div data-teams-part="new-key" className="grid gap-[0.72rem] p-[0.9rem]">
-              <p role="status">Copy the new key now. This is its only display.</p>
-              <code>{newKey}</code>
-              <div data-teams-part="row">
+            <div data-teams-part="new-key" className="grid gap-[0.72rem] rounded-sm border border-ring/40 bg-linear-145 from-ring/10 to-card to-70% p-[0.9rem]">
+              <p role="status" className="font-semibold">Copy the new key now. This is its only display.</p>
+              <code className="block rounded-control border border-border bg-secondary p-[0.78rem] font-mono text-[0.78rem]/[1.55] font-medium [overflow-wrap:anywhere]">{newKey}</code>
+              <div data-teams-part="row" className={teamRow}>
                 <CopyButton variant="ghost" value={newKey} label="Copy project API key" />
                 <Button variant="outline" size="sm" onClick={() => setNewKey(undefined)}>Done</Button>
               </div>
@@ -355,35 +385,35 @@ function ProjectWorkspace({
               <p>Create a key to start project inference.</p>
             </EmptyState>
           ) : (
-            <div data-teams-part="table-wrap" className="overflow-x-auto w-full" tabIndex={0} aria-label="Project key table" role="region">
-              <Table>
+            <div data-teams-part="table-wrap" className={tableRegion} tabIndex={0} aria-label="Project key table" role="region">
+              <Table className={teamTable}>
                 <thead>
                   <tr>
                     <th scope="col">Key</th>
                     <th scope="col">Usage</th>
                     <th scope="col">Limits</th>
-                    {canManage && <th scope="col" data-teams-part="actions-head">Actions</th>}
+                    {canManage && <th scope="col" data-teams-part="actions-head" className="text-right [@media(width<=720px)]:text-left">Actions</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {projectKeys.map((key) => (
                     <tr key={key.id}>
                       <th scope="row">
-                        <div data-teams-part="key-title" className="grid gap-[0.28rem]">
-                          <strong>{key.label}</strong>
-                          <code>{key.prefix}…</code>
+                        <div data-teams-part="key-title" className="grid gap-[0.28rem] [@media(width>720px)]:min-w-44">
+                          <strong className="font-[620]">{key.label}</strong>
+                          <code className={readonlyKey}>{key.prefix}…</code>
                         </div>
                       </th>
-                      <td data-label="Used and held" data-teams-part="number">{creditBalance(key.spent)}</td>
+                      <td data-label="Used and held" data-teams-part="number" className="font-[570] tabular-nums">{creditBalance(key.spent)}</td>
                       <td data-label="Limits">
-                        <div data-teams-part="key-limits" className="grid gap-1 whitespace-normal">
+                        <div data-teams-part="key-limits" className="grid gap-1 text-[0.78rem] whitespace-normal text-muted-foreground [&>div:first-child]:text-foreground">
                           <div>{key.cap === 0 ? "No lifetime cap" : creditBalance(key.cap) + " lifetime"}</div>
                           {key.dailyCap !== 0 && <div>{creditBalance(key.dailyCap)} daily</div>}
                           {key.expiresAt !== 0 && <div>Expires {date(key.expiresAt)}</div>}
                         </div>
                       </td>
                       {canManage && (
-                        <td data-label="Actions" data-span data-teams-part="table-actions">
+                        <td data-label="Actions" data-span data-teams-part="table-actions" className="text-right [@media(width<=720px)]:text-left">
                           <ConfirmAction
                             label="Revoke key"
                             message={`Revoke ${key.label} immediately?`}
@@ -402,14 +432,14 @@ function ProjectWorkspace({
         </Section>
       )}
       <Section title="Recent project requests">
-        <p data-teams-part="caption">Teammates can review every request made with this project's keys.</p>
+        <p data-teams-part="caption" className={teamCaption}>Teammates can review every request made with this project's keys.</p>
         {requests.length === 0 ? (
           <EmptyState title="No requests yet" icon={<Activity size={22} />}>
             <p>Requests will appear here.</p>
           </EmptyState>
         ) : (
-          <div data-teams-part="table-wrap" className="overflow-x-auto w-full" tabIndex={0} aria-label="Project request table" role="region">
-            <Table>
+          <div data-teams-part="table-wrap" className={tableRegion} tabIndex={0} aria-label="Project request table" role="region">
+            <Table className={teamTable}>
               <thead>
                 <tr>
                   <th scope="col">Request</th>
@@ -420,16 +450,16 @@ function ProjectWorkspace({
               <tbody>
                 {requests.map((row) => (
                   <tr key={row.id}>
-                    <th scope="row" data-teams-part="request">
-                      <div>{row.model}</div>
-                      <p data-teams-part="caption" className="my-1">{dateTime(row.time)}</p>
-                      <code data-teams-part="reference">{row.id}</code>
+                    <th scope="row" data-teams-part="request" className="[@media(width>720px)]:min-w-64">
+                      <div className="font-[570] [overflow-wrap:anywhere]">{row.model}</div>
+                      <p data-teams-part="caption" className={teamCaption}>{dateTime(row.time)}</p>
+                      <code data-teams-part="reference" className={readonlyKey}>{row.id}</code>
                     </th>
                     <td data-label="Key">{row.keyName}</td>
                     <td data-label="Billing" data-span>
-                      <div data-teams-part="billing" className="flex flex-wrap items-center gap-[0.55rem]">
-                        <span data-teams-part="status" className="inline-flex items-center w-max [padding:4px_9px] whitespace-nowrap" data-status={row.status}>{usageStatuses[row.status]}</span>
-                        {row.status !== "Failed" && <span data-teams-part="number">{creditBalance(row.cost)}</span>}
+                      <div data-teams-part="billing" className="flex flex-wrap items-center gap-[0.55rem] [@media(width<=720px)]:flex-col [@media(width<=720px)]:items-start [@media(width<=720px)]:gap-[0.35rem]">
+                        <span data-teams-part="status" className={cn(statusPill, statuses[row.status])} data-status={row.status}>{usageStatuses[row.status]}</span>
+                        {row.status !== "Failed" && <span data-teams-part="number" className="font-[570] tabular-nums">{creditBalance(row.cost)}</span>}
                       </div>
                     </td>
                   </tr>
@@ -473,11 +503,11 @@ function TeamWorkspace({
 
   return (
     <>
-      <div data-teams-part="columns" className="grid grid-cols-2 items-start gap-[clamp(1rem,_1.7vw,_1.35rem)]">
+      <div data-teams-part="columns" className="grid grid-cols-2 items-start gap-[clamp(1rem,1.7vw,1.35rem)] [@media(width<=850px)]:grid-cols-1">
         <Section title="Projects">
-          <p data-teams-part="caption">Project requests spend the credits of the wallet that created the key.</p>
+          <p data-teams-part="caption" className={teamCaption}>Project requests spend the credits of the wallet that created the key.</p>
           {projects.length > 0 && (
-            <label>
+            <label className={teamLabel}>
               Project
               <Select value={project?.id ?? ""} onChange={(event) => setSelectedProject(event.target.value)}>
                 {projects.map((entry) => (
@@ -489,11 +519,11 @@ function TeamWorkspace({
               </Select>
             </label>
           )}
-          {!projects.length && <p data-teams-part="caption">No projects yet.</p>}
+          {!projects.length && <p data-teams-part="caption" className={teamCaption}>No projects yet.</p>}
           {canManage && (
-            <details data-teams-part="disclosure" className="min-w-0 overflow-clip" open={projects.length === 0}>
-              <summary>New project</summary>
-              <div data-teams-part="disclosure-body" className="grid gap-[0.85rem] p-[0.9rem]">
+            <details data-teams-part="disclosure" className={teamDisclosure} open={projects.length === 0}>
+              <summary className={teamSummary}>New project</summary>
+              <div data-teams-part="disclosure-body" className="grid gap-[0.85rem] p-[0.9rem] [&>button]:justify-self-start">
                 <FieldForm
                   label="Create project"
                   pending={pending}
@@ -530,13 +560,13 @@ function TeamWorkspace({
                 member.role !== "Owner" &&
                 (self || role === "Owner" || (role === "Admin" && member.role === "Member"));
               return (
-                <li key={member.wallet}>
-                  <div data-teams-part="member-identity" className="flex flex-wrap items-center [gap:0.35rem_0.65rem]">
-                    <span data-teams-part="wallet" title={member.wallet}>{shorten(member.wallet)}</span>
-                    <span data-teams-part="caption">{roles[member.role]}</span>
-                    {self && <span data-teams-part="self" className="inline-flex items-center w-max [padding:4px_9px] whitespace-nowrap">You</span>}
+                <li key={member.wallet} className={teamListItem}>
+                  <div data-teams-part="member-identity" className="flex flex-[1_1_12rem] flex-wrap items-center gap-x-[0.65rem] gap-y-[0.35rem]">
+                    <span data-teams-part="wallet" className={teamWallet} title={member.wallet}>{shorten(member.wallet)}</span>
+                    <span data-teams-part="caption" className={teamCaption}>{roles[member.role]}</span>
+                    {self && <span data-teams-part="self" className={cn(statusPill, "border-ring/40 bg-ring/8 text-ring")}>You</span>}
                   </div>
-                  <div data-teams-part="row">
+                  <div data-teams-part="row" className={teamRow}>
                     {role === "Owner" && member.role !== "Owner" && (
                       <Button
                         variant="outline"
@@ -586,9 +616,9 @@ function TeamWorkspace({
             })}
           </ul>
           {canManage && (
-            <details data-teams-part="disclosure" className="min-w-0 overflow-clip">
-              <summary>Invite a wallet</summary>
-              <div data-teams-part="disclosure-body" className="grid gap-[0.85rem] p-[0.9rem]">
+            <details data-teams-part="disclosure" className={teamDisclosure}>
+              <summary className={teamSummary}>Invite a wallet</summary>
+              <div data-teams-part="disclosure-body" className="grid gap-[0.85rem] p-[0.9rem] [&>button]:justify-self-start">
                 <FieldForm
                   label="Send invitation"
                   pending={pending}
@@ -610,11 +640,11 @@ function TeamWorkspace({
                     );
                   }}
                 >
-                  <label>
+                  <label className={teamLabel}>
                     Solana wallet address
                     <Input name="wallet" maxLength={44} required autoComplete="off" />
                   </label>
-                  <label>
+                  <label className={teamLabel}>
                     Team role
                     <Select name="role">
                       <option value="member">Member</option>
@@ -627,14 +657,14 @@ function TeamWorkspace({
           )}
           {invites.length > 0 && (
             <>
-              <h3>Pending invitations</h3>
+              <h3 className="font-mono text-[0.72rem] font-[620] tracking-[0.075em] text-muted-foreground uppercase">Pending invitations</h3>
               <ul data-teams-part="list" className="grid gap-2.5 m-0 p-0 list-none">
                 {invites.map((invite) => (
-                  <li key={invite.wallet}>
-                    <div data-teams-part="member-identity" className="flex flex-wrap items-center [gap:0.35rem_0.65rem]">
-                      <span data-teams-part="wallet" title={invite.wallet}>{shorten(invite.wallet)}</span>
-                      <span data-teams-part="caption">{roles[invite.role]}</span>
-                      <span data-teams-part="caption">Expires {date(invite.expiresAt)}</span>
+                  <li key={invite.wallet} className={teamListItem}>
+                    <div data-teams-part="member-identity" className="flex flex-[1_1_12rem] flex-wrap items-center gap-x-[0.65rem] gap-y-[0.35rem]">
+                      <span data-teams-part="wallet" className={teamWallet} title={invite.wallet}>{shorten(invite.wallet)}</span>
+                      <span data-teams-part="caption" className={teamCaption}>{roles[invite.role]}</span>
+                      <span data-teams-part="caption" className={teamCaption}>Expires {date(invite.expiresAt)}</span>
                     </div>
                     {(role === "Owner" || invite.role === "Member") && canManage && (
                       <Button
@@ -728,7 +758,7 @@ function SignedInTeams({ wallet, retry }: { wallet: string; retry: () => void })
   return (
     <div data-teams-part="stack" className="grid gap-[clamp(1rem,_1.7vw,_1.35rem)]">
       {teams.error && (
-        <div data-teams-part="row">
+        <div data-teams-part="row" className={teamRow}>
           <p role="alert">{teams.error}</p>
           <Button variant="outline" size="sm" onClick={retry}>
             Retry
@@ -737,7 +767,7 @@ function SignedInTeams({ wallet, retry }: { wallet: string; retry: () => void })
       )}
       {!teams.state && !teams.error && <p role="status">Loading teams…</p>}
       <p role="status" aria-live="polite" data-teams-part={notice ? "caption" : undefined}
-        className={notice ? undefined : "sr-only"}>
+        className={notice ? teamCaption : "sr-only"}>
         {notice}
       </p>
       {failure && <Alert variant="destructive">{failure}</Alert>}
@@ -745,7 +775,7 @@ function SignedInTeams({ wallet, retry }: { wallet: string; retry: () => void })
         <>
           <Section title="Your teams" layout={team ? "overview" : "overview-empty"}>
             {team && (
-              <label>
+              <label className={cn(teamLabel, "max-w-[34rem]")}>
                 Team
                 <Select value={team.id} onChange={(event) => setSelectedTeam(event.target.value)}>
                   {all.map((entry) => (
@@ -756,11 +786,11 @@ function SignedInTeams({ wallet, retry }: { wallet: string; retry: () => void })
                 </Select>
               </label>
             )}
-            <details data-teams-part="disclosure" className="min-w-0 overflow-clip" open={!team}>
-              <summary>New team</summary>
-              <div data-teams-part="disclosure-body" className="grid gap-[0.85rem] p-[0.9rem]">
+            <details data-teams-part="disclosure" className={cn(teamDisclosure, !team && "col-span-full")} open={!team}>
+              <summary className={teamSummary}>New team</summary>
+              <div data-teams-part="disclosure-body" className="grid gap-[0.85rem] p-[0.9rem] [&>button]:justify-self-start">
                 <FieldForm label="Create team" pending={pending} submit={createTeam}>
-                  <label>
+                  <label className={teamLabel}>
                     Team name
                     <Input name="name" maxLength={60} required />
                   </label>
@@ -772,13 +802,13 @@ function SignedInTeams({ wallet, retry }: { wallet: string; retry: () => void })
             <Section title="Team invitations">
               <ul data-teams-part="list" className="grid gap-2.5 m-0 p-0 list-none">
                 {invitations.map((invite) => (
-                  <li key={invite.teamId}>
-                    <div data-teams-part="member-identity" className="flex flex-wrap items-center [gap:0.35rem_0.65rem]">
+                  <li key={invite.teamId} className={teamListItem}>
+                    <div data-teams-part="member-identity" className="flex flex-[1_1_12rem] flex-wrap items-center gap-x-[0.65rem] gap-y-[0.35rem]">
                       <strong>{invite.teamName}</strong>
-                      <span data-teams-part="caption">{roles[invite.role]}</span>
-                      <span data-teams-part="caption">Expires {date(invite.expiresAt)}</span>
+                      <span data-teams-part="caption" className={teamCaption}>{roles[invite.role]}</span>
+                      <span data-teams-part="caption" className={teamCaption}>Expires {date(invite.expiresAt)}</span>
                     </div>
-                    <div data-teams-part="row">
+                    <div data-teams-part="row" className={teamRow}>
                       <Button
                         variant="primary"
                         size="sm"
@@ -859,7 +889,7 @@ function TeamsSession() {
 
 export function TeamsWorkspace() {
   return (
-    <div data-teams-root className="grid gap-4.5 min-w-0 isolate">
+    <div data-teams-root className="isolate grid min-w-0 gap-4.5 font-sans text-foreground [@media(width<=720px)]:pb-7">
       <TeamsSession />
     </div>
   );

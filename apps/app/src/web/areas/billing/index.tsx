@@ -1129,7 +1129,7 @@ function BillingWorkspace({ wallet }: { wallet: string | undefined }) {
       <div data-billing="grid" className={gridClass}>
         <BalanceCard balance={billing.profile?.balance ?? 0} signedIn={Boolean(billing.profile)} />
         <Card asChild>
-          <section id="buy-credits">
+          <section className={"[scroll-margin-block-start:6rem]"} id="buy-credits">
             <div className="flex items-center justify-between gap-3">
               <h2 className={sectionTitleClass}>Buy credits</h2>
               <span className="inline-flex rounded-full border border-border bg-secondary px-2.5 py-1 font-mono text-xs text-secondary-foreground">

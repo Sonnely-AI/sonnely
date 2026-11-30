@@ -1,7 +1,7 @@
 // spec/app/site/index.md, "Story: Check the service status"
 import { ArrowUpRight, Fingerprint, ShieldCheck } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Button, Input, Textarea } from "@repo/ui";
+import { cn, Button, Input, Textarea } from "@repo/ui";
 import type { ReceiptEnvelope } from "./receipt.ts";
 import {
   compareReceiptBytes,
@@ -10,8 +10,16 @@ import {
   verifyReceiptEvidence,
 } from "./receipt.ts";
 import { creditBalance, providerNames, providerOfSlug } from "./data.ts";
-import { CorrespondenceHero } from "./chrome.tsx";
-import { monoSm, textLink, siteContainer } from "./ui.ts";
+import { CorrespondenceHero, correspondencePage, correspondenceSheet, correspondenceSheetHeading, correspondenceStamp } from "./CorrespondenceHero.tsx";
+import { monoSm, textLink } from "./ui.ts";
+
+const verificationSheet = cn(
+  correspondenceSheet,
+  "grid content-start gap-4 p-[clamp(15px,3vw,30px)]",
+  "[&>*:not([data-cor-sheet-head])]:mx-[clamp(18px,3vw,26px)] [&>*:last-child]:mb-[clamp(18px,3vw,26px)] [&>[data-cor-sheet-head]+*]:mt-[clamp(16px,2.4vw,24px)]",
+  "[&_textarea]:field-sizing-fixed [&_input[type=file]]:min-h-11 [&_input[type=file]]:content-center",
+  "[&_input[type=file]]:file:mr-2.5 [&_input[type=file]]:file:rounded-compact [&_input[type=file]]:file:border [&_input[type=file]]:file:border-border [&_input[type=file]]:file:bg-card [&_input[type=file]]:file:px-2.5 [&_input[type=file]]:file:py-1.5 [&_input[type=file]]:file:text-foreground",
+);
 
 const nearDocs = "https://docs.near.ai/cloud/verification/cloud-api/response-signatures";
 const phalaDocs = "https://phala.com/confidential-ai-models/verification";
@@ -130,9 +138,9 @@ function Comparison({ name, digest, match }: { name: string; digest: string; mat
 function ReceiptGuide() {
   return (
     <div className="grid gap-5">
-      <div data-verify-note="">
+      <div className="[&+[data-verify-note]]:[border-top:1px_solid_var(--border)] [&+[data-verify-note]]:pt-4.5" data-verify-note="">
         <h3 className="text-sm font-medium">Get a receipt in three steps</h3>
-        <ol data-verify-steps="">
+        <ol className="grid gap-1.75 [margin:6px_0_0] ps-[1.35rem] text-muted-foreground text-[13px] leading-[1.55] [list-style:decimal] [&_li::marker]:text-ring [&_li::marker]:font-[640]" data-verify-steps="">
           <li>
             Enable <strong className="text-foreground">Include verification receipt</strong>{" "}
             in Playground, or send <code className={monoSm}>X-Sonnely-Receipt: v1</code>{" "}
@@ -148,9 +156,9 @@ function ReceiptGuide() {
           Read the receipt guide <ArrowUpRight size={15} aria-hidden="true" />
         </a>
       </div>
-      <div data-verify-note="">
+      <div className="[&+[data-verify-note]]:[border-top:1px_solid_var(--border)] [&+[data-verify-note]]:pt-4.5" data-verify-note="">
         <h3 className="text-sm font-medium">What inspection checks</h3>
-        <ul data-verify-checks="">
+        <ul className="grid gap-1.75 [margin:6px_0_0] ps-[1.35rem] text-muted-foreground text-[13px] leading-[1.55] [list-style:disc] [&_li::marker]:text-ring" data-verify-checks="">
           <li>The receipt is a supported Sonnely v1 receipt for a known provider route.</li>
           <li>
             NEAR AI signatures are verified locally against the declared signer and the
@@ -166,7 +174,7 @@ function ReceiptGuide() {
           </li>
         </ul>
       </div>
-      <div data-verify-note="">
+      <div className="[&+[data-verify-note]]:[border-top:1px_solid_var(--border)] [&+[data-verify-note]]:pt-4.5" data-verify-note="">
         <h3 className="text-sm font-medium">Gateway boundary</h3>
         <p className="mt-1 text-sm text-muted-foreground">
           Sonnely reads the request at its HTTPS gateway. The provider’s trusted execution
@@ -218,16 +226,16 @@ function ReceiptInspector() {
   }
 
   return (
-    <div data-verify-grid="">
-      <form data-cor-sheet="" data-verify-panel="" className="grid gap-4" onSubmit={(event) => void inspect(event)}>
-        <header data-cor-sheet-head="">
+    <div className="grid gap-[clamp(16px,2.5vw,28px)] items-start [margin-block:2rem_clamp(3rem,7vw,6rem)] [@media(width>=850px)]:grid-cols-2" data-verify-grid="">
+      <form data-cor-sheet="" data-verify-panel="" className={verificationSheet} onSubmit={(event) => void inspect(event)}>
+        <header className={correspondenceSheetHeading} data-cor-sheet-head="">
           <div>
             <span>Completion receipt</span>
             <h2>Inspect a receipt</h2>
           </div>
-          <span data-cor-stamp="" aria-hidden="true"><Fingerprint size={20} /></span>
+          <span className={correspondenceStamp} data-cor-stamp="" aria-hidden="true"><Fingerprint size={20} /></span>
         </header>
-        <p data-verify-panel-lede="">Use a receipt, a JSON completion response, or a stream containing a receipt.</p>
+        <p className="my-0 text-muted-foreground text-[0.9rem] leading-[1.55]" data-verify-panel-lede="">Use a receipt, a JSON completion response, or a stream containing a receipt.</p>
         <fieldset className="grid gap-4 disabled:opacity-60" disabled={busy}>
           <div className="grid gap-1.5">
             <label htmlFor="receipt-json" className="text-sm font-medium">
@@ -260,7 +268,7 @@ function ReceiptInspector() {
               }}
             />
           </div>
-          <details data-verify-files="">
+          <details className="grid gap-3 [border-top:1px_solid_var(--border)] [border-bottom:1px_solid_var(--border)] [padding:14px_0] [&_summary]:flex [&_summary]:items-center [&_summary]:gap-2 [&_summary]:cursor-pointer [&_summary]:text-[14px] [&_summary]:font-[620] [&_summary::before]:[content:'+'] [&_summary::before]:w-3.5 [&_summary::before]:text-muted-foreground [&_summary::before]:font-mono [&[open]_summary::before]:[content:'−']" data-verify-files="">
             <summary className="cursor-pointer text-sm font-medium">
               Compare exact upstream files
             </summary>
@@ -295,7 +303,7 @@ function ReceiptInspector() {
               />
             </div>
           </details>
-          <div data-verify-actions="" className="flex flex-wrap gap-3">
+          <div data-verify-actions="" className={cn("flex flex-wrap gap-3", "mt-1")}>
             <Button size="touch" type="submit">
               {busy ? "Inspecting…" : "Inspect receipt"}
             </Button>
@@ -323,15 +331,15 @@ function ReceiptInspector() {
           <ShieldCheck size={16} aria-hidden="true" /> The receipt and files stay in this browser.
         </p>
       </form>
-      <section data-cor-sheet="" data-verify-panel="" className="grid gap-4" aria-labelledby="verification-result">
-        <header data-cor-sheet-head="">
+      <section data-cor-sheet="" data-verify-panel="" className={verificationSheet} aria-labelledby="verification-result">
+        <header className={correspondenceSheetHeading} data-cor-sheet-head="">
           <div>
             <span>Inspection results</span>
             <h2 id="verification-result">What the receipt shows</h2>
           </div>
-          <span data-cor-stamp="" aria-hidden="true"><ShieldCheck size={20} /></span>
+          <span className={correspondenceStamp} data-cor-stamp="" aria-hidden="true"><ShieldCheck size={20} /></span>
         </header>
-        <p role="status" data-verify-panel-lede="">
+        <p className="my-0 text-muted-foreground text-[0.9rem] leading-[1.55]" role="status" data-verify-panel-lede="">
           {inspection
             ? "Receipt format validated."
             : busy
@@ -399,7 +407,7 @@ function ReceiptInspector() {
 
 export function VerifyPage() {
   return (
-    <div className={siteContainer} data-cor-page="">
+    <div className={correspondencePage} data-cor-page="">
       <CorrespondenceHero
         eyebrow="Receipt verification · Sonnely"
         title="Check the evidence yourself."

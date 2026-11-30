@@ -112,6 +112,15 @@ export default {
     "**/generated/**",
     "**/storybook-static/**",
   ],
+  overrides: [
+    {
+      files: ["apps/app/src/web/**/*.css", "packages/ui/styles.css"],
+      rules: {
+        "at-rule-allowed-list": ["import", "source"],
+        "selector-disallowed-list": ["/.+/"],
+      },
+    },
+  ],
   languageOptions: {
     syntax: { atRules: { source: { prelude: "<string>" } } },
   },

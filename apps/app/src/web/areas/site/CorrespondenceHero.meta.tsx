@@ -1,7 +1,7 @@
 import { Button } from "@repo/ui";
 import type { ComponentProps } from "react";
 import type { ComponentMeta } from "vibestack/stories";
-import type { CorrespondenceHero } from "./chrome.tsx";
+import type { CorrespondenceHero } from "./CorrespondenceHero.tsx";
 
 export const meta: ComponentMeta<ComponentProps<typeof CorrespondenceHero>> = {
   args: {

@@ -1,6 +1,6 @@
 // spec/app/site/index.md, "Story: Check the service status"
 import { writeDeviceValue } from "../../device-store.vibe";
-import { Button } from "@repo/ui";
+import { Button, cn } from "@repo/ui";
 import { AudioLines } from "lucide-react";
 import { useCallback, useSyncExternalStore } from "react";
 import { motionKey, motionChangeEvent, reducedQuery, useAmbientMotion, setMotionPaused } from "./chrome.tsx";
@@ -36,7 +36,15 @@ export function MotionSwitch({ icon = false }: { icon?: boolean }) {
   }
 
   return (
-    <Button
+    <Button className={cn(
+      "[&:is([data-motion-toggle='switch'],_[data-request-tour-button]):disabled]:opacity-48 [&:is([data-motion-toggle='switch'],_[data-request-tour-button]):disabled]:saturate-30",
+      "data-[motion-toggle=switch]:w-[43px] data-[motion-toggle=switch]:h-[25px] data-[motion-toggle=switch]:border data-[motion-toggle=switch]:border-border data-[motion-toggle=switch]:bg-secondary data-[motion-toggle=switch]:rounded-pill data-[motion-toggle=switch]:flex data-[motion-toggle=switch]:items-center data-[motion-toggle=switch]:p-[3px] data-[motion-toggle=switch]:shrink-0",
+      "[&[data-motion-toggle='switch']_span]:w-4 [&[data-motion-toggle='switch']_span]:h-4 [&[data-motion-toggle='switch']_span]:rounded-full [&[data-motion-toggle='switch']_span]:bg-muted-foreground [&[data-motion-toggle='switch']_span]:[transition:transform_0.18s]",
+      "[&[data-motion-toggle='switch'][aria-checked='true']]:bg-ring",
+      "[&[data-motion-toggle='switch'][aria-checked='true']_span]:[transform:translateX(18px)] [&[data-motion-toggle='switch'][aria-checked='true']_span]:bg-art-pure",
+      "data-[motion-toggle=footer]:[width:max-content] data-[motion-toggle=footer]:min-h-11 data-[motion-toggle=footer]:shrink-0",
+      "[&[data-motion-toggle='footer'][aria-checked='true']_svg]:text-ring",
+    )}
       variant={icon ? "outline" : "ghost"}
       size={icon ? "sm" : "auto"}
       type="button"
@@ -250,5 +258,8 @@ export function AmbientVisualizer({ motion, theme }: { motion: boolean; theme: T
     (canvas: HTMLCanvasElement | null) => (canvas ? startVisualizer(canvas, motion, theme) : undefined),
     [motion, theme],
   );
-  return <canvas ref={start} data-ambient-visualizer="" aria-hidden="true" />;
+  return <canvas className={cn(
+    "fixed [z-index:-1] inset-0 w-full h-[100dvh] text-art-ambient-glow pointer-events-none",
+    "[@media(prefers-contrast:more)]:hidden",
+  )} ref={start} data-ambient-visualizer="" aria-hidden="true" />;
 }

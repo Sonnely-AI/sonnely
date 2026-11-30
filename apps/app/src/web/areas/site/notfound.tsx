@@ -1,9 +1,9 @@
 // spec/app/nav.md, "Story: Move around"
 import { ArrowUpRight } from "lucide-react";
-import { CorrespondenceHero } from "./chrome.tsx";
+import { CorrespondenceHero, correspondenceHeading, correspondenceLabel, correspondenceLinks, correspondencePage } from "./CorrespondenceHero.tsx";
 import { ProductIcon } from "./icons.tsx";
 import { PlatformLinks } from "./products.tsx";
-import { textLink, siteContainer } from "./ui.ts";
+import { textLink } from "./ui.ts";
 
 const recoveryLinks = [
   ["/console/chat", "Open the console", "Try a sample request in the playground.", "Terminal"],
@@ -14,7 +14,7 @@ const recoveryLinks = [
 
 export function NotFound() {
   return (
-    <div className={siteContainer} data-cor-page="">
+    <div className={correspondencePage} data-cor-page="">
       <CorrespondenceHero
         eyebrow="Lost correspondence · Sonnely"
         title="Nothing is at this address."
@@ -33,10 +33,10 @@ export function NotFound() {
           Sonnely home <ArrowUpRight size={15} aria-hidden="true" />
         </a>
       </CorrespondenceHero>
-      <section className="grid grid-cols-[minmax(180px,_0.32fr)_minmax(0,_1fr)] gap-[clamp(20px,_4vw,_42px)] mb-[clamp(28px,_4vw,_44px)]" data-cor-terms="" aria-labelledby="notfound-recovery">
+      <section className={correspondenceLinks} data-cor-terms="" aria-labelledby="notfound-recovery">
         <header>
-          <span>Where to go next</span>
-          <h2 id="notfound-recovery">Open desks</h2>
+          <span className={correspondenceLabel}>Where to go next</span>
+          <h2 className={correspondenceHeading} id="notfound-recovery">Open desks</h2>
         </header>
         <div>
           {recoveryLinks.map(([href, label, description, icon]) => (
@@ -51,7 +51,7 @@ export function NotFound() {
           ))}
         </div>
       </section>
-      <p data-notfound-contact="">
+      <p className="[margin:0_0_clamp(2rem,4vw,3.4rem)] text-muted-foreground text-[0.95rem]" data-notfound-contact="">
         Looking for something specific?{" "}
         <a className={textLink} href="/contact">
           Contact Sonnely <ArrowUpRight size={15} aria-hidden="true" />

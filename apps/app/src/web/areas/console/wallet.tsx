@@ -1,6 +1,6 @@
 import { parseWalletChallenge } from "../../../session-view.vibe";
 import { browserJson } from "../../browser-transport.vibe";
-import { Button, textLinkClass } from "@repo/ui";
+import { cn, Button, textLinkClass } from "@repo/ui";
 // spec/app/session.md, "Story: Sign in with a wallet"
 import { useId, useRef, useState, useSyncExternalStore } from "react";
 import { z } from "zod";
@@ -204,7 +204,7 @@ export function WalletControl({
   const walletLabel = signedInWallet ? shorten(signedInWallet) : checkingAccount ? "Checking wallet…" : "Connect wallet";
 
   return (
-    <div
+    <div className={cn("relative shrink-0", "[[data-onboarding-part='step']_&]:[width:fit-content]")}
       data-wallet-widget=""
       onKeyDown={(event) => {
         if (event.key !== "Escape" || !open) return;
@@ -212,7 +212,7 @@ export function WalletControl({
         closeWallet();
       }}
     >
-      <Button
+      <Button className={cn("[@media(width<=365px)]:[[data-console-part='console-bar']_&]:gap-[5px] [@media(width<=365px)]:[[data-console-part='console-bar']_&]:[padding-inline:8px] [@media(width<=365px)]:[[data-console-part='console-bar']_&]:text-[12px]", "[@media(width<=440px)]:[[data-console-part='console-bar']_&]:w-11 [@media(width<=440px)]:[[data-console-part='console-bar']_&]:min-h-11 [@media(width<=440px)]:[[data-console-part='console-bar']_&]:p-0")}
         type="button"
         ref={triggerRef}
         data-wallet-button=""
@@ -231,11 +231,20 @@ export function WalletControl({
         }}
       >
         <WalletIcon size={16} aria-hidden="true" />
-        <span data-wallet-button-label="">{walletLabel}</span>
-        <ChevronDown size={14} data-wallet-button-chevron="" aria-hidden="true" />
+        <span className={"[@media(width<=440px)]:[[data-wallet-button]_&:is([data-wallet-button-label],_[data-wallet-button-chevron])]:hidden"} data-wallet-button-label="">{walletLabel}</span>
+        <ChevronDown className={"[@media(width<=440px)]:[[data-wallet-button]_&:is([data-wallet-button-label],_[data-wallet-button-chevron])]:hidden"} size={14} data-wallet-button-chevron="" aria-hidden="true" />
       </Button>
       {open && (
-        <div id={panelId} data-wallet-pop="">
+        <div className={cn(([
+          "absolute z-10 right-0 [top:calc(100%_+_8px)] [width:min(245px,_80vw)] p-3.5 grid gap-[9px] shadow-sm animate-surface-enter [transform-origin:top_right]",
+          "[&_p]:text-[13px] [&_p]:text-muted-foreground",
+          "[&:is([data-admin-access],_[data-wallet-pop])]:bg-card [&:is([data-admin-access],_[data-wallet-pop])]:border [&:is([data-admin-access],_[data-wallet-pop])]:border-border [&:is([data-admin-access],_[data-wallet-pop])]:[border-radius:var(--radius)] [&:is([data-admin-access],_[data-wallet-pop])]:shadow-sm",
+          "rounded-xl",
+          "[@media(width<=600px)]:[max-width:calc(100vw_-_26px)]",
+        ].join(" ")), ([
+          "[&:is([data-chat-part='composer'],_[data-admin-access],_[data-wallet-pop])]:shadow-none",
+          "[[data-onboarding-part='step']_&]:static [[data-onboarding-part='step']_&]:mt-[0.55rem] [[data-onboarding-part='step']_&]:max-w-full [[data-onboarding-part='step']_&]:w-[19rem]",
+        ].join(" ")))} id={panelId} data-wallet-pop="">
           <strong>{signedInWallet ? "Wallet connection" : "Solana wallets"}</strong>
           {signedInWallet && connected?.account.address === signedInWallet && <p>Connected to {connected.wallet.name}</p>}
           {!ready ? (
@@ -278,7 +287,10 @@ export function WalletControl({
           )}
           {busy && <p role="status">Waiting for wallet or server…</p>}
           {failure && (
-            <p role="alert" data-wallet-error="">
+            <p className={([
+              "[&:is(.error,_[data-onboarding-part='error'],_[data-wallet-error])]:[border:1px_solid] [&:is(.error,_[data-onboarding-part='error'],_[data-wallet-error])]:[padding:11px_14px] [&:is(.error,_[data-onboarding-part='error'],_[data-wallet-error])]:rounded-control [&:is(.error,_[data-onboarding-part='error'],_[data-wallet-error])]:[overflow-wrap:anywhere]",
+              "[&:is(.error,_[data-terms='error'],_[data-onboarding-part='error'],_[data-wallet-error])]:text-destructive [&:is(.error,_[data-terms='error'],_[data-onboarding-part='error'],_[data-wallet-error])]:bg-destructive/13 [&:is(.error,_[data-terms='error'],_[data-onboarding-part='error'],_[data-wallet-error])]:border-destructive/42",
+            ].join(" "))} role="alert" data-wallet-error="">
               {failure}
             </p>
           )}

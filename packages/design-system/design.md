@@ -105,6 +105,22 @@ this prose into tokens. To change the design, describe it, and have the change w
 | `onboarding-scene-glow` | oklch(0.627600 0.188991 266.982) | oklch(0.641737 0.210841 16.492) |
 | `onboarding-scene-current` | oklch(0.879450 0.058452 267.044) | oklch(0.400789 0.109410 11.918) |
 | `onboarding-scene-core-ink` | oklch(0.448239 0.201637 266.933) | oklch(0.839507 0.088188 22.527) |
+| `quiet-surface` | oklch(0.9648532 0.0121107 276.9123435) | oklch(0.1678523 0.007834 301.7566171) |
+| `trace-progress` | oklch(0.63565 0.1246 268.79) | oklch(0.5481 0.1034 355.905) |
+| `trace-active` | oklch(0.40786 0.17392 267.692) | oklch(0.76662 0.14012 18.81) |
+| `model-hover` | oklch(0.9624956 0.0177915 273.7906143) | oklch(0.2411543 0.0266996 14.988859) |
+| `workspace-preview-hover` | oklch(0.9700771 0.0108473 276.9042952) | oklch(0.1782136 0.0083793 302.3022465) |
+| `expanded-question` | oklch(0.9697749 0.0144335 274.2707373) | oklch(0.2307761 0.0197411 6.3100688) |
+| `expanded-question-edge` | oklch(0.6758542 0.1031147 272.5753948) | oklch(0.5086478 0.0869514 20.4407496) |
+| `theme-switch-active-glow` | oklch(0.634889 0.127323 272.3146202) | oklch(0.8069523 0.1070903 25.9972081) |
+| `theme-switch-active-metal` | oklch(0.793358 0.0768992 273.4760557) | oklch(0.4206209 0.0925485 27.8623035) |
+| `theme-switch-active-core` | oklch(0.9703348 0.0141752 274.3153259) | oklch(0.2299911 0.019226 5.3849993) |
+| `theme-switch-hover` | oklch(0.7947998 0.068266 346.0869109) | oklch(0.5195866 0.0824914 357.5383562) |
+| `menu-active-edge` | oklch(0.6844649 0.0995894 272.6568737) | oklch(0.5009033 0.0837546 19.8463412) |
+| `footer-proof-surface` | oklch(0.97672 0.00924 277.168) | oklch(0.19076 0.00904 302.704) |
+| `model-mark-smoke` | oklch(0.814 0.067 272.75) | oklch(0.37875 0.0545 331.65) |
+| `control-focus-edge` | oklch(0.50336 0.15112 267.636) | oklch(0.67072 0.1252 5.59601) |
+| `primary-over` | oklch(0.39015 0.1717 281.46) | oklch(0.53465 0.19125 23.715) |
 
 | Token | Value |
 | --- | --- |
@@ -115,16 +131,98 @@ this prose into tokens. To change the design, describe it, and have the change w
 | `shadow.sm` | 0 1px 2px rgb(26 38 94 / 8%) |
 | `shadow.md` | 0 4px 12px rgb(26 38 94 / 12%) |
 | `shadow.lg` | 0 12px 32px rgb(26 38 94 / 18%) |
+| `shadow.request-frame` | inset 0 -25px 29px -27px color-mix(in srgb,var(--art-black) 70%,transparent),inset 0 1px 0 color-mix(in srgb,var(--art-pure) 23%,transparent) |
+| `shadow.request-pulse` | 0 0 4px 2px var(--art-route),0 0 18px 6px var(--art-route) |
+| `shadow.station-control` | 0 1px 8px color-mix(in srgb,var(--art-black) 44%,transparent) |
+| `shadow.station-selected` | 0 0 0 4px color-mix(in srgb,var(--effect-rim-tone) 28%,transparent),0 2px 14px color-mix(in srgb,var(--art-black) 44%,transparent) |
+| `shadow.request-caption` | 0 22px 38px -32px light-dark(color-mix(in srgb,var(--effect-shadow-tone) 12%,transparent),color-mix(in srgb,var(--effect-shadow-tone) 42%,transparent)),inset 0 1px 0 light-dark(color-mix(in srgb,var(--effect-rim-tone) 95%,transparent),color-mix(in srgb,var(--effect-rim-tone) 13%,transparent)) |
+| `shadow.home-panel` | inset 0 1px 0 light-dark(color-mix(in srgb,var(--effect-rim-tone) 95%,transparent),color-mix(in srgb,var(--effect-rim-tone) 13%,transparent)), var(--shadow-home-elevation) |
+| `shadow.segment-selected` | inset 0 0 0 1px var(--border),0 2px 5px light-dark(color-mix(in srgb,var(--effect-shadow-tone) 12%,transparent),color-mix(in srgb,var(--effect-shadow-tone) 42%,transparent)) |
+| `shadow.route-glow` | 0 0 8px color-mix(in oklch,var(--ring) 65%,transparent) |
+| `shadow.edge-highlight` | inset 0 1px 0 light-dark(color-mix(in srgb,var(--effect-rim-tone) 95%,transparent),color-mix(in srgb,var(--effect-rim-tone) 13%,transparent)) |
+| `shadow.platform-inline-divider` | -1px 0 0 var(--border) |
+| `shadow.platform-block-divider` | 0 -1px 0 var(--border) |
+| `shadow.theme-switch` | inset 0 2px 5px light-dark(color-mix(in srgb,var(--effect-shadow-tone) 12%,transparent),color-mix(in srgb,var(--effect-shadow-tone) 42%,transparent)),0 1px 0 light-dark(color-mix(in srgb,var(--effect-rim-tone) 95%,transparent),color-mix(in srgb,var(--effect-rim-tone) 13%,transparent)) |
+| `shadow.theme-switch-lamp` | inset 0 1px 0 color-mix(in srgb,var(--theme-switch-glow) 42%,transparent),0 0 12px color-mix(in srgb,var(--theme-switch-glow) 36%,transparent) |
+| `shadow.mobile-navigation` | 0 16px 46px light-dark(color-mix(in srgb,var(--effect-shadow-tone) 12%,transparent),color-mix(in srgb,var(--effect-shadow-tone) 42%,transparent)),inset 0 1px light-dark(color-mix(in srgb,var(--effect-rim-tone) 95%,transparent),color-mix(in srgb,var(--effect-rim-tone) 13%,transparent)) |
+| `shadow.menu-control` | inset 0 1px 0 light-dark(color-mix(in srgb,var(--effect-rim-tone) 95%,transparent),color-mix(in srgb,var(--effect-rim-tone) 13%,transparent)),0 1px 2px light-dark(color-mix(in srgb,var(--effect-shadow-tone) 12%,transparent),color-mix(in srgb,var(--effect-shadow-tone) 42%,transparent)) |
+| `shadow.home-elevation` | 0 10px 25px light-dark(color-mix(in srgb,var(--effect-shadow-tone) 7%,transparent),color-mix(in srgb,var(--art-black) 21%,transparent)) |
+| `shadow.scene-ember` | 0 0 10px 2px var(--ring) |
+| `shadow.chrome-glass` | inset 0 1px 0 light-dark(color-mix(in srgb,var(--effect-rim-tone) 95%,transparent),color-mix(in srgb,var(--effect-rim-tone) 13%,transparent)),0 10px 36px light-dark(color-mix(in srgb,var(--effect-shadow-tone) 12%,transparent),color-mix(in srgb,var(--effect-shadow-tone) 42%,transparent)) |
+| `shadow.panel-depth` | inset 0 1px 0 light-dark(color-mix(in srgb,var(--effect-rim-tone) 95%,transparent),color-mix(in srgb,var(--effect-rim-tone) 13%,transparent)), 0 7px 24px light-dark(color-mix(in srgb,var(--effect-shadow-tone) 12%,transparent),color-mix(in srgb,var(--effect-shadow-tone) 42%,transparent)) |
+| `shadow.primary-highlight` | inset 0 1px 0 color-mix(in srgb, var(--art-pure) 22%, transparent), 0 6px 15px light-dark(color-mix(in srgb,var(--effect-shadow-tone) 12%,transparent),color-mix(in srgb,var(--effect-shadow-tone) 42%,transparent)) |
+| `shadow.correspondence-paper` | 0 22px 48px color-mix(in oklch,var(--primary) 9%,transparent) |
+| `shadow.correspondence-paper-light` | 0 24px 55px color-mix(in oklch,var(--primary) 11%,transparent) |
+| `shadow.correspondence-sheet-light` | 0 26px 60px color-mix(in oklch,var(--primary) 12%,transparent) |
+| `shadow.correspondence-paper-dark` | 0 26px 60px color-mix(in oklch,var(--primary) 7%,transparent), 0 18px 40px color-mix(in srgb,var(--art-black) 24%,transparent) |
+| `shadow.workspace-preview-depth` | 0 14px 26px -14px light-dark(color-mix(in srgb,var(--effect-shadow-tone) 12%,transparent),color-mix(in srgb,var(--effect-shadow-tone) 42%,transparent)) |
+| `shadow.theme-switch-active-lamp` | inset 0 1px 0 color-mix(in srgb,var(--theme-switch-active-glow) 42%,transparent),0 0 12px color-mix(in srgb,var(--theme-switch-active-glow) 36%,transparent) |
 | `breakpoint.sm` | 40rem |
 | `breakpoint.md` | 48rem |
 | `breakpoint.lg` | 64rem |
 | `breakpoint.xl` | 80rem |
+| `dropShadow.request-track` | 0 1px 1px color-mix(in srgb,var(--art-track-shadow) 82%,transparent) |
+| `dropShadow.theme-switch-icon` | 0 0 3px var(--theme-switch-glow) |
+| `dropShadow.theme-switch-active-icon` | 0 0 3px var(--theme-switch-active-glow) |
 | `rounded.line` | 1px |
 | `rounded.detail` | 3px |
 | `rounded.compact` | 6px |
 | `rounded.control` | 8px |
 | `rounded.panel` | 24px |
 | `rounded.pill` | 9999px |
+| `gradient.terminal-edge` | linear-gradient(90deg,transparent,color-mix(in oklch,var(--ring) 62%,var(--border)) 50%,transparent) |
+| `gradient.terminal-scan` | linear-gradient(100deg,transparent 36%,color-mix(in oklch,var(--ring) 7%,transparent) 50%,transparent 64%) |
+| `gradient.terminal-toolbar` | linear-gradient(90deg,color-mix(in oklch,var(--ring) 9%,transparent),transparent 42%) |
+| `gradient.trace-signal` | linear-gradient(90deg,color-mix(in oklch,var(--ring) 68%,var(--border)),var(--ring)) |
+| `gradient.section-divider` | linear-gradient(90deg,transparent,color-mix(in oklch,var(--ring) 56%,var(--border)) 50%,transparent) |
+| `gradient.route-signal` | linear-gradient(90deg,color-mix(in oklch,var(--ring) 72%,var(--border)),var(--ring)) |
+| `gradient.workspace-preview-edge` | linear-gradient(90deg,color-mix(in oklch,var(--ring) 8%,transparent),transparent 46%) |
+| `gradient.feature-banner` | linear-gradient(90deg,var(--background) 3%,light-dark(color-mix(in srgb,var(--art-page-overlay) 93%,transparent),color-mix(in srgb,var(--art-page-overlay) 89%,transparent)) 43%,light-dark(color-mix(in srgb,var(--art-page-fade) 57%,transparent),color-mix(in srgb,var(--art-page-fade) 48%,transparent))) |
+| `gradient.inference-banner` | linear-gradient(90deg,light-dark(color-mix(in srgb,var(--art-inference-overlay) 97%,transparent),color-mix(in srgb,var(--art-inference-overlay) 96%,transparent)),light-dark(color-mix(in srgb,var(--art-inference-overlay) 89%,transparent),color-mix(in srgb,var(--art-inference-overlay) 86%,transparent)) 36%,transparent 76%) |
+| `gradient.inference-banner-mobile` | linear-gradient(180deg,transparent 12%,light-dark(color-mix(in srgb,var(--art-inference-overlay) 78%,transparent),color-mix(in srgb,var(--art-inference-overlay) 65%,transparent)) 53%,light-dark(color-mix(in srgb,var(--art-inference-overlay) 98%,transparent),color-mix(in srgb,var(--art-inference-overlay) 97%,transparent)) 92%) |
+| `gradient.wordmark` | linear-gradient(175deg,var(--foreground) 32%,color-mix(in srgb,var(--foreground) 84%,var(--ring))) |
+| `gradient.footer-divider` | linear-gradient(90deg,var(--border),color-mix(in oklch,var(--ring) 62%,var(--border)) 50%,var(--border)) |
+| `gradient.footer-scan` | linear-gradient(100deg,transparent 34%,color-mix(in oklch,var(--ring) 8%,transparent) 50%,transparent 66%) |
+| `gradient.onboarding-scene` | linear-gradient(175deg,light-dark(color-mix(in srgb,var(--onboarding-scene-high) 86%,transparent),color-mix(in srgb,var(--onboarding-scene-high) 45%,transparent)),light-dark(color-mix(in srgb,var(--onboarding-scene-mid) 49%,transparent),color-mix(in srgb,var(--onboarding-scene-mid) 64%,transparent)) 49%,light-dark(color-mix(in srgb,var(--onboarding-scene-low) 94%,transparent),color-mix(in srgb,var(--onboarding-scene-low) 88%,transparent)) 89%) |
+| `gradient.request-veil` | linear-gradient(180deg,transparent 62%,color-mix(in srgb,var(--art-scrim) 24%,transparent) 100%) |
+| `gradient.onboarding-wordmark` | linear-gradient(175deg,var(--onboarding-scene-ink) 32%,color-mix(in srgb,var(--onboarding-scene-ink) 84%,var(--ring))) |
+| `keyframes.footer-scan` | to{translate:115% 0} |
+| `keyframes.footer-cursor-blink` | 0%, 54%{opacity:0.8} 55%, 100%{opacity:0} |
+| `keyframes.footer-pulse` | 0%{box-shadow:0 0 0 0 color-mix(in oklch, var(--ring) 45%, transparent)} 70%{box-shadow:0 0 0 6px transparent} 100%{box-shadow:0 0 0 0 transparent} |
+| `keyframes.ember-lift` | 0%{transform:translate(0, 20px);opacity:0} 30%{opacity:0.84} 100%{transform:translate(var(--travel), -60px);opacity:0} |
+| `keyframes.settle-in` | from{opacity:0;transform:translateY(9px)} to{opacity:1;transform:translateY(0)} |
+| `keyframes.workspace-scene-in` | from{opacity:0} to{opacity:var(--workspace-scene-opacity, 0.29)} |
+| `keyframes.site-reveal` | from{opacity:0.78;translate:0 var(--site-reveal-shift, 12px)} to{opacity:1;translate:0 0} |
+| `keyframes.request-ticker-tick` | from{transform:translateX(0)} to{transform:translateX(1px)} |
+| `keyframes.signal-ripple` | from{scale:0.82;opacity:0.82} to{scale:1.72;opacity:0} |
+| `keyframes.site-response-appear` | from{opacity:0.72;translate:0 4px} to{opacity:1;translate:0 0} |
+| `keyframes.gateway-trace-run` | 0%{inset-inline-start:0;opacity:0} 6%{opacity:1} 58%{inset-inline-start:calc(100% - 9px);opacity:1} 64%,
+    100%{inset-inline-start:calc(100% - 9px);opacity:0} |
+| `keyframes.workspace-content-in` | from{opacity:0.84;translate:0 5px} to{opacity:1;translate:0 0} |
+| `keyframes.workspace-onboarding-lift` | from{opacity:0;transform:translateY(9px)} to{opacity:1;transform:translateY(0)} |
+| `keyframes.workspace-onboarding-orbit` | to{transform:rotate(360deg)} |
+| `keyframes.playground-content-in` | from{opacity:0.65;transform:translateY(3px)} to{opacity:1;transform:translateY(0)} |
+| `animate.request-ticker` | request-ticker-tick 3.6s linear infinite |
+| `animate.footer-scan` | footer-scan 9s linear infinite |
+| `animate.terminal-scan` | footer-scan 11s linear infinite |
+| `animate.terminal-cursor` | footer-cursor-blink 1.16s steps(1) infinite |
+| `animate.terminal-pulse` | footer-pulse 2.6s var(--ease-standard) infinite |
+| `animate.surface-enter` | settle-in 0.24s var(--ease-standard) both |
+| `animate.workspace-enter` | settle-in 0.42s var(--ease-standard) both |
+| `animate.home-heading` | settle-in 650ms var(--ease-standard) both |
+| `animate.home-intro` | settle-in 650ms 70ms var(--ease-standard) both |
+| `animate.scene-ember` | ember-lift 3.6s var(--ease-standard) both |
+| `animate.workspace-scene` | workspace-scene-in 760ms var(--ease-standard) both |
+| `animate.request-ripple` | signal-ripple 680ms var(--ease-standard) both |
+| `animate.site-response` | site-response-appear 210ms var(--ease-standard) both |
+| `animate.gateway-trace` | gateway-trace-run 7.5s var(--ease-standard) infinite |
+| `animate.site-reveal` | site-reveal linear both |
+| `animate.workspace-content-in` | workspace-content-in 280ms ease |
+| `animate.workspace-onboarding-enter` | workspace-onboarding-lift 260ms cubic-bezier(0.2, 0.75, 0.3, 1) both |
+| `animate.workspace-onboarding-step` | workspace-onboarding-lift 240ms ease-out both |
+| `animate.workspace-onboarding-note` | workspace-onboarding-lift 200ms ease-out both |
+| `animate.workspace-onboarding-orbit` | workspace-onboarding-orbit 12s linear infinite |
+| `animate.playground-content-in` | playground-content-in 160ms ease-out both |
 | `duration.fast` | 100ms |
 | `duration.base` | 150ms |
 | `duration.slow` | 300ms |

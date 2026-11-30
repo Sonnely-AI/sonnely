@@ -181,12 +181,14 @@ stock persistence layer covers key-value storage and has no IndexedDB or
 Web Locks adapter at the pinned version.
 
 The app and Studio load the same [design tokens](packages/design-system/tokens.json)
-and [UI library](packages/ui/src/index.ts). React components use Tailwind
-utilities for their own layout and shared controls for actions, forms, and
-data tables. Product artwork, Markdown output, animation, and responsive
-compositions use selectors scoped to their own feature. Command navigation
-and onboarding use the browser’s modal top layer to preserve their
-feature-specific keyboard and dismissal behavior.
+and [UI library](packages/ui/src/index.ts). Put layout and state styles in
+the owning React component using Tailwind utilities. Use semantic tokens
+for color and radius, and add reusable motion to the design system’s
+generated animation tokens. The [Docs Markdown renderer](apps/app/src/web/areas/docs/blocks.tsx)
+uses local Tailwind variants for the markup that Streamdown renders.
+The app stylesheet loads the shared theme, UI sources, and dependency
+styles. Stylelint enforces this boundary. Command navigation and onboarding
+use the browser’s modal top layer for keyboard and dismissal behavior.
 
 [Wallet-scoped machines](apps/app/src/fleet.vibe) borrow from Effect's `RcMap`
 for the lifetime of a request or stream. Effect's `Cache` retains up to 200

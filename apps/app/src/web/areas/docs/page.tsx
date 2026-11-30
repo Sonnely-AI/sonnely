@@ -31,6 +31,7 @@ import {
 import "../site/appearance.ts";
 import { MotionSwitch, AmbientVisualizer } from "../site/motion.tsx";
 import { SiteHeader, useAmbientMotion, useTheme } from "../site/chrome.tsx";
+import { siteShell, siteSkipLink, workspaceScene } from "../site/ui.ts";
 import { Blocks } from "./blocks.tsx";
 
 const sectionIcons = {
@@ -45,6 +46,9 @@ const pagerCardClass = "grid min-h-24 content-center gap-1.25 rounded-lg border 
 const pagerLabelClass = "text-xs font-[620] text-muted-foreground";
 const sidebarControlClass = "grid place-items-center p-0 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground";
 const sidebarChevronClass = "text-ring opacity-0 group-hover/sidebar-link:opacity-100 group-focus-visible/sidebar-link:opacity-100 group-aria-[current=page]/sidebar-link:opacity-100";
+const reducedMotionClass = "motion-reduce:delay-0! motion-reduce:duration-[0.01ms]!";
+const expandedSidebarTransition = "[@media(width>820px)]:[transition:opacity_170ms_ease,transform_170ms_ease,padding-left_230ms_cubic-bezier(0.4,0,0.2,1),padding-right_230ms_cubic-bezier(0.4,0,0.2,1),border-color_170ms_ease,visibility_0s]";
+const collapsedSidebarTransition = "[@media(width>820px)]:[transition:opacity_170ms_ease,transform_170ms_ease,padding-left_230ms_cubic-bezier(0.4,0,0.2,1),padding-right_230ms_cubic-bezier(0.4,0,0.2,1),border-color_170ms_ease,visibility_0s_linear_180ms]";
 
 function readSidebarCollapsed(): boolean {
   try {
@@ -95,16 +99,22 @@ export function DocsPage({ slug }: { slug: string }) {
   };
 
   return (
-    <div data-site-shell="" data-docs-part="shell" className="isolate min-h-dvh bg-background font-sans text-foreground" data-theme={theme} data-motion={motion ? "on" : "off"} data-collapsed={collapsed ? "" : undefined}>
-      <a href="#docs-page" data-docs-part="skip-link">
+    <div data-site-shell="" data-docs-part="shell" className={cn(siteShell, "[--workspace-scene-opacity:0.29] motion-reduce:[&_*]:scroll-auto motion-reduce:[&_*]:[animation-duration:0.01ms] motion-reduce:[&_*]:[animation-iteration-count:1]")} data-theme={theme} data-motion={motion ? "on" : "off"} data-collapsed={collapsed ? "" : undefined}>
+      <a href="#docs-page" data-docs-part="skip-link" className={siteSkipLink}>
         Skip to documentation
       </a>
       <div data-docs-part="backdrop" className="pointer-events-none fixed inset-0 -z-1 overflow-hidden [&_[data-ambient-visualizer]]:opacity-42 data-[motion=off]:[&_[data-ambient-visualizer]]:invisible" data-motion={motion ? "on" : "off"} aria-hidden="true">
-        <div data-docs-part="scene" className="opacity-29" />
+        <div data-docs-part="scene" className={workspaceScene} />
         <AmbientVisualizer motion={motion} theme={theme} />
       </div>
       <SiteHeader current={slug === "index" ? "/docs" : `/docs/${slug}`} />
-      <div data-docs-part="sidebar-pill" className="pointer-events-none invisible fixed top-[calc(var(--site-header-height)+14px)] left-3 z-35 hidden -translate-x-2 -translate-y-0.75 gap-0.5 rounded-full border border-border bg-popover/85 p-0.75 opacity-0 shadow-lg backdrop-blur-md" role="group" aria-label="Sidebar actions">
+      <div data-docs-part="sidebar-pill" className={cn(
+        "fixed top-[calc(var(--site-header-height)+14px)] left-3 z-35 hidden gap-0.5 rounded-full border border-border bg-popover/85 p-0.75 shadow-lg backdrop-blur-md [@media(width>820px)]:flex",
+        collapsed
+          ? "visible translate-none opacity-100 [transition:opacity_170ms_ease_150ms,transform_170ms_ease_150ms,visibility_0s_linear_150ms]"
+          : "pointer-events-none invisible -translate-x-2 -translate-y-0.75 opacity-0 [transition:opacity_120ms_ease,transform_120ms_ease,visibility_0s_linear_120ms]",
+        reducedMotionClass,
+      )} role="group" aria-label="Sidebar actions">
         <Button variant="ghost" size="auto" type="button" className={`${sidebarControlClass} size-7 rounded-full`} aria-label="Open sidebar" onClick={() => reopen("docs-sidebar-collapse")}>
           <PanelLeftOpen size={15} aria-hidden="true" />
         </Button>
@@ -112,12 +122,18 @@ export function DocsPage({ slug }: { slug: string }) {
           <Search size={15} aria-hidden="true" />
         </Button>
       </div>
-      <div data-docs-part="layout" className="relative z-1 grid min-h-[calc(100dvh-var(--site-header-height))] grid-cols-[267px_minmax(0,1fr)_250px] [@media(width<=820px)]:block [@media(width<=1180px)]:grid-cols-[240px_minmax(0,1fr)]">
-        <Sidebar slug={slug} onCollapse={() => setCollapsed(true)} onOpenEnd={focusOpened} />
+      <div data-docs-part="layout" className={cn(
+        "relative z-1 grid min-h-[calc(100dvh-var(--site-header-height))] [@media(width<=820px)]:block [@media(width>820px)]:[transition:grid-template-columns_230ms_cubic-bezier(0.4,0,0.2,1)]",
+        collapsed
+          ? "grid-cols-[0_minmax(0,1fr)_250px] [@media(width<=1180px)]:grid-cols-[0_minmax(0,1fr)]"
+          : "grid-cols-[267px_minmax(0,1fr)_250px] [@media(width<=1180px)]:grid-cols-[240px_minmax(0,1fr)]",
+        reducedMotionClass,
+      )}>
+        <Sidebar slug={slug} collapsed={collapsed} onCollapse={() => setCollapsed(true)} onOpenEnd={focusOpened} />
         <main id="docs-page" data-docs-part="main" className="min-w-0" tabIndex={-1}>
           <article data-docs-part="article" className="mx-auto w-[min(836px,calc(100%-34px))] pt-[57px] pb-[90px] [@media(width<=820px)]:w-[min(836px,calc(100%-28px))] [@media(width<=820px)]:pt-6">
             <header data-docs-part="article-header" data-docs-page={kind} className="mb-6 rounded-xl border border-border bg-linear-to-br from-accent/55 via-card via-52% to-card p-[clamp(24px,3.5vw,42px)] shadow-sm [@media(width<=820px)]:p-[22px]">
-              <h1 className="max-w-[14ch] text-[clamp(42px,4.7vw,58px)]/[1.02] tracking-[-0.055em]">{doc.title}</h1>
+              <h1 className="max-w-[14ch] text-[clamp(42px,4.7vw,58px)]">{doc.title}</h1>
               <p data-docs-part="article-description" className="mt-3.5 max-w-[64ch] text-[clamp(15px,1.4vw,18px)] text-muted-foreground">{doc.description}</p>
               <div data-docs-part="page-actions" className="mt-[23px] flex flex-wrap items-center gap-x-[18px] gap-y-2.5">
                 <CopyButton variant="secondary" data-docs-part="page-action" className="min-h-[34px] gap-[7px] rounded-control border border-border px-2.5 py-1.5 text-[13px] hover:text-ring" value={pageMarkdown(slug)} label="Copy Markdown" />
@@ -184,7 +200,7 @@ export function DocsPage({ slug }: { slug: string }) {
   );
 }
 
-function Sidebar({ slug, onCollapse, onOpenEnd }: { slug: string; onCollapse: () => void; onOpenEnd: () => void }) {
+function Sidebar({ slug, collapsed, onCollapse, onOpenEnd }: { slug: string; collapsed: boolean; onCollapse: () => void; onOpenEnd: () => void }) {
   const [open, setOpen] = useState(false);
   const [openSlug, setOpenSlug] = useState(slug);
   if (openSlug !== slug) {
@@ -195,7 +211,13 @@ function Sidebar({ slug, onCollapse, onOpenEnd }: { slug: string; onCollapse: ()
   return (
     <aside
       data-docs-part="sidebar"
-      className="group/docs-sidebar sticky top-[var(--site-header-height)] flex h-[calc(100dvh-var(--site-header-height))] flex-col overflow-x-hidden overflow-y-auto border-r border-border bg-background/88 pt-4 pr-3 pb-3 pl-[13px] [font-size:14px] [scrollbar-width:thin] [@media(width<=820px)]:relative [@media(width<=820px)]:top-0 [@media(width<=820px)]:h-auto [@media(width<=820px)]:border-r-0 [@media(width<=820px)]:border-b [@media(width<=820px)]:py-0 [@media(width<=820px)]:pt-3.5"
+      className={cn(
+        "group/docs-sidebar sticky top-[var(--site-header-height)] flex h-[calc(100dvh-var(--site-header-height))] flex-col overflow-x-hidden overflow-y-auto border-r border-border bg-background/88 pt-4 pr-3 pb-3 pl-[13px] text-sm [scrollbar-width:thin] [@media(width<=820px)]:relative [@media(width<=820px)]:top-0 [@media(width<=820px)]:h-auto [@media(width<=820px)]:border-r-0 [@media(width<=820px)]:border-b [@media(width<=820px)]:py-0 [@media(width<=820px)]:pt-3.5",
+        collapsed
+          ? cn("[@media(width>820px)]:pointer-events-none [@media(width>820px)]:invisible [@media(width>820px)]:-translate-x-3.5 [@media(width>820px)]:border-transparent [@media(width>820px)]:px-0 [@media(width>820px)]:opacity-0", collapsedSidebarTransition)
+          : expandedSidebarTransition,
+        reducedMotionClass,
+      )}
       aria-label="Documentation sidebar"
       data-open={open ? "" : undefined}
       onTransitionEnd={(event) => {
@@ -293,6 +315,7 @@ function SearchDocs() {
       }}
     >
       <SearchField
+        className="min-h-[34px] bg-popover pe-8 text-[13px]"
         id="docs-search-input"
         value={query}
         onChange={(event) => {
