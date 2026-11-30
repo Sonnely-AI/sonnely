@@ -511,7 +511,9 @@ export effect function sweepOrphanedReservations(reviewed: ReadonlySet<string> =
     if (!(try keyRefundComplete(row, refund, day))) continue
     if (!(try projectRefundComplete(row, refund))) continue
     if (!(try requestCloseComplete(row, charge))) continue
-    const closed = usage.send({ type: "charge", id: row.id, input: 0, output: 0, cached: -1, cost: charge, providerMs: -1 }, wallet) catch (e) => e
+    const closed = row.cost == 0
+      ? usage.send({ type: "release", id: row.id }, wallet) catch (e) => e
+      : usage.send({ type: "resolveHeld", id: row.id, cost: charge, now }, wallet) catch (e) => e
     if (!(closed instanceof Usage.Rejected)) {
       released += 1
       continue

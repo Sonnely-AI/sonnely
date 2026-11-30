@@ -3,8 +3,8 @@
 Every inference request is metered as a row the Usage console rolls up: the
 request's model, provider, key, tokens, cost and status. A request is
 `Pending` while its cost is reserved, then `Complete` when charged,
-`Failed` when released, or `Unreported` when it went under review. Statuses
-match the request log: `pending`, `complete`, `failed`, `unreported`.
+`Failed` when released, or `Unreported` when it goes under review. Request
+logs reflect the status once the request leaves `Pending`.
 
 ## Domain
 
@@ -117,16 +117,17 @@ pure def charge(u: Usage, by: str, id: str, input: int, output: int, cached: int
 
 A stream that dies after serving part of its answer never reports its usage:
 the row goes under review with what the shell estimated it served — tokens
-and the charge actually captured, never more than the reserve. Bytes are not
-tokens: the shell estimates both input and output at four characters per
-token, the conservative factor it uses everywhere it must estimate, so the
-row never presents a byte count as measured tokens.
+and the charge actually captured, never more than the reserve. The shell
+estimates one token per four Unicode characters in the serialized input
+with framing allowance and in the served text, reasoning and tool calls.
+The size used to cap or reserve a request can be more conservative. A
+failed and released request records zero charge.
 
 ```quint
 pure def canRelease(u: Usage, by: str, id: str): bool = ownedRowWithId(u, id, by).some(r => r.status == Pending)
 
 pure def release(u: Usage, by: str, id: str): Usage =
-  { rows: u.rows.listMap(r => if (r.id == id and r.wallet == by) { ...r, status: Failed } else r) }
+  { rows: u.rows.listMap(r => if (r.id == id and r.wallet == by) { ...r, cost: 0, status: Failed } else r) }
 
 pure def canUnreported(u: Usage, by: str, id: str, input: int, output: int, cost: int): bool =
   ownedRowWithId(u, id, by).some(r => r.status == Pending and input >= 0 and output >= 0 and cost >= 0 and cost <= r.cost)
@@ -214,8 +215,11 @@ pure def sometimesHeld(u: Usage): bool = u.rows.some(r => r.status == Pending or
 
 An unreported request can be reviewed immediately. A pending request
 becomes eligible after 15 minutes, past the maximum lifetime of a live
-stream. A zero final charge marks the usage failed. A positive charge
-marks it complete. Other measurements and the request's identity remain.
+stream, while it remains pending. The background sweep also reconciles stale
+pending requests against the ledger. It releases any remaining hold when
+no charge was captured, and it preserves a charge already in the ledger.
+A zero final charge marks the usage failed. A positive charge marks it
+complete. Other measurements and the request's identity remain.
 
 ```quint
 pure val pendingReviewMs = 900000

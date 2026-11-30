@@ -54,19 +54,24 @@ effect function reconcile() {
   const completed = new Set((try usage.get()).rows.filter(row => row.status == "Complete").map(row => row.id))
   const pending = Reconciliation.pendingProviderRequests(try machine.get())
     .filter(binding => completed.has(binding.reference))
-    .slice(0, 100)
     .map(binding => binding.inferenceId)
   if (pending.length == 0) return try reply({ count: 0 })
   const key = try Config.withDefault(Config.String("NEAR_AI_API_KEY"), "")
   if (key.trim() == "") return try reply({ error: "NEAR AI billing is unavailable." }, 503)
-  const costs = tryPromise({ try: () => nearBillingCosts(key, pending), catch: () => new ProviderCostUnavailable() }) catch error => error
-  if (costs instanceof ProviderCostUnavailable) {
+  const batches = Effect.Array.chunksOf(pending, 100)
+  const reports = Effect.forEach(batches, batch => tryPromise({
+    try: () => nearBillingCosts(key, batch),
+    catch: () => new ProviderCostUnavailable(),
+  })) catch () => undefined
+  if (reports == undefined) {
     return try reply({ error: "NEAR AI billing did not return a usable cost report." }, 502)
   }
   let count = 0
-  for (const [inferenceId, nanoUsd] of costs) {
-    const sent = machine.send({ type: "recordProviderCost", inferenceId, nanoUsd }) catch error => error
-    if (!(sent instanceof Reconciliation.Rejected)) count += 1
+  for (const costs of reports) {
+    for (const [inferenceId, nanoUsd] of costs) {
+      const sent = machine.send({ type: "recordProviderCost", inferenceId, nanoUsd }) catch () => undefined
+      if (sent != undefined) count += 1
+    }
   }
   return try reply({ count })
 }

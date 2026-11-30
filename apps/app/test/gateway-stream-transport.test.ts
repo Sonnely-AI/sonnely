@@ -347,9 +347,12 @@ describe("gateway stream transport", () => {
   });
 
   // spec/app/usage.md, "A pending request can fail or go under review"
-  it("records estimated tokens rather than byte counts for an interrupted stream", async () => {
+  it.each([
+    { delta: { content: "réponse partielle 🌿" }, outputCharacters: 19 },
+    { delta: { tool_calls: [{ index: 0, id: "call_1", type: "function", function: { name: "lookup", arguments: '{"city":"東京"}' } }] }, outputCharacters: 25 },
+  ])("records estimated tokens for an interrupted stream with $delta", async ({ delta, outputCharacters }) => {
     process.env.NEAR_AI_API_KEY = "test-provider-key";
-    const messages = [{ role: "user", content: "hello" }];
+    const messages = [{ role: "user", content: "こんにちは 🌿" }];
     const realFetch = globalThis.fetch;
     vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
@@ -357,7 +360,8 @@ describe("gateway stream transport", () => {
         const encoder = new TextEncoder();
         return Promise.resolve(new Response(new ReadableStream<Uint8Array>({
           start(controller) {
-            controller.enqueue(encoder.encode('data: {"id":"interrupted-stream","object":"chat.completion.chunk","created":1,"choices":[{"index":0,"delta":{"content":"partial answer"},"finish_reason":null}]}\n\n'));
+            const chunk = { id: "interrupted-stream", object: "chat.completion.chunk", created: 1, choices: [{ index: 0, delta, finish_reason: null }] };
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify(chunk)}\n\n`));
           },
           pull(controller) {
             controller.error(new Error("upstream reset"));
@@ -391,8 +395,8 @@ describe("gateway stream transport", () => {
     const rows = await Effect.runPromise(Effect.gen(function* () {
       return (yield* result.usage.get()).rows;
     }));
-    const bytes = new TextEncoder().encode(JSON.stringify(messages)).length;
-    expect(rows[0]).toMatchObject({ id: "estimate-ref", status: "Unreported", input: Math.ceil((bytes + 256) / 4), output: Math.ceil("partial answer".length / 4) });
+    const inputCharacters = Array.from(JSON.stringify(messages)).length;
+    expect(rows[0]).toMatchObject({ id: "estimate-ref", status: "Unreported", input: Math.ceil((inputCharacters + 256) / 4), output: Math.ceil(outputCharacters / 4) });
   });
 
   // spec/app/gateway/requests.md, "Every request reference is unique"

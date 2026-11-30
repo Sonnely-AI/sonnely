@@ -1,5 +1,5 @@
 // spec/app/console/logs.md, "Story: Review request activity"
-import { Machine, stored, initial } from "../../../gen/app__console__logs.effect.vibe"
+import { Machine, stored, initial, decodeState } from "../../../gen/app__console__logs.effect.vibe"
 import * as Usage from "../../../gen/app__usage.effect.vibe"
 import * as Requests from "../../../gen/app__gateway__requests.effect.vibe"
 import type { LogEntry } from "../../../gen/app__console__logs.ts"
@@ -48,33 +48,36 @@ function entryOf(row: Row, endpoint: Requests.Endpoint | undefined, now: number)
   }
 }
 
-function terminal(row: Row): boolean {
-  return row.status != "Pending"
-}
-
 const scanWindowMs = 7 * dayMs
 
-export effect function scanServed(state: Usage.Usage, seen: Set<string>) {
+export effect function scanServed(state: Usage.Usage, projected: Map<string, Row["status"]>) {
   const requests = try Requests.Machine
   const fleet = try Fleet
   const served = try requests.get()
   const now = try Clock.currentTimeMillis
   for (const row of state.rows) {
-    if (!terminal(row) || seen.has(row.id)) continue
-    if (now - row.time > scanWindowMs) continue
-    const endpoint = served.requests.find((servedRequest) => servedRequest.ref == row.id)?.endpoint
+    if (row.status == "Pending" || projected.get(row.id) == row.status) continue
+    const recent = now - row.time <= scanWindowMs
+    if (!recent && row.status == "Unreported") continue
     const result = try exit(scoped(effect {
       const machine = try fleet.machine("console__logs", row.wallet)
-      return try machine.receive({ type: "record", entry: entryOf(row, endpoint, now) })
+      const logs = try Effect.orDie(decodeState(try machine.get()))
+      const existing = logs.entries.find((entry) => entry.id == row.id)
+      if (existing?.status == "Unreported" && row.status != "Unreported") {
+        try machine.receive({ type: "settleReview", id: row.id, cost: row.cost })
+      } else if (existing == undefined && recent) {
+        const endpoint = served.requests.find((servedRequest) => servedRequest.ref == row.id)?.endpoint
+        try machine.receive({ type: "record", entry: entryOf(row, endpoint, now) })
+      }
     }))
-    if (Exit.isSuccess(result) || Option.isSome(Cause.findErrorOption(result.cause))) seen.add(row.id)
+    if (Exit.isSuccess(result)) projected.set(row.id, row.status)
   }
 }
 
 effect function watchServed() {
   const usage = try Usage.Machine
-  const seen = new Set<string>()
-  try Stream.runForEach(usage.changes, (state) => scanServed(state, seen))
+  const projected = new Map<string, Row["status"]>()
+  try Stream.runForEach(usage.changes, (state) => scanServed(state, projected))
 }
 
 export const logsWorker = Layer.effectDiscard(effect {

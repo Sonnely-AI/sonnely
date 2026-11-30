@@ -36,7 +36,7 @@ afterEach(async () => {
 
 describe("orphan reconciliation", () => {
   // spec/app/billing/ledger.md, "A failed reservation releases its whole hold"
-  it("releases a stale pending reservation when the application starts", async () => {
+  it("releases a stale pending reservation and marks it failed when the application starts", async () => {
     const dir = mkdtempSync(join(process.cwd(), ".tmp-orphan-"));
     cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
     const old = Date.now() - 20 * 60 * 1000;
@@ -53,7 +53,7 @@ describe("orphan reconciliation", () => {
     const result = await Effect.runPromise(Effect.gen(function* () {
       const usage = yield* Usage.Machine;
       const rows = yield* usage.changes.pipe(
-        Stream.filter((state) => state.rows[0]?.status === "Complete"),
+        Stream.filter((state) => state.rows[0]?.status === "Failed"),
         Stream.runHead,
         Effect.timeout("3 seconds"),
       );
@@ -62,10 +62,10 @@ describe("orphan reconciliation", () => {
       return {
         held: heldOf(state, wallet, "ref-orphan"),
         balance: balanceOf(state, wallet),
-        status: rows._tag === "Some" ? rows.value.rows[0]?.status : undefined,
+        row: rows._tag === "Some" ? rows.value.rows[0] : undefined,
       };
     }).pipe(Effect.provide(applicationState(dir)), Effect.provide(NodeServices.layer)));
-    expect(result).toEqual({ held: 0, balance: 5000, status: "Complete" });
+    expect(result).toMatchObject({ held: 0, balance: 5000, row: { status: "Failed", cost: 0 } });
   });
 
   // spec/app/billing/ledger.md, "A failed reservation releases its whole hold"

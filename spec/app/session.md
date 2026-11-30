@@ -135,13 +135,12 @@ pure def establish(s: Sessions, nonce: str, digest: str, wallet: str, now: int, 
 
 ### Only an active session can sign out
 
-A stream the shell opened for a session is bound to it for life: each frame is
-revalidated against the live signing state before it crosses, and the
-connection closes when the session machine reports the credential ended. A
-quiet server publishes nothing, so an idle connection can stay open past its
-session's expiry — but no frame crosses it either way. The console keys its
-machine state and streams by the same wallet: a different wallet, sign-out
-included, never reuses what the last one had.
+Every frame on a protected stream is checked against the live session before
+it is sent. The connection closes when the session machine reports that the
+credential ended or when the next frame, including an SSE heartbeat, detects
+expiry. The session status stream can report sign-out to the browser. The
+console keys machine state and streams by wallet and drops them on sign-out
+or a wallet change.
 
 ```quint
 pure def canSignOut(s: Sessions, digest: str): bool =

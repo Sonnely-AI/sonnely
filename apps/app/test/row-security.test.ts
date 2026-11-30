@@ -362,7 +362,12 @@ describe("row-level access", () => {
 
   it('reconciles a live billed request once when NEAR reports its cost (spec/app/billing/index.md, "Story: Reconcile provider costs")', async () => {
     const providerKey = "fixture-provider-key";
-    const { handler } = makeAppWithDir(false, [], undefined, providerKey);
+    const unavailable = Array.from({ length: 100 }, (_, index) => ({
+      reference: `unavailable-${index}`,
+      inferenceId: `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
+    }));
+    const { handler, dir } = makeAppWithDir(false, unavailable.map(binding => usageRow(binding.reference, walletB, "")), undefined, providerKey);
+    writeFileSync(join(dir, "billing-provider-reconciliation"), JSON.stringify({ bindings: unavailable, costs: [], reviews: [], appliedReviews: [] }));
     const reference = "6c727d75-712a-54ba-9ebe-5f138149e8ec";
     const reports: Array<readonly string[]> = [];
     let reportedCost = 0;
@@ -400,16 +405,19 @@ describe("row-level access", () => {
       expect((await reconcile(tokenFin)).status).toBe(403);
       expect(await (await reconcile(tokenAdm)).json()).toEqual({ count: 0 });
       expect(await (await get(handler, path, tokenFin)).json()).toEqual({
-        reconciled: 0, customerMicros: 0, providerNano: 0, pending: 1, canReconcile: false,
+        reconciled: 0, customerMicros: 0, providerNano: 0, pending: 101, canReconcile: false,
       });
       reportedCost = 1_250;
       expect(await (await reconcile(tokenAdm)).json()).toEqual({ count: 1 });
       expect(await (await reconcile(tokenAdm)).json()).toEqual({ count: 0 });
       const usage = Usage.parseState(await (await get(handler, "/api/machines/usage", tokenA)).json());
       expect(await (await get(handler, path, tokenAdm)).json()).toEqual({
-        reconciled: 1, customerMicros: usage?.rows[0]?.cost, providerNano: 1_250, pending: 0, canReconcile: true,
+        reconciled: 1, customerMicros: usage?.rows[0]?.cost, providerNano: 1_250, pending: 100, canReconcile: true,
       });
-      expect(reports).toEqual([[reference], [reference]]);
+      const unavailableIds = unavailable.map(binding => binding.inferenceId);
+      expect(reports).toEqual([
+        unavailableIds, [reference], unavailableIds, [reference], unavailableIds,
+      ]);
     } finally {
       vi.unstubAllGlobals();
       vi.unstubAllEnvs();

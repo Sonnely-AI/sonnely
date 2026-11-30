@@ -64,3 +64,31 @@ lemma initialHolds_ensures()
   }
   assert !(exists e :: e in l.entries && !(|ProofLib.Filter((x: LogEntry) => (x.id == e.id), l.entries)| == 1));
 }
+
+// spec/app/console/logs.md, "A held request can settle on its existing row"
+lemma settleReview_ensures(l: Logs, id: string, cost: int)
+  ensures (inv(l) ==> canSettleReview(l, id, cost) ==> alwaysRequestIdsUnique(settleReview(l, id, cost)))
+  ensures (inv(l) ==> canSettleReview(l, id, cost) ==> stepNeverLosesHistory(l, "settleReview", settleReview(l, id, cost)))
+{
+  if inv(l) && canSettleReview(l, id, cost) {
+    var after := settleReview(l, id, cost);
+    assert |after.entries| == |l.entries|;
+    forall i | 0 <= i < |after.entries|
+      ensures after.entries[i].id == l.entries[i].id
+    {
+    }
+    UniqueP(l);
+    UniqueP(after);
+    forall e | e in after.entries
+      ensures |ProofLib.Filter((x: LogEntry) => (x.id == e.id), after.entries)| == 1
+    {
+      var i :| 0 <= i < |after.entries| && after.entries[i] == e;
+      assert l.entries[i] in l.entries;
+      assert l.entries[i].id == e.id;
+      ProofLib.FilterSamePredicate((x: LogEntry) => (x.id == e.id), (x: LogEntry) => (x.id == l.entries[i].id), l.entries);
+      assert |ProofLib.Filter((x: LogEntry) => (x.id == l.entries[i].id), l.entries)| == 1;
+      ProofLib.FilterLengthPointwise((x: LogEntry) => (x.id == e.id), (x: LogEntry) => (x.id == e.id), l.entries, after.entries);
+    }
+    assert !(exists e :: e in after.entries && !(|ProofLib.Filter((x: LogEntry) => (x.id == e.id), after.entries)| == 1));
+  }
+}

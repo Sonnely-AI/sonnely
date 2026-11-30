@@ -104,11 +104,18 @@ export const chatInputSchema = z.strictObject({
 });
 export type ChatInput = z.infer<typeof chatInputSchema>;
 export type ChatRoute = { provider: ProviderId; key: string; upstreamModel: string; privacyRoute: string; rate: ModelRoute; estimate: number };
-export type ChatSelection = { input: ChatInput; candidates: ChatRoute[]; stream: boolean; bytes: number; maxTokens: number };
+export type ChatSelection = { input: ChatInput; candidates: ChatRoute[]; stream: boolean; estimatedInputTokens: number };
 
-const inputBytes = (input: ChatInput) => {
-  const shape = { tools: input.tools, tool_choice: input.tool_choice, response_format: input.response_format };
-  return new TextEncoder().encode(JSON.stringify(input.messages)).length + (input.tools || input.tool_choice || input.response_format ? new TextEncoder().encode(JSON.stringify(shape)).length : 0);
+const chatInputSize = (input: ChatInput) => {
+  const messages = JSON.stringify(input.messages);
+  const options = input.tools || input.tool_choice || input.response_format
+    ? JSON.stringify({ tools: input.tools, tool_choice: input.tool_choice, response_format: input.response_format })
+    : "";
+  const encoder = new TextEncoder();
+  return {
+    bytes: encoder.encode(messages).length + encoder.encode(options).length,
+    estimatedInputTokens: Math.ceil((Array.from(messages).length + Array.from(options).length + 256) / 4),
+  };
 };
 export function tokenCharge(rate: ModelRoute, input: number, cached: number, output: number) {
   const cache = rate.cache >= 0 ? rate.cache : rate.input;
@@ -132,8 +139,8 @@ export function parseChatInput(raw: unknown): Result<ChatInput> {
 export function selectChat(input: ChatInput): Result<ChatSelection> {
   const rows = catalog.filter((model) => model.routes.some((route) => route.endpoint === "chat/completions" && route.modelId === input.model));
   if (!rows.length) return bad(404, "The requested model is unavailable.");
+  const size = chatInputSize(input);
   const requirements = {
-    bytes: inputBytes(input),
     maxTokens: input.max_tokens ?? requestLimits.defaultOutputTokens,
     tools: Boolean(input.tools || input.tool_choice || input.messages.some((message) => message.role === "tool" || (message.role === "assistant" && message.tool_calls))),
     structured: input.response_format !== undefined && input.response_format.type !== "text",
@@ -146,7 +153,7 @@ export function selectChat(input: ChatInput): Result<ChatSelection> {
     const row = rows.find((model) => model.provider === provider);
     const route = row?.routes.find((candidate) => candidate.endpoint === "chat/completions" && candidate.modelId === input.model);
     const key = managedProviderKey(provider);
-    const estimate = route ? tokenCharge(route, requirements.bytes + 256, 0, requirements.maxTokens) : 0;
+    const estimate = route ? tokenCharge(route, size.bytes + 256, 0, requirements.maxTokens) : 0;
     const capable = capabilities(input.model, provider);
     if (!row || !route) last = bad(404, "The requested model is unavailable on this provider.");
     else if (fallback && row.route !== "private-tee") last = bad(400, "Private failover requires a Private TEE route.");
@@ -161,7 +168,7 @@ export function selectChat(input: ChatInput): Result<ChatSelection> {
     if (!fallback && last) return last;
     return bad((last as GatewayProblem | undefined)?.status === 503 ? 503 : 400, "No listed Private TEE provider meets this request's availability, capabilities, and cost limits.");
   }
-  return ok({ input, candidates, stream: input.stream === true, bytes: requirements.bytes, maxTokens: requirements.maxTokens });
+  return ok({ input, candidates, stream: input.stream === true, estimatedInputTokens: size.estimatedInputTokens });
 }
 
 export function upstreamChatBody(input: ChatInput, candidate: ChatRoute, cacheSecret: string) {
@@ -536,7 +543,10 @@ function chatSseStream(options: ChatSseOptions) {
               }
               if (firstTokenAt === undefined && chunk.choices.some(({ delta }) => delta.content || delta.reasoning_content || delta.tool_calls?.length)) firstTokenAt = Date.now();
               for (const { delta } of chunk.choices) {
-                servedOutputChars += (delta.content?.length ?? 0) + (delta.reasoning_content?.length ?? 0);
+                servedOutputChars += Array.from(delta.content ?? "").length + Array.from(delta.reasoning_content ?? "").length;
+                for (const call of delta.tool_calls ?? []) {
+                  servedOutputChars += Array.from(call.id ?? "").length + Array.from(call.function?.name ?? "").length + Array.from(call.function?.arguments ?? "").length;
+                }
               }
               send(JSON.stringify({
                 id: chunk.id,

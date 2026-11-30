@@ -159,19 +159,28 @@ The operator console uses the [account security audit](spec/app/admin/index.md),
 [held-credit review](apps/app/src/api/billing/reviews.vibe). Session reset
 requires a recent wallet sign-in. Customer key revocation is scoped to the
 selected account. The provider report reconciles completed NEAR requests
-with authoritative billing IDs. Held-credit review records the decision
-before settlement and resumes an approved decision after a restart.
+with authoritative billing IDs. NEAR has announced a move for its
+[billing cost endpoint](https://github.com/nearai/docs/blob/main/api-reference/openapi.json#L6984-L7048).
+The integration uses the current endpoint until NEAR publishes the replacement
+base URL. Held-credit review records the decision before settlement and
+resumes an approved decision after a restart.
 
 ## Deployment
 
 The [Phala staging workflow](.github/workflows/phala-image.yml) builds the
-Vibestack image from the `vibestack` branch in GitHub Actions. The existing
-Vercel `sonnely` project builds the Next.js app from `main`. A Vibestack
-deployment needs the Node 26 server below to serve both the UI and the HTTP
-API, including the wallet session and machine streams.
+Vibestack image from the `vibestack` branch in GitHub Actions. It boots the
+published digest on an isolated Linux runner and checks health, writable
+state, a console route, its JavaScript, and the machine event stream before
+updating the staging `latest` tag. Deploy that verified digest to the Sonnely
+staging CVM to check public ingress and runtime credentials when a CVM is
+provisioned. Public [Sonnely](https://sonnely.com) runs on Railway. Verify
+the source branch and Git commit in Railway before comparing the public site
+with a staged image. A push to `vibestack` runs the image workflow.
 
 The [Dockerfile](Dockerfile) generates the machine code, builds the app and
 serves the web assets and HTTP API from one Node process. The
+[container entrypoint](deploy/railway/entrypoint.sh) prepares the attached
+volume and drops privileges before starting Node. The
 [Phala Compose configuration](deploy/phala/docker-compose.yml) forwards
 `SONNELY_ADMIN_WALLETS`, `SOLANA_TREASURY`, `SOLANA_RPC_URL` and credentials
 for a provider (`NEAR_AI_API_KEY`, `PHALA_AI_API_KEY` or `TINFOIL_API_KEY`)

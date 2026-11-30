@@ -442,7 +442,7 @@ lemma release_ensures(u: Usage, by_: string, id: string)
         var r := u.rows[i];
         var a := after.rows[i];
         sameIdIsSame(u, r, tr);
-        assert a == r.(status := Status.Failed);
+        assert a == r.(cost := 0, status := Status.Failed);
       }
     }
     rowsWFFromElems(after);

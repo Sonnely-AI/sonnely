@@ -446,7 +446,7 @@ export effect function inferChat(raw: unknown, key: WorkspaceKeys.Key | undefine
         // spec/app/usage.md, "A pending request can fail or go under review"
         const outputTokens = Math.ceil(servedOutputChars / 4)
         // spec/app/usage.md, "A pending request can fail or go under review"
-        const inputTokens = Math.ceil((selection.bytes + 256) / 4)
+        const inputTokens = selection.estimatedInputTokens
         const prorated = try Effect.try(() => tokenCharge(candidate.rate, inputTokens, 0, outputTokens))
         const cost = Math.min(meter.reserve, prorated)
         const refund = meter.reserve - cost
