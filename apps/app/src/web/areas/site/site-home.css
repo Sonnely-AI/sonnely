@@ -1135,7 +1135,7 @@ html[data-initial-theme="light"] [data-site-shell]:has(> #content > :is(.hero,[d
 [data-site-shell] :is([data-gateway-tile]) {
   position: relative;
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto 1fr;
   gap: clamp(12px, 1.45vw, 18px);
   padding: var(--home-inset);
   min-width: 0;
@@ -1145,6 +1145,10 @@ html[data-initial-theme="light"] [data-site-shell]:has(> #content > :is(.hero,[d
   box-shadow:
     inset 0 1px 0 var(--effect-rim),
     var(--home-elevation);
+}
+
+[data-site-shell] [data-gateway-tile]:has([data-gateway-sample]) {
+  grid-template-rows: auto 1fr auto;
 }
 
 [data-site-shell] :is([data-gateway-tile])::before {
@@ -2105,7 +2109,7 @@ html[data-initial-theme="light"] [data-site-shell] :is(.home,[data-home]) {
 
 
 @media (width >= 860px) {
-  [data-site-shell] :is([data-preview-part="body"]) {
+  [data-site-shell] [data-preview-part="body"]:not([data-preview-layout="facts"]) {
     grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
     align-items: start;
   }
