@@ -10,7 +10,7 @@ import {
   verifyReceiptEvidence,
 } from "./receipt.ts";
 import { creditBalance, providerNames, providerOfSlug } from "./data.ts";
-import { CorrespondenceHero, correspondencePage, correspondenceSheet, correspondenceSheetHeading, correspondenceStamp } from "./CorrespondenceHero.tsx";
+import { CorrespondenceHero, correspondenceAction, correspondenceHeading, correspondenceLabel, correspondencePage, correspondenceSheet, correspondenceSheetHeading, correspondenceStamp } from "./CorrespondenceHero.tsx";
 import { monoSm, textLink } from "./ui.ts";
 
 const verificationSheet = cn(
@@ -229,9 +229,9 @@ function ReceiptInspector() {
     <div className="grid gap-[clamp(16px,2.5vw,28px)] items-start [margin-block:2rem_clamp(3rem,7vw,6rem)] [@media(width>=850px)]:grid-cols-2" data-verify-grid="">
       <form data-cor-sheet="" data-verify-panel="" className={verificationSheet} onSubmit={(event) => void inspect(event)}>
         <header className={correspondenceSheetHeading} data-cor-sheet-head="">
-          <div>
-            <span>Completion receipt</span>
-            <h2>Inspect a receipt</h2>
+          <div className="grid gap-1.5">
+            <span className={correspondenceLabel}>Completion receipt</span>
+            <h2 className={correspondenceHeading}>Inspect a receipt</h2>
           </div>
           <span className={correspondenceStamp} data-cor-stamp="" aria-hidden="true"><Fingerprint size={20} /></span>
         </header>
@@ -333,9 +333,9 @@ function ReceiptInspector() {
       </form>
       <section data-cor-sheet="" data-verify-panel="" className={verificationSheet} aria-labelledby="verification-result">
         <header className={correspondenceSheetHeading} data-cor-sheet-head="">
-          <div>
-            <span>Inspection results</span>
-            <h2 id="verification-result">What the receipt shows</h2>
+          <div className="grid gap-1.5">
+            <span className={correspondenceLabel}>Inspection results</span>
+            <h2 className={correspondenceHeading} id="verification-result">What the receipt shows</h2>
           </div>
           <span className={correspondenceStamp} data-cor-stamp="" aria-hidden="true"><ShieldCheck size={20} /></span>
         </header>
@@ -423,7 +423,7 @@ export function VerifyPage() {
         actionsLabel="Verification actions"
         asideLabel="Inspection"
       >
-        <a href="/docs/attestation">
+        <a className={correspondenceAction} href="/docs/attestation">
           Attestation guide <ArrowUpRight size={15} aria-hidden="true" />
         </a>
       </CorrespondenceHero>

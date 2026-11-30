@@ -24,21 +24,17 @@ export const correspondenceSheet = cn(
 export const correspondenceSheetHeading = cn(
   "flex items-center justify-between gap-4.5 border-b border-border bg-secondary/46 bg-linear-to-r from-primary/7 to-transparent to-64% p-[clamp(18px,3vw,26px)]",
   "[@media(width<=620px)]:flex-col [@media(width<=620px)]:items-start",
-  "[&>div]:grid [&>div]:gap-1.5",
-  "[&_span:first-child]:font-mono [&_span:first-child]:text-[11px] [&_span:first-child]:font-[560] [&_span:first-child]:tracking-[0.12em] [&_span:first-child]:text-primary [&_span:first-child]:uppercase",
-  "[&_h2]:font-serif [&_h2]:text-[clamp(30px,3.8vw,48px)] [&_h2]:leading-none [&_h2]:font-normal [&_h2]:tracking-[-0.03em]",
 );
 export const correspondenceStamp = "grid size-14.5 rotate-[8deg] place-items-center rounded-full border border-dashed border-primary bg-primary/7 text-primary [@media(width<=620px)]:size-12";
-export const correspondenceLinks = [
-  "mb-[clamp(28px,4vw,44px)] grid grid-cols-[minmax(180px,0.32fr)_minmax(0,1fr)] gap-[clamp(20px,4vw,42px)] [@media(width<=900px)]:grid-cols-1",
-  "[&>header]:grid [&>header]:content-start [&>header]:gap-1.75",
-  "[&>div]:grid [&>div]:grid-cols-3 [&>div]:gap-3 [@media(width<=900px)]:[&>div]:grid-cols-1",
-  "[&_article]:grid [&_article]:content-start [&_article]:gap-2.25 [&_article]:rounded-md [&_article]:border [&_article]:border-border [&_article]:bg-card [&_article]:p-4.25 [&_article]:shadow-sm",
-  "[&_article>svg]:text-primary",
-  "[&_article_a]:inline-flex [&_article_a]:w-fit [&_article_a]:items-center [&_article_a]:gap-1.25 [&_article_a]:text-[13px] [&_article_a]:font-[650] [&_article_a]:text-primary [&_article_a]:no-underline [&_article_a:hover]:underline [&_article_a:hover]:underline-offset-4",
-  "[&_h3]:font-serif [&_h3]:text-[22px] [&_h3]:font-normal [&_h3]:tracking-[-0.02em]",
-  "[&_p]:text-[13px] [&_p]:leading-[1.55] [&_p]:text-muted-foreground",
-].join(" ");
+export const correspondenceNotes = {
+  root: "mb-[clamp(28px,4vw,44px)] grid grid-cols-[minmax(180px,0.32fr)_minmax(0,1fr)] gap-[clamp(20px,4vw,42px)] [@media(width<=900px)]:grid-cols-1",
+  header: "grid content-start gap-1.75",
+  cards: "grid grid-cols-3 gap-3 [@media(width<=900px)]:grid-cols-1",
+  card: "grid content-start gap-2.25 rounded-md border border-border bg-card p-4.25 shadow-sm",
+  title: "font-serif text-[22px] font-normal tracking-[-0.02em]",
+  copy: "text-[13px] leading-[1.55] text-muted-foreground",
+};
+export const correspondenceAction = "inline-flex w-fit items-center gap-1.25 text-[13px] font-[650] text-primary no-underline [&:hover]:underline [&:hover]:underline-offset-4";
 
 export { label as correspondenceLabel, titleStyle as correspondenceHeading };
 
@@ -76,7 +72,7 @@ export function CorrespondenceHero({
         <span className={label}>{eyebrow}</span>
         <h1 className="max-w-190 font-serif text-[clamp(52px,7vw,92px)] leading-[0.92] font-normal tracking-[-0.048em] [@media(width<=620px)]:text-[clamp(45px,14vw,62px)]">{title}</h1>
         <p className="max-w-142.5 text-[clamp(15px,1.3vw,17px)] leading-[1.65] text-pretty text-muted-foreground">{description}</p>
-        <nav className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2.5 [&_a]:inline-flex [&_a]:w-fit [&_a]:items-center [&_a]:gap-1.25 [&_a]:text-[13px] [&_a]:font-[650] [&_a]:text-primary [&_a]:no-underline [&_a:hover]:underline [&_a:hover]:underline-offset-4" aria-label={actionsLabel}>{children}</nav>
+        <nav className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2.5" aria-label={actionsLabel}>{children}</nav>
       </div>
       <aside className={cn(
         paperEdge,

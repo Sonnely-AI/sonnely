@@ -7,7 +7,7 @@ import { overall, routingUp } from "../../../../gen/app__site.effect.vibe";
 import type { ProbeState, Report } from "../../../../gen/app__site.ts";
 import { useRemote } from "../../remote.ts";
 import { useSession } from "../../session.ts";
-import { CorrespondenceHero, correspondenceHeading, correspondenceLabel, correspondenceLinks, correspondencePage, correspondenceSheet, correspondenceSheetHeading, correspondenceStamp } from "./CorrespondenceHero.tsx";
+import { CorrespondenceHero, correspondenceAction, correspondenceHeading, correspondenceLabel, correspondenceNotes, correspondencePage, correspondenceSheet, correspondenceSheetHeading, correspondenceStamp } from "./CorrespondenceHero.tsx";
 import { caption, textLink } from "./ui.ts";
 
 const statusProbe = "flex flex-wrap gap-2 m-0 p-0 list-none";
@@ -102,34 +102,34 @@ export function StatusPage() {
         actionsLabel="Status actions"
         asideLabel="Latest report"
       >
-        <a href="/api/health">
+        <a className={correspondenceAction} href="/api/health">
           Health endpoint <ArrowUpRight size={15} aria-hidden="true" />
         </a>
-        <a href="/docs/troubleshooting">
+        <a className={correspondenceAction} href="/docs/troubleshooting">
           Errors and recovery <ArrowUpRight size={15} aria-hidden="true" />
         </a>
       </CorrespondenceHero>
 
-      <section className={cn(correspondenceSheet, "[&>*:not(:is(_[data-cor-sheet-head]))]:mx-[clamp(18px,3vw,26px)] [&>*:last-child]:mb-[clamp(18px,3vw,26px)] [&>*:first-of-type:not(:is(_[data-cor-sheet-head]))]:mt-[clamp(16px,2.4vw,24px)] [&_dl]:my-0 [&_dl>div]:flex [&_dl>div]:justify-between [&_dl>div]:gap-2 [&_dl>div]:items-center [&_dl>div]:min-h-11.5 [&_dl>div]:[border-bottom:1px_solid_var(--border)] [&_dd]:inline-flex [&_dd]:items-center [&_dd]:gap-1.5 [&_dd]:m-0 [&_dd]:text-muted-foreground [&_dd]:text-[13px] [&_dd>svg]:text-ring [&_dt_small]:block [&_dt_small]:text-muted-foreground [&_dt_small]:font-[400] [&_dt_small]:text-[0.78rem] [&_dt_small]:leading-[1.45]")} data-cor-sheet="" data-cor-status-board="" aria-labelledby="status-checks">
+      <section className={cn(correspondenceSheet, "[&>*:not(:is(_[data-cor-sheet-head]))]:mx-[clamp(18px,3vw,26px)] [&>*:last-child]:mb-[clamp(18px,3vw,26px)] [&>*:first-of-type:not(:is(_[data-cor-sheet-head]))]:mt-[clamp(16px,2.4vw,24px)]")} data-cor-sheet="" data-cor-status-board="" aria-labelledby="status-checks">
         <header className={correspondenceSheetHeading} data-cor-sheet-head="">
-          <div>
-            <span>Workspace checks</span>
-            <h2 id="status-checks">What the board measures</h2>
+          <div className="grid gap-1.5">
+            <span className={correspondenceLabel}>Workspace checks</span>
+            <h2 className={correspondenceHeading} id="status-checks">What the board measures</h2>
           </div>
           <span className={correspondenceStamp} data-cor-stamp="" aria-hidden="true"><Activity size={20} /></span>
         </header>
-        <dl>
+        <dl className="my-0">
           {(report ? services(report) : []).map(([name, ok, ready, unavailable]) => (
-            <div key={name}>
+            <div className="flex min-h-11.5 items-center justify-between gap-2 border-b border-border" key={name}>
               <dt>
                 {name}
-                <small>{checkExplanations[name]}</small>
+                <small className="block text-[0.78rem]/[1.45] font-normal text-muted-foreground">{checkExplanations[name]}</small>
               </dt>
-              <dd>
+              <dd className="m-0 inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
                 {ok ? (
-                  <CircleCheck size={17} aria-hidden="true" className="text-ok" />
+                  <CircleCheck size={17} aria-hidden="true" className="text-ring" />
                 ) : (
-                  <CircleAlert size={17} aria-hidden="true" className="text-warn" />
+                  <CircleAlert size={17} aria-hidden="true" className="text-ring" />
                 )}
                 {ok ? ready : unavailable}
               </dd>
@@ -188,36 +188,36 @@ export function StatusPage() {
         {(error || refreshError) && <p className={caption}>{error || refreshError}</p>}
       </section>
 
-      <section className={correspondenceLinks} data-cor-terms="" aria-labelledby="status-notes">
-        <header>
+      <section className={correspondenceNotes.root} data-cor-terms="" aria-labelledby="status-notes">
+        <header className={correspondenceNotes.header}>
           <span className={correspondenceLabel}>Reading this page</span>
           <h2 className={correspondenceHeading} id="status-notes">Notes on checks</h2>
         </header>
-        <div>
-          <article>
-            <h3>Incident history</h3>
-            <p>
+        <div className={correspondenceNotes.cards}>
+          <article className={correspondenceNotes.card}>
+            <h3 className={correspondenceNotes.title}>Incident history</h3>
+            <p className={correspondenceNotes.copy}>
               This board reports live checks only; it does not yet publish an incident timeline.
               Scheduled inference alerts flag request errors, high latency, and pending billing
               recovery for operators, who review open and resolved incidents in the operations
               console.
             </p>
-            <p>
+            <p className={correspondenceNotes.copy}>
               If a check you depend on looks wrong, include the state you see and the approximate
               time in a support request.
             </p>
-            <a className={textLink} href="/contact">
+            <a className={cn(textLink, correspondenceAction)} href="/contact">
               Report a problem <ArrowUpRight size={14} aria-hidden="true" />
             </a>
           </article>
-          <article>
-            <h3>Configuration, not outage</h3>
-            <p>
+          <article className={correspondenceNotes.card}>
+            <h3 className={correspondenceNotes.title}>Configuration, not outage</h3>
+            <p className={correspondenceNotes.copy}>
               Workspace checks cover the account store, inference routing, payment configuration,
               and deposit recovery. A deployment can intentionally disable providers or payment
               recovery, so a disabled state reflects configuration rather than a failure.
             </p>
-            <p>
+            <p className={correspondenceNotes.copy}>
               Your browser receives updates over a live stream while this page is open. Reloading
               the page shows the most recent stored report.
             </p>
