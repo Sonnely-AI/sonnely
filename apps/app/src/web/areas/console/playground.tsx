@@ -1,5 +1,5 @@
 import { Select } from "@repo/ui";
-import { createContext, useRef, useState, type ReactNode } from "react";
+import { createContext, use, useRef, useState, type ReactNode } from "react";
 import { useConsoleShell } from "./frame.tsx";
 import { PlaygroundInference, workloadOptions, type Workload } from "./playground-inference.tsx";
 
@@ -20,7 +20,9 @@ const PlaygroundControlsContext = createContext<{
   select: () => {},
 });
 
-export const PlaygroundControls = PlaygroundControlsContext;
+export function usePlaygroundControls() {
+  return use(PlaygroundControlsContext);
+}
 
 export function Playground({ children, signedIn }: { children: ReactNode; signedIn: boolean }) {
   const { playgroundNotices } = useConsoleShell();

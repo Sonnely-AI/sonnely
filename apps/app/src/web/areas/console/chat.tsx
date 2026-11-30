@@ -3,7 +3,7 @@ import { browserRequest } from "../../browser-transport.vibe";
 import { CopyButton } from "../../../components/CopyButton.tsx";
 import { Effect, Exit } from "effect";
 import { createPortal } from "react-dom";
-import { use, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
+import { useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import {
   ArrowUp,
   ArrowUpRight,
@@ -32,7 +32,7 @@ import { useRemote } from "../../remote.ts";
 import type { PrivateChatSession } from "../../session.ts";
 import { useConsoleShell, useWorkspaceSession } from "./frame.tsx";
 import { readReceiptEnvelope, type ReceiptEnvelope } from "../site/receipt.ts";
-import { Playground, PlaygroundControls } from "./playground.tsx";
+import { Playground, usePlaygroundControls } from "./playground.tsx";
 import { models, providerIds, providerNames, providerRoute, type ProviderId } from "./playground-data.ts";
 import { PlaygroundRoute } from "./playground-route.tsx";
 import { readPlaygroundReply } from "./playground-stream.ts";
@@ -528,7 +528,7 @@ function attachTranscript(viewport: HTMLDivElement | null) {
 }
 
 function ChatTranscript({ hasMessages, children }: { hasMessages: boolean; children: ReactNode }) {
-  const { chat } = use(PlaygroundControls);
+  const { chat } = usePlaygroundControls();
   const { playgroundNotices } = useConsoleShell();
   const notices = chat ? playgroundNotices : null;
   return (
@@ -768,7 +768,7 @@ function ChatPlayground({ local }: { local?: LocalChat }) {
   const remote = useRemote("console__chat", local?.login.digest);
   const historyOn = settings.state?.history ?? true;
   const chat: ChatView = historyOn ? remote : local?.view ?? emptyChat;
-  const controls = use(PlaygroundControls);
+  const controls = usePlaygroundControls();
   const signedIn = local !== undefined;
   const state = chat.state;
   const [selection, setSelection] = useState(readSelection);
