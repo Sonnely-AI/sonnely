@@ -151,7 +151,7 @@ export function sseResponse(pushes: Stream.Stream<string>) {
   })
 }
 
-export effect function sessionBoundSse(pushes: Stream.Stream<string>, wallet: string, digest: string, stop?: Effect.Effect<unknown>) {
+export effect function sessionBoundSse(pushes: Stream.Stream<string>, wallet: string, digest: string, stop?: unknown!!) {
   const frames = Stream.merge(pushes, heartbeats())
   const open = stop == undefined ? frames : Stream.interruptWhen(frames, stop)
   const bound = try sessionBoundFrames(open, wallet, digest)
@@ -171,10 +171,9 @@ export effect function operatorBoundSse(states: Stream.Stream<unknown>, canRead:
   if (session.wallet == "" || !canRead(try admin.get(), session.wallet)) {
     return try HttpServerResponse.json({ error: "operator access required" }, { status: 403, headers: noStore })
   }
-  const revoked = admin.changes.pipe(
-    Stream.filter((registry) => !canRead(registry, session.wallet)),
-    Stream.runHead,
-  )
+  const revoked = effect {
+    try Stream.runHead(Stream.filter(admin.changes, (registry) => !canRead(registry, session.wallet)))
+  }
   const pushes = states.pipe(
     Stream.takeWhileEffect(effect () => canRead(try admin.get(), session.wallet)),
     Stream.map((state) => `data: ${JSON.stringify(state)}\n\n`),
