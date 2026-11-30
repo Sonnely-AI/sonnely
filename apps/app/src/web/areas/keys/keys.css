@@ -1,40 +1,9 @@
-.keys-legacy {
-  display: grid;
-  gap: 18px;
-}
-
-.keys-legacy .key-record-label {
-  display: none;
-}
-
-.keys-legacy .key-record-expiry {
-  display: block;
-  margin-top: 4px;
-  color: var(--muted);
-  font-size: 0.72rem;
-}
-
-.keys-legacy .key-records th[scope="row"] {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.keys-legacy .key-record-action {
-  text-align: right;
-}
-
-
 @media (width <= 920px) {
-  .keys-legacy .key-records:has(table) {
-    border: 0;
-    background: transparent;
-  }
-
-  .keys-legacy .key-records .table-wrap {
+  [data-keys-table] {
     overflow: visible;
   }
 
-  .keys-legacy .key-records thead {
+  [data-keys-table] thead {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -43,53 +12,58 @@
     white-space: nowrap;
   }
 
-  .keys-legacy .key-records :is(table, tbody) {
-    display: grid;
-    gap: 10px;
+  [data-keys-table] table,
+  [data-keys-table] tbody {
+    display: block;
+    width: 100%;
   }
 
-  .keys-legacy .key-records tbody tr {
+  [data-keys-table] tbody tr {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
+    margin-block: 10px;
     padding: 14px;
     border: 1px solid var(--line);
     border-radius: var(--radius);
     background: var(--card);
   }
 
-  .keys-legacy .key-records tbody :is(th, td) {
+  [data-keys-table] tr :is(th, td) {
+    min-width: 0;
     padding: 0;
     border: 0;
     white-space: normal;
     overflow-wrap: anywhere;
   }
 
-  .keys-legacy .key-records th[scope="row"] {
-    font-size: 0.95rem;
-  }
-
-  .keys-legacy .key-records :is(th[scope="row"], .key-record-prefix, .key-record-action) {
+  [data-keys-table] th[scope="row"],
+  [data-keys-table] td[data-span] {
     grid-column: 1 / -1;
   }
 
-  .keys-legacy .key-record-prefix {
-    margin-top: -7px;
-    color: var(--muted);
+  [data-keys-table] td[data-label] {
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    gap: 4px;
   }
 
-  .keys-legacy .key-record-label {
-    display: block;
-    margin-bottom: 4px;
+  [data-keys-table] td[data-label]::before {
+    content: attr(data-label);
     color: var(--muted);
     font-size: 0.75rem;
   }
 
-  .keys-legacy .key-record-action:empty {
+  [data-keys-table] td[data-keys-actions] {
+    text-align: left;
+  }
+
+  [data-keys-table] td[data-keys-actions]:empty {
     display: none;
   }
 
-  .keys-legacy .key-record-action .button {
+  [data-keys-table] td[data-keys-actions] button {
     min-height: 44px;
   }
 }
