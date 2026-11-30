@@ -5,7 +5,7 @@ import { scheduleAfter } from "./schedule.vibe";
 export interface Remote<T> {
   state: T | undefined;
   receivedAt?: number | undefined;
-  send: (input: unknown) => Promise<boolean>;
+  send: (input: unknown, expectedWallet?: string) => Promise<boolean>;
   error: string | undefined;
 }
 
@@ -200,12 +200,22 @@ export function reconnectMachine(name: string) {
   if (hasListeners(key)) openConnection(key);
 }
 
+export async function readRemoteState<T>(name: string, wallet: string, parse: (input: unknown) => T | undefined) {
+  const generation = walletGeneration;
+  if (boundWallet !== wallet) return undefined;
+  const response = await fetch(base(name), { cache: "no-store" });
+  if (!response.ok) return undefined;
+  const state: unknown = await response.json();
+  return generation === walletGeneration ? parse(state) : undefined;
+}
+
 export function useRemote<T>(name: string): Remote<T> {
   const subscribe = useCallback((notify: () => void) => subscribeMachine(name, notify), [name]);
   const snapshot = useSyncExternalStore(subscribe, () => machineSnapshot(name), () => emptySnapshot);
 
   const send = useCallback(
-    async (input: unknown) => {
+    async (input: unknown, expectedWallet?: string) => {
+      if (expectedWallet !== undefined && expectedWallet !== boundWallet) return false;
       const generation = walletGeneration;
       try {
         const response = await fetch(base(name), {

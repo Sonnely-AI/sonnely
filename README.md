@@ -123,6 +123,11 @@ for the lifetime of a request or stream. Effect's `Cache` retains up to 200
 machines for reuse. A live request or subscriber keeps its instance even
 after the cache evicts its entry.
 
+[Console Batch](apps/app/src/web/areas/console/batch.tsx) keeps request bodies and
+results in IndexedDB. It checks that the persisted job and the generated server
+machine agree before it resumes. An interrupted request uses its original
+inference key and checkpoint ID so the gateway looks up the same attempt.
+
 The [file store](apps/app/src/store.ts) uses Effect's `KeyValueStore.layerFileSystem`
 and replaces its direct writes with same-directory atomic renames. An upstream
 atomic write option would let Sonnely use the layer directly. Moving the

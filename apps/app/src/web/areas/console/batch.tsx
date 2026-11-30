@@ -3,9 +3,9 @@ import { ArrowUpRight, Download, Files, KeyRound, Pause, Play, RefreshCw, Upload
 import { Suspense, use, useCallback, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Alert, Button, Card, Input, Label, Progress } from "@repo/ui";
 import { z } from "zod";
-import type { Batch } from "../../../../gen/app__console__batch.ts";
+import { parseState, type Batch } from "../../../../gen/app__console__batch.ts";
 import { catalog } from "../../../../gen/app__console__catalog.ts";
-import { useRemote, type Remote } from "../../remote.ts";
+import { readRemoteState, useRemote, type Remote } from "../../remote.ts";
 import { useWorkspaceSession } from "./frame.tsx";
 import { WorkspaceHeading, creditBalance } from "./bits.tsx";
 import { providerIds, providerNames } from "./logs-shared.tsx";
@@ -13,6 +13,8 @@ import "./batch.css";
 
 const batchLimits = { rows: 200, bytes: 4 * 1024 * 1024, delayMs: 5000 } as const;
 const batchEndpoint = "/v1/chat/completions";
+const batchMachine = "console__batch";
+const interruptedDetail = "The tab closed while this request was in flight.";
 const utf8 = new TextEncoder();
 const statusLabels = {
   queued: "Queued",
@@ -117,6 +119,7 @@ const batchRowSchema = z.object({
   status: z.enum(batchStatuses),
   detail: z.string().optional(),
   reference: z.string().optional(),
+  keyFingerprint: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   httpStatus: z.int().optional(),
   output: z.unknown().optional(),
 });
@@ -225,7 +228,7 @@ function resetInFlight(job: BatchJob) {
   const rows = job.rows.map((row) => {
     if (row.status !== "sending") return row;
     changed = true;
-    return { ...row, status: "interrupted" as const, detail: "The tab closed while this request was in flight." };
+    return { ...row, status: "interrupted" as const, detail: interruptedDetail };
   });
   return changed ? { ...job, rows } : job;
 }
@@ -398,7 +401,7 @@ function workMessage(error: unknown) {
 
 export function BatchSection() {
   const session = useWorkspaceSession();
-  const machine = useRemote<Batch>("console__batch");
+  const machine = useRemote<Batch>(batchMachine);
   const wallet = session.state?.tag === "SignedIn" ? session.state.wallet : undefined;
   if (!wallet) {
     return (
@@ -492,13 +495,33 @@ type BatchViewActions = {
   noteSummary: (node: HTMLHeadingElement | null) => void;
 };
 
-async function sendMachine(machine: Remote<Batch>, index: number, row: BatchRow) {
-  if (row.status === "succeeded") return machine.send({ type: "succeed", index });
-  if (row.status === "failed") return machine.send({ type: "failed", index, detail: row.detail ?? "" });
-  if (row.status === "blocked") return machine.send({ type: "block", index, detail: row.detail ?? "" });
-  if (row.status === "interrupted") return machine.send({ type: "interrupt", index, detail: row.detail ?? "" });
-  if (row.status === "review") return machine.send({ type: "review", index, detail: row.detail ?? "" });
+async function sendMachine(machine: Remote<Batch>, wallet: string, index: number, row: BatchRow) {
+  if (row.status === "succeeded") return machine.send({ type: "succeed", index }, wallet);
+  if (row.status === "failed") return machine.send({ type: "failed", index, detail: row.detail ?? "" }, wallet);
+  if (row.status === "blocked") return machine.send({ type: "block", index, detail: row.detail ?? "" }, wallet);
+  if (row.status === "interrupted") return machine.send({ type: "interrupt", index, detail: row.detail ?? "" }, wallet);
+  if (row.status === "review") return machine.send({ type: "review", index, detail: row.detail ?? "" }, wallet);
   return true;
+}
+
+async function recoverBatchCheckpoint(wallet: string, machine: Remote<Batch>, loaded: BatchJob) {
+  const checkpoint = await readRemoteState(batchMachine, wallet, parseState);
+  if (checkpoint?.tag !== "Working" || checkpoint.id !== loaded.id || checkpoint.rows.length !== loaded.rows.length ||
+      checkpoint.rows.some((row, index) => {
+        const local = loaded.rows[index];
+        return row.customId !== local?.customId || row.model !== local.body.model;
+      })) {
+    throw new Error("The workspace batch no longer matches this device’s checkpoint. Refresh before running again.");
+  }
+  const pending = checkpoint.rows.findIndex((row) => row.status === "Sending");
+  let job = resetInFlight(loaded);
+  const prior = job.rows[pending];
+  if (prior?.status === "queued") job = replaceRow(job, pending, { ...prior, status: "interrupted", detail: interruptedDetail });
+  if (job !== loaded) await writeBatch(wallet, job);
+  if (prior && !(await sendMachine(machine, wallet, pending, job.rows[pending]))) {
+    throw new Error("The workspace could not recover this device’s checkpoint. Refresh before running again.");
+  }
+  return { job, checkpoint, recovered: pending };
 }
 
 function BatchWorkspaceView({ state, actions }: { state: BatchViewState; actions: BatchViewActions }) {
@@ -808,8 +831,8 @@ function BatchWorkspaceLoaded({ boot, wallet, machine }: { boot: BatchBoot; wall
       }
       const next: BatchJob = { version: 1, id: crypto.randomUUID(), filename: file.name, createdAt: Date.now(), rows: result.rows };
       await writeBatch(wallet, next);
-      if (machine.state?.tag !== "Idle") await machine.send({ type: "clear" });
-      if (!(await machine.send({ type: "submit", id: next.id, filename: next.filename, requests: next.rows.map((row) => ({ customId: row.customId, model: row.body.model })) }))) {
+      if (machine.state?.tag !== "Idle") await machine.send({ type: "clear" }, wallet);
+      if (!(await machine.send({ type: "submit", id: next.id, filename: next.filename, requests: next.rows.map((row) => ({ customId: row.customId, model: row.body.model })) }, wallet))) {
         setError("The batch machine refused this batch, so the progress display may be out of sync. Refresh the saved batch.");
       }
       focusSummaryRef.current = true;
@@ -853,27 +876,33 @@ function BatchWorkspaceLoaded({ boot, wallet, machine }: { boot: BatchBoot; wall
     await operate("running", async (signal) => {
       const loaded = await readBatch(wallet);
       if (!loaded || loaded.id !== jobId) throw new Error("This batch changed in another tab. Refresh the saved batch.");
-      let job = resetInFlight(loaded);
-      if (job !== loaded) await writeBatch(wallet, job);
+      const { job: resumed, checkpoint, recovered } = await recoverBatchCheckpoint(wallet, machine, loaded);
+      const digest = await crypto.subtle.digest("SHA-256", utf8.encode(key));
+      const keyFingerprint = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+      let job = resumed;
       setSaved(job);
       const selected = job.rows.flatMap((row, index) => (retryIndex === undefined ? row.status === "queued" || row.status === "blocked" : index === retryIndex && row.status === "interrupted") ? [index] : []);
       for (const index of selected) {
         if (signal.aborted) break;
+        const previous = job.rows[index];
+        const retrying = retryIndex === index && (recovered === index || checkpoint.rows[index]?.status === "Interrupted");
+        if (retryIndex === index && previous.keyFingerprint !== keyFingerprint) {
+          throw new Error(previous.keyFingerprint ? "Use the same inference key to retry this interrupted request." : "The inference key used for this older checkpoint is unknown. Check Request logs before starting a new batch.");
+        }
         await waitForBatchSlot(job.lastSentAt, signal);
         if (signal.aborted) break;
-        const previous = job.rows[index];
-        const row: BatchRow = { customId: previous.customId, body: previous.body, estimatedMaximum: previous.estimatedMaximum, status: "sending" };
+        const row: BatchRow = { customId: previous.customId, body: previous.body, estimatedMaximum: previous.estimatedMaximum, status: "sending", keyFingerprint };
         const started = { ...replaceRow(job, index, row), lastSentAt: Date.now() };
         await writeBatch(wallet, started);
         if (signal.aborted) {
           await writeBatch(wallet, job);
           break;
         }
-        if (retryIndex === index && !(await machine.send({ type: "retry", index }))) {
+        if (retrying && !(await machine.send({ type: "retry", index }, wallet))) {
           await writeBatch(wallet, job);
           throw new Error("The batch machine refused to retry this row. Refresh the saved batch before running again.");
         }
-        if (!(await machine.send({ type: "start", index }))) {
+        if (!(await machine.send({ type: "start", index }, wallet))) {
           await writeBatch(wallet, job);
           throw new Error("The batch machine refused to start this row, so the request was not sent. Refresh the saved batch before running again.");
         }
@@ -881,7 +910,7 @@ function BatchWorkspaceLoaded({ boot, wallet, machine }: { boot: BatchBoot; wall
         const result = await sendBatchRow(wallet, key, job.id, index, row);
         job = replaceRow(started, index, result);
         await writeBatch(wallet, job);
-        if (!(await sendMachine(machine, index, result))) {
+        if (!(await sendMachine(machine, wallet, index, result))) {
           setError("The batch machine rejected a row update, so the progress display may be out of sync. Refresh the saved batch.");
         }
         setSaved(job);
@@ -907,7 +936,7 @@ function BatchWorkspaceLoaded({ boot, wallet, machine }: { boot: BatchBoot; wall
       if (!job || job.id !== jobId) throw new Error("This batch changed in another tab. Refresh the saved batch.");
       if (signal.aborted) return;
       await writeBatch(wallet);
-      if (!(await machine.send({ type: "clear" }))) {
+      if (!(await machine.send({ type: "clear" }, wallet))) {
         setError("The batch machine refused to clear, so the progress display may be out of sync.");
       }
       focusUploaderRef.current = true;
