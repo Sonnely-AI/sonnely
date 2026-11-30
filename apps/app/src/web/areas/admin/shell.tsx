@@ -36,14 +36,19 @@ export function AdminTabs({
   badges: { openTickets: number; overdueTasks: number } | undefined;
 }) {
   return (
-    <nav data-admin-tabs="" aria-label="Admin sections">
+    <nav data-admin-tabs="" className="mt-3.5 mb-[18px] flex gap-0.5 overflow-x-auto rounded-md border border-border bg-card p-1 [scrollbar-width:thin]" aria-label="Admin sections">
       {adminTabs.map(({ id, label, Icon }) => {
         const badge = badgeFor(id, badges);
         return (
-          <a key={id} href={tabHref(id)} aria-current={area === id ? "page" : undefined}>
-            <Icon size={15} aria-hidden="true" />
+          <a
+            key={id}
+            href={tabHref(id)}
+            className="group flex min-h-10 items-center gap-[7px] rounded-sm px-3 py-[7px] text-[13px]/[1.3] whitespace-nowrap text-muted-foreground hover:bg-secondary hover:text-foreground aria-[current=page]:bg-secondary aria-[current=page]:font-semibold aria-[current=page]:text-foreground"
+            aria-current={area === id ? "page" : undefined}
+          >
+            <Icon className="group-aria-[current=page]:text-ring group-aria-[current=page]:opacity-100" size={15} aria-hidden="true" />
             <span>{label}</span>
-            {badge ? <span data-admin-tab-badge="">{badge > 99 ? "99+" : badge}</span> : null}
+            {badge ? <span className="shrink-0 rounded-full bg-ring px-[7px] py-px text-[11px]/[1.45] font-semibold text-primary-foreground">{badge > 99 ? "99+" : badge}</span> : null}
           </a>
         );
       })}
@@ -108,7 +113,7 @@ export function AdminWorkspace({ area, wallet, role }: { area: AdminArea; wallet
         description={descriptions[area] ?? "Manage customers, support, request traces, and treasury operations."}
       />
       <AdminTabs area={area} badges={badges} />
-      <div data-admin-area="">{areaContent(area, wallet, badges)}</div>
+      <div data-admin-area="" className="grid min-w-0 gap-[18px] [@media(width<=720px)]:pb-3">{areaContent(area, wallet, badges)}</div>
     </>
   );
 }

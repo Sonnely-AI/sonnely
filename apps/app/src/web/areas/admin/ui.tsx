@@ -16,6 +16,11 @@ const pillTones = {
   muted: "border-border text-muted-foreground",
 };
 
+export const adminGridClass = "grid grid-cols-1 gap-3.5 [@media(width>850px)]:grid-cols-2";
+export const adminPanelClass = "grid min-w-0 content-start gap-3 rounded-lg border border-border bg-card p-5 shadow-md [&_h2]:text-[21px]";
+export const adminMetricGridClass = "my-2.5 grid grid-cols-2 gap-3.5 [&>div]:border-t [&>div]:border-border [&>div]:pt-2.5 [&_dd]:font-mono [&_dd]:text-[clamp(14px,2vw,22px)] [&_dd]:font-[550] [&_dd]:[overflow-wrap:anywhere] [&_dt]:text-xs [&_dt]:text-muted-foreground";
+export const adminErrorClass = "rounded-sm border border-destructive/45 bg-destructive/12 px-3.5 py-[11px] text-destructive [overflow-wrap:anywhere]";
+
 export function Pill({
   tone = "muted",
   children,

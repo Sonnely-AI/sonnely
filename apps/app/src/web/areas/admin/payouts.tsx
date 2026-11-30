@@ -4,7 +4,7 @@ import { z } from "zod";
 import { Button, Input, Textarea } from "@repo/ui";
 import type { Payout, PayoutStatus } from "../../../../gen/app__billing__payouts.ts";
 import { CopyButton, creditBalance, dateTime, parseCreditAmount, shorten } from "../console/bits.tsx";
-import { EmptyState, Pill } from "./ui.tsx";
+import { EmptyState, Pill, adminErrorClass, adminGridClass, adminMetricGridClass, adminPanelClass } from "./ui.tsx";
 
 const positionSchema = z.object({
   throughEntry: z.number(),
@@ -196,8 +196,8 @@ function PayoutDeskLoaded() {
   }
 
   return (
-    <div data-admin-overview-style="admin-grid">
-      <section data-admin-overview-style="panel stack">
+    <div className={adminGridClass}>
+      <section className={adminPanelClass}>
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
           <div>
             <h2>Margin position</h2>
@@ -209,7 +209,7 @@ function PayoutDeskLoaded() {
             Refresh
           </Button>
         </div>
-        <dl data-admin-overview-style="admin-metrics">
+        <dl className={adminMetricGridClass}>
           <Metric label="Net inference charges">{creditBalance(position.chargeTotal)}</Metric>
           <Metric label="Markup margin earned">{creditBalance(position.marginMicros)}</Metric>
           <Metric label="Live payouts">{creditBalance(position.liveMicros)}</Metric>
@@ -221,11 +221,11 @@ function PayoutDeskLoaded() {
         <p className="text-sm text-muted-foreground">
           Treasury {snapshot.treasury ? shorten(snapshot.treasury) : "unconfigured"} · payout wallet {shorten(snapshot.payoutWallet)} · {snapshot.cluster ?? "cluster unavailable"}
         </p>
-        {error && <p data-admin-overview-style="error" role="alert">{error}</p>}
+        {error && <p className={adminErrorClass} role="alert">{error}</p>}
         {notice && <p role="status">{notice}</p>}
       </section>
 
-      <section data-admin-overview-style="panel stack">
+      <section className={adminPanelClass}>
         <h2>Prepare unsigned payout</h2>
         <p className="text-sm text-muted-foreground">
           Sonnely builds the exact USDC transfer from treasury to the configured payout wallet. It never accepts or stores the treasury key.
@@ -248,7 +248,7 @@ function PayoutDeskLoaded() {
         </form>
         {live && <p className="text-sm text-muted-foreground">Finish, fail, or cancel the live payout before preparing another.</p>}
         {prepared?.transaction && prepared.payout && (
-          <div data-admin-overview-style="stack">
+          <div className="grid content-start gap-3">
             <h3>Unsigned transaction for {shorten(prepared.payout.reference)}</h3>
             <Textarea readOnly rows={7} value={prepared.transaction} aria-label="Unsigned payout transaction" />
             <div data-site-actions="">
@@ -259,7 +259,7 @@ function PayoutDeskLoaded() {
         )}
       </section>
 
-      <section data-admin-overview-style="panel stack">
+      <section className={adminPanelClass}>
         <h2>Record execution</h2>
         <p className="text-sm text-muted-foreground">
           After signing and submitting externally, paste the transaction signature. Sonnely reads the finalized chain transaction and records it only when signer, reference, destination, asset, and amount match.
@@ -279,12 +279,12 @@ function PayoutDeskLoaded() {
         </form>
       </section>
 
-      <section data-admin-overview-style="panel breakdown">
+      <section className={adminPanelClass}>
         <h2 id="payout-history">Payout history</h2>
         {snapshot.payouts.length === 0 ? (
           <EmptyState title="No payouts" hint="Prepared, executed, verified, failed, and cancelled payouts will appear here." />
         ) : (
-          <div data-admin-overview-style="table-wrap">
+          <div className="w-full overflow-x-auto" data-cards-wrap>
             <table data-cards aria-labelledby="payout-history">
               <thead>
                 <tr>
@@ -331,7 +331,7 @@ function PayoutDeskLoaded() {
 
 export function AdminPayouts() {
   return (
-    <Suspense fallback={<section data-admin-overview-style="panel stack"><h2>Margin position</h2><p role="status">Loading payout position…</p></section>}>
+    <Suspense fallback={<section className={adminPanelClass}><h2>Margin position</h2><p role="status">Loading payout position…</p></section>}>
       <PayoutDeskLoaded />
     </Suspense>
   );

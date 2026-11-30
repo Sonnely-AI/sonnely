@@ -556,6 +556,7 @@ const selectClass = cn(
 );
 const tableHeadCellClass = "px-3 py-2 text-left font-medium whitespace-nowrap";
 const tableCellClass = "border-t border-border px-3 py-3 align-top whitespace-nowrap";
+const gridClass = "grid items-start gap-4 lg:grid-cols-[minmax(0,0.86fr)_minmax(0,1.14fr)] [@media(width<=600px)]:[&_button]:min-h-11 [@media(width<=600px)]:[&_input]:min-h-11 [@media(width<=600px)]:[&_input]:[font-size:1rem]";
 
 function BillingHeading() {
   return (
@@ -603,7 +604,7 @@ function PaymentMethodPicker({ chooseMethod, method, pending, showOther, showSol
   return (
     <fieldset className="m-0 grid min-w-0 gap-2 border-0 p-0">
       <legend className="mb-2 text-sm font-medium text-foreground">Payment method</legend>
-      <div data-billing="payment-options" className="grid gap-1 rounded-md border border-border bg-secondary/70 p-1">
+      <div data-billing="payment-options" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-1 rounded-md border border-border bg-secondary/70 p-1">
         {methods
           .filter(({ available }) => available)
           .map(({ id, label }) => (
@@ -1067,7 +1068,7 @@ function PaymentHistory({
 }: PaymentHistoryProps) {
   return (
     <Card asChild>
-      <section data-billing="history" aria-labelledby="payment-history">
+      <section data-billing="history" className="lg:col-span-full" aria-labelledby="payment-history">
         <h2 id="payment-history" tabIndex={-1} className={sectionTitleClass}>
           Payment history
         </h2>
@@ -1135,11 +1136,11 @@ function BillingWorkspace({ wallet }: { wallet: string | undefined }) {
   const billing = useBillingState(wallet);
   const globalFailure = billing.failure && !["deposit", "pay", "confirm"].includes(billing.failure.action) ? billing.failure.message : billing.historyError;
   return (
-    <div data-billing="area" className="grid min-w-0 gap-4 pb-7 text-foreground">
+    <div data-billing="area" className="isolate grid min-w-0 gap-4 pb-7 text-foreground">
       <BillingHeading />
       <Failure message={globalFailure} />
       {billing.status ? <Alert className={alertClass}>{billing.status}</Alert> : <p role="status" className="sr-only">{billing.status}</p>}
-      <div data-billing="grid" className="grid gap-4">
+      <div data-billing="grid" className={gridClass}>
         <BalanceCard balance={billing.profile?.balance ?? 0} signedIn={Boolean(billing.profile)} />
         <Card asChild>
           <section id="buy-credits">
@@ -1231,12 +1232,12 @@ function BillingWorkspace({ wallet }: { wallet: string | undefined }) {
 
 function BillingFallback() {
   return (
-    <div data-billing="area" className="grid min-w-0 gap-4 pb-7 text-foreground">
+    <div data-billing="area" className="isolate grid min-w-0 gap-4 pb-7 text-foreground">
       <BillingHeading />
-      <div data-billing="grid" className="grid gap-4">
+      <div data-billing="grid" className={gridClass}>
         <BalanceCard balance={0} signedIn={false} />
         <Card asChild>
-          <section data-billing="history">
+          <section data-billing="history" className="lg:col-span-full">
             <h2 className={sectionTitleClass}>Payment history</h2>
             <p className={captionClass} role="status">
               Loading payment history…

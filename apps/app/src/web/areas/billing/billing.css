@@ -1,26 +1,4 @@
 /* spec/app/billing/index.md */
-[data-billing="area"] {
-  isolation: isolate;
-}
-
-[data-billing="grid"] {
-  align-items: start;
-}
-
-[data-billing="payment-options"] {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
-}
-
-@media (width >= 1024px) {
-  [data-billing="grid"] {
-    grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
-  }
-
-  [data-billing="history"] {
-    grid-column: 1 / -1;
-  }
-}
-
 @media (width <= 700px) {
   [data-billing="history-table"] {
     overflow: visible;
@@ -73,16 +51,5 @@
 
   [data-billing="history-table"] td:first-child {
     border-top: 0;
-  }
-}
-
-@media (width <= 600px) {
-  [data-billing="grid"] button {
-    min-height: 44px;
-  }
-
-  [data-billing="grid"] input {
-    min-height: 44px;
-    font-size: 16px;
   }
 }
