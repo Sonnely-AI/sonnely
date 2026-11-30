@@ -13,7 +13,7 @@ import {
   type PaymentOrder,
   type PaymentTransactionVersion,
   type VerifiedPayment,
-  PaymentPreparationRejected,
+  type PaymentPreparationRejected,
   PaymentRejected,
   RpcUnavailable,
   compileDraft,
