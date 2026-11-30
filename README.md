@@ -58,6 +58,23 @@ For frontend hot reload, keep the app server on port 3010 and run
 proxies `/api` to port 3010. Use the same browser hostname throughout a wallet
 sign-in.
 
+With a disposable administrator and a second signed-in wallet, open
+`/console/admin/customers` and select the second wallet. Create a disposable
+key as that customer before testing **Revoke key**. Use **Reset sessions**
+after a fresh administrator sign-in, then reload the customer’s console to
+confirm the prior session ended. Both actions record the administrator and
+target account in the audit log.
+
+The Overview at `/console/admin/overview` shows provider reconciliation and
+held-credit review when matching request data is available. The existing HTTP
+journeys seed these scenarios with a local provider fixture, including a
+second reconciliation and settlement attempt to verify that charges are
+applied once. After `pnpm build`, run them with the account security journeys.
+
+```sh
+pnpm -C apps/app exec vitest run test/admin-api.test.ts test/row-security.test.ts
+```
+
 ## Verification
 
 ```sh
