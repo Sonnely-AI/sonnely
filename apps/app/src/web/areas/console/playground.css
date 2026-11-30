@@ -661,7 +661,7 @@
     font-weight: 620;
   }
 
-.console-playground .playground-route-dialog .search-field {
+.console-playground .playground-route-dialog [data-search-field] {
     margin-block-end: 6px;
   }
 

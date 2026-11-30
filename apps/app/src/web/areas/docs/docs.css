@@ -78,7 +78,7 @@
   color: var(--muted);
 }
 
-[data-site-shell][data-theme] [data-docs-part="search"] .search-field {
+[data-site-shell][data-theme] [data-docs-part="search"] [data-search-field] {
   min-height: 34px;
   padding-inline-end: 32px;
   background: var(--glass-solid);

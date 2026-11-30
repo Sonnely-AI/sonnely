@@ -756,7 +756,7 @@ html[data-initial-theme="light"]:not(.dark) [data-docs-part="shell"]{
   flex: 1 1 18rem;
 }
 
-[data-site-shell] :is(.crm-search, [data-crm-directory="search"]) .search-field{
+[data-site-shell] :is(.crm-search, [data-crm-directory="search"]) [data-search-field]{
   flex: 1 1 10rem;
 }
 

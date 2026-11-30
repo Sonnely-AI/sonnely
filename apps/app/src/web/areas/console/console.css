@@ -382,7 +382,7 @@
   background: var(--card);
 }
 
-[data-site-shell][data-theme] [data-console-part="console"] .catalog-tools :is(select, .search-field) {
+[data-site-shell][data-theme] [data-console-part="console"] .catalog-tools :is(select, [data-search-field]) {
   min-height: 44px;
 }
 

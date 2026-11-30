@@ -675,7 +675,7 @@ html[data-initial-theme="light"] [data-site-shell]{
 /* A search field is one bordered box: the label carries the boundary and the
    focus state, the magnifier sits inside it and the field is borderless chrome.
    The label in the selector keeps these above the site-wide input rules. */
-[data-site-shell][data-theme] .search-field{
+[data-site-shell][data-theme] [data-search-field]{
   display: flex;
   align-items: center;
   gap: 8px;
@@ -689,7 +689,7 @@ html[data-initial-theme="light"] [data-site-shell]{
   transition: border-color var(--duration-base) var(--ease-standard), box-shadow var(--duration-base) var(--ease-standard);
 }
 
-[data-site-shell][data-theme] label.search-field input{
+[data-site-shell][data-theme] label[data-search-field] input{
   flex: 1;
   min-width: 0;
   min-height: 0;
@@ -700,7 +700,7 @@ html[data-initial-theme="light"] [data-site-shell]{
   color: var(--ink);
 }
 
-[data-site-shell][data-theme] label.search-field input:focus-visible{
+[data-site-shell][data-theme] label[data-search-field] input:focus-visible{
   outline: none;
   box-shadow: none;
 }
@@ -965,18 +965,18 @@ html[data-initial-theme="light"] [data-site-shell]{
   font-size: 13px;
 }
 
-[data-site-shell] .sessions .search-field{
+[data-site-shell] .sessions [data-search-field]{
   margin: 16px 0 10px;
   font-size: 13px;
 }
 
-[data-site-shell][data-theme] .search-field:focus-within{
+[data-site-shell][data-theme] [data-search-field]:focus-within{
   border-color: var(--field-focus-edge);
   box-shadow: 0 0 0 3px var(--field-focus-glow);
 }
 
 @media (forced-colors: active) {
-  [data-site-shell][data-theme] .search-field:focus-within{
+  [data-site-shell][data-theme] [data-search-field]:focus-within{
     outline: 2px solid var(--focus-ring);
     outline-offset: 1px;
     box-shadow: none;
