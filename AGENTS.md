@@ -405,13 +405,13 @@ Sonnely is a confidential AI inference gateway on Solana built on Vibestack.
 `spec/index.md` is the root of the product specification. `apps/app` connects
 its generated machines to the VibeLang HTTP shell and React interface.
 
-### Git workflow on this branch
+### Git workflow
 
-- Agents work in git worktrees on `codex/vibestack-*` branches. Use a separate
-  review branch or the local worktree for the review diff.
-- Railway deploys pushes to `vibestack` to `sonnely.com`. Rebase an authorized
-  release on `origin/vibestack`, verify the exact commit, then publish it
-  to `vibestack`.
+- Use GitHub's default `main` as the development baseline. Make changes on
+  topic branches in isolated worktrees and submit them for review.
+- Railway deploys pushes to `vibestack` to `sonnely.com`. Treat that branch
+  as a release ref. Verify the exact release from a clean checkout before
+  advancing it through a pull request.
 
 ### Upstream tools
 

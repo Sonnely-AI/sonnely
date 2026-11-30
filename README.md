@@ -88,8 +88,8 @@ pnpm verify
   application tests, conformance traces and browser exploration.
 - `pnpm quick` runs types, tests and lint. `pnpm verify` also runs the build,
   browser tests and spec checks.
-- `pnpm gen` refreshes derived code after changing the spec. `pnpm studio`
-  opens the spec in Vibestack Studio. `pnpm accept` records reviewed rules.
+- `pnpm gen` refreshes derived code after changing the spec.
+  `pnpm accept` records reviewed rules.
 
 Run the PostgreSQL persistence cases against a disposable local database.
 Pass its connection URL only to the persistence suite.
@@ -97,6 +97,16 @@ Pass its connection URL only to the persistence suite.
 ```sh
 DATABASE_URL="$TEST_POSTGRES_URL" pnpm -C apps/app exec vitest run test/store-persistence.test.ts
 ```
+
+## Vibestack Studio
+
+Run `pnpm studio` from the repository root after the frozen install. Open
+the localhost URL printed in the terminal, then select Stories, States, or
+Layout to inspect the Sonnely project. `pnpm studio --port 0` lets the OS
+choose a free port.
+
+Studio's server and interface come from the official `vibestack-studio`
+archive pinned alongside the compiler in [the workspace catalog](pnpm-workspace.yaml).
 
 ## Architecture
 
