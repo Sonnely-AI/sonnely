@@ -1,0 +1,289 @@
+// spec/app/usage.md, "Story: Meter a request"
+module node {
+  import { createHash } from "node:crypto"
+  import { readdir } from "node:fs/promises"
+  import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
+  import postgres from "postgres"
+
+  export const filesystem = NodeFileSystem.layer
+  export const readDirectory = (directory: string) => readdir(directory, { withFileTypes: true })
+
+  export function connect(databaseUrl: string, onclose: () => void) {
+    return postgres(databaseUrl, { max: 1, idle_timeout: null, max_lifetime: null, onnotice: false, onclose })
+  }
+
+  export function lockKeyFor(schema: string) {
+    return createHash("sha256").update(`sonnely-machine-state:${schema}`).digest().readBigInt64BE(0)
+  }
+}
+
+import { connect, filesystem, lockKeyFor, readDirectory } from node
+import type { Sql, TransactionSql } from "postgres"
+import { Base64 } from "effect/encoding"
+import * as KeyValueStore from "effect/persistence/KeyValueStore"
+
+export interface PostgresStoreOptions {
+  readonly databaseUrl: string
+  readonly migrationDir: string
+  readonly schema?: string
+}
+
+interface PostgresConnection {
+  readonly sql: Sql
+  readonly schema: string
+  readonly migrationDir: string
+  readonly lockKey: bigint
+  readonly writer: Semaphore.Semaphore
+  readonly lease: { held: boolean }
+}
+
+const tableName = "machine_state"
+const migrationTableName = "machine_migration"
+const migrationDoneKey = "file-import"
+export const cutoverMarkerName = ".postgres-cutover"
+const archivedSuffix = ".migrated"
+const identifierPattern = /^[A-Za-z_][A-Za-z_0-9]*$/
+const advisoryLockWaitMilliseconds = 60_000
+
+error InvalidPostgresSchema { message: string }
+error PostgresDriverFailed { cause: unknown }
+error PostgresWriterUnavailable { message: string; cause: unknown }
+
+function storeError(method: string, key: string | undefined, cause: unknown) {
+  return new KeyValueStore.KeyValueStoreError({
+    method,
+    key,
+    message: key === undefined ? `Unable to ${method} in the PostgreSQL key-value store` : `Unable to ${method} item with key ${key}`,
+    cause,
+  })
+}
+
+function driver<A>(operation: () => PromiseLike<A>) {
+  return tryPromise({
+    try: operation,
+    catch: (cause) => cause instanceof PostgresDriverFailed ? cause : new PostgresDriverFailed({ cause }),
+  })
+}
+
+effect function transaction<A, E>(sql: Sql, body: (tx: TransactionSql) => A!E) {
+  return try driver(() => sql.begin((tx) => runPromise(body(tx))))
+}
+
+effect function ensureSingleWriter(connection: PostgresConnection) {
+  try Semaphore.withPermit(connection.writer)(effect {
+    if (connection.lease.held) return
+    uninterruptible {
+      transaction(connection.sql, effect (tx) => {
+        try driver(() => tx`select set_config('statement_timeout', ${String(advisoryLockWaitMilliseconds)}, true)`)
+        try driver(() => tx`select pg_advisory_lock(${connection.lockKey}::bigint)`)
+      }) catch effect (failure) => {
+        const { cause } = failure
+        if (Predicate.isObject(cause) && "code" in cause && cause.code === "57014") {
+          throw new PostgresWriterUnavailable({
+            message: `Timed out after ${advisoryLockWaitMilliseconds / 1000} seconds waiting for the PostgreSQL machine-state writer lock`,
+            cause,
+          })
+        }
+        throw failure
+      }
+      connection.lease.held = true
+    }
+  })
+}
+
+effect function migrationEntries(dir: string) {
+  const fs = try FileSystem.FileSystem
+  const path = try Path.Path
+  const entries = driver(() => readDirectory(dir)) catch effect (failure) => {
+    const { cause } = failure
+    if (Predicate.isObject(cause) && "code" in cause && cause.code === "ENOENT") return []
+    throw failure
+  }
+  const migrated: Array<{ file: string; key: string; value: string }> = []
+  for (const entry of entries) {
+    const file = entry.name
+    if (!entry.isFile() || file.startsWith(".write-") || file.endsWith(archivedSuffix) || file === cutoverMarkerName) continue
+    const key = Effect.try(() => decodeURIComponent(file)) catch () => undefined
+    if (key === undefined) continue
+    migrated.push({ file, key, value: try fs.readFileString(path.join(dir, file)) })
+  }
+  return migrated
+}
+
+effect function migrateFiles(connection: PostgresConnection) {
+  const { sql, schema, migrationDir } = connection
+  const completed = try driver(() => sql<{ value: string }[]>`
+    select value from ${sql.identifier(schema, migrationTableName)}
+    where key = ${migrationDoneKey}
+  `)
+  if (completed.length > 0) return
+  const entries = try migrationEntries(migrationDir)
+  const migratedAt = try Effect.try(() => new Date().toISOString())
+  try transaction(sql, effect (tx) => {
+    for (const { key, value } of entries) {
+      try driver(() => tx`
+        insert into ${tx.identifier(schema, tableName)} (key, value)
+        values (${key}, ${value})
+        on conflict (key) do nothing
+      `)
+    }
+    try driver(() => tx`
+      insert into ${tx.identifier(schema, migrationTableName)} (key, value)
+      values (${migrationDoneKey}, ${migratedAt})
+      on conflict (key) do nothing
+    `)
+  })
+  const fs = try FileSystem.FileSystem
+  const path = try Path.Path
+  for (const { file } of entries) {
+    fs.rename(path.join(migrationDir, file), path.join(migrationDir, file + archivedSuffix)) catch () => undefined
+  }
+}
+
+effect function initialize(connection: PostgresConnection) {
+  const { sql, schema, migrationDir } = connection
+  try ensureSingleWriter(connection)
+  if (schema !== "public") {
+    try driver(() => sql`create schema if not exists ${sql.identifier(schema)}`)
+  }
+  try driver(() => sql`
+    create table if not exists ${sql.identifier(schema, tableName)} (
+      key text primary key,
+      value text not null,
+      updated_at timestamptz not null default now()
+    )
+  `)
+  try driver(() => sql`
+    create table if not exists ${sql.identifier(schema, migrationTableName)} (
+      key text primary key,
+      value text not null
+    )
+  `)
+  try migrateFiles(connection)
+  const fs = try FileSystem.FileSystem
+  const path = try Path.Path
+  effect {
+    try fs.makeDirectory(migrationDir, { recursive: true })
+    try fs.writeFileString(
+      path.join(migrationDir, cutoverMarkerName),
+      "PostgreSQL holds the machine state for this deployment since this boot. Without DATABASE_URL these files are stale: booting the file store against them would roll the state back.\n",
+    )
+  } catch effect (error) => {
+    try Effect.logWarning(`cutover marker not written to ${migrationDir}: the file-rollback guard is inactive on this deployment`, error)
+      .pipe(Effect.annotateLogs({ audit: "postgres-cutover", migrationDir }))
+  }
+}
+
+effect function makeConnection(options: PostgresStoreOptions) {
+  const schema = options.schema ?? "public"
+  if (!identifierPattern.test(schema)) throw new InvalidPostgresSchema({ message: `Invalid PostgreSQL schema name ${schema}` })
+  const lockKey = try Effect.try(() => lockKeyFor(schema))
+  const writer = try Semaphore.make(1)
+  const lease = { held: false }
+  const sql = try Effect.try(() => connect(options.databaseUrl, () => { lease.held = false }))
+  return { sql, schema, migrationDir: options.migrationDir, lockKey, writer, lease }
+}
+
+effect function run<A, E>(connection: PostgresConnection, method: string, key: string | undefined, query: (sql: Sql) => A!E) {
+  return effect {
+    try ensureSingleWriter(connection)
+    return try query(connection.sql)
+  } catch effect (cause) => {
+    throw storeError(method, key, cause)
+  }
+}
+
+effect function modify<A>(
+  connection: PostgresConnection,
+  method: string,
+  key: string,
+  decode: (value: string) => A,
+  encode: (value: A) => string,
+  update: (value: A) => A,
+) {
+  return try run(connection, method, key, (sql) => transaction(sql, effect (tx) => {
+    const rows = try driver(() => tx<{ value: string }[]>`
+      select value from ${tx.identifier(connection.schema, tableName)}
+      where key = ${key}
+      for update
+    `)
+    const row = rows[0]
+    if (row === undefined) return undefined
+    const next = try Effect.try(() => update(decode(row.value)))
+    const value = try Effect.try(() => encode(next))
+    try driver(() => tx`
+      update ${tx.identifier(connection.schema, tableName)}
+      set value = ${value}, updated_at = now()
+      where key = ${key}
+    `)
+    return next
+  }))
+}
+
+const utf8 = new TextEncoder()
+
+function bytesFromString(value: string) {
+  return Result.match(Base64.decode(value), {
+    onFailure: () => utf8.encode(value),
+    onSuccess: (bytes) => bytes,
+  })
+}
+
+function makePostgresStore(connection: PostgresConnection) {
+  const { schema } = connection
+  return KeyValueStore.makeStringOnly({
+    get: (key) => run(connection, "get", key, effect (sql) => {
+      const rows = try driver(() => sql<{ value: string }[]>`
+        select value from ${sql.identifier(schema, tableName)}
+        where key = ${key}
+      `)
+      return rows[0]?.value
+    }),
+    set: (key, value) => run(connection, "set", key, effect (sql) => {
+      try driver(() => sql`
+        insert into ${sql.identifier(schema, tableName)} (key, value)
+        values (${key}, ${value})
+        on conflict (key) do update
+        set value = excluded.value, updated_at = now()
+      `)
+    }),
+    remove: (key) => run(connection, "remove", key, effect (sql) => {
+      try driver(() => sql`
+        delete from ${sql.identifier(schema, tableName)}
+        where key = ${key}
+      `)
+    }),
+    clear: run(connection, "clear", undefined, effect (sql) => {
+      try driver(() => sql`delete from ${sql.identifier(schema, tableName)}`)
+    }),
+    clearPrefix: (prefix) => run(connection, "clearPrefix", prefix, effect (sql) => {
+      try driver(() => sql`
+        delete from ${sql.identifier(schema, tableName)}
+        where starts_with(key, ${prefix})
+      `)
+    }),
+    size: run(connection, "size", undefined, effect (sql) => {
+      const rows = try driver(() => sql<{ count: number }[]>`
+        select count(*)::int as count from ${sql.identifier(schema, tableName)}
+      `)
+      return rows[0]?.count ?? 0
+    }),
+    keys: run(connection, "keys", undefined, effect (sql) => {
+      const rows = try driver(() => sql<{ key: string }[]>`
+        select key from ${sql.identifier(schema, tableName)}
+      `)
+      return rows.map((row) => row.key)
+    }),
+    modify: (key, update) => modify(connection, "modify", key, (value) => value, (value) => value, update),
+    modifyUint8Array: (key, update) => modify(connection, "modifyUint8Array", key, bytesFromString, Base64.encode, update),
+  })
+}
+
+export function postgresStore(options: PostgresStoreOptions) {
+  return Layer.effect(KeyValueStore.KeyValueStore, effect {
+    const connection = acquireRelease(makeConnection(options), (value) => Effect.ignore(driver(() => value.sql.end())))
+      catch effect (cause) => { throw storeError("connect", undefined, cause) }
+    initialize(connection) catch effect (cause) => { throw storeError("connect", undefined, cause) }
+    return makePostgresStore(connection)
+  }).pipe(Layer.provide(Layer.merge(filesystem, Path.layer)))
+}

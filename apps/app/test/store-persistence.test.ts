@@ -7,7 +7,7 @@ import { ConfigProvider, Effect, Exit, Layer, Scope } from "effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import postgres from "postgres";
 import { afterEach, describe, expect, it } from "vitest";
-import { cutoverMarkerName, postgresStore } from "../src/postgres-store.ts";
+import { cutoverMarkerName, postgresStore } from "../src/postgres-store.vibe";
 import { stateStore, store } from "../src/store.vibe";
 
 const cleanups: Array<() => void | Promise<void>> = [];

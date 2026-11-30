@@ -7,7 +7,7 @@ module node {
 
 import { filesystem } from node
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
-import { cutoverMarkerName, postgresStore } from "./postgres-store.ts"
+import { cutoverMarkerName, postgresStore } from "./postgres-store.vibe"
 
 const platform = Layer.merge(filesystem, Path.layer)
 
