@@ -18,7 +18,6 @@ export { listening }
 
 export { stateStore, store }
 
-/** Production boot misconfiguration: the process must not come up to serve traffic. */
 export error StartupConfig { missing: string[] }
 
 function setting(name: string) {
@@ -29,13 +28,6 @@ function seededWallets(seed: string) {
   return seed.split(",").map((wallet) => wallet.trim()).filter((wallet) => wallet != "")
 }
 
-/** Fails fast when production would boot open or dark: no operator seed, wrong cluster, no billing
- * target or no usable inference provider. The operator roster seeds from SONNELY_ADMIN_WALLETS
- * (with SONNELY_OPERATORS as its legacy spelling), SONNELY_SUPPORT_WALLETS and
- * SONNELY_FINANCE_WALLETS, and an empty admin seed leaves the roster bootstrap open to the first
- * signer. Provider keys gate inference through managedProviderKey in gateway/providers.ts: a key
- * that is unset, paused or behind a public-inference kill switch serves nothing, so production
- * refuses to boot an inference product with zero usable providers. */
 export effect function validateStartup() {
   const nodeEnv = setting("NODE_ENV") catch () => ""
   const vercelEnv = setting("VERCEL_ENV") catch () => ""
