@@ -31,6 +31,7 @@ import {
 import "../site/appearance.ts";
 import { MotionSwitch, AmbientVisualizer } from "../site/motion.tsx";
 import { SiteHeader, useAmbientMotion, useTheme } from "../site/chrome.tsx";
+import { siteShell, siteSkipLink, workspaceScene } from "../site/ui.ts";
 import { Blocks } from "./blocks.tsx";
 
 const sectionIcons = {
@@ -98,12 +99,12 @@ export function DocsPage({ slug }: { slug: string }) {
   };
 
   return (
-    <div data-site-shell="" data-docs-part="shell" className="isolate min-h-dvh bg-background font-sans text-foreground motion-reduce:[&_*]:scroll-auto motion-reduce:[&_*]:[animation-duration:0.01ms] motion-reduce:[&_*]:[animation-iteration-count:1]" data-theme={theme} data-motion={motion ? "on" : "off"} data-collapsed={collapsed ? "" : undefined}>
-      <a href="#docs-page" data-docs-part="skip-link">
+    <div data-site-shell="" data-docs-part="shell" className={cn(siteShell, "[--workspace-scene-opacity:0.29] motion-reduce:[&_*]:scroll-auto motion-reduce:[&_*]:[animation-duration:0.01ms] motion-reduce:[&_*]:[animation-iteration-count:1]")} data-theme={theme} data-motion={motion ? "on" : "off"} data-collapsed={collapsed ? "" : undefined}>
+      <a href="#docs-page" data-docs-part="skip-link" className={siteSkipLink}>
         Skip to documentation
       </a>
       <div data-docs-part="backdrop" className="pointer-events-none fixed inset-0 -z-1 overflow-hidden [&_[data-ambient-visualizer]]:opacity-42 data-[motion=off]:[&_[data-ambient-visualizer]]:invisible" data-motion={motion ? "on" : "off"} aria-hidden="true">
-        <div data-docs-part="scene" className="opacity-29" />
+        <div data-docs-part="scene" className={workspaceScene} />
         <AmbientVisualizer motion={motion} theme={theme} />
       </div>
       <SiteHeader current={slug === "index" ? "/docs" : `/docs/${slug}`} />
