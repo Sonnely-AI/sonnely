@@ -1,5 +1,6 @@
+import { Effect, Exit } from "effect";
 import { createPortal } from "react-dom";
-import { use, useCallback, useRef, useState, useSyncExternalStore, type FormEvent, type RefObject } from "react";
+import { use, useRef, useState, type FormEvent, type RefObject } from "react";
 import {
   ArrowUp,
   ArrowUpRight,
@@ -19,11 +20,14 @@ import {
   Wallet,
 } from "lucide-react";
 import { Alert, Button, Checkbox, Label, Textarea } from "@repo/ui";
-import { enabled, initial as chatInitial, parseEvent, step, type Chat, type Message, type Thread } from "../../../../gen/app__console__chat.ts";
+import { Machine } from "../../../../gen/app__console__chat.effect.vibe";
+import { useMachine } from "../../../../gen/app__console__chat.react.ts";
+import type { Chat, Event as ChatEvent, Message, Thread } from "../../../../gen/app__console__chat.ts";
 import type { Console as ConsoleSettings } from "../../../../gen/app__console.ts";
 import { MarkdownContent } from "../../syntax.tsx";
 import { SearchField } from "../../search.tsx";
-import { useRemote, type Remote } from "../../remote.ts";
+import { useRemote } from "../../remote.ts";
+import type { PrivateChatSession } from "../../session.ts";
 import { useWorkspaceSession } from "./frame.tsx";
 import { readReceiptEnvelope, type ReceiptEnvelope } from "../site/receipt.ts";
 import { Playground, PlaygroundControls } from "./playground.tsx";
@@ -72,31 +76,17 @@ const samples = [
 
 type Sample = (typeof samples)[number];
 
-// spec/app/console/index.md, "The chat-history choice toggles"
-let ephemeralState: Chat = chatInitial;
-const ephemeralListeners = new Set<() => void>();
+type ChatView = { state: Chat | undefined; send: (event: ChatEvent) => Promise<boolean> };
 
-function useEphemeralChat(): Remote<Chat> {
-  const subscribe = useCallback((notify: () => void) => {
-    ephemeralListeners.add(notify);
-    return () => {
-      ephemeralListeners.delete(notify);
-    };
-  }, []);
-  const state = useSyncExternalStore(subscribe, () => ephemeralState, () => chatInitial);
-  const send = useCallback((input: unknown) => {
-    const event = parseEvent(input);
-    if (event == undefined || !enabled(ephemeralState, event)) return Promise.resolve(false);
-    ephemeralState = step(ephemeralState, event);
-    for (const notify of ephemeralListeners) notify();
-    return Promise.resolve(true);
-  }, []);
-  return { state, send, error: undefined };
-}
+type LocalChat = { login: PrivateChatSession; view: ChatView };
 
-function ephemeralThreadMessages(id: string) {
-  const found = ephemeralState.threads.find((thread) => thread.id === id);
-  return found?.messages.map((message) => ({ role: message.role === "User" ? "user" : "assistant", content: message.content }));
+const emptyChat: ChatView = { state: undefined, send: () => Promise.resolve(false) };
+
+async function privateThreadMessages(login: PrivateChatSession, id: string) {
+  const state = await login.runtime.runPromise(Effect.flatMap(Machine, (machine) => machine.get()));
+  const found = state.threads.find((thread) => thread.id === id);
+  if (!found) throw new Error("This private chat is unavailable. Start a new chat to continue.");
+  return found.messages.map((message) => ({ role: message.role === "User" ? "user" : "assistant", content: message.content }));
 }
 
 async function streamReply({
@@ -195,40 +185,49 @@ async function finishStream({
   controller,
   historyOn,
   id,
+  login,
   onLive,
   onReceipt,
   runModel,
   selection,
 }: {
-  chat: Remote<Chat>;
+  chat: ChatView;
   controller: AbortController;
   historyOn: boolean;
   id: string;
+  login: PrivateChatSession;
   onLive: (live: { id: string; model: string; text: string }) => void;
   onReceipt: (receipt: { thread: string; envelope: ReceiptEnvelope }) => void;
   runModel: string;
   selection: Selection;
 }) {
   let streamed = "";
+  const signal = AbortSignal.any([controller.signal, login.signal]);
   try {
+    signal.throwIfAborted();
+    const messages = historyOn ? undefined : await privateThreadMessages(login, id);
     const result = await streamReply({
       id,
       model: runModel,
-      signal: controller.signal,
+      signal,
       includeReceipt: selection.receipt,
       provider: selection.provider,
       fallbacks: selection.fallbacks,
-      messages: historyOn ? undefined : ephemeralThreadMessages(id),
+      messages,
       onText: (next) => {
+        if (login.signal.aborted) return;
         streamed = next;
         onLive({ id, model: runModel, text: next });
       },
     });
+    signal.throwIfAborted();
     streamed = result.content;
     await chat.send({ type: "reply", id, model: runModel, text: result.content || "The model returned no text." });
+    if (login.signal.aborted) return { streamed: "", stopped: true };
     if (result.envelope) onReceipt({ thread: id, envelope: result.envelope });
     return { streamed, stopped: false };
   } catch (failure) {
+    if (login.signal.aborted) return { streamed: "", stopped: true };
     if (controller.signal.aborted) {
       if (streamed) await chat.send({ type: "reply", id, model: runModel, text: streamed });
       return { streamed, stopped: true };
@@ -747,15 +746,13 @@ function ChatBelowComposer({
   );
 }
 
-function ChatPlayground() {
-  const session = useWorkspaceSession();
+function ChatPlayground({ local }: { local?: LocalChat }) {
   const settings = useRemote<ConsoleSettings>("console");
   const remote = useRemote<Chat>("console__chat");
-  const ephemeral = useEphemeralChat();
   const historyOn = settings.state?.history ?? true;
-  const chat = historyOn ? remote : ephemeral;
+  const chat: ChatView = historyOn ? remote : local?.view ?? emptyChat;
   const controls = use(PlaygroundControls);
-  const signedIn = session.state?.tag === "SignedIn";
+  const signedIn = local !== undefined;
   const state = chat.state;
   const [selection, setSelection] = useState(readSelection);
   const [text, setText] = useState("");
@@ -786,14 +783,14 @@ function ChatPlayground() {
         { role: "Assistant" as const, content: activeSample.reply, model: "" },
       ]
     : [...storedMessages, ...liveMessages];
-  const ready = signedIn && state !== undefined;
+  const ready = signedIn && settings.state !== undefined && state !== undefined;
   const model = state?.model ?? models[0].id;
   const entry = models.find((item) => item.id === model) ?? models[0];
   const routeReady = Boolean(providerRoute(entry, selection.provider));
   const threads = state?.threads ?? [];
 
   function noteModelHandoff(node: HTMLDivElement | null) {
-    if (!node || handoffSentRef.current) return;
+    if (!node || !ready || handoffSentRef.current) return;
     handoffSentRef.current = true;
     const params = new URLSearchParams(window.location.search);
     const wanted = params.get("model");
@@ -819,13 +816,13 @@ function ChatPlayground() {
     setLive(null);
   }
 
-  const streamTurn = (id: string, runModel: string, controller: AbortController) =>
-    finishStream({ chat, controller, historyOn, id, onLive: setLive, onReceipt: setLastReceipt, runModel, selection });
+  const streamTurn = (id: string, runModel: string, controller: AbortController, login: PrivateChatSession) =>
+    finishStream({ chat, controller, historyOn, id, login, onLive: setLive, onReceipt: setLastReceipt, runModel, selection });
 
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const prompt = text.trim();
-    if (!prompt || !ready || busy || !state || !routeReady) return;
+    if (!prompt || !ready || busy || !state || !routeReady || !local) return;
     if (conversationTooLong({ current, model, prompt, selection })) {
       setError("This conversation is too long for the gateway. Start a new chat or shorten your message.");
       return;
@@ -851,7 +848,7 @@ function ChatPlayground() {
       setEditIndex(null);
       composerRef.current?.focus();
       setLastReceipt(null);
-      const finished = await streamTurn(id, model, controller);
+      const finished = await streamTurn(id, model, controller, local.login);
       setStoppedThread(finished.stopped ? id : "");
       setAnnouncement(finished.stopped ? "Response stopped." : "Model response ready in Messages.");
     } catch (failure) {
@@ -870,7 +867,7 @@ function ChatPlayground() {
   }
 
   async function retry() {
-    if (busy || !ready || !current || activeSample || !state) return;
+    if (busy || !ready || !current || activeSample || !state || !local) return;
     const controller = new AbortController();
     abortRef.current = controller;
     setBusy(true);
@@ -883,7 +880,7 @@ function ChatPlayground() {
       const sent = await chat.send({ type: "edit", id: current.id, index, text: prompt });
       if (!sent) throw new Error("The rules refused that retry.");
       setLastReceipt(null);
-      const finished = await streamTurn(current.id, state.model, controller);
+      const finished = await streamTurn(current.id, state.model, controller, local.login);
       setStoppedThread(finished.stopped ? current.id : "");
       setAnnouncement(finished.stopped ? "Response stopped." : "Model response ready in Messages.");
     } catch (failure) {
@@ -1004,12 +1001,18 @@ function ChatPlayground() {
   );
 }
 
+function SignedChat({ login }: { login: PrivateChatSession }) {
+  const { state, send } = useMachine(login.runtime);
+  const view: ChatView = { state, send: async (event) => Exit.isSuccess(await send(event)) };
+  return <ChatPlayground local={{ login, view }} />;
+}
+
 export function ChatSection() {
-  const session = useWorkspaceSession();
+  const { privateChat } = useWorkspaceSession();
   return (
     <div data-console-playground="">
-      <Playground signedIn={session.state?.tag === "SignedIn"}>
-        <ChatPlayground />
+      <Playground key={privateChat?.key} signedIn={privateChat !== undefined}>
+        {privateChat ? <SignedChat login={privateChat} /> : <ChatPlayground />}
       </Playground>
     </div>
   );

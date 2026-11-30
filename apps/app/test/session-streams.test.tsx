@@ -138,6 +138,7 @@ describe("session-bound streams (spec/app/session.md, \"Only an active session c
     const delayedReplies = [delayedOk.promise, delayedFailure.promise];
     stubTransport(() => delayedReplies.shift() ?? Promise.resolve(Response.json({ ok: true, state: { name: "Current wallet" } })));
     const probe = await renderProbe();
+    const priorChat = probe.session().privateChat;
     const oldSaved = probe.settings().send({ type: "saveProfile", name: "Prior wallet" });
     const oldFailed = probe.settings().send({ type: "saveProfile", name: "Prior retry" });
     const multiplexed = machineSources("/api/machines/stream")[0];
@@ -159,7 +160,11 @@ describe("session-bound streams (spec/app/session.md, \"Only an active session c
 
     const reopened = machineSources("/api/machines/stream").filter((instance) => !instance.closed);
     const sessionReopened = machineSources("/api/session/stream").filter((instance) => !instance.closed);
+    act(() => sessionStream.emit(signedIn(walletA)));
+    const nextChat = probe.session().privateChat;
     expect({
+      priorChatEnded: priorChat?.signal.aborted,
+      nextChatOwnsSession: nextChat !== undefined && nextChat !== priorChat && !nextChat.signal.aborted,
       oldMultiplexedClosed: multiplexed.closed,
       oldSessionStreamClosed: sessionStream.closed,
       reopenedIsNew: reopened.length === 1 && reopened[0] !== multiplexed,
@@ -170,6 +175,8 @@ describe("session-bound streams (spec/app/session.md, \"Only an active session c
         return state?.tag === "SignedIn" ? state.wallet : undefined;
       })(),
     }).toEqual({
+      priorChatEnded: true,
+      nextChatOwnsSession: true,
       oldMultiplexedClosed: true,
       oldSessionStreamClosed: true,
       reopenedIsNew: true,

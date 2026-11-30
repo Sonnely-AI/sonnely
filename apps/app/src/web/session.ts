@@ -1,4 +1,6 @@
+import { ManagedRuntime } from "effect";
 import { useSyncExternalStore } from "react";
+import { machine as chatMachine, type Machine as ChatMachine } from "../../gen/app__console__chat.effect.vibe";
 import { bindSessionWallet, type Remote } from "./remote.ts";
 
 export type WorkspaceSession =
@@ -9,7 +11,33 @@ export type WorkspaceSession =
       sessions?: Array<{ digest: string; createdAt: number; expiresAt: number; state: string; current: boolean }>;
     };
 
-export type SessionSnapshot = Remote<WorkspaceSession> & { refresh: () => Promise<WorkspaceSession | undefined> };
+export interface PrivateChatSession {
+  readonly key: string;
+  readonly runtime: ManagedRuntime.ManagedRuntime<ChatMachine, never>;
+  readonly signal: AbortSignal;
+}
+
+type HeldChat = PrivateChatSession & { readonly release: () => void };
+
+export type SessionSnapshot = Remote<WorkspaceSession> & {
+  refresh: () => Promise<WorkspaceSession | undefined>;
+  privateChat?: PrivateChatSession;
+};
+
+// spec/app/session.md, "Only an active session can sign out"; spec/app/console/index.md, "The chat-history choice toggles"
+function holdChat(key: string): HeldChat {
+  const runtime = ManagedRuntime.make(chatMachine());
+  const lifetime = new AbortController();
+  return {
+    key,
+    runtime,
+    signal: lifetime.signal,
+    release: () => {
+      lifetime.abort();
+      void runtime.dispose();
+    },
+  };
+}
 
 async function readSession(): Promise<WorkspaceSession> {
   const response = await fetch("/api/session", { cache: "no-store" });
@@ -17,18 +45,18 @@ async function readSession(): Promise<WorkspaceSession> {
   return (await response.json()) as WorkspaceSession;
 }
 
-let current: SessionSnapshot;
+let current: SessionSnapshot & { privateChat?: HeldChat };
 const listeners = new Set<() => void>();
 let source: EventSource | undefined;
 let refreshGeneration = 0;
 
 // spec/app/session.md, "Only an active session can sign out"
-let streamWallet: string | undefined;
+let streamLogin: string | undefined;
 let streamBound = false;
 
-function rekeyStream(wallet: string | undefined) {
-  const changed = streamBound && streamWallet !== wallet;
-  streamWallet = wallet;
+function rekeyStream(login: string | undefined) {
+  const changed = streamBound && streamLogin !== login;
+  streamLogin = login;
   streamBound = true;
   if (!changed || !source) return;
   source.close();
@@ -36,14 +64,18 @@ function rekeyStream(wallet: string | undefined) {
   if (listeners.size > 0) openStream();
 }
 
-function bindWallet(wallet: string | undefined) {
-  bindSessionWallet(wallet);
-  rekeyStream(wallet);
-}
-
 function publish(state?: WorkspaceSession, error?: string) {
-  current = { ...current, state, error };
-  if (state !== undefined) bindWallet(state.tag === "SignedIn" ? state.wallet : undefined);
+  const signedIn = state?.tag === "SignedIn" ? state : undefined;
+  const digest = signedIn?.sessions?.find((session) => session.current)?.digest;
+  const login = signedIn && JSON.stringify([signedIn.wallet, digest]);
+  const previous = current.privateChat;
+  const privateChat = previous?.key === login ? previous : login ? holdChat(login) : undefined;
+  current = { ...current, state, error, privateChat };
+  if (previous !== privateChat) previous?.release();
+  if (state !== undefined) {
+    bindSessionWallet(signedIn?.wallet);
+    rekeyStream(login);
+  }
   listeners.forEach((listener) => listener());
 }
 
@@ -66,7 +98,8 @@ async function send(input: unknown) {
   try {
     const response = await fetch("/api/session/signout", { method: "POST" });
     if (!response.ok) throw new Error(`sign out failed (HTTP ${response.status})`);
-    bindWallet(undefined);
+    refreshGeneration += 1;
+    publish({ tag: "SignedOut" });
     await refresh();
     return true;
   } catch (cause) {
@@ -77,15 +110,19 @@ async function send(input: unknown) {
 
 function openStream() {
   void refresh();
-  source = new EventSource("/api/session/stream");
-  source.onmessage = (message) => {
+  const opened = new EventSource("/api/session/stream");
+  source = opened;
+  opened.onmessage = (message) => {
+    if (source !== opened) return;
     try {
       publish(JSON.parse(String(message.data)) as WorkspaceSession, undefined);
     } catch {
       publish(current.state, "stream snapshot malformed");
     }
   };
-  source.onerror = () => publish(current.state, "stream disconnected");
+  opened.onerror = () => {
+    if (source === opened) publish(current.state, "stream disconnected");
+  };
 }
 
 function subscribe(listener: () => void) {
