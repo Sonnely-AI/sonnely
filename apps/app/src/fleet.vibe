@@ -30,16 +30,6 @@ effect function buildConsole(kv: KeyValueStore.KeyValueStore, key: string) {
   return try Effect.orDie(Console.machineOver(load, (next) => Effect.orDie(kv.set(key, JSON.stringify(next)))))
 }
 
-effect function buildChat(kv: KeyValueStore.KeyValueStore, key: string) {
-  effect function load() {
-    const found = try Effect.orDie(kv.get(key))
-    if (found === undefined) return Chat.initial
-    const parsed = try Effect.orDie(Effect.try({ try: () => JSON.parse(found) as unknown, catch: () => new Chat.NotAState({ input: found }) }))
-    return try Effect.orDie(Chat.decodeState(parsed))
-  }
-  return try Effect.orDie(Chat.machineOver(load, (next) => Effect.orDie(kv.set(key, JSON.stringify(next)))))
-}
-
 // spec/app/console/logs.md, "A request row records what ran, how it ended and what it cost"
 function withEntryTimes(parsed: unknown) {
   if (parsed == undefined || typeof parsed != "object" || !Array.isArray((parsed as { entries?: unknown }).entries)) return parsed
@@ -55,26 +45,6 @@ effect function buildLogs(kv: KeyValueStore.KeyValueStore, key: string) {
     return try Effect.orDie(Logs.decodeState(withEntryTimes(parsed)))
   }
   return try Effect.orDie(Logs.machineOver(load, (next) => Effect.orDie(kv.set(key, JSON.stringify(next)))))
-}
-
-effect function buildBatch(kv: KeyValueStore.KeyValueStore, key: string) {
-  effect function load() {
-    const found = try Effect.orDie(kv.get(key))
-    if (found === undefined) return Batch.initial
-    const parsed = try Effect.orDie(Effect.try({ try: () => JSON.parse(found) as unknown, catch: () => new Batch.NotAState({ input: found }) }))
-    return try Effect.orDie(Batch.decodeState(parsed))
-  }
-  return try Effect.orDie(Batch.machineOver(load, (next) => Effect.orDie(kv.set(key, JSON.stringify(next)))))
-}
-
-effect function buildGatewayBatch(kv: KeyValueStore.KeyValueStore, key: string) {
-  effect function load() {
-    const found = try Effect.orDie(kv.get(key))
-    if (found === undefined) return GatewayBatch.initial
-    const parsed = try Effect.orDie(Effect.try({ try: () => JSON.parse(found) as unknown, catch: () => new GatewayBatch.NotAState({ input: found }) }))
-    return try Effect.orDie(GatewayBatch.decodeState(parsed))
-  }
-  return try Effect.orDie(GatewayBatch.machineOver(load, (next) => Effect.orDie(kv.set(key, JSON.stringify(next)))))
 }
 
 export service Fleet {
@@ -106,6 +76,7 @@ function trackedEntry(machine: FleetMachine): CachedMachine {
 export const fleetLive = Layer.effect(Fleet, effect {
   const cache = try Ref.make(new Map<string, CachedMachine>())
   const kv = try KeyValueStore.KeyValueStore
+  const provideStore = Effect.provideService(KeyValueStore.KeyValueStore, kv)
   return {
     effect machine(name: string, wallet: string) {
       const key = name + ":" + wallet
@@ -119,10 +90,10 @@ export const fleetLive = Layer.effect(Fleet, effect {
       })
       if (cached != undefined) return cached
       const built: FleetMachine = name == "console" ? try buildConsole(kv, key)
-        : name == "console__chat" ? try buildChat(kv, key)
+        : name == "console__chat" ? try Effect.provide(Chat.Machine, Chat.stored(key)).pipe(provideStore, Effect.orDie)
         : name == "console__logs" ? try buildLogs(kv, key)
-        : name == "gateway-batch" ? try buildGatewayBatch(kv, key)
-        : try buildBatch(kv, key)
+        : name == "gateway-batch" ? try Effect.provide(GatewayBatch.Machine, GatewayBatch.stored(key)).pipe(provideStore, Effect.orDie)
+        : try Effect.provide(Batch.Machine, Batch.stored(key)).pipe(provideStore, Effect.orDie)
       return try Ref.modify(cache, (current: Map<string, CachedMachine>) => {
         const existing = current.get(key)
         if (existing != undefined) return [existing.machine, current] as const
