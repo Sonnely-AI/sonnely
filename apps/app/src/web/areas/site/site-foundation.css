@@ -1421,7 +1421,7 @@ html[data-initial-theme="light"] [data-site-shell]{
   transform: translateY(1px);
 }
 
-[data-site-shell] .scene{
+[data-site-shell] [data-scene]{
   --scene-offset: 0px;
 
   position: absolute;
@@ -1431,26 +1431,26 @@ html[data-initial-theme="light"] [data-site-shell]{
   pointer-events: none;
 }
 
-[data-site-shell] .scene-image,[data-site-shell] .scene-mist,[data-site-shell] .scene-embers{
+[data-site-shell] [data-scene-part="image"],[data-site-shell] [data-scene-part="mist"],[data-site-shell] [data-scene-part="embers"]{
   position: absolute;
   inset: 0;
 }
 
-[data-site-shell] .scene-image{
+[data-site-shell] [data-scene-part="image"]{
   background: var(--art) 64% 54% / cover;
   transform: translateY(calc(var(--scene-offset) * 0.19)) scale(1.055);
 }
 
-[data-site-shell] .scene-mist{
+[data-site-shell] [data-scene-part="mist"]{
   background: radial-gradient(ellipse at 78% 82%, var(--haze), transparent 64%);
   transform: translateY(calc(var(--scene-offset) * 0.32)) scale(1.2);
 }
 
-[data-site-shell] .scene-embers{
+[data-site-shell] [data-scene-part="embers"]{
   transform: translateY(calc(var(--scene-offset) * -0.11));
 }
 
-[data-site-shell] .scene-embers i{
+[data-site-shell] [data-scene-part="embers"] i{
   position: absolute;
   width: 4px;
   height: 4px;
@@ -1460,14 +1460,14 @@ html[data-initial-theme="light"] [data-site-shell]{
   animation: ember-lift 3.6s var(--ease-out) both;
 }
 
-[data-site-shell] .scene-embers i:nth-child(1){
+[data-site-shell] [data-scene-part="embers"] i:nth-child(1){
   left: 58%;
   top: 67%;
 
   --travel: 14px;
 }
 
-[data-site-shell] .scene-embers i:nth-child(2){
+[data-site-shell] [data-scene-part="embers"] i:nth-child(2){
   left: 67%;
   top: 48%;
 
@@ -1476,7 +1476,7 @@ html[data-initial-theme="light"] [data-site-shell]{
   animation-delay: 0.15s;
 }
 
-[data-site-shell] .scene-embers i:nth-child(3){
+[data-site-shell] [data-scene-part="embers"] i:nth-child(3){
   left: 73%;
   top: 73%;
 
@@ -1485,7 +1485,7 @@ html[data-initial-theme="light"] [data-site-shell]{
   animation-delay: 0.3s;
 }
 
-[data-site-shell] .scene-embers i:nth-child(4){
+[data-site-shell] [data-scene-part="embers"] i:nth-child(4){
   left: 80%;
   top: 58%;
 
@@ -1494,7 +1494,7 @@ html[data-initial-theme="light"] [data-site-shell]{
   animation-delay: 0.45s;
 }
 
-[data-site-shell] .scene-embers i:nth-child(5){
+[data-site-shell] [data-scene-part="embers"] i:nth-child(5){
   left: 90%;
   top: 69%;
 
@@ -1503,7 +1503,7 @@ html[data-initial-theme="light"] [data-site-shell]{
   animation-delay: 0.6s;
 }
 
-[data-site-shell] .scene-embers i:nth-child(6){
+[data-site-shell] [data-scene-part="embers"] i:nth-child(6){
   left: 93%;
   top: 45%;
 
@@ -1512,7 +1512,7 @@ html[data-initial-theme="light"] [data-site-shell]{
   animation-delay: 0.75s;
 }
 
-[data-site-shell] .page-lead > :not(.scene){
+[data-site-shell] .page-lead > :not([data-scene]){
   animation: settle-in 0.72s var(--ease-out) both;
 }
 
@@ -1566,7 +1566,7 @@ html[data-initial-theme="light"] [data-site-shell]{
   text-underline-offset: 4px;
 }
 
-[data-site-shell] .scene-banner .scene-image{
+[data-site-shell] [data-scene="banner"] [data-scene-part="image"]{
   background-position: 71% 53%;
   transform: translateY(calc(var(--scene-offset) * 0.24)) scale(1.12);
 }
@@ -1716,16 +1716,16 @@ html[data-initial-theme="light"] [data-site-shell]{
   margin-left: auto;
 }
 
-[data-site-shell][data-motion="off"] :is(.scene-image, .scene-mist){
+[data-site-shell][data-motion="off"] :is([data-scene-part="image"], [data-scene-part="mist"]){
   transform: none;
   transition: none;
 }
 
-[data-site-shell][data-motion="off"] :is(.scene-embers, .request-pulse){
+[data-site-shell][data-motion="off"] :is([data-scene-part="embers"], .request-pulse){
   display: none;
 }
 
-[data-site-shell][data-motion="off"] :is(.request-track-progress, .request-stage .scene-image){
+[data-site-shell][data-motion="off"] :is(.request-track-progress, .request-stage [data-scene-part="image"]){
   transition: none;
 }
 

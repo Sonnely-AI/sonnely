@@ -685,7 +685,7 @@
       inset-block-start: -16px;
     }
 
-    [data-site-shell][data-motion="on"] .home-closing .scene {
+    [data-site-shell][data-motion="on"] .home-closing [data-scene] {
       animation: home-artwork-drift linear both;
       animation-timeline: --home-artwork;
       animation-range: cover 0% cover 100%;

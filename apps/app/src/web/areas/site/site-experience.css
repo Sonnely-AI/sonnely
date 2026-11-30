@@ -43,7 +43,7 @@ html[data-initial-theme="light"]:not(.dark) [data-docs-part="shell"]{
   min-height: 225px;
 }
 
-[data-site-shell] .page-pricing .page-lead .scene{
+[data-site-shell] .page-pricing .page-lead [data-scene]{
   inset-inline-start: 27%;
 }
 

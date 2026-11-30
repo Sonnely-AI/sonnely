@@ -411,7 +411,7 @@
   margin: 0;
 }
 
-[data-site-shell] [data-inference~="closing"] .scene-image {
+[data-site-shell] [data-inference~="closing"] [data-scene-part="image"] {
   background-position: 65% 53%;
 }
 

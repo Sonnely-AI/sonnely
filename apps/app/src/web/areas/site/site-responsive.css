@@ -601,14 +601,14 @@ html:has([data-chrome-part="site-header"]) { scroll-padding-block-start: var(--s
 }
 
 @media (prefers-reduced-motion: reduce) {
-[data-site-shell] .scene-image,
-[data-site-shell] .scene-mist,
-[data-site-shell] .scene-embers { transform: none }
-[data-site-shell] .scene-banner .scene-image { transform: none }
+[data-site-shell] [data-scene-part="image"],
+[data-site-shell] [data-scene-part="mist"],
+[data-site-shell] [data-scene-part="embers"] { transform: none }
+[data-site-shell] [data-scene="banner"] [data-scene-part="image"] { transform: none }
 }
 
 @media (prefers-reduced-motion: reduce) {
-[data-site-shell] .scene-embers { display: none }
+[data-site-shell] [data-scene-part="embers"] { display: none }
 }
 
 @media (prefers-contrast: more) {
@@ -639,7 +639,7 @@ html:has([data-chrome-part="site-header"]) { scroll-padding-block-start: var(--s
 }
 
 @media (width <= 760px) {
-[data-site-shell] .market-lead .scene { inset-inline-start: 0 }
+[data-site-shell] .market-lead [data-scene] { inset-inline-start: 0 }
 }
 
 @media (width <= 760px) {

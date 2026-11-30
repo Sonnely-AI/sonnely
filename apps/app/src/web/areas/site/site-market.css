@@ -134,11 +134,11 @@
   line-height: 1.55;
 }
 
-[data-site-shell] .market-lead .scene{
+[data-site-shell] .market-lead [data-scene]{
   inset-inline-start: 25%;
 }
 
-[data-site-shell] .market-lead .scene-image{
+[data-site-shell] .market-lead [data-scene-part="image"]{
   background-image: var(--market-art, url("/homepage/quickstart.webp"));
 }
 
