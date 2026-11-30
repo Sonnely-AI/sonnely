@@ -1,5 +1,5 @@
 // spec/app/admin/referrals.md, "Story: Invite a wallet"
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Users } from "lucide-react";
 import { Button, Card } from "@repo/ui";
 import { useConsoleShell } from "./frame.tsx";
@@ -30,19 +30,31 @@ function ReferralStage({ complete, children }: { complete: boolean; children: st
 export function Referrals() {
   const shell = useConsoleShell();
   const wallet = shell.session.state?.tag === "SignedIn" ? shell.session.state.wallet : "";
-  const owned = wallet ? shell.referrals.state?.codes.filter((code) => code.owner === wallet) ?? [] : [];
-  const [invitePending, setInvitePending] = useState(false);
-  const loaded = shell.referrals.state !== undefined;
-  const waiting = invitePending && shell.referrals.error === undefined;
+  const referrals = shell.referrals;
+  const loaded = referrals.state !== undefined;
+  const code = wallet ? referrals.state?.codes.find(invite => invite.owner === wallet)?.code ?? "" : "";
+  const attemptedWalletRef = useRef("");
+  const [pendingWallet, setPendingWallet] = useState("");
+  const [failedWallet, setFailedWallet] = useState("");
+  const waiting = wallet !== "" && pendingWallet === wallet;
+  const failed = wallet !== "" && failedWallet === wallet;
 
-  async function createInvite() {
+  const issueInvite = useCallback(async () => {
     if (!wallet) return;
-    setInvitePending(true);
-    const issued = await shell.referrals.send({ type: "issueCode", wallet, code: inviteCode() });
-    if (!issued) setInvitePending(false);
-  }
+    attemptedWalletRef.current = wallet;
+    setFailedWallet("");
+    setPendingWallet(wallet);
+    try {
+      const issued = await referrals.send({ type: "issueCode", wallet, code: inviteCode() });
+      if (!issued) setFailedWallet(wallet);
+    } finally {
+      setPendingWallet(pending => pending === wallet ? "" : pending);
+    }
+  }, [referrals, wallet]);
 
-  const code = owned[0]?.code ?? "";
+  const prepareInvite = useCallback((element: HTMLElement | null) => {
+    if (element && wallet && loaded && !code && attemptedWalletRef.current !== wallet) void issueInvite();
+  }, [wallet, loaded, code, issueInvite]);
   const url = code ? `${window.location.origin}/console?ref=${code}` : "";
   const rows = code ? shell.referrals.state?.signups.filter((signup) => signup.code === code) ?? [] : [];
 
@@ -51,7 +63,7 @@ export function Referrals() {
       <WorkspaceHeading icon={Users} title="Referrals" description="Track invitations from wallet sign-up through funding and first paid request." />
       <Failure message={shell.referrals.error ?? ""} />
       <Card asChild>
-        <section className="gap-5">
+        <section className="gap-5" ref={prepareInvite}>
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="grid min-w-64 flex-1 gap-2">
               <span className="grid size-10 place-items-center rounded-full border border-border bg-secondary text-secondary-foreground">
@@ -68,7 +80,7 @@ export function Referrals() {
                   </code>
                 </>
               ) : wallet ? (
-                <p className={captionClass}>{waiting ? "Preparing your invite link…" : loaded ? "Create the single invite link this wallet can share." : "Loading your invite link…"}</p>
+                <p className={captionClass}>{failed ? "Your invite link could not be prepared." : "Preparing your invite link…"}</p>
               ) : (
                 <p className={captionClass}>Connect a Solana wallet to get your personal invite link.</p>
               )}
@@ -82,9 +94,9 @@ export function Referrals() {
                       <a href="/console/settings">{shell.profile?.username ? "Edit username" : "Set username"}</a>
                     </Button>
                   </>
-                ) : (
-                  <Button loading={waiting} disabled={!loaded} onClick={() => void createInvite()}>
-                    Create invite link
+                ) : failed && (
+                  <Button loading={waiting} onClick={() => void issueInvite()}>
+                    Retry invite link
                   </Button>
                 )}
               </div>
