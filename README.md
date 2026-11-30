@@ -100,11 +100,17 @@ DATABASE_URL="$TEST_POSTGRES_URL" pnpm -C apps/app exec vitest run test/store-pe
 
 ## Vibestack Studio
 
-After the frozen install, run `pnpm build` from the repository root to
-generate the spec and shared component catalog. Then run `pnpm studio`
-and open the localhost URL printed in the terminal. Use Stories, States,
-or Layout to inspect the Sonnely project. To let the OS choose a free
-port, run `pnpm studio --port 0`.
+After the frozen install, run these commands from the repository root.
+
+```sh
+pnpm build
+pnpm -C packages/ui exec spec stories gen
+pnpm studio
+```
+
+The story generator supplies Studio's component catalog. Open the localhost
+URL printed in the terminal and use Stories, States, or Layout to inspect
+the Sonnely project. `pnpm studio --port 0` lets the OS choose a free port.
 
 Studio's server and interface come from the official `vibestack-studio`
 archive pinned alongside the compiler in [the workspace catalog](pnpm-workspace.yaml).
