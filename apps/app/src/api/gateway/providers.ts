@@ -18,7 +18,7 @@ export const sha256 = (bytes: Uint8Array | string) => createHash("sha256").updat
 export const validIdempotencyKey = (header: string) => /^[a-zA-Z0-9_.:-]{8,128}$/.test(header);
 export const idempotentRef = (wallet: string, keyId: string, header: string) => "idem" + sha256(wallet + ":" + keyId + ":" + header).slice(0, 32);
 export const providerIds = ["near-ai", "phala", "tinfoil"] as const;
-const providerKeys: Record<ProviderId, string> = {
+export const providerKeys: Record<ProviderId, string> = {
   "near-ai": "NEAR_AI_API_KEY",
   phala: "PHALA_AI_API_KEY",
   tinfoil: "TINFOIL_API_KEY",
@@ -29,16 +29,11 @@ export const providerUrls: Record<ProviderId, string> = {
   tinfoil: "https://inference.tinfoil.sh",
 };
 
-const production = () => process.env.NODE_ENV === "production";
-export const publicInference = () => !production() || process.env.SONNELY_PUBLIC_INFERENCE === "true";
-export const stagingInference = () => !production();
-const pausedProviders = () => new Set((process.env.SONNELY_PAUSED_PROVIDERS ?? "").split(",").map((provider) => provider.trim()).filter(Boolean));
-export function managedProviderKey(provider: string): string | undefined {
-  if (!providerIds.includes(provider as ProviderId) || pausedProviders().has(provider) || !publicInference()) return undefined;
-  const key = process.env[providerKeys[provider as ProviderId]];
-  return key?.trim() ? key : undefined;
-}
-export const configuredProviders = () => providerIds.filter((provider) => managedProviderKey(provider));
+export type ProviderConfiguration = {
+  keys: ReadonlyMap<ProviderId, string>;
+  staging: boolean;
+  agent: boolean;
+};
 
 const billingReport = z.object({
   requests: z.array(z.object({ requestId: z.uuid(), costNanoUsd: z.number().int().nonnegative() })),
@@ -113,8 +108,8 @@ export function tokenCharge(rate: ModelRoute, input: number, cached: number, out
   const total = Math.max(0, input - cached) * rate.input + cached * cache + output * rate.output;
   return Math.ceil(total / 1_000_000);
 }
-function capabilities(modelId: string, provider: ProviderId) {
-  const deepseek = process.env.SONNELY_AGENT_CAPABILITIES === "true" && modelId === "deepseek-ai/DeepSeek-V4.1-Flash-1017";
+function capabilities(modelId: string, provider: ProviderId, agent: boolean) {
+  const deepseek = agent && modelId === "deepseek-ai/DeepSeek-V4.1-Flash-1017";
   return { tools: deepseek && (provider === "phala" || provider === "tinfoil"), structured_outputs: deepseek && provider === "tinfoil" };
 }
 export function parseChatInput(raw: unknown): Result<ChatInput> {
@@ -127,7 +122,7 @@ export function parseChatInput(raw: unknown): Result<ChatInput> {
   if (new TextEncoder().encode(JSON.stringify(input)).length > requestLimits.bodyBytes) return bad(413, "The request is too large.");
   return ok(input);
 }
-export function selectChat(input: ChatInput): Result<ChatSelection> {
+export function selectChat(input: ChatInput, config: ProviderConfiguration): Result<ChatSelection> {
   const rows = catalog.filter((model) => model.routes.some((route) => route.endpoint === "chat/completions" && route.modelId === input.model));
   if (!rows.length) return bad(404, "The requested model is unavailable.");
   const size = chatInputSize(input);
@@ -143,9 +138,9 @@ export function selectChat(input: ChatInput): Result<ChatSelection> {
   const candidates = ordered.flatMap((provider) => {
     const row = rows.find((model) => model.provider === provider);
     const route = row?.routes.find((candidate) => candidate.endpoint === "chat/completions" && candidate.modelId === input.model);
-    const key = managedProviderKey(provider);
+    const key = config.keys.get(provider);
     const estimate = route ? tokenCharge(route, size.bytes + 256, 0, requirements.maxTokens) : 0;
-    const capable = capabilities(input.model, provider);
+    const capable = capabilities(input.model, provider, config.agent);
     if (!row || !route) last = bad(404, "The requested model is unavailable on this provider.");
     else if (fallback && row.route !== "private-tee") last = bad(400, "Private failover requires a Private TEE route.");
     else if (requirements.tools && !capable.tools) last = bad(400, "Tool calling is unavailable on this route. Check /v1/models.");
@@ -198,12 +193,12 @@ export async function fetchTinfoil(init: RequestInit, path: `/v1/${string}` | "/
   return { response, evidence: { status: "attested_router" as const, config_repo: verification.configRepo, release_digest: verification.releaseDigest } };
 }
 export type RealtimeSelection = { provider: ProviderId; key: string; upstreamModel: string; route: ModelRoute; reserve: number };
-export function realtimeRoute(model: string): Result<RealtimeSelection> {
+export function realtimeRoute(model: string, config: ProviderConfiguration): Result<RealtimeSelection> {
   const row = catalog.find((candidate) => candidate.routes.some((route) => route.endpoint === "realtime" && route.modelId === model));
   const route = row?.routes.find((candidate) => candidate.endpoint === "realtime" && candidate.modelId === model);
   if (!row || !route) return bad(404, "The requested model is unavailable on this endpoint.");
   const provider = row.provider as ProviderId;
-  const key = managedProviderKey(provider);
+  const key = config.keys.get(provider);
   if (!key) return bad(503, "Managed inference is awaiting provider activation.");
   if (route.session <= 0) return bad(503, "Realtime transcription is awaiting provider activation.");
   return ok({ provider, key, upstreamModel: row.upstreamId, route, reserve: route.session });
@@ -583,12 +578,12 @@ export function keyStatusPayload(key: { label: string; prefix: string; status: s
   };
 }
 
-export function modelsPayload() {
-  const enabled = configuredProviders();
+export function modelsPayload(config: ProviderConfiguration) {
+  const enabled = config.keys;
   const rows = catalog.flatMap((model) => model.routes.filter((route) => route.endpoint === "chat/completions").map((route) => ({ model, route })));
   const unique = new Map<string, { model: CatalogModel; route: ModelRoute }>();
   for (const row of rows) if (!unique.has(row.route.modelId)) unique.set(row.route.modelId, row);
-  const agent = process.env.SONNELY_AGENT_CAPABILITIES === "true";
+  const agent = config.agent;
   return {
     object: "list",
     data: [...unique.values()].map(({ model, route }) => ({
@@ -599,16 +594,16 @@ export function modelsPayload() {
       sonnely: {
         context_length: model.context,
         privacy_route: model.route,
-        routes: catalog.filter((candidate) => candidate.routes.some((item) => item.endpoint === "chat/completions" && item.modelId === route.modelId) && enabled.includes(candidate.provider as ProviderId)).map((candidate) => {
+        routes: catalog.filter((candidate) => candidate.routes.some((item) => item.endpoint === "chat/completions" && item.modelId === route.modelId) && enabled.has(candidate.provider as ProviderId)).map((candidate) => {
           const item = candidate.routes.find((routeItem) => routeItem.endpoint === "chat/completions" && routeItem.modelId === route.modelId)!;
-          return { provider: candidate.provider, upstream_model: candidate.upstreamId, private_failover: candidate.route === "private-tee", capabilities: capabilities(route.modelId, candidate.provider as ProviderId), price_usd_per_million: { input: item.input / 1_000_000, cache: item.cache / 1_000_000, output: item.output / 1_000_000 }, agent };
+          return { provider: candidate.provider, upstream_model: candidate.upstreamId, private_failover: candidate.route === "private-tee", capabilities: capabilities(route.modelId, candidate.provider as ProviderId, agent), price_usd_per_million: { input: item.input / 1_000_000, cache: item.cache / 1_000_000, output: item.output / 1_000_000 }, agent };
         }),
       },
     })),
   };
 }
-export function providerModelsPayload() {
-  return { providers: configuredProviders(), catalog, specialized: catalog.flatMap((model) => model.routes.filter((route) => route.endpoint !== "chat/completions").map((route) => ({ provider: model.provider, upstream_model: model.upstreamId, ...route }))), realtime_model: "voxtral-mini-4b-realtime" };
+export function providerModelsPayload(config: ProviderConfiguration) {
+  return { providers: [...config.keys.keys()], catalog, specialized: catalog.flatMap((model) => model.routes.filter((route) => route.endpoint !== "chat/completions").map((route) => ({ provider: model.provider, upstream_model: model.upstreamId, ...route }))), realtime_model: "voxtral-mini-4b-realtime" };
 }
 
 const embeddingsInput = z.strictObject({ model: z.string(), input: z.union([z.string().min(1).max(8192), z.array(z.string().min(1).max(8192)).min(1).max(32)]), encoding_format: z.enum(["float", "base64"]).optional(), max_cost_microusd: z.int().positive().optional() });
@@ -619,12 +614,12 @@ const systemoneInput = z.strictObject({ model: z.string().optional(), state: z.s
 const imageInput = z.strictObject({ model: z.string(), prompt: z.string().min(1).max(4096), size: z.string().max(40).optional(), n: z.literal(1).optional(), max_cost_microusd: z.int().positive().optional() });
 const speechInput = z.strictObject({ model: z.string(), input: z.string().min(1).max(4096), voice: z.string().max(80).optional(), response_format: z.enum(["mp3", "wav"]).optional(), max_cost_microusd: z.int().positive().optional() });
 export type SpecializedSelection = { provider: ProviderId; key: string; upstreamModel: string; route: ModelRoute; reserve: number; inputTokens: number };
-export function specializedRoute(endpoint: string, model: string, inputTokens: number, fixed = false, outputTokens = 0): Result<SpecializedSelection> {
+export function specializedRoute(config: ProviderConfiguration, endpoint: string, model: string, inputTokens: number, fixed = false, outputTokens = 0): Result<SpecializedSelection> {
   const row = catalog.find((candidate) => candidate.routes.some((route) => route.endpoint === endpoint && route.modelId === model));
   const route = row?.routes.find((candidate) => candidate.endpoint === endpoint && candidate.modelId === model);
   if (!row || !route) return bad(404, "The requested model is unavailable on this endpoint.");
   const provider = row.provider as ProviderId;
-  const key = managedProviderKey(provider);
+  const key = config.keys.get(provider);
   if (!key) return bad(503, "Managed inference is awaiting provider activation.");
   const reserve = fixed || route.request >= 0 ? Math.max(0, route.request) + (endpoint === "redact" ? tokenCharge(route, inputTokens, 0, 0) : 0) : tokenCharge(route, inputTokens, 0, outputTokens);
   return ok({ provider, key, upstreamModel: row.upstreamId, route, reserve, inputTokens });

@@ -237,8 +237,9 @@ function makeAppWithDir(finalizedDeposit = false, usageRows: Usage.Row[] = [], a
   const appLayer = Layer.provideMerge(apis, state).pipe(
     Layer.provide(HttpServer.layerServices),
     Layer.provideMerge(scheduler),
-    Layer.provideMerge(providerBillingKey === undefined ? Layer.empty :
-      ConfigProvider.layer(ConfigProvider.fromEnvRecord({ NEAR_AI_API_KEY: providerBillingKey }))),
+    Layer.provideMerge(ConfigProvider.layer(ConfigProvider.fromEnvRecord({ ...process.env,
+      ...(providerBillingKey === undefined ? {} : { NEAR_AI_API_KEY: providerBillingKey }),
+    }))),
   );
   const app = HttpRouter.toWebHandler(appLayer);
   cleanups.push(() => app.dispose());
@@ -411,13 +412,12 @@ describe("row-level access", () => {
       reference: `unavailable-${index}`,
       inferenceId: `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
     }));
+    vi.stubEnv("SONNELY_PUBLIC_INFERENCE", "true");
     const { handler, dir } = makeAppWithDir(false, unavailable.map(binding => usageRow(binding.reference, walletB, "")), undefined, providerKey);
     writeFileSync(join(dir, "billing-provider-reconciliation"), JSON.stringify({ bindings: unavailable, costs: [], reviews: [], appliedReviews: [] }));
     const reference = "6c727d75-712a-54ba-9ebe-5f138149e8ec";
     const reports: Array<readonly string[]> = [];
     let reportedCost = 0;
-    vi.stubEnv("NEAR_AI_API_KEY", providerKey);
-    vi.stubEnv("SONNELY_PUBLIC_INFERENCE", "true");
     vi.stubGlobal("fetch", async (input: RequestInfo | URL, options?: RequestInit) => {
       const request = new Request(input, options);
       if (request.url.endsWith("/v1/billing/costs")) {

@@ -12,7 +12,8 @@ import * as Referrals from "../../gen/app__admin__referrals.effect.vibe"
 import { authenticatedWallet } from "./session.vibe"
 import { Fleet } from "../fleet.vibe"
 import { listedOperator, operatorBoundSse } from "../machines.vibe"
-import { type StreamFinal, cachedTokens, settleUsageCost, sliceTopResults, multipartForm, multipartInput, validateMultipart, parseSpecialized, specializedInputTokens, specializedRoute, chatSseNodeResponse, configuredProviders, stagingInference, keyStatusPayload, idempotentRef, validIdempotencyKey, modelsPayload, parseChatCompletion, parseChatInput, providerModelsPayload, providerRequestReference, publicUsage, selectChat, sha256, tokenCharge } from "./gateway/providers.ts"
+import { type StreamFinal, cachedTokens, settleUsageCost, sliceTopResults, multipartForm, multipartInput, validateMultipart, parseSpecialized, specializedInputTokens, specializedRoute, chatSseNodeResponse, keyStatusPayload, idempotentRef, validIdempotencyKey, modelsPayload, parseChatCompletion, parseChatInput, providerModelsPayload, providerRequestReference, publicUsage, selectChat, sha256, tokenCharge } from "./gateway/providers.ts"
+import { providerConfiguration } from "./gateway/provider-config.vibe"
 import { callChatCandidates, callSpecialized, nearEvidence, phalaEvidence } from "./gateway/provider-io.vibe"
 import { bindNearBillingId } from "./billing/reconciliation.vibe"
 
@@ -325,8 +326,8 @@ export effect function inferChat(raw: unknown, key: WorkspaceKeys.Key | undefine
   if ((try usageBefore.get()).rows.some((row) => row.id == ref)) {
     return try inferenceFailure("This Idempotency-Key already started a request. Look up the reference in Request logs.", 409, ref)
   }
-  const liveProviders = try Effect.try(() => configuredProviders())
-  if (liveProviders.length == 0 && try Effect.try(() => stagingInference())) {
+  const config = try providerConfiguration()
+  if (config.keys.size == 0 && config.staging) {
     const input = parsedResult.value
     const cost = stagedCost(JSON.stringify(raw ?? {}).length)
     const openedStage = try openMeter(ref, wallet, key, endpoint, input.model, input.stream === true, cost)
@@ -354,7 +355,7 @@ export effect function inferChat(raw: unknown, key: WorkspaceKeys.Key | undefine
       headers: { ...noStore, "X-Sonnely-Request-Id": ref, "X-Sonnely-Provider": "staging" },
     })
   }
-  const selectedResult = try Effect.try(() => selectChat(parsedResult.value))
+  const selectedResult = try Effect.try(() => selectChat(parsedResult.value, config))
   if (!selectedResult.ok) return try inferenceFailure(selectedResult.message, selectedResult.status, ref)
   const selection = selectedResult.value
   const firstCandidate = selection.candidates[0]
@@ -558,8 +559,8 @@ effect function chatCompletions() {
   const ref = idempotency == undefined ? try Effect.try(() => newRef()) : try Effect.try(() => idempotentRef(auth.key.wallet, auth.key.id, idempotency))
   const receipt = request.headers["x-sonnely-receipt"]
   if (receipt != undefined && receipt != "v1") return try inferenceFailure("Unsupported evidence receipt version. Use X-Sonnely-Receipt: v1.", 400, ref)
-  const liveProviders = try Effect.try(() => configuredProviders())
-  if (liveProviders.length > 0 || !(try Effect.try(() => stagingInference()))) return try inferChat(raw, auth.key, auth.key.wallet, ref, receipt == "v1")
+  const config = try providerConfiguration()
+  if (config.keys.size > 0 || !config.staging) return try inferChat(raw, auth.key, auth.key.wallet, ref, receipt == "v1")
   const cost = stagedCost(body.bytes)
   if (!body.stream) {
     const settled = try stageMeter(ref, auth.key, "ChatCompletions", body.model, false, [], cost)
@@ -639,7 +640,8 @@ export effect function inferSpecialized(path: string, endpoint: Requests.Endpoin
   if (idempotency != undefined) servingRef = try Effect.try(() => idempotentRef(meterWallet, meterKey?.id ?? "console", idempotency))
   const inputTokens = try Effect.try(() => specializedInputTokens(path, fields))
   const outputTokens = path == "responses" ? (typeof fields.max_output_tokens == "number" ? fields.max_output_tokens : 1024) : path == "systemone" ? 256 : 0
-  const routeResult = try Effect.try(() => specializedRoute(path, named, inputTokens, false, outputTokens))
+  const config = try providerConfiguration()
+  const routeResult = try Effect.try(() => specializedRoute(config, path, named, inputTokens, false, outputTokens))
   if (!routeResult.ok) return try inferenceFailure(routeResult.message, routeResult.status, servingRef)
   const selected = routeResult.value
   if (typeof fields.max_cost_microusd == "number" && selected.reserve > fields.max_cost_microusd) return try inferenceFailure("The estimated reservation exceeds max_cost_microusd.", 400, servingRef)
@@ -707,8 +709,8 @@ function endpointRoute({ path, endpoint, defaultModel, shape }: (typeof endpoint
     const multipart = path == "images/edits" || path == "audio/transcriptions" || path == "audio/translations" || path == "convert/file"
     if (!multipart && !request.headers["content-type"]?.startsWith("application/json")) return try oops("send application/json", 415)
     const raw = multipart ? undefined : request.json catch () => undefined
-    const liveProviders = try Effect.try(() => configuredProviders())
-    if (liveProviders.length > 0 || !(try Effect.try(() => stagingInference()))) {
+    const config = try providerConfiguration()
+    if (config.keys.size > 0 || !config.staging) {
       const ref = try Effect.try(() => newRef())
       return try inferSpecialized(path, endpoint, defaultModel, raw, undefined, "", ref)
     }
@@ -736,11 +738,13 @@ function endpointRoute({ path, endpoint, defaultModel, shape }: (typeof endpoint
 }
 
 effect function listModels() {
-  return try reply(try Effect.try(() => modelsPayload()))
+  const config = try providerConfiguration()
+  return try reply(try Effect.try(() => modelsPayload(config)))
 }
 
 effect function providerModels() {
-  return try reply(try Effect.try(() => providerModelsPayload()))
+  const config = try providerConfiguration()
+  return try reply(try Effect.try(() => providerModelsPayload(config)))
 }
 
 effect function keyStatus() {
@@ -853,8 +857,8 @@ effect function batchChat() {
     return try inferenceFailure("Use Idempotency-Key batch:<uuidv4>:<row index>.", 400, "")
   }
   const ref = try Effect.try(() => idempotentRef(auth.key.wallet, auth.key.id, idempotency))
-  const liveProviders = try Effect.try(() => configuredProviders())
-  if (liveProviders.length > 0 || !(try Effect.try(() => stagingInference()))) return try inferChat(raw, auth.key, auth.key.wallet, ref, false, "BatchChatCompletions")
+  const config = try providerConfiguration()
+  if (config.keys.size > 0 || !config.staging) return try inferChat(raw, auth.key, auth.key.wallet, ref, false, "BatchChatCompletions")
   const cost = stagedCost(body.bytes)
   const settled = try stageMeter(ref, auth.key, "BatchChatCompletions", body.model, false, [], cost)
   if ("refused" in settled) {

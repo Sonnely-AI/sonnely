@@ -1,5 +1,5 @@
 import { createServer, type RequestListener, type Server } from "node:http";
-import { Effect, Layer, Scope } from "effect";
+import { ConfigProvider, Effect, Layer, Scope } from "effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import { NodeHttpServer } from "@effect/platform-node";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -132,7 +132,7 @@ describe("gateway stream transport", () => {
       const text = yield* Effect.promise(() => response.text());
       return { status: response.status, text };
     }));
-    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer())));
+    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer()), Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv())));
     expect(result.status).toBe(200);
     expect(result.text).toContain("data: [DONE]");
     expect(result.text).toContain('"content":"transport"');
@@ -333,7 +333,7 @@ describe("gateway stream transport", () => {
       const requests = yield* Requests.Machine;
       return { usage, requests, ledger };
     }));
-    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer())));
+    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer()), Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv())));
     const state = await Effect.runPromise(Effect.gen(function* () {
       return {
         rows: (yield* result.usage.get()).rows,
@@ -391,7 +391,7 @@ describe("gateway stream transport", () => {
       const usage = yield* Usage.Machine;
       return { usage };
     }));
-    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer())));
+    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer()), Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv())));
     const rows = await Effect.runPromise(Effect.gen(function* () {
       return (yield* result.usage.get()).rows;
     }));
@@ -449,7 +449,7 @@ describe("gateway stream transport", () => {
         usage,
       };
     }));
-    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer())));
+    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer()), Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv())));
     const rows = await Effect.runPromise(Effect.gen(function* () {
       return (yield* result.usage.get()).rows;
     }));
@@ -507,7 +507,7 @@ describe("gateway stream transport", () => {
       yield* Effect.promise(() => over.text());
       return { under: under.status, invalid: invalid.status, over: over.status };
     }));
-    const statuses = await Effect.runPromise(program.pipe(Effect.provide(stateLayer())));
+    const statuses = await Effect.runPromise(program.pipe(Effect.provide(stateLayer()), Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv())));
     expect(statuses).toEqual({ under: 400, invalid: 400, over: 200 });
     expect(upstreamCalls).toBe(1);
   });
@@ -574,7 +574,7 @@ describe("gateway stream transport", () => {
       const validPdf = yield* Effect.promise(() => post(convertPort, convertForm(new File(["%PDF-1.4"], "doc.pdf", { type: "application/pdf" }))));
       return { textFile, fiveImages, oneImage, tooBig, notPdf, validPdf };
     }));
-    const statuses = await Effect.runPromise(program.pipe(Effect.provide(stateLayer())));
+    const statuses = await Effect.runPromise(program.pipe(Effect.provide(stateLayer()), Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv())));
     expect(statuses.textFile).toBe(400);
     expect(statuses.fiveImages).toBe(400);
     expect(statuses.oneImage).toBe(200);
@@ -622,7 +622,7 @@ describe("gateway stream transport", () => {
       const body = yield* Effect.promise(() => response.json() as Promise<{ results?: unknown[] }>);
       return { status: response.status, results: body.results?.length };
     }));
-    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer())));
+    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer()), Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv())));
     expect(result).toEqual({ status: 200, results: 1 });
   });
 
@@ -666,7 +666,7 @@ describe("gateway stream transport", () => {
       const requests = yield* Requests.Machine;
       return { status: response.status, usage, requests, keys };
     }));
-    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer())));
+    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer()), Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv())));
     const state = await Effect.runPromise(Effect.gen(function* () {
       return { rows: (yield* result.usage.get()).rows, requests: (yield* result.requests.get()).requests, key: (yield* result.keys.get()).keys[0] };
     }));
@@ -717,7 +717,7 @@ describe("gateway stream transport", () => {
       const requests = yield* Requests.Machine;
       return { status: response.status, usage, requests, keys, ledger };
     }));
-    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer())));
+    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer()), Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv())));
     const state = await Effect.runPromise(Effect.gen(function* () {
       return {
         rows: (yield* result.usage.get()).rows,
@@ -774,7 +774,7 @@ describe("gateway stream transport", () => {
   // spec/app/gateway/requests.md, "A request that cannot be served fails without a charge"
   it("releases the whole reservation when the provider transport fails before any response", async () => {
     const program = embeddingsHarness(() => Promise.reject(new Error("connection reset")), "transport-fail-key", "transport-fail-ref");
-    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer())));
+    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer()), Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv())));
     const state = await meterState(result);
     expect(result.status).toBe(502);
     expect(state.rows[0]?.status).toBe("Failed");
@@ -787,7 +787,7 @@ describe("gateway stream transport", () => {
   // spec/app/gateway/requests.md, "A request that cannot be served fails without a charge"
   it("releases the whole reservation when the provider fails the request with a 5xx", async () => {
     const program = embeddingsHarness(() => Promise.resolve(new Response("upstream broken", { status: 500 })), "fivexx-key", "fivexx-ref");
-    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer())));
+    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer()), Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv())));
     const state = await meterState(result);
     expect(result.status).toBe(502);
     expect(state.rows[0]?.status).toBe("Failed");
@@ -798,7 +798,7 @@ describe("gateway stream transport", () => {
   // spec/app/usage.md, "A pending request can fail or go under review"
   it("keeps an unparseable 200 body under review at the reserve", async () => {
     const program = embeddingsHarness(() => Promise.resolve(new Response("not json at all", { status: 200, headers: { "content-type": "application/json" } })), "badjson-key", "badjson-ref");
-    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer())));
+    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer()), Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv())));
     const state = await meterState(result);
     expect(result.status).toBe(502);
     expect(state.rows[0]?.status).toBe("Unreported");

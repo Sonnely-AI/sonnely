@@ -1,0 +1,24 @@
+// spec/app/gateway/requests.md, "Story: Serve a metered completion"; spec/app/site/index.md, "A probe watches one dependency"
+import { type ProviderConfiguration, type ProviderId, providerIds, providerKeys } from "./providers.ts"
+
+effect function setting(name: string) {
+  return Config.String(name) catch () => ""
+}
+
+export effect function providerCredentials(): Map<ProviderId, string>!! {
+  const paused = (try setting("SONNELY_PAUSED_PROVIDERS")).split(",").map((provider) => provider.trim())
+  const keys = new Map<ProviderId, string>()
+  for (const provider of providerIds) {
+    const key = try setting(providerKeys[provider])
+    if (key.trim() !== "" && !paused.includes(provider)) keys.set(provider, key)
+  }
+  return keys
+}
+
+export effect function providerConfiguration(): ProviderConfiguration!! {
+  const staging = (try setting("NODE_ENV")) !== "production"
+  const available = staging || (try setting("SONNELY_PUBLIC_INFERENCE")) === "true"
+  const agent = (try setting("SONNELY_AGENT_CAPABILITIES")) === "true"
+  const keys = available ? try providerCredentials() : new Map<ProviderId, string>()
+  return { staging, agent, keys }
+}

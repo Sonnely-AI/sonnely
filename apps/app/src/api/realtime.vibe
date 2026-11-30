@@ -7,6 +7,7 @@ import { sessionBoundFrames } from "../machines.vibe"
 import { authenticatedSession } from "./session.vibe"
 import { bearerKey, failMeter, newRef, openMeter, servedKey, settleMeter } from "./gateway.vibe"
 import type { MeterOpen } from "./gateway.vibe"
+import { providerConfiguration } from "./gateway/provider-config.vibe"
 import { openRealtimeUpstream, realtimeRoute } from "./gateway/providers.ts"
 import { parseRealtimeClientFrame, parseRealtimeProviderFrame, realtimeClientMessage, realtimeModelId } from "./gateway/realtime.ts"
 
@@ -336,7 +337,8 @@ export effect function realtime() {
   }
 
   const owner = key?.wallet ?? session?.wallet ?? ""
-  const selectedResult = try Effect.try(() => realtimeRoute(model))
+  const config = try providerConfiguration()
+  const selectedResult = try Effect.try(() => realtimeRoute(model, config))
   if (!selectedResult.ok) return try oops(selectedResult.message, selectedResult.status)
   const selection = selectedResult.value
   const ref = try Effect.try(() => newRef())

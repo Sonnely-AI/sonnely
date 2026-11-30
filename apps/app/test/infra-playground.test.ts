@@ -1,7 +1,7 @@
 // spec/app/console/chat.md, "Story: Converse with a model"
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Layer, Scheduler } from "effect";
+import { ConfigProvider, Layer, Scheduler } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as Session from "../gen/app__session.effect.vibe";
@@ -52,6 +52,7 @@ function makeApp(seed?: (dir: string) => void) {
   const appLayer = Layer.provideMerge(chatApi, state).pipe(
     Layer.provide(HttpServer.layerServices),
     Layer.provideMerge(scheduler),
+    Layer.provideMerge(ConfigProvider.layer(ConfigProvider.fromEnv())),
   );
   const app = HttpRouter.toWebHandler(appLayer);
   cleanups.push(() => app.dispose());
