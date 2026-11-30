@@ -418,17 +418,18 @@ describe("row-level access", () => {
     let reportedCost = 0;
     vi.stubEnv("NEAR_AI_API_KEY", providerKey);
     vi.stubEnv("SONNELY_PUBLIC_INFERENCE", "true");
-    vi.stubGlobal("fetch", async (input: string, options?: RequestInit) => {
-      if (input.endsWith("/v1/billing/costs")) {
-        expect(new Headers(options?.headers).get("authorization")).toBe("Bearer " + providerKey);
-        const body: unknown = await new Response(options?.body).json();
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, options?: RequestInit) => {
+      const request = new Request(input, options);
+      if (request.url.endsWith("/v1/billing/costs")) {
+        expect(request.headers.get("authorization")).toBe("Bearer " + providerKey);
+        const body: unknown = await request.json();
         reports.push(decodeCostRequest(body).requestIds);
         return Response.json({ requests: [
           { requestId: reference, costNanoUsd: reportedCost },
           { requestId: "11111111-1111-4111-8111-111111111111", costNanoUsd: 9 },
         ] });
       }
-      expect(input).toBe("https://cloud-api.near.ai/v1/chat/completions");
+      expect(request.url).toBe("https://cloud-api.near.ai/v1/chat/completions");
       return Response.json({
         id: "chatcmpl-reconciliation", object: "chat.completion", created: 1,
         model: "deepseek-ai/DeepSeek-V4.1-Flash-1017",
