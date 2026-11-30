@@ -1,4 +1,5 @@
 // spec/app/admin/index.md, "Story: Moderate accounts"
+import * as Result from "effect/Result"
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import * as Admin from "../../gen/app__admin.effect.vibe"
 import * as Crm from "../../gen/app__admin__crm.effect.vibe"
@@ -7,7 +8,7 @@ import * as Operators from "../../gen/app__admin__operators.effect.vibe"
 import * as Referrals from "../../gen/app__admin__referrals.effect.vibe"
 import * as WorkspaceKeys from "../../gen/app__keys.effect.vibe"
 import * as Session from "../../gen/app__session.effect.vibe"
-import { machineApi, sessionBoundSse } from "../machines.vibe"
+import { sessionBoundSse } from "../machines.vibe"
 import { stateStore } from "../serve.vibe"
 import { authenticatedSession, authenticatedWallet } from "./session.vibe"
 
@@ -15,10 +16,10 @@ const noStore = { "cache-control": "no-store" }
 
 export error BadJson { raw: string }
 
-interface SenderMachine {
-  get(): unknown!!
-  receive(input: unknown, by: string): any!any
-  changes: Stream.Stream<unknown>
+interface ScopedMachine<State> {
+  get(): State!!
+  receive(input: unknown): State!(Crm.NotAnEvent | Crm.Rejected | Referrals.NotAnEvent | Referrals.Rejected)
+  changes: Stream.Stream<State>
 }
 
 function projectReferrals(state: { codes?: { owner: string; code: string }[]; signups?: { wallet: string; code: string }[] }, wallet: string) {
@@ -34,7 +35,7 @@ function projectCrm(state: { profiles?: { wallet: string }[] }, wallet: string) 
   }
 }
 
-effect function getScopedState(admin: Admin.Machine.Shape, m: SenderMachine, project: (state: any, wallet: string) => unknown) {
+effect function getScopedState<State>(admin: Admin.Machine.Shape, m: ScopedMachine<State>, project: (state: State, wallet: string) => unknown) {
   const wallet = try authenticatedWallet()
   if (wallet == "") return try HttpServerResponse.json({ error: "sign in required" }, { status: 401, headers: noStore })
   const state = try m.get()
@@ -42,7 +43,7 @@ effect function getScopedState(admin: Admin.Machine.Shape, m: SenderMachine, pro
   return try HttpServerResponse.json(operator != "" ? state : project(state, wallet), { headers: noStore })
 }
 
-effect function getScopedStream(admin: Admin.Machine.Shape, m: SenderMachine, project: (state: any, wallet: string) => unknown) {
+effect function getScopedStream<State>(admin: Admin.Machine.Shape, m: ScopedMachine<State>, project: (state: State, wallet: string) => unknown) {
   const session = try authenticatedSession()
   const wallet = session.wallet
   if (wallet == "") return try HttpServerResponse.json({ error: "sign in required" }, { status: 401, headers: noStore })
@@ -52,7 +53,7 @@ effect function getScopedStream(admin: Admin.Machine.Shape, m: SenderMachine, pr
   return try sessionBoundSse(pushes, wallet, session.digest)
 }
 
-effect function getState(admin: Admin.Machine.Shape, m: SenderMachine) {
+effect function getState(admin: Admin.Machine.Shape, m: Admin.Machine.Shape) {
   const operator = try operatorRequired(admin)
   if (operator == "") return try HttpServerResponse.json({ error: "operator access required" }, { status: 403, headers: noStore })
   return try HttpServerResponse.json(try m.get(), { headers: noStore })
@@ -122,7 +123,7 @@ export effect function operatorRequired(admin: Admin.Machine.Shape) {
   return operator
 }
 
-effect function postSender(m: SenderMachine) {
+effect function postSender(m: Admin.Machine.Shape) {
   const request = try HttpServerRequest.HttpServerRequest
   if (!request.headers["content-type"]?.startsWith("application/json")) {
     return try HttpServerResponse.json({ error: "send application/json" }, { status: 415, headers: noStore })
@@ -133,7 +134,7 @@ effect function postSender(m: SenderMachine) {
   if (input == undefined || typeof input.type != "string" || !adminUserEvents.includes(input.type as string)) {
     return try HttpServerResponse.json({ ok: false, error: "This event is not yours to send." }, { status: 403, headers: noStore })
   }
-  const registry = (try m.get()) as Admin.Registry
+  const registry = try m.get()
   const role = Operators.roleOf(registry.ops, operator)
   const bootstrap = registry.ops.roster.length == 0 && input.type == "grant"
   if (role != "admin" && !bootstrap) {
@@ -143,17 +144,17 @@ effect function postSender(m: SenderMachine) {
   if (sender === undefined) {
     return try HttpServerResponse.json({ ok: false, error: "NotASender" }, { status: 400, headers: noStore })
   }
-  const sent = m.receive(input, sender) catch (error) => error
-  const rejected = sent as { _tag?: string }
-  if (rejected && typeof rejected === "object" && "_tag" in rejected) {
-    const status = rejected._tag === "NotAnEvent" ? 400 : rejected._tag === "Rejected" ? 409 : 500
-    return try HttpServerResponse.json({ ok: false, error: rejected._tag }, { status, headers: noStore })
+  const sent = try Effect.result(m.receive(input, sender))
+  if (Result.isFailure(sent)) {
+    const tag = sent.failure._tag
+    const status = tag == "NotAnEvent" ? 400 : 409
+    return try HttpServerResponse.json({ ok: false, error: tag }, { status, headers: noStore })
   }
-  const listed = Operators.roleOf((sent as Admin.Registry).ops, operator) != "member"
-  return try HttpServerResponse.json(listed ? { ok: true, state: sent } : { ok: true }, { headers: noStore })
+  const listed = Operators.roleOf(sent.success.ops, operator) != "member"
+  return try HttpServerResponse.json(listed ? { ok: true, state: sent.success } : { ok: true }, { headers: noStore })
 }
 
-effect function postOperatorEvent(admin: Admin.Machine.Shape, m: SenderMachine, project: (state: any, wallet: string) => unknown) {
+effect function postOperatorEvent<State>(admin: Admin.Machine.Shape, m: ScopedMachine<State>, project: (state: State, wallet: string) => unknown) {
   const request = try HttpServerRequest.HttpServerRequest
   if (!request.headers["content-type"]?.startsWith("application/json")) {
     return try HttpServerResponse.json({ error: "send application/json" }, { status: 415, headers: noStore })
@@ -162,36 +163,28 @@ effect function postOperatorEvent(admin: Admin.Machine.Shape, m: SenderMachine, 
   if (wallet == "") return try HttpServerResponse.json({ ok: false, error: "sign in required" }, { status: 401, headers: noStore })
   const operator = try operatorRequired(admin)
   const input = (request.json catch () => undefined) as { type?: unknown; wallet?: unknown } | undefined
-  const answer = (sent: unknown) => {
-    const rejected = sent as { _tag?: string }
-    if (rejected && typeof rejected === "object" && "_tag" in rejected) {
-      const status = rejected._tag === "NotAnEvent" ? 400 : rejected._tag === "Rejected" ? 409 : 500
-      return { body: { ok: false, error: rejected._tag }, status }
-    }
-    return { body: { ok: true, state: operator != "" ? sent : project(sent, wallet) }, status: 200 }
-  }
+  let event: unknown = input
   if (input != undefined && (input.type == "issueCode" || input.type == "signup")) {
-    const own = { ...(input as Record<string, unknown>) } as Record<string, unknown>
+    const own = { ...input } as Record<string, unknown>
     if ("owner" in own) own["owner"] = wallet
     if ("wallet" in own) own["wallet"] = wallet
-    const sentUser = m.receive(own, operator != "" ? operator : wallet) catch (error) => error
-    const out = answer(sentUser)
-    return try HttpServerResponse.json(out.body, { status: out.status, headers: noStore })
+    event = own
+  } else if (input != undefined && input.type == "saveProfile") {
+    event = { ...input, wallet }
+  } else {
+    const adminOperator = try operatorWithRoles(admin, ["admin"])
+    if (adminOperator == "") return try HttpServerResponse.json({ ok: false, error: "administrator access required" }, { status: 403, headers: noStore })
   }
-  if (input != undefined && input.type == "saveProfile") {
-    const own = { ...(input as Record<string, unknown>), wallet }
-    const sentOwn = m.receive(own, operator != "" ? operator : wallet) catch (error) => error
-    const out = answer(sentOwn)
-    return try HttpServerResponse.json(out.body, { status: out.status, headers: noStore })
+  const sent = try Effect.result(m.receive(event))
+  if (Result.isFailure(sent)) {
+    const tag = sent.failure._tag
+    const status = tag == "NotAnEvent" ? 400 : 409
+    return try HttpServerResponse.json({ ok: false, error: tag }, { status, headers: noStore })
   }
-  const adminOperator = try operatorWithRoles(admin, ["admin"])
-  if (adminOperator == "") return try HttpServerResponse.json({ ok: false, error: "administrator access required" }, { status: 403, headers: noStore })
-  const sent = m.receive(input, adminOperator) catch (error) => error
-  const out = answer(sent)
-  return try HttpServerResponse.json(out.body, { status: out.status, headers: noStore })
+  return try HttpServerResponse.json({ ok: true, state: operator != "" ? sent.success : project(sent.success, wallet) }, { headers: noStore })
 }
 
-effect function getStream(admin: Admin.Machine.Shape, m: SenderMachine) {
+effect function getStream(admin: Admin.Machine.Shape, m: Admin.Machine.Shape) {
   const session = try authenticatedSession()
   const operator = try operatorRequired(admin)
   if (operator == "") return try HttpServerResponse.json({ error: "operator access required" }, { status: 403, headers: noStore })

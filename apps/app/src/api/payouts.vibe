@@ -264,7 +264,7 @@ effect function cancelPayout() {
   if (payout == undefined) return try reply({ ok: false, error: "Payout unavailable." }, 404)
   if (payout.status.tag == "Cancelled") return try reply({ ok: true, status: "cancelled" })
   if (payout.status.tag != "Prepared") return try reply({ ok: false, error: "Only a prepared payout can be cancelled." }, 409)
-  // spec/app/billing/payouts.md, "A prepared payout can be cancelled only once its transaction can
+  // spec/app/billing/payouts.md, "A prepared payout can be cancelled only once its transaction can never land"
   const config = billingConfig() catch (e) => e
   if (config instanceof CheckoutUnavailable) return try reply({ ok: false, error: "Payout cancellation is unavailable." }, 503)
   const height = tryPromise({ try: () => solana.finalizedBlockHeight(config.rpc), catch: () => new VerificationUnavailable({ reason: "height" }) }) catch (e) => e
