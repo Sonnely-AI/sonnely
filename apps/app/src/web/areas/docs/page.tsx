@@ -41,6 +41,9 @@ const sectionIcons = {
 
 const sidebarKey = "sonnely.docs.sidebar";
 const sidebarLinkClass = "group/sidebar-link flex min-h-7 items-center gap-[7px] rounded-control py-0.5 pr-[7px] pl-[9px] text-[13.5px]/[1.35] text-muted-foreground hover:bg-secondary hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:font-[570] aria-[current=page]:text-foreground [@media(width<=820px)]:min-h-9";
+const pagerCardClass = "grid min-h-24 content-center gap-1.25 rounded-lg border border-border bg-card px-4 py-3.5 text-foreground hover:border-ring/45 hover:bg-accent/30 focus-visible:border-ring/45 focus-visible:bg-accent/30 group-data-[single]/pager:col-span-full [&_small]:text-[13px]/[1.45] [&_small]:text-muted-foreground [&_strong]:text-[15px]";
+const pagerLabelClass = "text-xs font-[620] text-muted-foreground";
+const sidebarControlClass = "grid place-items-center p-0 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground";
 const sidebarChevronClass = "text-ring opacity-0 group-hover/sidebar-link:opacity-100 group-focus-visible/sidebar-link:opacity-100 group-aria-[current=page]/sidebar-link:opacity-100";
 
 function readSidebarCollapsed(): boolean {
@@ -96,16 +99,16 @@ export function DocsPage({ slug }: { slug: string }) {
       <a href="#docs-page" data-docs-part="skip-link">
         Skip to documentation
       </a>
-      <div data-docs-part="backdrop" className="pointer-events-none fixed inset-0 -z-1 overflow-hidden" data-motion={motion ? "on" : "off"} aria-hidden="true">
-        <div data-docs-part="scene" />
+      <div data-docs-part="backdrop" className="pointer-events-none fixed inset-0 -z-1 overflow-hidden [&_[data-ambient-visualizer]]:opacity-42 data-[motion=off]:[&_[data-ambient-visualizer]]:invisible" data-motion={motion ? "on" : "off"} aria-hidden="true">
+        <div data-docs-part="scene" className="opacity-29" />
         <AmbientVisualizer motion={motion} theme={theme} />
       </div>
       <SiteHeader current={slug === "index" ? "/docs" : `/docs/${slug}`} />
-      <div data-docs-part="sidebar-pill" role="group" aria-label="Sidebar actions">
-        <Button variant="ghost" size="auto" type="button" aria-label="Open sidebar" onClick={() => reopen("docs-sidebar-collapse")}>
+      <div data-docs-part="sidebar-pill" className="pointer-events-none invisible fixed top-[calc(var(--site-header-height)+14px)] left-3 z-35 hidden -translate-x-2 -translate-y-0.75 gap-0.5 rounded-full border border-border bg-popover/85 p-0.75 opacity-0 shadow-lg backdrop-blur-md" role="group" aria-label="Sidebar actions">
+        <Button variant="ghost" size="auto" type="button" className={`${sidebarControlClass} size-7 rounded-full`} aria-label="Open sidebar" onClick={() => reopen("docs-sidebar-collapse")}>
           <PanelLeftOpen size={15} aria-hidden="true" />
         </Button>
-        <Button variant="ghost" size="auto" type="button" aria-label="Search documentation" onClick={() => reopen("docs-search-input")}>
+        <Button variant="ghost" size="auto" type="button" className={`${sidebarControlClass} size-7 rounded-full`} aria-label="Search documentation" onClick={() => reopen("docs-search-input")}>
           <Search size={15} aria-hidden="true" />
         </Button>
       </div>
@@ -124,14 +127,15 @@ export function DocsPage({ slug }: { slug: string }) {
               </div>
             </header>
             {toc.length > 1 && (
-              <details data-docs-part="minitoc">
-                <summary>
-                  <List size={15} aria-hidden="true" /> On this page
-                  <span data-docs-part="minitoc-count">{toc.length} sections</span>
+              <details data-docs-part="minitoc" className="group/minitoc mb-[22px] hidden rounded-sm border border-border bg-card/90 shadow-sm [@media(width<=1180px)]:block">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3.5 py-2 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+                  <List size={15} aria-hidden="true" className="text-ring" /> On this page
+                  <span className="ml-auto text-xs font-medium text-muted-foreground">{toc.length} sections</span>
+                  <ChevronDown size={13} aria-hidden="true" className="text-muted-foreground transition-transform duration-150 group-open/minitoc:rotate-180" />
                 </summary>
-                <nav aria-label="On this page">
+                <nav className="grid max-h-[50dvh] gap-0.5 overflow-y-auto border-t border-border px-2 pt-1 pb-2.5 [scrollbar-width:thin]" aria-label="On this page">
                   {toc.map((h) => (
-                    <a key={h.id} href={`#${h.id}`} data-docs-part={h.depth === 3 ? "toc-sub" : undefined}>
+                    <a key={h.id} href={`#${h.id}`} className="rounded-compact px-2 py-1.5 text-[13.5px] text-muted-foreground no-underline hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground data-[docs-part=toc-sub]:ml-[13px]" data-docs-part={h.depth === 3 ? "toc-sub" : undefined}>
                       {h.title}
                     </a>
                   ))}
@@ -141,12 +145,12 @@ export function DocsPage({ slug }: { slug: string }) {
             <div data-docs-part={kind === "guide" ? "guide" : undefined}>
               <Blocks blocks={blocks} />
             </div>
-            <footer data-docs-part="prev-next" className="mt-[46px] grid grid-cols-2 gap-3 [@media(width<=820px)]:grid-cols-1" data-single={before === "" || after === "" ? "" : undefined}>
+            <footer data-docs-part="prev-next" className="group/pager mt-[46px] grid grid-cols-2 gap-3 [@media(width<=820px)]:grid-cols-1" data-single={before === "" || after === "" ? "" : undefined}>
               {before === "" ? (
                 <span />
               ) : (
-                <a data-docs-part="pager-card" href={`/docs${before === "index" ? "" : `/${before}`}`}>
-                  <span data-docs-part="pager-label">← Previous</span>
+                <a data-docs-part="pager-card" className={pagerCardClass} href={`/docs${before === "index" ? "" : `/${before}`}`}>
+                  <span className={pagerLabelClass}>← Previous</span>
                   <strong>{docAt(before).title}</strong>
                   <small>{docAt(before).description}</small>
                 </a>
@@ -154,8 +158,8 @@ export function DocsPage({ slug }: { slug: string }) {
               {after === "" ? (
                 <span />
               ) : (
-                <a data-docs-part="pager-card" data-direction="next" href={`/docs/${after}`}>
-                  <span data-docs-part="pager-label">Next →</span>
+                <a data-docs-part="pager-card" className={`${pagerCardClass} [@media(width>820px)]:text-end`} href={`/docs/${after}`}>
+                  <span className={pagerLabelClass}>Next →</span>
                   <strong>{docAt(after).title}</strong>
                   <small>{docAt(after).description}</small>
                 </a>
@@ -204,7 +208,7 @@ function Sidebar({ slug, onCollapse, onOpenEnd }: { slug: string; onCollapse: ()
           <a href="/docs" data-docs-part="sidebar-brand" className="flex min-h-6 min-w-0 flex-1 items-center gap-2 font-[650]">
             <BookOpen size={18} /> Documentation
           </a>
-          <Button variant="ghost" size="auto" type="button" data-docs-part="sidebar-collapse" id="docs-sidebar-collapse" aria-label="Collapse sidebar" onClick={onCollapse}>
+          <Button variant="ghost" size="auto" type="button" data-docs-part="sidebar-collapse" className={`${sidebarControlClass} size-[26px] shrink-0 rounded-compact [@media(width<=820px)]:hidden`} id="docs-sidebar-collapse" aria-label="Collapse sidebar" onClick={onCollapse}>
             <PanelLeftClose size={15} aria-hidden="true" />
           </Button>
         </div>
@@ -254,7 +258,7 @@ function Sidebar({ slug, onCollapse, onOpenEnd }: { slug: string; onCollapse: ()
         })}
       </nav>
         <footer data-docs-part="sidebar-footer" className="mt-auto grid gap-2.5 pt-2.5">
-          <nav aria-label="Sonnely links" className="flex flex-wrap gap-x-[11px] gap-y-[7px] text-xs text-muted-foreground [&_a]:inline-flex [&_a]:items-center [&_a]:gap-0.5">
+          <nav aria-label="Sonnely links" className="flex flex-wrap gap-x-[11px] gap-y-[7px] text-xs text-muted-foreground [&_a]:inline-flex [&_a]:items-center [&_a]:gap-0.5 [&_a:is(:hover,:focus-visible)]:text-ring [&_a:is(:hover,:focus-visible)]:underline [&_a:is(:hover,:focus-visible)]:underline-offset-4">
             <a href="/">
               Sonnely <ArrowUpRight size={13} aria-hidden="true" />
             </a>

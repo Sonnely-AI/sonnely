@@ -31,6 +31,8 @@ const ICONS: Record<string, typeof Box> = {
   lifebuoy: LifeBuoy,
 };
 
+const tryLinkClass = "inline-flex items-center gap-1 text-[13px] font-semibold whitespace-nowrap text-ring hover:underline focus-visible:underline underline-offset-3";
+
 const guideGridClass = "mt-5 grid grid-cols-2 gap-4 [@media(width<=820px)]:grid-cols-1";
 
 export function Blocks({ blocks }: { blocks: Block[] }) {
@@ -166,6 +168,7 @@ function Tabs({ block }: { block: Block & { kind: "tabs" } }) {
             key={t.label}
             type="button"
             role="tab"
+            className="min-h-[34px] rounded-compact px-2.5 py-1.25 text-muted-foreground focus-visible:bg-accent focus-visible:text-foreground aria-selected:bg-accent aria-selected:text-foreground"
             id={tabId(i)}
             aria-selected={i === active}
             aria-controls={panelId(i)}
@@ -259,18 +262,19 @@ function ApiReference() {
           <span className="flex items-center gap-[7px] font-mono text-xs font-[650] text-ring">
             <Braces size={16} aria-hidden="true" /> Base URL
           </span>
-          <code>{baseUrl}</code>
+          <code className="inline-block max-w-full rounded-compact border border-border bg-background px-2 py-1.25 text-sm wrap-anywhere">{baseUrl}</code>
         </div>
-        <CopyButton variant="ghost" data-docs-part="copy-base" value={baseUrl} label="Copy base URL" />
+        <CopyButton variant="secondary" data-docs-part="copy-base" className="min-h-9 gap-[7px] rounded-control border border-border bg-accent px-3 py-[7px] text-[13px]" value={baseUrl} label="Copy base URL" />
       </div>
       <div data-docs-part="endpoints" className="grid gap-[9px]" role="list" aria-label="API endpoints">
         {rows.map((endpoint) => {
           const expanded = open === endpoint.path;
           return (
-            <div data-docs-part="endpoint" key={endpoint.path} data-open={expanded ? "" : undefined} role="listitem">
+            <div data-docs-part="endpoint" className="overflow-hidden rounded-sm border border-border bg-card/90 data-[open]:border-ring/45 hover:border-ring" key={endpoint.path} data-open={expanded ? "" : undefined} role="listitem">
               <Button variant="ghost" size="auto"
                 type="button"
                 data-docs-part="endpoint-row"
+                className="group/endpoint grid min-h-18 w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-2.5 px-4 py-[11px] text-start text-foreground hover:bg-accent/45 focus-visible:bg-accent/45"
                 aria-expanded={expanded}
                 aria-controls={`tryit-${endpoint.path.replaceAll("/", "-")}`}
                 onClick={() => setOpen(expanded ? "" : endpoint.path)}
@@ -279,10 +283,10 @@ function ApiReference() {
                   {endpoint.method}
                 </span>
                 <span className="grid min-w-0 gap-1">
-                  <code>{endpoint.path}</code>
-                  <small>{endpoint.description}</small>
+                  <code className="max-w-full rounded-compact bg-secondary px-1.25 py-0.5 text-sm wrap-anywhere">{endpoint.path}</code>
+                  <small className="text-[13px] text-muted-foreground">{endpoint.description}</small>
                 </span>
-                <ChevronDown size={16} aria-hidden="true" />
+                <ChevronDown size={16} aria-hidden="true" className="text-ring transition-transform duration-150 group-aria-expanded/endpoint:rotate-180" />
               </Button>
               {expanded && <TryPanel endpoint={endpoint} apiKey={apiKey} onKeyChange={rememberApiKey} baseUrl={baseUrl} />}
             </div>
@@ -356,13 +360,13 @@ function TryPanel({
   return (
     <div data-docs-part="tryit" className="grid gap-[13px] border-t border-border bg-secondary/62 px-4 pt-3.5 pb-4" id={`tryit-${endpoint.path.replaceAll("/", "-")}`}>
       <div data-docs-part="tryit-url" className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
-        <code>
+        <code className="min-w-[min(100%,260px)] flex-1 rounded-compact border border-border bg-background px-2 py-1.25 text-[12.5px] wrap-anywhere">
           {endpoint.method} {baseUrl + endpoint.path}
         </code>
-        <a href={endpoint.anchor} data-docs-part="tryit-link">
+        <a href={endpoint.anchor} data-docs-part="tryit-link" className={tryLinkClass}>
           Reference <ArrowDown size={12} aria-hidden="true" />
         </a>
-        <a href="/console/chat" data-docs-part="tryit-link">
+        <a href="/console/chat" data-docs-part="tryit-link" className={tryLinkClass}>
           Playground <ArrowUpRight size={12} aria-hidden="true" />
         </a>
       </div>
@@ -371,6 +375,7 @@ function TryPanel({
           <span className="font-mono text-xs font-[650] tracking-[0.06em] text-muted-foreground uppercase">API key</span>
           <Input
             type="password"
+            className="min-h-[38px] w-[min(100%,380px)] px-3 py-0 font-mono text-[13px]"
             value={apiKey}
             onChange={(event) => onKeyChange(event.target.value)}
             placeholder="Paste a workspace key"
@@ -382,29 +387,29 @@ function TryPanel({
       {example !== undefined && (
         <label data-docs-part="tryit-body" className="grid gap-1.5">
           <span className="font-mono text-xs font-[650] tracking-[0.06em] text-muted-foreground uppercase">JSON body</span>
-          <Textarea value={body} onChange={(event) => setBody(event.target.value)} rows={Math.min(12, body.split("\n").length + 1)} spellCheck={false} />
+          <Textarea className="w-full resize-y px-3 py-2.5 font-mono text-[12.5px]/[1.55] [scrollbar-width:thin]" value={body} onChange={(event) => setBody(event.target.value)} rows={Math.min(12, body.split("\n").length + 1)} spellCheck={false} />
         </label>
       )}
-      {bodyError !== "" && <p data-docs-part="tryit-error">{bodyError}</p>}
+      {bodyError !== "" && <p data-docs-part="tryit-error" className="text-[13px] text-destructive">{bodyError}</p>}
       {testable ? (
         <div data-docs-part="tryit-actions" className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
-          <Button variant="ghost" size="auto" type="button" data-docs-part="tryit-send" disabled={sending} onClick={() => void send()}>
+          <Button variant="ghost" size="auto" type="button" data-docs-part="tryit-send" className="min-h-[38px] gap-[7px] rounded-control border border-ring/45 bg-accent px-3.5 py-[7px] text-[13.5px] font-[650] text-ring hover:border-ring focus-visible:border-ring disabled:cursor-progress disabled:opacity-60" disabled={sending} onClick={() => void send()}>
             <Play size={13} aria-hidden="true" /> {sending ? "Sending…" : `Send ${endpoint.method}`}
           </Button>
-          {endpoint.method !== "GET" && apiKey.trim() === "" && <small>Without a key the gateway answers 401 — itself a live response.</small>}
+          {endpoint.method !== "GET" && apiKey.trim() === "" && <small className="text-[12.5px] text-muted-foreground">Without a key the gateway answers 401 — itself a live response.</small>}
         </div>
       ) : (
-        <p data-docs-part="tryit-note">
+        <p data-docs-part="tryit-note" className="text-[13.5px]/[1.55] text-muted-foreground">
           This endpoint needs {upload ?? "a file upload"}. Try it in the <a href="/console/chat">console Playground</a> with your signed-in
           workspace.
         </p>
       )}
       {result !== null && (
         <div data-docs-part="tryit-result" className="overflow-hidden rounded-sm border border-border bg-background" data-ok={result.ok ? "" : undefined}>
-          <span data-docs-part="tryit-status" data-ok={result.ok ? "" : undefined}>
+          <span data-docs-part="tryit-status" className="flex min-h-[34px] items-center border-b border-border bg-destructive/15 px-3 py-1.25 font-mono text-xs font-bold tracking-[0.04em] text-destructive data-[ok]:bg-ok/15 data-[ok]:text-foreground" data-ok={result.ok ? "" : undefined}>
             {result.status === 0 ? "Network error" : `HTTP ${result.status}`}
           </span>
-          <pre tabIndex={0} aria-label="API response">{result.json ? <HighlightedCode source={result.text} language="json" /> : result.text}</pre>
+          <pre tabIndex={0} aria-label="API response" className="max-h-[340px] overflow-auto p-3 text-[12.5px]/[1.55] [scrollbar-width:thin]">{result.json ? <HighlightedCode source={result.text} language="json" /> : result.text}</pre>
         </div>
       )}
     </div>
@@ -431,9 +436,9 @@ function DocsCode(props: ComponentProps<typeof DefaultCode>) {
     return <DefaultCode {...props} />;
   }
   return (
-    <div data-docs-part="titled-code">
+    <div data-docs-part="titled-code" className="relative max-w-full [&_[data-streamdown=code-block-header]>span]:invisible">
       <DefaultCode {...props} />
-      <div data-docs-part="code-title">{title}</div>
+      <div data-docs-part="code-title" className="pointer-events-none absolute top-0 left-3.5 z-1 flex h-10 items-center font-mono text-xs text-muted-foreground">{title}</div>
     </div>
   );
 }
