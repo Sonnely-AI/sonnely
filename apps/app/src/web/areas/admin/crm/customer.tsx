@@ -857,11 +857,10 @@ function NotesPanel({
 }
 export function CustomerWorkspace({
   id,
-  back,
+  onBack,
 }: {
   id: string;
-  back: () => void;
-  open: (id: string) => void;
+  onBack: () => void;
 }) {
   const [revision, setRevision] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -974,7 +973,7 @@ export function CustomerWorkspace({
   return (
     <section className="grid min-w-0 gap-4" aria-label="Customer workspace">
       <div className="flex justify-start">
-        <Button type="button" variant="outline" size="sm" onClick={back}>
+        <Button type="button" variant="outline" size="sm" onClick={() => onBack()}>
           <ArrowLeft size={15} /> Back to results
         </Button>
       </div>
@@ -1010,7 +1009,7 @@ export function CustomerWorkspace({
               </TabPanel>
               <TabPanel id="support" tab={tab} mounted={visited.support === true}>
                 <CrmSection title="Support history">
-                  <TicketList rows={data.tickets} refresh={refresh} />
+                  <TicketList rows={data.tickets} onRefresh={refresh} />
                 </CrmSection>
               </TabPanel>
               <TabPanel id="keys" tab={tab} mounted={visited.keys === true}>

@@ -5,7 +5,7 @@ import type { Customer } from "./shared.tsx";
 
 const wallet = "11111111111111111111111111111111";
 
-export const customers: Customer[] = [{
+const customers: Customer[] = [{
   id: wallet,
   wallet,
   name: "Atlas Research",

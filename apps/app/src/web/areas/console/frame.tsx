@@ -2,22 +2,12 @@
 import { Fragment, createContext, use, useCallback, useRef, useState, type ReactNode, type Ref } from "react";
 import { cn, Button, textLinkClass } from "@repo/ui";
 import {
-  Activity,
   ArrowUpRight,
   BookOpen,
   CircleHelp,
-  Cpu,
-  Files,
-  KeyRound,
-  LifeBuoy,
-  List,
   Menu,
-  MessageSquare,
   Search,
-  Settings,
-  ShieldCheck,
   Sparkles,
-  Users,
   Wallet,
 } from "lucide-react";
 import type { Section } from "../../../../gen/app__nav.ts";
@@ -28,7 +18,7 @@ import { Brand, ThemeSwitch, useAmbientMotion, useTheme, type Theme } from "../s
 import { siteShell, siteSkipLink, workspaceScene } from "../site/ui.ts";
 import { AmbientVisualizer } from "../site/motion.tsx";
 import { creditBalance, shorten } from "./bits.tsx";
-import { CommandMenu } from "./command-menu.tsx";
+import { CommandMenu, consolePageIcons, type ConsolePage } from "./command-menu.tsx";
 import { Onboarding } from "./onboarding.tsx";
 import { TermsAcceptance, termsVersion } from "./terms-acceptance.tsx";
 import { useBillingCluster, WalletControl } from "./wallet.tsx";
@@ -169,27 +159,27 @@ const consolePartClass = cn(([
 
 export type { WorkspaceSession };
 
-const groups = [
+const groups: { label: string; items: (ConsolePage & { section: Section })[] }[] = [
   {
     label: "Inference",
     items: [
-      { section: "Chat" as Section, id: "chat", title: "Playground", path: "/console/chat", Icon: MessageSquare },
-      { section: "Catalog" as Section, id: "models", title: "Models", path: "/console/models", Icon: Cpu },
-      { section: "Keys" as Section, id: "keys", title: "API keys", path: "/console/keys", Icon: KeyRound },
-      { section: "Usage" as Section, id: "usage", title: "Usage", path: "/console/usage", Icon: Activity },
-      { section: "Logs" as Section, id: "logs", title: "Request logs", path: "/console/logs", Icon: List },
-      { section: "Batch" as Section, id: "batch", title: "Batch", path: "/console/batch", Icon: Files },
+      { section: "Chat", id: "chat", title: "Playground", path: "/console/chat" },
+      { section: "Catalog", id: "models", title: "Models", path: "/console/models" },
+      { section: "Keys", id: "keys", title: "API keys", path: "/console/keys" },
+      { section: "Usage", id: "usage", title: "Usage", path: "/console/usage" },
+      { section: "Logs", id: "logs", title: "Request logs", path: "/console/logs" },
+      { section: "Batch", id: "batch", title: "Batch", path: "/console/batch" },
     ],
   },
   {
     label: "Workspace",
     items: [
-      { section: "Billing" as Section, id: "billing", title: "Billing", path: "/console/billing", Icon: Wallet },
-      { section: "Teams" as Section, id: "teams", title: "Teams", path: "/console/teams", Icon: Users },
-      { section: "Referrals" as Section, id: "referrals", title: "Referrals", path: "/console/referrals", Icon: Users },
-      { section: "Support" as Section, id: "support", title: "Support", path: "/console/support", Icon: LifeBuoy },
-      { section: "Admin" as Section, id: "admin", title: "Admin", path: "/console/admin", Icon: ShieldCheck },
-      { section: "Settings" as Section, id: "settings", title: "Settings", path: "/console/settings", Icon: Settings },
+      { section: "Billing", id: "billing", title: "Billing", path: "/console/billing" },
+      { section: "Teams", id: "teams", title: "Teams", path: "/console/teams" },
+      { section: "Referrals", id: "referrals", title: "Referrals", path: "/console/referrals" },
+      { section: "Support", id: "support", title: "Support", path: "/console/support" },
+      { section: "Admin", id: "admin", title: "Admin", path: "/console/admin" },
+      { section: "Settings", id: "settings", title: "Settings", path: "/console/settings" },
     ],
   },
 ];
@@ -269,8 +259,9 @@ function ConsoleRail({
   openSetup: () => void;
 }) {
   const sidebar = (items: typeof all) =>
-    items.map(({ id, title, path, Icon }) => {
+    items.map(({ id, title, path }) => {
       const active = id === selected.id;
+      const Icon = consolePageIcons[id];
       return (
         <a
           key={id}
@@ -349,7 +340,7 @@ function ConsoleHeader({
   toggleNavigation: (trigger: HTMLButtonElement) => void;
   showPalette: () => void;
 }) {
-  const PageIcon = selected.Icon;
+  const PageIcon = consolePageIcons[selected.id];
   return (
     <header className={cn(workspaceHeaderClass, "[[data-console-part='console-stage']:has([data-console-playground]:not([hidden])_[data-playground-chat])_>_&]:shrink-0")} data-console-part="console-bar" data-console-glass="">
       <div data-console-part="crumb" className="min-w-0 flex items-center gap-2.5 text-[13px]" inert={navOpen}>
@@ -420,12 +411,15 @@ function ConsoleDock({
     <nav className={workspaceDockClass} data-console-part="mobile-dock" data-console-glass="" aria-label="Quick workspace navigation">
       {all
         .filter(({ id }) => ["chat", "models", "usage"].includes(id))
-        .map(({ id, path, Icon, title }) => (
-          <a className={cn(dockItemClass, id === selected.id ? dockSelectedClass : dockIdleClass)} key={id} href={path} data-console-part="dock-item" aria-current={id === selected.id ? "page" : undefined} onClick={dismissNavigation}>
-            <Icon size={20} aria-hidden />
-            <span>{title}</span>
-          </a>
-        ))}
+        .map(({ id, path, title }) => {
+          const Icon = consolePageIcons[id];
+          return (
+            <a className={cn(dockItemClass, id === selected.id ? dockSelectedClass : dockIdleClass)} key={id} href={path} data-console-part="dock-item" aria-current={id === selected.id ? "page" : undefined} onClick={dismissNavigation}>
+              <Icon size={20} aria-hidden />
+              <span>{title}</span>
+            </a>
+          );
+        })}
       <Button className={cn(dockItemClass, navOpen ? cn(dockSelectedClass, "hover:text-foreground") : dockIdleClass)} variant="ghost" size="auto" data-console-part="dock-item" type="button" aria-expanded={navOpen} aria-controls="console-navigation" onClick={(event) => toggleNavigation(event.currentTarget)}>
         <Menu size={20} aria-hidden />
         <span>All pages</span>
@@ -578,7 +572,7 @@ export function ConsoleFrame({ section, children }: { section: Section; children
           </Button>
         </div>
       )}
-      {termsRequired && !showSetup && <TermsAcceptance accept={acceptTerms} />}
+      {termsRequired && !showSetup && <TermsAcceptance onAccept={acceptTerms} />}
     </>
   );
   const visibleGroups = groups
@@ -647,7 +641,7 @@ export function ConsoleFrame({ section, children }: { section: Section; children
               onAcceptTerms={acceptTerms}
               onFinish={finishOnboarding}
               onChooseTheme={chooseTheme}
-              close={() => {
+              onClose={() => {
                 setSetupOpen(false);
                 setDismissedWallet(signedIn || undefined);
               }}

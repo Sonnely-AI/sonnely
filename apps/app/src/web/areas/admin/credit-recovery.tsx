@@ -1,15 +1,23 @@
 // spec/app/usage.md, "Story: Resolve held credit"
 import { CopyButton } from "../../../components/CopyButton.tsx";
 import { SearchX } from "lucide-react";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Table, Select, Button, EmptyState, Input, Label, Textarea, cn } from "@repo/ui";
 import { creditBalance, dateTime, parseCreditAmount, shorten } from "../console/bits.tsx";
 import { models } from "./model-display.ts";
 
-import { resolveHeldCredit, type HeldCreditQueue } from "./api.ts";
+import type { HeldCreditQueue } from "./api.ts";
 
 type HeldStatus = "pending" | "unreported";
 type Resolution = "release" | "settle";
+
+export type HeldCreditReview = {
+  id: string;
+  resolution: Resolution;
+  charged: number | null;
+  held: number;
+  evidence: string;
+};
 
 const captionClass = "text-sm text-muted-foreground";
 const pillClass = "inline-flex rounded-full border px-2.5 py-1 font-mono text-xs whitespace-nowrap";
@@ -31,14 +39,29 @@ function formText(fields: FormData, name: string) {
 export function CreditRecovery({
   data,
   busy,
-  act,
+  onResolve,
 }: {
   data: HeldCreditQueue | null;
   busy: boolean;
-  act: (action: () => Promise<string>) => Promise<void>;
+  onResolve: (review: HeldCreditReview) => Promise<boolean>;
 }) {
   const [selected, setSelected] = useState("");
   const row = data?.held.find(({ id }) => id === selected);
+
+  async function review(event: FormEvent<HTMLFormElement>, reservation: HeldCreditQueue["held"][number]) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const resolution = formText(fields, "resolution") === "settle" ? "settle" : "release";
+    const charged = resolution === "release" ? 0 : parseCreditAmount(formText(fields, "charge"));
+    if (await onResolve({
+      id: reservation.id,
+      resolution,
+      charged,
+      held: reservation.cost,
+      evidence: formText(fields, "evidence"),
+    })) setSelected("");
+  }
+
   return (
     <section className="flex flex-col gap-4 rounded-lg border border-border bg-card p-6 text-card-foreground shadow-sm">
       <h2 id="credit-recovery-heading" className="text-base font-semibold">Held credits</h2>
@@ -103,26 +126,7 @@ export function CreditRecovery({
         <form
           className="grid max-w-[40rem] gap-3.5"
           key={row.id}
-          onSubmit={(event) => {
-            event.preventDefault();
-            const fields = new FormData(event.currentTarget);
-            const resolution = formText(fields, "resolution") === "settle" ? "settle" : "release";
-            const charged = resolution === "release" ? 0 : parseCreditAmount(formText(fields, "charge"));
-            void act(async () => {
-              if (charged === null || charged > row.cost)
-                throw new Error("Enter a positive USDC amount up to " + creditBalance(row.cost) + ".");
-              await resolveHeldCredit({
-                id: row.id,
-                resolution,
-                charged,
-                evidence: formText(fields, "evidence"),
-              });
-              setSelected("");
-              return resolution === "release"
-                ? "Credits returned to the account."
-                : "Final charge recorded and remaining credits returned.";
-            });
-          }}
+          onSubmit={(event) => void review(event, row)}
         >
           <p className={captionClass}>
             Request <code className="break-all" title={row.id}>{row.id}</code>{" "}

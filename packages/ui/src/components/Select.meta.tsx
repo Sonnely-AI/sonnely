@@ -7,6 +7,7 @@ export const meta: ComponentMeta<SelectProps> = {
     "aria-label": "Gateway route",
     children: <><option value="auto">Automatic</option><option value="private">Private inference</option></>,
   },
+  states: { Empty: { "aria-label": "Gateway route", children: null } },
   play: {
     Default: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
       const field = within(canvasElement).getByRole("combobox", { name: "Gateway route" });

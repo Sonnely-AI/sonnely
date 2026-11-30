@@ -106,6 +106,10 @@ export interface SupportRequestController {
 const emptyDrafts: Record<ContactTopicId, string> = { workspace: "", billing: "", partnership: "", feedback: "" };
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+function destinationFor(topicId: ContactTopicId) {
+  return contactDestinations.find((item) => item.id === topicId) ?? contactDestinations[0];
+}
+
 function recoverable(setSubmission: (value: ContactSubmission) => void) {
   setSubmission({
     kind: "failed",
@@ -122,7 +126,7 @@ export function useSupportRequest(): SupportRequestController {
   const [drafts, setDrafts] = useState<Record<ContactTopicId, string>>(emptyDrafts);
   const [fieldErrors, setFieldErrors] = useState<ContactFieldErrors>({});
   const [submission, setSubmission] = useState<ContactSubmission>({ kind: "idle" });
-  const destination = contactDestinations.find((item) => item.id === topicId) ?? contactDestinations[0];
+  const destination = destinationFor(topicId);
   const wallet = session.state?.tag === "SignedIn" ? session.state.wallet : undefined;
   const sessionState: ContactSessionState = wallet
     ? { kind: "ready", wallet }
@@ -219,29 +223,35 @@ export function mailtoFor(destination: ContactDestination) {
   return `mailto:sonnely@symbaiex.com?subject=${encodeURIComponent(destination.topic)}`;
 }
 
-export function WalletGate({ request, compact = false }: { request: SupportRequestController; compact?: boolean }) {
-  const wallet = request.sessionState.kind === "ready" ? request.sessionState.wallet : undefined;
+export function WalletGate({ sessionState, cluster, onSignIn, onSignOut, compact = false }: {
+  sessionState: ContactSessionState;
+  cluster: SupportRequestController["cluster"];
+  onSignIn: SupportRequestController["signIn"];
+  onSignOut: SupportRequestController["signOut"];
+  compact?: boolean;
+}) {
+  const wallet = sessionState.kind === "ready" ? sessionState.wallet : undefined;
   return (
     <div className={"flex flex-wrap items-center gap-3 min-w-0 p-[11px_13px] border border-border rounded-sm bg-secondary/42 [&_[data-wallet-widget]]:[flex:0_0_auto]"} data-contact={compact ? "wallet wallet-compact" : "wallet"}>
       <WalletControl
         wallet={wallet}
-        cluster={request.cluster}
-        checkingAccount={request.sessionState.kind === "checking"}
-        onSignIn={request.signIn}
-        onSignOut={request.signOut}
+        cluster={cluster}
+        checkingAccount={sessionState.kind === "checking"}
+        onSignIn={onSignIn}
+        onSignOut={onSignOut}
       />
       <div className={"min-w-0 grid gap-0.5 [&>span:first-child]:text-foreground [&>span:first-child]:text-[13px] [&>span:first-child]:font-650 [&_small]:text-muted-foreground [&_small]:text-[12px] [&_small]:leading-[1.4]"} data-contact="wallet-copy">
         <span>
-          {request.sessionState.kind === "ready"
+          {sessionState.kind === "ready"
             ? "Workspace attached"
-            : request.sessionState.kind === "checking"
+            : sessionState.kind === "checking"
               ? "Checking workspace"
               : "Connect a wallet"}
         </span>
         <small>
-          {request.sessionState.kind === "ready"
+          {sessionState.kind === "ready"
             ? "Your public key travels with the request"
-            : request.sessionState.kind === "checking"
+            : sessionState.kind === "checking"
               ? "Restoring the current workspace session"
               : "Attach your workspace, or use the email fallback"}
         </small>
@@ -250,7 +260,16 @@ export function WalletGate({ request, compact = false }: { request: SupportReque
   );
 }
 
-export function ContactFields({ request, messageRows = 6 }: { request: SupportRequestController; messageRows?: number }) {
+export function ContactFields({ topicId, email, message, fieldErrors, onEmailChange, onMessageChange, messageRows = 6 }: {
+  topicId: ContactTopicId;
+  email: string;
+  message: string;
+  fieldErrors: ContactFieldErrors;
+  onEmailChange: SupportRequestController["updateEmail"];
+  onMessageChange: SupportRequestController["updateMessage"];
+  messageRows?: number;
+}) {
+  const destination = destinationFor(topicId);
   const id = useId();
   const emailErrorId = `${id}-email-error`;
   const messageErrorId = `${id}-message-error`;
@@ -266,13 +285,13 @@ export function ContactFields({ request, messageRows = 6 }: { request: SupportRe
           maxLength={254}
           autoComplete="email"
           placeholder="you@example.com"
-          value={request.email}
-          invalid={Boolean(request.fieldErrors.email)}
-          aria-describedby={request.fieldErrors.email ? emailErrorId : undefined}
-          onChange={(event) => request.updateEmail(event.currentTarget.value)}
+          value={email}
+          invalid={Boolean(fieldErrors.email)}
+          aria-describedby={fieldErrors.email ? emailErrorId : undefined}
+          onChange={(event) => onEmailChange(event.currentTarget.value)}
         />
-        {request.fieldErrors.email && (
-          <span className="text-destructive text-[12px] leading-[1.35]" role="alert" data-contact="field-error" id={emailErrorId}>{request.fieldErrors.email}</span>
+        {fieldErrors.email && (
+          <span className="text-destructive text-[12px] leading-[1.35]" role="alert" data-contact="field-error" id={emailErrorId}>{fieldErrors.email}</span>
         )}
       </label>
       <label className="grid gap-2 [&>span:first-child]:text-muted-foreground [&>span:first-child]:font-mono [&>span:first-child]:font-550 [&>span:first-child]:text-[11px] [&>span:first-child]:leading-normal [&>span:first-child]:tracking-eyebrow-wide [&>span:first-child]:uppercase" data-contact="field message-field">
@@ -282,63 +301,69 @@ export function ContactFields({ request, messageRows = 6 }: { request: SupportRe
           name="message"
           rows={messageRows}
           maxLength={3000}
-          placeholder={request.destination.prompt}
-          value={request.message}
-          invalid={Boolean(request.fieldErrors.message)}
-          aria-describedby={`${messageHelpId}${request.fieldErrors.message ? ` ${messageErrorId}` : ""}`}
-          onChange={(event) => request.updateMessage(event.currentTarget.value)}
+          placeholder={destination.prompt}
+          value={message}
+          invalid={Boolean(fieldErrors.message)}
+          aria-describedby={`${messageHelpId}${fieldErrors.message ? ` ${messageErrorId}` : ""}`}
+          onChange={(event) => onMessageChange(event.currentTarget.value)}
         />
         <span className="text-muted-foreground text-[12px] leading-[1.45]" data-contact="safety" id={messageHelpId}>
-          {request.destination.evidence}. Keep API keys, wallet recovery phrases and private prompt text out of the request.
+          {destination.evidence}. Keep API keys, wallet recovery phrases and private prompt text out of the request.
         </span>
-        {request.fieldErrors.message && (
-          <span className="text-destructive text-[12px] leading-[1.35]" role="alert" data-contact="field-error" id={messageErrorId}>{request.fieldErrors.message}</span>
+        {fieldErrors.message && (
+          <span className="text-destructive text-[12px] leading-[1.35]" role="alert" data-contact="field-error" id={messageErrorId}>{fieldErrors.message}</span>
         )}
       </label>
     </>
   );
 }
 
-export function SubmitButton({ request, children = "Submit request" }: { request: SupportRequestController; children?: string }) {
+export function SubmitButton({ state, children = "Submit request" }: { state: "ready" | "wallet-required" | "sending"; children?: string }) {
+  const sending = state === "sending";
   return (
     <Button
       className={"min-h-[43px] rounded-control px-[17px] py-[9px] active:translate-y-px shadow-primary-highlight motion-reduce:transition-none"} type="submit"
       size="touch"
-      loading={request.submission.kind === "sending"}
-      disabled={request.sessionState.kind !== "ready"}
+      loading={sending}
+      disabled={state === "wallet-required"}
       data-contact="submit"
     >
-      {request.submission.kind === "sending" ? "Sending…" : children}
+      {sending ? "Sending…" : children}
     </Button>
   );
 }
 
-export function SupportFeedback({ request }: { request: SupportRequestController }) {
-  if (request.submission.kind === "failed") {
+export function SupportFeedback({ submission, emailFallback, onRetry, remoteError }: {
+  submission: ContactSubmission;
+  emailFallback: string;
+  onRetry: SupportRequestController["submit"];
+  remoteError?: string;
+}) {
+  if (submission.kind === "failed") {
     return (
       <div className={"p-[12px_14px] text-destructive border border-destructive/34 bg-destructive/10 rounded-sm text-[13px] leading-[1.5] wrap-anywhere [&_p]:font-650 [&_small]:block [&_small]:mt-0.5 [&_small]:text-muted-foreground"} role="alert" data-contact="error">
-        <p>{request.submission.message}</p>
+        <p>{submission.message}</p>
         <small>Nothing was lost. The message above is still editable.</small>
         <div className="flex gap-2 mt-2.5" data-contact="error-actions">
-          <Button variant="ghost" size="auto" className={"inline-flex items-center min-h-[33px] p-[6px_10px] border border-border rounded-control bg-card text-foreground text-[12px] font-650 no-underline cursor-pointer hover:bg-secondary"} type="button" data-contact="error-action" onClick={() => void request.submit()}>Try again</Button>
-          <a className={"inline-flex items-center min-h-[33px] p-[6px_10px] border border-border rounded-control bg-card text-foreground text-[12px] font-650 no-underline cursor-pointer hover:bg-secondary"} data-contact="error-action" href={mailtoFor(request.destination)}>Email instead</a>
+          <Button variant="ghost" size="auto" className={"inline-flex items-center min-h-[33px] p-[6px_10px] border border-border rounded-control bg-card text-foreground text-[12px] font-650 no-underline cursor-pointer hover:bg-secondary"} type="button" data-contact="error-action" onClick={() => void onRetry()}>Try again</Button>
+          <a className={"inline-flex items-center min-h-[33px] p-[6px_10px] border border-border rounded-control bg-card text-foreground text-[12px] font-650 no-underline cursor-pointer hover:bg-secondary"} data-contact="error-action" href={emailFallback}>Email instead</a>
         </div>
       </div>
     );
   }
-  if (request.submission.kind === "sent") {
+  if (submission.kind === "sent") {
     return (
       <div className={"grid gap-[9px] p-3.5 border border-ok/34 rounded-sm bg-ok/8 wrap-anywhere [&_h3]:text-ok [&_h3]:text-[14px] [&_h3]:font-650 [&_h3]:tracking-label-tight [&_p]:text-muted-foreground [&_p]:text-[13px] [&_p]:leading-[1.5]"} role="status" data-contact="confirmation">
         <h3>Request received</h3>
         <p>Save this reference. The team can use it to find the thread when you write again.</p>
-        <code className={"inline-flex w-fit max-w-full p-[5px_9px] border border-border rounded-compact bg-background text-foreground font-mono text-[11px] wrap-anywhere"} data-contact="reference">{request.submission.reference}</code>
+        <code className={"inline-flex w-fit max-w-full p-[5px_9px] border border-border rounded-compact bg-background text-foreground font-mono text-[11px] wrap-anywhere"} data-contact="reference">{submission.reference}</code>
       </div>
     );
   }
-  if (request.remoteError) {
+  if (remoteError) {
     return (
       <div className={"p-[12px_14px] text-destructive border border-destructive/34 bg-destructive/10 rounded-sm text-[13px] leading-[1.5] wrap-anywhere [&_p]:font-650 [&_small]:block [&_small]:mt-0.5 [&_small]:text-muted-foreground"} role="alert" data-contact="error">
-        <p>{request.remoteError}</p>
+        <p>{remoteError}</p>
         <small>Use the email fallback if the support channel stays unavailable.</small>
       </div>
     );

@@ -252,7 +252,7 @@ function RequestForm({
           {busy ? "Running…" : "Run request"} <ArrowRight size={17} aria-hidden="true" />
         </Button>
         {busy && (
-          <Button type="button" variant="outline" onClick={onStop}>
+          <Button type="button" variant="outline" onClick={() => onStop()}>
             Stop waiting
           </Button>
         )}

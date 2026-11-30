@@ -17,4 +17,5 @@ export const meta: ComponentMeta<TableProps> = {
       </>
     ),
   },
+  states: { Empty: { mobileCards: true, children: null } },
 };

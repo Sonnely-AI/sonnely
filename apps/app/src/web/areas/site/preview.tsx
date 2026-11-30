@@ -1,18 +1,28 @@
 // spec/app/site/index.md, "Story: Check the service status"
 import { cn } from "@repo/ui";
-import type { ReactNode } from "react";
+import { ReceiptText } from "lucide-react";
+import type { ComponentProps, ReactNode } from "react";
 
-export const sitePreview = "grid m-0 w-full overflow-hidden rounded-sm border border-border bg-workspace-preview-hover shadow-workspace-preview-depth";
+const sitePreview = "grid m-0 w-full overflow-hidden rounded-sm border border-border bg-workspace-preview-hover shadow-workspace-preview-depth";
 
 export const previewBody = "grid content-start gap-[clamp(13px,1.8vw,18px)] [padding:clamp(14px,2vw,22px)_clamp(13px,1.8vw,20px)]";
 export const splitPreviewBody = cn(previewBody, "[@media(width>=860px)]:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] [@media(width>=860px)]:items-start");
 
-export function PreviewCaption({ icon, title, note }: { icon: ReactNode; title: string; note?: string }) {
+type PreviewFigureProps = Pick<ComponentProps<"figure">, "aria-label" | "className" | "children"> & {
+  icon?: ReactNode;
+  title: string;
+  note?: string;
+};
+
+export function PreviewFigure({ icon = <ReceiptText size={14} aria-hidden="true" />, title, note, className, children, ...figure }: PreviewFigureProps) {
   return (
-    <figcaption className="flex flex-wrap items-center gap-1.75 border-b border-border bg-gradient-workspace-preview-edge px-[clamp(13px,1.8vw,20px)] py-2.5 font-mono text-[11.5px] font-medium leading-[normal] tracking-caption lowercase">
-      {icon} <strong>{title}</strong>
-      {note && <small className="ms-auto text-muted-foreground">{note}</small>}
-    </figcaption>
+    <figure className={cn(sitePreview, className)} data-site-preview="" {...figure}>
+      <figcaption className="flex flex-wrap items-center gap-1.75 border-b border-border bg-gradient-workspace-preview-edge px-[clamp(13px,1.8vw,20px)] py-2.5 font-mono text-[11.5px] font-medium leading-[normal] tracking-caption lowercase">
+        {icon} <strong>{title}</strong>
+        {note && <small className="ms-auto text-muted-foreground">{note}</small>}
+      </figcaption>
+      {children}
+    </figure>
   );
 }
 

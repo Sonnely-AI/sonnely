@@ -74,12 +74,12 @@ function exportCsv(rows: Trace[]) {
 
 export function TraceList({
   rows,
-  open,
+  onOpenCustomer,
   compact = false,
   toolbar,
 }: {
   rows: Trace[];
-  open?: (id: string) => void;
+  onOpenCustomer?: (id: string) => void;
   compact?: boolean;
   toolbar?: ReactNode;
 }) {
@@ -162,8 +162,8 @@ export function TraceList({
                 </dl>
                 <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
                   <CopyButton value={row.id} label="Copy request ID" />
-                  {open && (
-                    <Button type="button" variant="outline" size="sm" onClick={() => open(row.account)}>
+                  {onOpenCustomer && (
+                    <Button type="button" variant="outline" size="sm" onClick={() => onOpenCustomer(row.account)}>
                       Open customer
                     </Button>
                   )}
@@ -184,7 +184,7 @@ export function TraceList({
   );
 }
 
-export function TracesPanel({ open }: { open?: (id: string) => void }) {
+export function TracesPanel({ onOpenCustomer }: { onOpenCustomer?: (id: string) => void }) {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [model, setModel] = useState("");
@@ -327,7 +327,7 @@ export function TracesPanel({ open }: { open?: (id: string) => void }) {
       ) : !page ? (
         <Skeleton rows={6} />
       ) : (
-        <TraceList rows={rows} open={open} toolbar={toolbar} />
+        <TraceList rows={rows} onOpenCustomer={onOpenCustomer} toolbar={toolbar} />
       )}
       {page && !state?.error && (trail.length > 0 || !page.isDone) && (
         <div className="flex flex-wrap items-center gap-2">

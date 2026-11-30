@@ -8,7 +8,7 @@ export const termsVersion = "2026-11-21";
  * @model spec/app/admin/crm.md
  * @design packages/design-system/design.md#layout-and-effects
  */
-export function TermsAcceptance({ accept, inSetup = false }: { accept: () => Promise<boolean>; inSetup?: boolean }) {
+export function TermsAcceptance({ onAccept, inSetup = false }: { onAccept: () => Promise<boolean>; inSetup?: boolean }) {
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -17,7 +17,7 @@ export function TermsAcceptance({ accept, inSetup = false }: { accept: () => Pro
     setBusy(true);
     setError("");
     try {
-      if (!(await accept())) setError("Could not save acceptance.");
+      if (!(await onAccept())) setError("Could not save acceptance.");
     } catch {
       setError("Could not save acceptance.");
     } finally {

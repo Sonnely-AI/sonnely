@@ -6,14 +6,14 @@ import { Progress } from "./Progress.tsx";
 export const meta: ComponentMeta<CardProps> = {
   args: {
     children: (
-      <>
+      <article className="flex flex-col gap-4">
         <CardTitle>Order 1042</CardTitle>
         <Progress value={2} max={3} aria-label="Shipped" />
         <CardFooter>
           <Button>Track</Button>
         </CardFooter>
-      </>
+      </article>
     ),
   },
-  examples: { AsChild: { asChild: true, children: <a href="#order-1042"><CardTitle>Order 1042</CardTitle></a> } },
+  states: { Empty: { children: null } },
 };

@@ -8,27 +8,51 @@ import {
   ArrowRight,
   BookOpen,
   Check,
+  Cpu,
   CreditCard,
+  Files,
   History,
   KeyRound,
+  LifeBuoy,
   Link2,
+  List,
   MessageSquare,
   Search,
+  Settings,
+  ShieldCheck,
   SunMoon,
+  Users,
+  Wallet,
   X,
   type LucideIcon,
 } from "lucide-react";
 import { Button, Input } from "@repo/ui";
 import { scheduleAfter } from "../../schedule.vibe";
 
+export const consolePageIcons = {
+  chat: MessageSquare,
+  models: Cpu,
+  keys: KeyRound,
+  usage: Activity,
+  logs: List,
+  batch: Files,
+  billing: Wallet,
+  teams: Users,
+  referrals: Users,
+  support: LifeBuoy,
+  admin: ShieldCheck,
+  settings: Settings,
+};
+
 const recentKey = "sonnely.palette.recent";
 type Recent = { title: string; path: string };
+export type ConsolePage = Recent & { id: keyof typeof consolePageIcons };
 type Command = { kind: "navigate"; path: string } | { kind: "theme" } | { kind: "copy" };
 type CommandAction = { title: string; Icon: LucideIcon; done?: boolean; command: Command };
 type CommandMenuProps = {
   open: boolean;
   onClose: () => void;
-  pages: readonly { title: string; path: string; Icon: LucideIcon }[];
+  pages: readonly ConsolePage[];
   onToggleTheme?: () => void;
   inviteUrl?: string;
 };
@@ -91,10 +115,11 @@ function OpenCommandMenu({ onClose, pages, onToggleTheme, inviteUrl }: Omit<Comm
   const [query, setQuery] = useState("");
   const [copied, setCopied] = useState(false);
   const [recents, setRecents] = useState<Recent[]>(readRecents);
-  const destinations = [...pages, { title: "Documentation", path: "/docs", Icon: BookOpen }];
+  const workspacePages = pages.map(({ id, title, path }) => ({ title, path, Icon: consolePageIcons[id] }));
+  const destinations = [...workspacePages, { title: "Documentation", path: "/docs", Icon: BookOpen }];
   const trimmed = query.trim().toLowerCase();
   const match = (title: string) => title.toLowerCase().includes(trimmed);
-  const pageItems = pages.filter(({ title }) => match(title));
+  const pageItems = workspacePages.filter(({ title }) => match(title));
   const recentItems = trimmed ? [] : recents;
   const titleFor = (path: string) => destinations.find((item) => item.path === path)?.title ?? path;
 
