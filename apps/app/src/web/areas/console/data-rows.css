@@ -135,7 +135,6 @@
 @media (width <= 720px) {
   .logs-legacy,
   .usage-legacy,
-  .batch-legacy,
   .referrals-legacy,
   .workspace-surface {
     padding-block-end: 28px;
