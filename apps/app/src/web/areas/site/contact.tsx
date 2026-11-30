@@ -1,6 +1,6 @@
 // spec/app/support.md, "Story: Open a request"
 import { ArrowUpRight } from "lucide-react";
-import { Input } from "@repo/ui";
+import { cn, Input } from "@repo/ui";
 import {
   ContactFields,
   SubmitButton,
@@ -17,35 +17,35 @@ export function ContactPage() {
   const request = useSupportRequest();
 
   return (
-    <div className={siteContainer} data-contact="page">
-      <header className="max-w-[720px] mb-[clamp(28px,_4vw,_44px)]" data-contact="head">
-        <p data-contact="eyebrow">Sonnely support</p>
+    <div className={cn(siteContainer, "p-[clamp(34px,5vw,60px)_0_clamp(72px,9vw,110px)] [&_:is(h1,h2,h3,p,ul)]:m-0 [&_ul]:p-0")} data-contact="page">
+      <header className={"max-w-[720px] mb-[clamp(28px,_4vw,_44px)] [&_h1]:text-[clamp(46px,6vw,84px)] [&_h1]:font-[650] [&_h1]:leading-[1.02] [&_h1]:tracking-[-0.062em] [&_h1_span]:text-ring"} data-contact="head">
+        <p className="mb-3 text-ring font-mono font-[550] text-[11px] leading-normal tracking-[0.095em] uppercase" data-contact="eyebrow">Sonnely support</p>
         <h1>
           Contact Sonnely<span aria-hidden="true">.</span>
         </h1>
-        <p className="max-w-[52ch]" data-contact="lede">
+        <p className={"max-w-[52ch] mt-3.5 text-muted-foreground text-[clamp(15px,1.4vw,18px)] leading-[1.55] text-pretty"} data-contact="lede">
           Choose the desk, attach your workspace and include the evidence that lets the first reply act.
         </p>
       </header>
 
-      <div className="grid grid-cols-[minmax(0,_1fr)_minmax(250px,_330px)] gap-[clamp(18px,_3vw,_34px)] items-start" data-contact="layout">
-        <form className="grid gap-[clamp(16px,_2vw,_22px)] p-[clamp(18px,_2.6vw,_30px)]" data-contact="panel form" noValidate onSubmit={(event) => submitContactForm(event, request)} aria-labelledby="cx-topics-title">
-          <fieldset className="min-w-0 p-0" data-contact="topics">
+      <div className={"grid grid-cols-[minmax(0,_1fr)_minmax(250px,_330px)] gap-[clamp(18px,_3vw,_34px)] items-start [@media(width<=900px)]:grid-cols-1"} data-contact="layout">
+        <form className={"grid gap-[clamp(16px,_2vw,_22px)] p-[clamp(18px,_2.6vw,_30px)] border border-border rounded-lg bg-card shadow-panel-depth"} data-contact="panel form" noValidate onSubmit={(event) => submitContactForm(event, request)} aria-labelledby="cx-topics-title">
+          <fieldset className={"min-w-0 p-0 m-0 border-0 [&_legend]:[padding:0_0_10px] [&_legend]:text-muted-foreground [&_legend]:font-mono [&_legend]:font-[550] [&_legend]:text-[11px] [&_legend]:leading-normal [&_legend]:tracking-[0.095em] [&_legend]:uppercase"} data-contact="topics">
             <legend id="cx-topics-title">Send this note to</legend>
-            <div className="grid grid-cols-2 gap-2.5" data-contact="topic-grid">
+            <div className={"grid grid-cols-2 gap-2.5 [@media(width<=560px)]:grid-cols-1"} data-contact="topic-grid">
               {contactDestinations.map((destination) => (
-                <label data-contact="topic" data-active={request.topicId === destination.id} key={destination.id}>
+                <label className="relative flex items-start gap-3 min-w-0 [padding:12px_13px] border border-border rounded-sm bg-secondary/42 cursor-pointer [transition:border-color_var(--duration-base)_var(--ease-standard),background_var(--duration-base)_var(--ease-standard)] hover:border-input forced-colors:hover:[border-color:ButtonText] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring forced-colors:focus-within:[outline-color:Highlight] data-[active=true]:border-ring/60 data-[active=true]:bg-accent/52 motion-reduce:transition-none" data-contact="topic" data-active={request.topicId === destination.id} key={destination.id}>
                   <Input
-                    type="radio"
+                    className="pointer-events-none absolute opacity-0" type="radio"
                     name="correspondence-topic"
                     value={destination.id}
                     checked={request.topicId === destination.id}
                     onChange={() => request.chooseTopic(destination.id)}
                   />
-                  <span className="grid place-items-center w-[34px] h-[34px]" data-contact="topic-icon" aria-hidden="true">
+                  <span className={"grid place-items-center w-[34px] h-[34px] [flex:0_0_auto] rounded-control bg-accent text-ring"} data-contact="topic-icon" aria-hidden="true">
                     <destination.Icon size={16} />
                   </span>
-                  <span className="grid gap-0.5 min-w-0" data-contact="topic-copy">
+                  <span className={"grid gap-0.5 min-w-0 [&_strong]:text-foreground [&_strong]:text-[0.875rem] [&_strong]:font-[650] [&_strong]:leading-[1.3] [&_small]:text-muted-foreground [&_small]:text-[12px] [&_small]:leading-[1.4]"} data-contact="topic-copy">
                     <strong>{destination.shortName}</strong>
                     <small>{destination.summary}</small>
                   </span>
@@ -58,9 +58,9 @@ export function ContactPage() {
 
           <ContactFields request={request} messageRows={7} />
 
-          <div className="flex items-center gap-4" data-contact="form-actions">
+          <div className={"flex items-center gap-4 [@media(width<=560px)]:flex-col [@media(width<=560px)]:items-stretch [@media(width<=560px)]:gap-2.5"} data-contact="form-actions">
             <SubmitButton request={request}>Send the note</SubmitButton>
-            <a className="inline-flex items-center gap-1.5 min-h-[24px]" data-contact="email-link" href={mailtoFor(request.destination)}>
+            <a className={"inline-flex items-center gap-1.5 min-h-[24px] text-ring text-[13px] font-[560] no-underline hover:underline hover:underline-offset-4 [@media(width<=560px)]:justify-center [@media(width<=560px)]:min-h-9"} data-contact="email-link" href={mailtoFor(request.destination)}>
               Write by email <ArrowUpRight size={14} aria-hidden="true" />
             </a>
           </div>
@@ -68,15 +68,15 @@ export function ContactPage() {
         </form>
 
         <aside className="min-w-0" data-contact="aside" aria-label="Before writing">
-          <div className="p-[18px_20px_9px]" data-contact="guide">
-            <span data-contact="aside-label">Before you write</span>
+          <div className={"p-[18px_20px_9px] border border-border rounded-lg bg-card shadow-edge-highlight [&_ul]:grid [&_ul]:gap-3 [&_ul]:mt-3.75 [&_ul]:list-none [&_li]:grid [&_li]:grid-cols-[20px_minmax(0,1fr)] [&_li]:gap-2.25 [&_li]:text-muted-foreground [&_li]:text-[13px] [&_li]:leading-[1.5] [&_li_strong]:text-foreground [&_li_strong]:font-[600]"} data-contact="guide">
+            <span className="text-muted-foreground font-mono font-[550] text-[11px] leading-normal tracking-[0.095em] uppercase" data-contact="aside-label">Before you write</span>
             <ul>
-              <li><span className="pt-[3px]" data-contact="guide-index">01</span><p>Addressed to <strong>{request.destination.topic}</strong>.</p></li>
-              <li><span className="pt-[3px]" data-contact="guide-index">02</span><p>Bring <strong>{request.destination.evidence.toLowerCase()}</strong> when relevant.</p></li>
-              <li><span className="pt-[3px]" data-contact="guide-index">03</span><p>A reference is issued on receipt; quote it when you write again.</p></li>
-              <li><span className="pt-[3px]" data-contact="guide-index">04</span><p>Leave API keys, recovery phrases and private prompt text out of the note.</p></li>
+              <li><span className={"pt-[3px] text-ring font-mono font-[550] text-[10.5px] leading-normal tracking-[0.02em]"} data-contact="guide-index">01</span><p>Addressed to <strong>{request.destination.topic}</strong>.</p></li>
+              <li><span className={"pt-[3px] text-ring font-mono font-[550] text-[10.5px] leading-normal tracking-[0.02em]"} data-contact="guide-index">02</span><p>Bring <strong>{request.destination.evidence.toLowerCase()}</strong> when relevant.</p></li>
+              <li><span className={"pt-[3px] text-ring font-mono font-[550] text-[10.5px] leading-normal tracking-[0.02em]"} data-contact="guide-index">03</span><p>A reference is issued on receipt; quote it when you write again.</p></li>
+              <li><span className={"pt-[3px] text-ring font-mono font-[550] text-[10.5px] leading-normal tracking-[0.02em]"} data-contact="guide-index">04</span><p>Leave API keys, recovery phrases and private prompt text out of the note.</p></li>
             </ul>
-            <nav className="grid mt-4" data-contact="resources" aria-label="Related support resources">
+            <nav className={"grid mt-4 [border-top:1px_solid_var(--border)] [&_a]:flex [&_a]:items-center [&_a]:justify-between [&_a]:gap-2.5 [&_a]:min-h-11 [&_a]:py-2.25 [&_a]:[border-bottom:1px_solid_var(--border)] [&_a]:text-foreground [&_a]:text-[13px] [&_a]:font-[560] [&_a]:no-underline [&_a]:wrap-anywhere [&_a:last-child]:border-b-0 [&_a_svg]:[flex:0_0_auto] [&_a_svg]:text-muted-foreground [&_a_svg]:[transition:color_var(--duration-base)_var(--ease-standard)] [&_a:hover_svg]:text-ring [&_a:focus-visible_svg]:text-ring motion-reduce:[&_a_svg]:transition-none"} data-contact="resources" aria-label="Related support resources">
               <a href="/docs/troubleshooting">API troubleshooting <ArrowUpRight size={13} aria-hidden="true" /></a>
               <a href="/console/billing">Billing history <ArrowUpRight size={13} aria-hidden="true" /></a>
               <a href="/console/support">Track requests <ArrowUpRight size={13} aria-hidden="true" /></a>

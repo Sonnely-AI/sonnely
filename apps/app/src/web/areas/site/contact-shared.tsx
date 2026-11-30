@@ -222,7 +222,7 @@ export function mailtoFor(destination: ContactDestination) {
 export function WalletGate({ request, compact = false }: { request: SupportRequestController; compact?: boolean }) {
   const wallet = request.sessionState.kind === "ready" ? request.sessionState.wallet : undefined;
   return (
-    <div className="flex flex-wrap items-center gap-3 min-w-0 p-[11px_13px]" data-contact={compact ? "wallet wallet-compact" : "wallet"}>
+    <div className={"flex flex-wrap items-center gap-3 min-w-0 p-[11px_13px] border border-border rounded-sm bg-secondary/42 [&_[data-wallet-widget]]:[flex:0_0_auto]"} data-contact={compact ? "wallet wallet-compact" : "wallet"}>
       <WalletControl
         wallet={wallet}
         cluster={request.cluster}
@@ -230,7 +230,7 @@ export function WalletGate({ request, compact = false }: { request: SupportReque
         onSignIn={request.signIn}
         onSignOut={request.signOut}
       />
-      <div className="min-w-0 grid gap-0.5" data-contact="wallet-copy">
+      <div className={"min-w-0 grid gap-0.5 [&>span:first-child]:text-foreground [&>span:first-child]:text-[13px] [&>span:first-child]:font-[650] [&_small]:text-muted-foreground [&_small]:text-[12px] [&_small]:leading-[1.4]"} data-contact="wallet-copy">
         <span>
           {request.sessionState.kind === "ready"
             ? "Workspace attached"
@@ -257,7 +257,7 @@ export function ContactFields({ request, messageRows = 6 }: { request: SupportRe
   const messageHelpId = `${id}-message-help`;
   return (
     <>
-      <label data-contact="field">
+      <label className="grid gap-2 [&>span:first-child]:text-muted-foreground [&>span:first-child]:font-mono [&>span:first-child]:font-[550] [&>span:first-child]:text-[11px] [&>span:first-child]:leading-normal [&>span:first-child]:tracking-[0.095em] [&>span:first-child]:uppercase" data-contact="field">
         <span>Email</span>
         <Input
           className="min-h-11 bg-background placeholder:opacity-75"
@@ -272,10 +272,10 @@ export function ContactFields({ request, messageRows = 6 }: { request: SupportRe
           onChange={(event) => request.updateEmail(event.currentTarget.value)}
         />
         {request.fieldErrors.email && (
-          <span role="alert" data-contact="field-error" id={emailErrorId}>{request.fieldErrors.email}</span>
+          <span className="text-destructive text-[12px] leading-[1.35]" role="alert" data-contact="field-error" id={emailErrorId}>{request.fieldErrors.email}</span>
         )}
       </label>
-      <label data-contact="field message-field">
+      <label className="grid gap-2 [&>span:first-child]:text-muted-foreground [&>span:first-child]:font-mono [&>span:first-child]:font-[550] [&>span:first-child]:text-[11px] [&>span:first-child]:leading-normal [&>span:first-child]:tracking-[0.095em] [&>span:first-child]:uppercase" data-contact="field message-field">
         <span>Message</span>
         <Textarea
           className="min-h-42 bg-background py-2.5 leading-relaxed placeholder:opacity-75"
@@ -288,11 +288,11 @@ export function ContactFields({ request, messageRows = 6 }: { request: SupportRe
           aria-describedby={`${messageHelpId}${request.fieldErrors.message ? ` ${messageErrorId}` : ""}`}
           onChange={(event) => request.updateMessage(event.currentTarget.value)}
         />
-        <span data-contact="safety" id={messageHelpId}>
+        <span className="text-muted-foreground text-[12px] leading-[1.45]" data-contact="safety" id={messageHelpId}>
           {request.destination.evidence}. Keep API keys, wallet recovery phrases and private prompt text out of the request.
         </span>
         {request.fieldErrors.message && (
-          <span role="alert" data-contact="field-error" id={messageErrorId}>{request.fieldErrors.message}</span>
+          <span className="text-destructive text-[12px] leading-[1.35]" role="alert" data-contact="field-error" id={messageErrorId}>{request.fieldErrors.message}</span>
         )}
       </label>
     </>
@@ -302,7 +302,7 @@ export function ContactFields({ request, messageRows = 6 }: { request: SupportRe
 export function SubmitButton({ request, children = "Submit request" }: { request: SupportRequestController; children?: string }) {
   return (
     <Button
-      className="min-h-[43px] rounded-control px-[17px] py-[9px] active:translate-y-px" type="submit"
+      className={"min-h-[43px] rounded-control px-[17px] py-[9px] active:translate-y-px shadow-primary-highlight motion-reduce:transition-none"} type="submit"
       size="touch"
       loading={request.submission.kind === "sending"}
       disabled={request.sessionState.kind !== "ready"}
@@ -316,28 +316,28 @@ export function SubmitButton({ request, children = "Submit request" }: { request
 export function SupportFeedback({ request }: { request: SupportRequestController }) {
   if (request.submission.kind === "failed") {
     return (
-      <div className="p-[12px_14px]" role="alert" data-contact="error">
+      <div className={"p-[12px_14px] text-destructive border border-destructive/34 bg-destructive/10 rounded-sm text-[13px] leading-[1.5] wrap-anywhere [&_p]:font-[650] [&_small]:block [&_small]:mt-0.5 [&_small]:text-muted-foreground"} role="alert" data-contact="error">
         <p>{request.submission.message}</p>
         <small>Nothing was lost. The message above is still editable.</small>
         <div className="flex gap-2 mt-2.5" data-contact="error-actions">
-          <Button variant="ghost" size="auto" className="inline-flex items-center min-h-[33px] p-[6px_10px]" type="button" data-contact="error-action" onClick={() => void request.submit()}>Try again</Button>
-          <a className="inline-flex items-center min-h-[33px] p-[6px_10px]" data-contact="error-action" href={mailtoFor(request.destination)}>Email instead</a>
+          <Button variant="ghost" size="auto" className={"inline-flex items-center min-h-[33px] p-[6px_10px] border border-border rounded-control bg-card text-foreground text-[12px] font-[650] no-underline cursor-pointer hover:bg-secondary"} type="button" data-contact="error-action" onClick={() => void request.submit()}>Try again</Button>
+          <a className={"inline-flex items-center min-h-[33px] p-[6px_10px] border border-border rounded-control bg-card text-foreground text-[12px] font-[650] no-underline cursor-pointer hover:bg-secondary"} data-contact="error-action" href={mailtoFor(request.destination)}>Email instead</a>
         </div>
       </div>
     );
   }
   if (request.submission.kind === "sent") {
     return (
-      <div className="grid gap-[9px] p-3.5" role="status" data-contact="confirmation">
+      <div className={"grid gap-[9px] p-3.5 border border-ok/34 rounded-sm bg-ok/8 wrap-anywhere [&_h3]:text-ok [&_h3]:text-[14px] [&_h3]:font-[650] [&_h3]:tracking-[-0.01em] [&_p]:text-muted-foreground [&_p]:text-[13px] [&_p]:leading-[1.5]"} role="status" data-contact="confirmation">
         <h3>Request received</h3>
         <p>Save this reference. The team can use it to find the thread when you write again.</p>
-        <code className="inline-flex w-fit max-w-full p-[5px_9px]" data-contact="reference">{request.submission.reference}</code>
+        <code className={"inline-flex w-fit max-w-full p-[5px_9px] border border-border rounded-compact bg-background text-foreground font-mono text-[11px] wrap-anywhere"} data-contact="reference">{request.submission.reference}</code>
       </div>
     );
   }
   if (request.remoteError) {
     return (
-      <div className="p-[12px_14px]" role="alert" data-contact="error">
+      <div className={"p-[12px_14px] text-destructive border border-destructive/34 bg-destructive/10 rounded-sm text-[13px] leading-[1.5] wrap-anywhere [&_p]:font-[650] [&_small]:block [&_small]:mt-0.5 [&_small]:text-muted-foreground"} role="alert" data-contact="error">
         <p>{request.remoteError}</p>
         <small>Use the email fallback if the support channel stays unavailable.</small>
       </div>

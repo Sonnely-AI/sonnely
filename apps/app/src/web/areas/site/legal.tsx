@@ -2,9 +2,8 @@
 import { cn, focusRing } from "@repo/ui";
 import type { ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
-import { CorrespondenceHero } from "./CorrespondenceHero.tsx";
+import { CorrespondenceHero, correspondenceLetter, correspondencePage } from "./CorrespondenceHero.tsx";
 import { termsVersion } from "./data.ts";
-import { siteContainer } from "./ui.ts";
 
 const documentLabel = "font-mono text-xs font-semibold uppercase tracking-widest text-primary";
 const sectionHeading = "scroll-mt-[calc(var(--site-header-height)+1rem)] font-serif text-3xl leading-tight font-normal";
@@ -28,7 +27,7 @@ function LegalPage({
   children: ReactNode;
 }) {
   return (
-    <div className={siteContainer} data-cor-page="">
+    <div className={correspondencePage} data-cor-page="">
       <CorrespondenceHero
         eyebrow={eyebrow}
         title={title}
@@ -44,7 +43,7 @@ function LegalPage({
       <div className="mx-auto grid max-w-5xl items-start gap-6 lg:grid-cols-5 lg:gap-10">
         <nav
           aria-label="Contents"
-          className="order-2 grid gap-3 rounded-lg border border-dashed border-border bg-card/90 p-4 lg:sticky lg:top-[calc(var(--site-header-height)+1.75rem)] lg:order-1 lg:-rotate-1"
+          className={cn("order-2 grid gap-3 rounded-lg border border-dashed border-border bg-card/90 p-4 lg:sticky lg:top-[calc(var(--site-header-height)+1.75rem)] lg:order-1 lg:-rotate-1", "[&_a]:text-muted-foreground [&_a:any-link:hover]:text-primary")}
           data-legal-contents=""
         >
           <span className={documentLabel}>Contents</span>
@@ -54,13 +53,13 @@ function LegalPage({
             ))}
           </ol>
         </nav>
-        <article className="order-1 overflow-hidden rounded-lg border border-border bg-card lg:order-2 lg:col-span-4" data-legal-letter="">
+        <article className={cn(correspondenceLetter, "order-1 overflow-hidden rounded-lg lg:order-2 lg:col-span-4 [background-image:repeating-linear-gradient(0deg,transparent_0_7px,--alpha(var(--foreground)_/_1%)_7px_8px)]")} data-legal-letter="">
           <header className={cn(documentLabel, "grid justify-between gap-3 border-b border-border bg-linear-to-r from-primary/10 to-muted/50 px-5 py-3 sm:flex sm:px-8")}>
             <span>Sonnely legal</span>
             <span>{"Version " + termsVersion}</span>
           </header>
           <div
-            className="grid gap-5 p-6 text-pretty leading-relaxed sm:p-8 lg:p-12 [&_section]:grid [&_section]:gap-3"
+            className={cn("grid gap-5 p-6 text-pretty leading-relaxed sm:p-8 lg:p-12 [&_section]:grid [&_section]:gap-3", "[&_a]:text-primary [&_a]:underline [&_a]:[text-underline-offset:0.2em]")}
             data-legal-content=""
           >
             {children}
