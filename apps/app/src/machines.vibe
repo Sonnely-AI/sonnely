@@ -3,7 +3,7 @@ import * as Session from "../gen/app__session.effect.vibe"
 import * as Result from "effect/Result"
 import * as Schedule from "effect/Schedule"
 import { authenticatedSession, authenticatedWallet } from "./api/session.vibe"
-import { Fleet, fleetMachineNames } from "./fleet.vibe"
+import { Fleet, fleetMachineNames, type FleetMachineName } from "./fleet.vibe"
 
 interface MachineRejection {
   readonly _tag: string
@@ -193,7 +193,7 @@ effect function getStream<T>(m: MachineLike<T>, scoping: Scoping<T>) {
   return try sessionBoundSse(pushes, wallet, session.digest)
 }
 
-effect function getFleetState(fleet: Fleet.Shape, name: string) {
+effect function getFleetState(fleet: Fleet.Shape, name: FleetMachineName) {
   const wallet = try authenticatedWallet()
   if (wallet == "") return try HttpServerResponse.json({ error: "sign in required" }, { status: 401, headers: noStore })
   try observeFirstSeen(wallet)
@@ -201,17 +201,16 @@ effect function getFleetState(fleet: Fleet.Shape, name: string) {
   return try HttpServerResponse.json(try machine.get(), { headers: noStore })
 }
 
-effect function getFleetStream(fleet: Fleet.Shape, name: string) {
+effect function getFleetStream(fleet: Fleet.Shape, name: FleetMachineName) {
   const session = try authenticatedSession()
   const wallet = session.wallet
   if (wallet == "") return try HttpServerResponse.json({ error: "sign in required" }, { status: 401, headers: noStore })
   try observeFirstSeen(wallet)
-  const machine = try fleet.machine(name, wallet)
-  const pushes = Stream.map(machine.changes, (state) => `data: ${JSON.stringify(state)}\n\n`)
+  const pushes = Stream.map(fleet.changes(name, wallet), (state) => `data: ${JSON.stringify(state)}\n\n`)
   return try sessionBoundSse(pushes, wallet, session.digest)
 }
 
-effect function postFleetEvent(fleet: Fleet.Shape, name: string, policy: WritePolicy) {
+effect function postFleetEvent(fleet: Fleet.Shape, name: FleetMachineName, policy: WritePolicy) {
   const request = try HttpServerRequest.HttpServerRequest
   if (!request.headers["content-type"]?.startsWith("application/json")) {
     return try HttpServerResponse.json({ error: "send application/json" }, { status: 415, headers: noStore })
@@ -237,7 +236,7 @@ effect function postFleetEvent(fleet: Fleet.Shape, name: string, policy: WritePo
   return try HttpServerResponse.json({ ok: true, state: sent }, { headers: noStore })
 }
 
-export function fleetMachineApi(name: string, policy: WritePolicy = { events: [] }) {
+export function fleetMachineApi(name: FleetMachineName, policy: WritePolicy = { events: [] }) {
   return Layer.unwrap(effect {
     const fleet = try Fleet
     return Layer.mergeAll(
@@ -257,8 +256,7 @@ effect function getMultiplexedStream(registry: MachineRegistry.Shape) {
   if (wallet != "") {
     const fleet = try Fleet
     for (const name of fleetMachineNames) {
-      const instance = try fleet.machine(name, wallet)
-      streams.push(Stream.map(instance.changes, (state) => `data: ${JSON.stringify({ machine: name, state })}\n\n`))
+      streams.push(Stream.map(fleet.changes(name, wallet), (state) => `data: ${JSON.stringify({ machine: name, state })}\n\n`))
     }
   }
   const merged = Stream.mergeAll(streams, { concurrency: "unbounded" })

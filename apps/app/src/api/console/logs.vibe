@@ -63,10 +63,10 @@ export effect function scanServed(state: Usage.Usage, seen: Set<string>) {
     if (!terminal(row) || seen.has(row.id)) continue
     if (now - row.time > scanWindowMs) continue
     const endpoint = served.requests.find((servedRequest) => servedRequest.ref == row.id)?.endpoint
-    const result = try exit(effect {
+    const result = try exit(scoped(effect {
       const machine = try fleet.machine("console__logs", row.wallet)
       return try machine.receive({ type: "record", entry: entryOf(row, endpoint, now) })
-    })
+    }))
     if (Exit.isSuccess(result) || Option.isSome(Cause.findErrorOption(result.cause))) seen.add(row.id)
   }
 }

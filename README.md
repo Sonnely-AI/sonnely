@@ -118,6 +118,11 @@ session-bound connection for its registered machines. The admin registry,
 CRM and referrals project each frame against the current operator roster, so
 a role change also updates what the open browser session can see.
 
+[Wallet-scoped machines](apps/app/src/fleet.vibe) borrow from Effect's `RcMap`
+for the lifetime of a request or stream. Effect's `Cache` retains up to 200
+machines for reuse. A live request or subscriber keeps its instance even
+after the cache evicts its entry.
+
 The [file store](apps/app/src/store.ts) uses Effect's `KeyValueStore.layerFileSystem`
 and replaces its direct writes with same-directory atomic renames. An upstream
 atomic write option would let Sonnely use the layer directly. Moving the

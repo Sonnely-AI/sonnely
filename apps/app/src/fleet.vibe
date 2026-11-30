@@ -11,7 +11,10 @@ export interface FleetMachine {
   changes: Stream.Stream<unknown>
 }
 
-export const fleetMachineNames = ["console", "console__chat", "console__logs", "console__batch"]
+export const fleetMachineNames = ["console", "console__chat", "console__logs", "console__batch"] as const
+export type FleetMachineName = typeof fleetMachineNames[number] | "gateway-batch"
+
+class FleetKey extends Data.Class<{ readonly name: FleetMachineName; readonly wallet: string }> {}
 
 // spec/app/console/index.md, "The console starts unnamed with factory defaults"
 function withConsoleDefaults(parsed: unknown) {
@@ -49,64 +52,31 @@ effect function buildLogs(kv: KeyValueStore.KeyValueStore, key: string) {
 
 export service Fleet {
   static readonly key = "@repo/app/fleet"
-  machine(name: string, wallet: string): FleetMachine!!
-}
-
-const maxCachedMachines = 200
-
-interface CachedMachine {
-  machine: FleetMachine
-  subscribers: number
-}
-
-function trackedEntry(machine: FleetMachine): CachedMachine {
-  const entry: CachedMachine = { machine, subscribers: 0 }
-  entry.machine = {
-    ...machine,
-    changes: Stream.unwrap(sync(() => {
-      entry.subscribers += 1
-      return machine.changes
-    })).pipe(Stream.ensuring(sync(() => {
-      entry.subscribers -= 1
-    }))),
-  }
-  return entry
+  machine(name: FleetMachineName, wallet: string): FleetMachine!!Scope.Scope
+  changes(name: FleetMachineName, wallet: string): Stream.Stream<unknown>
 }
 
 export const fleetLive = Layer.effect(Fleet, effect {
-  const cache = try Ref.make(new Map<string, CachedMachine>())
   const kv = try KeyValueStore.KeyValueStore
   const provideStore = Effect.provideService(KeyValueStore.KeyValueStore, kv)
-  return {
-    effect machine(name: string, wallet: string) {
+  const reusable = try Cache.makeWith(
+    effect (identity: FleetKey): FleetMachine!! => {
+      const { name, wallet } = identity
       const key = name + ":" + wallet
-      const cached = try Ref.modify(cache, (current: Map<string, CachedMachine>) => {
-        const held = current.get(key)
-        if (held == undefined) return [undefined, current] as const
-        const next = new Map(current)
-        next.delete(key)
-        next.set(key, held)
-        return [held.machine, next] as const
-      })
-      if (cached != undefined) return cached
-      const built: FleetMachine = name == "console" ? try buildConsole(kv, key)
-        : name == "console__chat" ? try Effect.provide(Chat.Machine, Chat.stored(key)).pipe(provideStore, Effect.orDie)
-        : name == "console__logs" ? try buildLogs(kv, key)
-        : name == "gateway-batch" ? try Effect.provide(GatewayBatch.Machine, GatewayBatch.stored(key)).pipe(provideStore, Effect.orDie)
-        : try Effect.provide(Batch.Machine, Batch.stored(key)).pipe(provideStore, Effect.orDie)
-      return try Ref.modify(cache, (current: Map<string, CachedMachine>) => {
-        const existing = current.get(key)
-        if (existing != undefined) return [existing.machine, current] as const
-        const entry = trackedEntry(built)
-        const next = new Map(current)
-        next.set(key, entry)
-        for (const [held, cachedEntry] of next) {
-          if (next.size <= maxCachedMachines) break
-          if (held == key || cachedEntry.subscribers > 0) continue
-          next.delete(held)
-        }
-        return [entry.machine, next] as const
-      })
+      switch (name) {
+        case "console": return try buildConsole(kv, key)
+        case "console__chat": return try Effect.provide(Chat.Machine, Chat.stored(key)).pipe(provideStore, Effect.orDie)
+        case "console__logs": return try buildLogs(kv, key)
+        case "console__batch": return try Effect.provide(Batch.Machine, Batch.stored(key)).pipe(provideStore, Effect.orDie)
+        case "gateway-batch": return try Effect.provide(GatewayBatch.Machine, GatewayBatch.stored(key)).pipe(provideStore, Effect.orDie)
+      }
     },
+    { capacity: 200, timeToLive: (result) => Exit.isSuccess(result) ? Duration.infinity : Duration.zero },
+  )
+  const active = try RcMap.make({ lookup: (identity: FleetKey) => Cache.get(reusable, identity) })
+  const machine = (name: FleetMachineName, wallet: string) => RcMap.get(active, new FleetKey({ name, wallet }))
+  return {
+    machine,
+    changes: (name: FleetMachineName, wallet: string) => Stream.unwrap(Effect.map(machine(name, wallet), (activeMachine) => activeMachine.changes)),
   }
 })
