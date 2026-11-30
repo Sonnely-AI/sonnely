@@ -1,25 +1,16 @@
 // spec/app/billing/deposits.md, "Story: Open a payment intent"
-import { browserJson } from "../../browser-transport.vibe";
+import { Effect } from "effect";
+import { confirmCheckout, loadBillingConfig, openCheckout, payWithWallet, quoteFunding, resumeCheckout, type BillingConfig, type Opened } from "./checkout.vibe";
 import { FailureNotice } from "../../../components/FailureNotice.tsx";
 import { CopyButton } from "../../../components/CopyButton.tsx";
 import { ArrowUpRight, Wallet } from "lucide-react";
-import QRCode from "qrcode";
 import { Suspense, use, useState, type ReactNode } from "react";
-import { z } from "zod";
-import {
-  getBase58Decoder,
-  getBase64Encoder,
-  getCompiledTransactionMessageDecoder,
-  getTransactionDecoder,
-  isTransactionSendingSigner,
-} from "@solana/kit";
 import { Table, Select, Alert, Button, Card, Input, Label, cn } from "@repo/ui";
 import type { Intent } from "../../../../gen/app__billing__deposits.ts";
 import { balanceOf } from "../../../../gen/app__billing__ledger.ts";
 import type { Page } from "../../../../gen/app__nav.ts";
 import { useRemote } from "../../remote.ts";
 import { ConsoleFrame, useWorkspaceSession } from "../console/frame.tsx";
-import { solanaWalletClients } from "../console/solana-wallet.ts";
 import {
   creditBalance,
   date,
@@ -27,7 +18,6 @@ import {
   inferredSolPrice,
   intentFunds,
   isPast,
-  parseCreditAmount,
   paymentUri,
   readPaymentMeta,
   shorten,
@@ -41,149 +31,10 @@ import {
 type PaymentMethod = "usdc" | "sol" | "other";
 type BillingAction = "deposit" | "quote" | "prepare-swap" | "pay" | "confirm" | "resume";
 
-type Opened = {
-  intent: Intent;
-  uri: string;
-  qr: string | null;
-  cluster: string;
-  archivedAt?: number;
-};
-
-const configSchema = z.object({
-  enabled: z.boolean(),
-  cluster: z.string().optional(),
-  recipient: z.string().optional(),
-  mint: z.string().optional(),
-});
-type BillingConfig = z.infer<typeof configSchema>;
-
-async function loadConfig(): Promise<BillingConfig> {
-  try {
-    const response = await browserJson("/api/billing/config");
-    return configSchema.parse(response.value);
-  } catch {
-    return { enabled: false };
-  }
-}
-
 let configPromise: Promise<BillingConfig> | undefined;
 function billingConfig() {
-  configPromise ??= loadConfig();
+  configPromise ??= Effect.runPromise(loadBillingConfig());
   return configPromise;
-}
-
-const depositStatusSchema = z.union([
-  z.object({ tag: z.literal("Pending") }),
-  z.object({ tag: z.literal("Finalized"), signature: z.string() }),
-  z.object({ tag: z.literal("Expired") }),
-]);
-const intentSchema = z.object({
-  reference: z.string(),
-  wallet: z.string(),
-  asset: z.enum(["SOL", "USDC"]),
-  amount: z.number(),
-  atomic: z.number(),
-  createdAt: z.number(),
-  expiresAt: z.number(),
-  status: depositStatusSchema,
-});
-const openDepositSchema = z.object({
-  ok: z.boolean(),
-  error: z.string().optional(),
-  intent: intentSchema.optional(),
-  uri: z.string().optional(),
-  qr: z.string().nullable().optional(),
-});
-const confirmDepositSchema = z.object({
-  ok: z.boolean(),
-  error: z.string().optional(),
-  pending: z.boolean().optional(),
-  signature: z.string().optional(),
-  expired: z.boolean().optional(),
-});
-const prepareDepositSchema = z.object({
-  transaction: z.string(),
-  error: z.string().optional(),
-});
-
-async function postBilling<T extends { error?: string }>(path: string, body: unknown, schema: z.ZodType<T>): Promise<T> {
-  const response = await browserJson(path, { method: "POST", value: body });
-  const parsed = schema.safeParse(response.value);
-  if (!parsed.success) throw new Error("The payment service returned an unreadable answer.");
-  if (!response.ok) throw new Error(parsed.data.error || "The request failed.");
-  return parsed.data;
-}
-
-async function payWithWallet(walletAddress: string, reference: string, cluster: string) {
-  if (cluster !== "mainnet" && cluster !== "devnet") throw new Error("Unsupported Solana network.");
-  const { wallet } = solanaWalletClients[cluster];
-  await wallet.whenReady();
-  const connected = wallet.getState().connected;
-  if (connected?.account.address !== walletAddress || !connected.account.chains.includes(`solana:${cluster}`)) {
-    throw new Error("Connect your signed-in wallet from the console header, or use the Solana Pay link.");
-  }
-  const { signer, supportedTransactionVersions } = connected;
-  const version = ([1, 0] as const).find((candidate) => supportedTransactionVersions.has(candidate));
-  if (!signer || !isTransactionSendingSigner(signer) || version === undefined) {
-    throw new Error("Use a wallet that supports sending Solana v0 or v1 transactions.");
-  }
-  const { transaction } = await postBilling("/api/billing/deposits/prepare", { reference, version }, prepareDepositSchema);
-  const current = wallet.getState().connected;
-  if (current?.account !== connected.account || current.signer !== signer) {
-    throw new Error("The wallet changed while preparing this transaction. Review it again before paying.");
-  }
-  const prepared = getTransactionDecoder().decode(getBase64Encoder().encode(transaction));
-  const message = getCompiledTransactionMessageDecoder().decode(prepared.messageBytes);
-  if (message.version !== version || message.staticAccounts[0] !== walletAddress) {
-    throw new Error("The prepared transaction does not match the selected wallet or transaction version.");
-  }
-  const [signature] = await signer.signAndSendTransactions([prepared]);
-  if (signature?.length !== 64) throw new Error("The wallet did not return a signature. Check the payment status.");
-  return getBase58Decoder().decode(signature);
-}
-
-async function qrFor(uri: string) {
-  try {
-    return await QRCode.toDataURL(uri, { margin: 2, width: 220 });
-  } catch {
-    return null;
-  }
-}
-
-const atomicString = z.string().regex(/^\d+$/);
-
-async function quoteFunding(
-  wallet: string,
-  input: { asset: IntentFund; amount: string; refundTo?: string; prepare?: boolean },
-): Promise<FundingQuote> {
-  if (!wallet) throw new Error("Connect your Solana wallet to quote a swap.");
-  const response = await browserJson("/api/billing/intents/quote", { method: "POST", value: input });
-  const parsed = z
-    .object({
-      amountOut: atomicString.optional(),
-      minAmountOut: atomicString.optional(),
-      depositAddress: z.string().optional(),
-      depositMemo: z.string().optional(),
-      deadline: z.string().optional(),
-      recipient: z.string().optional(),
-      refundTo: z.string().optional(),
-      error: z.string().optional(),
-    })
-    .safeParse(response.value);
-  if (!parsed.success) throw new Error("The quote service returned an unreadable answer.");
-  const data = parsed.data;
-  if (!response.ok) throw new Error(data.error || "No quote was available. Check the amount and try again.");
-  if (!data.amountOut || !data.minAmountOut || !data.deadline || !data.recipient || !data.refundTo) {
-    throw new Error("NEAR Intents returned inconsistent swap details. Request a new quote.");
-  }
-  return {
-    amountOut: data.amountOut,
-    minAmountOut: data.minAmountOut,
-    deadline: data.deadline,
-    recipient: data.recipient,
-    refundTo: data.refundTo,
-    ...(input.prepare ? { depositAddress: data.depositAddress, depositMemo: data.depositMemo } : {}),
-  };
 }
 
 function isIntentFund(value: string): value is IntentFund {
@@ -271,8 +122,7 @@ function useBillingState(wallet: string | undefined) {
   async function resumePayment(referenceValue: string) {
     const item = mine.find((candidate) => candidate.reference === referenceValue);
     if (!item) throw new Error("Payment request unavailable.");
-    const presented = presentPayment(item);
-    if (!presented.qr && presented.uri) presented.qr = await qrFor(presented.uri);
+    const presented = await Effect.runPromise(resumeCheckout(presentPayment(item)));
     setMethod(item.asset === "SOL" ? "sol" : "usdc");
     openPayment(presented);
     rememberPayment(presented);
@@ -329,31 +179,13 @@ function useBillingState(wallet: string | undefined) {
 
   async function submitDirectDeposit() {
     await run("deposit", async () => {
-      if (!wallet) throw new Error("Connect your Solana wallet in the header to buy credits.");
-      const amount = parseCreditAmount(dollars);
-      if (amount === null) throw new Error("Enter a positive amount with up to six decimal places.");
-      if (order?.intent.amount === amount && Boolean(order.intent.asset === "SOL") === (method === "sol") && !quoteExpired && !archived) return;
-      const existing = mine.find(
-        (item) =>
-          item.status.tag === "Pending" &&
-          meta[item.reference]?.archivedAt === undefined &&
-          item.amount === amount &&
-          (item.asset === "SOL") === (method === "sol") &&
-          !isPast(item.expiresAt),
-      );
-      if (existing) {
-        await resumePayment(existing.reference);
-        return;
+      const result = await Effect.runPromise(openCheckout({ wallet, dollars, sol: method === "sol", order, mine, meta }, cluster));
+      if (result.kind === "resume") {
+        await resumePayment(result.intent.reference);
+      } else if (result.kind === "opened") {
+        openPayment(result.payment);
+        rememberPayment(result.payment);
       }
-      const answer = await postBilling(
-        "/api/billing/deposits",
-        { wallet, asset: method === "sol" ? "SOL" : "USDC", amount },
-        openDepositSchema,
-      );
-      if (!answer.ok || answer.intent?.wallet !== wallet || !answer.uri) throw new Error(answer.error ?? "The payment could not be opened.");
-      const opened: Opened = { intent: answer.intent, uri: answer.uri, qr: answer.qr ?? null, cluster };
-      openPayment(opened);
-      rememberPayment(opened);
     });
   }
 
@@ -362,11 +194,11 @@ function useBillingState(wallet: string | undefined) {
     await run("quote", async () => {
       if (!wallet) throw new Error("Connect your Solana wallet to start a swap.");
       setIntent(
-        await quoteFunding(wallet, {
+        await Effect.runPromise(quoteFunding(wallet, {
           asset: fund,
           amount: fundAmount.trim(),
           ...(fund !== "sol" ? { refundTo: refundTo.trim() } : {}),
-        }),
+        })),
       );
     });
   }
@@ -375,12 +207,12 @@ function useBillingState(wallet: string | undefined) {
     await run("prepare-swap", async () => {
       if (!wallet) throw new Error("Connect your Solana wallet to start a swap.");
       setIntent(
-        await quoteFunding(wallet, {
+        await Effect.runPromise(quoteFunding(wallet, {
           asset: fund,
           amount: fundAmount.trim(),
           ...(fund !== "sol" ? { refundTo: refundTo.trim() } : {}),
           prepare: true,
-        }),
+        })),
       );
     });
   }
@@ -388,7 +220,7 @@ function useBillingState(wallet: string | undefined) {
   async function payOrder(current: Opened) {
     await run("pay", async () => {
       if (!profile) throw new Error("Connect your signed-in wallet from the console header, or use the Solana Pay link.");
-      const sent = await payWithWallet(profile.wallet, current.intent.reference, current.cluster);
+      const sent = await Effect.runPromise(payWithWallet(profile.wallet, current.intent.reference, current.cluster));
       setSignature(sent);
       setSubmittedSignature(sent);
     });
@@ -396,11 +228,7 @@ function useBillingState(wallet: string | undefined) {
 
   async function confirmOrder(current: Opened) {
     await run("confirm", async () => {
-      const result = await postBilling(
-        "/api/billing/deposits/confirm",
-        { reference: current.intent.reference, signature: signature.trim() || undefined },
-        confirmDepositSchema,
-      );
+      const result = await Effect.runPromise(confirmCheckout(current.intent.reference, signature));
       if (result.ok && result.signature) finishPayment(current.cluster);
       else setStatus("Waiting for a matching, finalized payment.");
     });

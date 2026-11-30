@@ -84,7 +84,7 @@ effect function execute(request: HttpClientRequest.HttpClientRequest, options: B
 }
 
 // spec/app/gateway/requests.md, "Story: Serve a metered completion"
-effect function webResponse(path: string | URL, options: BrowserRequestOptions) {
+export effect function webResponse(path: string | URL, options: BrowserRequestOptions = {}) {
   const url = String(path)
   const request = HttpClientRequest.make(options.method ?? "GET")(url, { headers: options.headers })
   const body = options.body
@@ -101,7 +101,7 @@ export function browserRequest(path: string | URL, options: BrowserRequestOption
   return runPromise(webResponse(path, options))
 }
 
-effect function requestJson(path: string, options: JsonRequest = { method: "GET" }) {
+export effect function requestJson(path: string, options: JsonRequest = { method: "GET" }) {
   const request = options.method === "GET"
     ? HttpClientRequest.get(path)
     : HttpClientRequest.post(path, { headers: options.headers })

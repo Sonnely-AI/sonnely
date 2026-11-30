@@ -1,5 +1,4 @@
 import { readDeviceValue, writeDeviceValue } from "../../device-store.vibe";
-import { browserRequest } from "../../browser-transport.vibe";
 import { CopyButton } from "../../../components/CopyButton.tsx";
 import { Effect, Exit } from "effect";
 import { createPortal } from "react-dom";
@@ -31,11 +30,11 @@ import { SearchField } from "../../search.tsx";
 import { useRemote } from "../../remote.ts";
 import type { PrivateChatSession } from "../../session.ts";
 import { useConsoleShell, useWorkspaceSession } from "./frame.tsx";
-import { readReceiptEnvelope, type ReceiptEnvelope } from "../site/receipt.ts";
+import type { ReceiptEnvelope } from "../site/receipt.ts";
 import { Playground, usePlaygroundControls } from "./playground.tsx";
 import { models, providerIds, providerNames, providerRoute, type ProviderId } from "./playground-data.ts";
 import { PlaygroundRoute } from "./playground-route.tsx";
-import { readPlaygroundReply } from "./playground-stream.ts";
+import { streamReply } from "./playground-stream.vibe";
 
 const conversationHistoryClass = "absolute end-2.5 top-2.5 z-4 max-h-[min(28rem,_65vh)] w-[min(19rem,_calc(100%_-_1.25rem))] overflow-auto rounded-md border border-border bg-card px-[13px] py-[19px] shadow-sm";
 
@@ -150,55 +149,6 @@ async function privateThreadMessages(login: PrivateChatSession, id: string) {
   const found = state.threads.find((thread) => thread.id === id);
   if (!found) throw new Error("This private chat is unavailable. Start a new chat to continue.");
   return found.messages.map((message) => ({ role: message.role === "User" ? "user" : "assistant", content: message.content }));
-}
-
-async function streamReply({
-  id,
-  model,
-  digest,
-  signal,
-  includeReceipt,
-  provider,
-  fallbacks,
-  messages,
-  onText,
-}: {
-  id: string;
-  model: string;
-  digest: string;
-  signal: AbortSignal;
-  includeReceipt: boolean;
-  provider: ProviderId;
-  fallbacks: ProviderId[];
-  messages?: { role: string; content: string }[];
-  onText: (text: string) => void;
-}) {
-  const response = await browserRequest("/api/console/chat/stream", {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-sonnely-chat-session": digest, ...(includeReceipt ? { "X-Sonnely-Receipt": "v1" } : {}) },
-    body: JSON.stringify({ id, model, provider, fallbacks, ...(messages ? { messages } : {}) }),
-    cache: "no-store",
-    signal,
-  });
-  if (!response.ok || !response.body || !response.headers.get("content-type")?.startsWith("text/event-stream")) {
-    const payload = (await response.json().catch(() => null)) as { error?: string; message?: string } | null;
-    throw new Error(payload?.error ?? payload?.message ?? "The request did not return a stream.");
-  }
-  let envelope: ReceiptEnvelope | undefined;
-  let content = "";
-  const captureReceipt = includeReceipt
-    ? (receipt: unknown) => {
-        envelope = readReceiptEnvelope({
-          sonnely_receipt: receipt,
-          sonnely_request_id: response.headers.get("X-Sonnely-Request-Id"),
-        });
-      }
-    : undefined;
-  for await (const text of readPlaygroundReply(response.body, captureReceipt)) {
-    content = text;
-    onText(text);
-  }
-  return { content, envelope };
 }
 
 type Selection = { provider: ProviderId; fallbacks: ProviderId[]; receipt: boolean };
