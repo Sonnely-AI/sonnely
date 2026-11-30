@@ -431,12 +431,6 @@
   background: color-mix(in srgb, var(--card) 58%, var(--surface));
 }
 
-.theme-root.site .console .command-dialog {
-  background: var(--glass-solid);
-  box-shadow: 0 22px 70px var(--shadow);
-  margin: auto;
-}
-
 .theme-root.site .console[data-motion="on"] :is(.console-title, .console-content > *, .chat-welcome, .playground-entry) {
   animation-name: workspace-content-in;
   animation-duration: 280ms;
@@ -1737,7 +1731,7 @@
   min-height: 42px;
 }
 
-.theme-root.site .console :is(.button, .icon-button, .command-result, .theme-switch, .mobile-menu-control, .dock-item) {
+.theme-root.site .console :is(.button, .icon-button, .theme-switch, .mobile-menu-control, .dock-item) {
   font: inherit;
   color: inherit;
   cursor: pointer;
@@ -1752,6 +1746,6 @@
   color: var(--destructive-foreground);
 }
 
-.theme-root.site .console :is(.button, .icon-button, .command-result, .theme-switch, .mobile-menu-control, .dock-item):disabled {
+.theme-root.site .console :is(.button, .icon-button, .theme-switch, .mobile-menu-control, .dock-item):disabled {
   cursor: not-allowed;
 }

@@ -59,75 +59,6 @@ html[data-initial-theme="light"]:not(.dark) [data-docs-part="shell"]{
   min-height: 44px;
 }
 
-.site .command-dialog{
-  padding: 10px;
-  width: min(495px, calc(100vw - 28px));
-}
-
-.site .command-search{
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 13px;
-  padding: 6px 7px 12px 12px;
-  color: var(--muted);
-  border-bottom: 1px solid var(--line);
-  transition: border-color var(--duration-base) var(--ease-standard);
-}
-
-.site .command-search:focus-within{
-  border-bottom-color: var(--field-focus-edge);
-  color: var(--ink);
-}
-
-.site .command-results{
-  padding-top: 8px;
-  max-height: min(52dvh, 400px);
-  overflow: auto;
-}
-
-.site .command-group + .command-group{
-  margin-top: 8px;
-  border-top: 1px solid var(--line);
-  padding-top: 8px;
-}
-
-.site .command-heading{
-  margin: 0;
-  padding: 4px 12px 6px;
-  color: var(--muted);
-  font-size: 0.72rem;
-  font-weight: 620;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.site .command-result{
-  width: 100%;
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 12px;
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid transparent;
-  border-radius: 11px;
-  background: transparent;
-  text-align: left;
-}
-
-.site .command-result:is(:hover, :focus-visible){
-  background: var(--active-fill);
-}
-
-.site .command-result svg:last-child{
-  color: var(--muted);
-}
-
-.site .command-empty{
-  padding: 12px;
-}
-
 .site .compact-brand,.site .mobile-dock{
   display: none;
 }
@@ -1004,21 +935,6 @@ html[data-initial-theme="light"]:not(.dark) [data-docs-part="shell"]{
 .site .crm-check input{
   width: auto;
   min-height: 0;
-}
-
-.theme-root.site .command-search input{
-  min-width: 0;
-  min-height: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  outline: none;
-  padding-inline: 0;
-}
-
-.theme-root.site .command-dialog .command-search input:focus-visible{
-  border-color: transparent;
-  box-shadow: none;
 }
 
 .site .crm-controls > input[type="text"],

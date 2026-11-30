@@ -938,18 +938,7 @@ html[data-initial-theme="light"] .theme-root{
   color: var(--muted);
 }
 
-.site .command-dialog{
-  color: var(--ink);
-  width: min(420px, calc(100% - 30px));
-  padding: 18px;
-}
-
-.site .command-dialog .button.full{
-  margin-top: 6px;
-  justify-content: flex-start;
-}
-
-.site .command-dialog::backdrop{
+.site [data-command-menu]::backdrop{
   background: #000a;
 }
 
@@ -1684,12 +1673,12 @@ html[data-initial-theme="light"] .theme-root{
   display: none;
 }
 
-.site .command-dialog[open],
+.site [data-command-menu][open],
 .site .rail.rail-open{
   animation: settle-in 0.24s var(--ease-out) both;
 }
 
-.site .wallet-pop,.site .command-dialog{
+.site .wallet-pop,.site [data-command-menu]{
   border-radius: 20px;
 }
 

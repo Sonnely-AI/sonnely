@@ -1,5 +1,5 @@
 // spec/app/nav.md, "Story: Move around"
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   Activity,
   ArrowRight,
@@ -15,65 +15,132 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { Button, Input } from "@repo/ui";
+import { scheduleRetry } from "../../retry-delay.vibe";
 
 const recentKey = "sonnely.palette.recent";
 type Recent = { title: string; path: string };
-type CommandAction = { title: string; Icon: LucideIcon; done?: boolean; run: () => void };
-
-export function CommandMenu({
-  open,
-  onClose,
-  pages,
-  onToggleTheme,
-  inviteUrl,
-}: {
+type Command = { kind: "navigate"; path: string } | { kind: "theme" } | { kind: "copy" };
+type CommandAction = { title: string; Icon: LucideIcon; done?: boolean; command: Command };
+type CommandMenuProps = {
   open: boolean;
   onClose: () => void;
   pages: readonly { title: string; path: string; Icon: LucideIcon }[];
   onToggleTheme?: () => void;
   inviteUrl?: string;
-}) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const input = useRef<HTMLInputElement>(null);
-  const results = useRef<HTMLDivElement>(null);
-  const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+};
+
+function isRecent(item: unknown): item is Recent {
+  if (typeof item !== "object" || item === null) return false;
+  const candidate = item as Record<"title" | "path", unknown>;
+  return typeof candidate.title === "string" && typeof candidate.path === "string";
+}
+
+function readRecents(): Recent[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(recentKey) ?? "[]");
+    return Array.isArray(saved) ? saved.filter(isRecent).slice(0, 5) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeRecents(next: Recent[]) {
+  try {
+    localStorage.setItem(recentKey, JSON.stringify(next));
+  } catch {
+    return;
+  }
+}
+
+function CommandGroup({ label, items, onRun }: { label: string; items: CommandAction[]; onRun: (command: Command, host: HTMLDialogElement) => void }) {
+  return (
+    <div className="mt-2 border-t border-border pt-2 first:mt-0 first:border-t-0 first:pt-0" role="group" aria-label={label}>
+      <p className="px-3 pt-1 pb-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">{label}</p>
+      {items.map(({ title, Icon, done, command }) => (
+        <Button
+          variant="ghost"
+          key={command.kind === "navigate" ? command.path : command.kind}
+          className="h-11 w-full justify-start gap-3 rounded-md px-3 font-normal"
+          onClick={(event) => {
+            const host = event.currentTarget.closest("dialog");
+            if (host) onRun(command, host);
+          }}
+        >
+          {done ? <Check size={17} aria-hidden /> : <Icon size={17} aria-hidden />}
+          <span className="flex-1 text-left">{done ? "Copied" : title}</span>
+          <ArrowRight size={15} aria-hidden className="text-muted-foreground" />
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+export function CommandMenu({ open, ...props }: CommandMenuProps) {
+  return open ? <OpenCommandMenu {...props} /> : null;
+}
+
+function OpenCommandMenu({ onClose, pages, onToggleTheme, inviteUrl }: Omit<CommandMenuProps, "open">) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const copyInFlightRef = useRef(false);
+  const cancelDismissalRef = useRef<() => void>(undefined);
   const [query, setQuery] = useState("");
   const [copied, setCopied] = useState(false);
-  const [recents, setRecents] = useState<Recent[]>([]);
+  const [recents, setRecents] = useState<Recent[]>(readRecents);
   const destinations = [...pages, { title: "Documentation", path: "/docs", Icon: BookOpen }];
   const trimmed = query.trim().toLowerCase();
   const match = (title: string) => title.toLowerCase().includes(trimmed);
   const pageItems = pages.filter(({ title }) => match(title));
   const recentItems = trimmed ? [] : recents;
-  const titleFor = (path: string) =>
-    destinations.find((item) => item.path === path)?.title ?? path;
+  const titleFor = (path: string) => destinations.find((item) => item.path === path)?.title ?? path;
 
-  function go(path: string) {
-    try {
-      const next = [
-        { title: titleFor(path), path },
-        ...recents.filter((item) => item.path !== path),
-      ].slice(0, 5);
-      setRecents(next);
-      localStorage.setItem(recentKey, JSON.stringify(next));
-    } catch {
-    }
-    onClose();
+  const mountDialog = useCallback((element: HTMLDialogElement | null) => {
+    if (!element) return;
+    element.showModal();
+    inputRef.current?.focus();
+    return () => {
+      cancelDismissalRef.current?.();
+      cancelDismissalRef.current = undefined;
+      if (element.open) element.close();
+    };
+  }, []);
+
+  function go(path: string, host: HTMLDialogElement) {
+    const next = [{ title: titleFor(path), path }, ...recents.filter((item) => item.path !== path)].slice(0, 5);
+    setRecents(next);
+    writeRecents(next);
+    host.close();
     window.location.assign(path);
   }
 
-  async function copyInvite() {
-    if (!inviteUrl) return;
+  async function copyInvite(host: HTMLDialogElement) {
+    if (!inviteUrl || copyInFlightRef.current) return;
+    copyInFlightRef.current = true;
     try {
       await navigator.clipboard.writeText(inviteUrl);
+      if (!host.isConnected || !host.open) return;
       setCopied(true);
-      clearTimeout(copyTimer.current);
-      copyTimer.current = setTimeout(() => {
-        setCopied(false);
-        onClose();
-      }, 900);
+      cancelDismissalRef.current = scheduleRetry(900, () => {
+        if (host.isConnected && host.open) host.close();
+      });
     } catch {
-      setCopied(false);
+      copyInFlightRef.current = false;
+    }
+  }
+
+  function run(command: Command, host: HTMLDialogElement) {
+    switch (command.kind) {
+      case "navigate":
+        go(command.path, host);
+        break;
+      case "theme":
+        onToggleTheme?.();
+        host.close();
+        break;
+      case "copy":
+        void copyInvite(host);
+        break;
     }
   }
 
@@ -84,135 +151,92 @@ export function CommandMenu({
       { title: "Buy credits", path: "/console/billing", Icon: CreditCard },
       { title: "View usage", path: "/console/usage", Icon: Activity },
       { title: "Documentation", path: "/docs", Icon: BookOpen },
-    ].map((action) => ({ ...action, run: () => go(action.path) })),
-    ...(onToggleTheme
-      ? [
-          {
-            title: "Toggle theme",
-            Icon: SunMoon,
-            run: () => {
-              onToggleTheme();
-              onClose();
-            },
-          },
-        ]
-      : []),
-    ...(inviteUrl ? [{ title: "Copy invite link", Icon: Link2, done: copied, run: copyInvite }] : []),
+    ].map((action) => ({ title: action.title, Icon: action.Icon, command: { kind: "navigate" as const, path: action.path } })),
+    ...(onToggleTheme ? [{ title: "Toggle theme", Icon: SunMoon, command: { kind: "theme" as const } }] : []),
+    ...(inviteUrl ? [{ title: "Copy invite link", Icon: Link2, done: copied, command: { kind: "copy" as const } }] : []),
   ];
   const actionItems = actions.filter(({ title }) => match(title));
   const choices = [
-    ...recentItems.map((item) => () => go(item.path)),
-    ...pageItems.map((item) => () => go(item.path)),
-    ...actionItems.map((item) => item.run),
+    ...recentItems.map((item) => ({ kind: "navigate" as const, path: item.path })),
+    ...pageItems.map((item) => ({ kind: "navigate" as const, path: item.path })),
+    ...actionItems.map((item) => item.command),
   ];
 
-  useEffect(() => () => clearTimeout(copyTimer.current), []);
-
-  useEffect(() => {
-    if (!open) return;
-    try {
-      const saved: unknown = JSON.parse(localStorage.getItem(recentKey) ?? "[]");
-      if (Array.isArray(saved))
-        setRecents(
-          (saved as Recent[])
-            .filter(
-              (item) => item && typeof item.title === "string" && typeof item.path === "string",
-            )
-            .slice(0, 5),
-        );
-    } catch {
-    }
-  }, [open]);
-
-  useEffect(() => {
-    const element = dialog.current;
-    if (open && element && !element.open) {
-      element.showModal();
-      input.current?.focus();
-    }
-    if (!open && element?.open) element.close();
-  }, [open]);
-
-  const group = (
-    label: string,
-    items: { title: string; path?: string; Icon: LucideIcon; done?: boolean; run: () => void }[],
-  ) => (
-    <div className="command-group" role="group" aria-label={label} key={label}>
-      <p className="command-heading">{label}</p>
-      {items.map(({ title, path, Icon, done, run }) => (
-        <button type="button" className="command-result" key={path ?? title} onClick={run}>
-          {done ? <Check size={17} aria-hidden /> : <Icon size={17} aria-hidden />}
-          <span>{done ? "Copied" : title}</span>
-          <ArrowRight size={15} aria-hidden />
-        </button>
-      ))}
-    </div>
-  );
 
   return (
     <dialog
-      ref={dialog}
-      className="panel command-dialog"
+      ref={mountDialog}
+      data-command-menu=""
+      className="m-auto w-[min(495px,calc(100vw_-_28px))] rounded-lg border border-border bg-popover p-2.5 text-popover-foreground shadow-lg"
       aria-label="Quick navigation"
-      onClose={() => {
-        setQuery("");
-        setCopied(false);
-        onClose();
-      }}
+      onClose={(event) => { if (!event.currentTarget.open) onClose(); }}
       onClick={(event) => {
         if (event.target === event.currentTarget) {
           const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
-          if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom)
-            onClose();
+          if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) event.currentTarget.close();
         }
       }}
       onKeyDown={(event) => {
+        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+          event.preventDefault();
+          event.stopPropagation();
+          event.currentTarget.close();
+          return;
+        }
         if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-        const buttons = Array.from(results.current?.querySelectorAll("button") ?? []);
+        const buttons = Array.from(resultsRef.current?.querySelectorAll("button") ?? []);
         if (buttons.length === 0) return;
         event.preventDefault();
         const index = buttons.findIndex((button) => button === document.activeElement);
         const next = event.key === "ArrowDown" ? index + 1 : index - 1;
-        if (next < 0 || next >= buttons.length) input.current?.focus();
+        if (next < 0 || next >= buttons.length) inputRef.current?.focus();
         else buttons[next]?.focus();
       }}
     >
-      <div className="command-search">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b border-border px-3 pt-1.5 pb-3 text-muted-foreground transition-colors focus-within:border-ring focus-within:text-foreground">
         <Search size={20} aria-hidden />
-        <input
-          ref={input}
+        <Input
+          ref={inputRef}
           type="search"
           aria-label="Find a workspace page"
           placeholder="Go to page…"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
+          className="h-auto border-0 bg-transparent px-0 shadow-none focus-visible:border-transparent focus-visible:ring-0"
           onKeyDown={(event) => {
-            if (event.key === "Enter") choices[0]?.();
+            if (event.key === "Enter") {
+              const host = event.currentTarget.closest("dialog");
+              const command = choices[0];
+              if (host && command) run(command, host);
+            }
           }}
         />
-        <button type="button" aria-label="Close" className="icon-button" onClick={onClose}>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Close"
+          className="size-8 text-muted-foreground hover:text-foreground"
+          onClick={(event) => event.currentTarget.closest("dialog")?.close()}
+        >
           <X size={17} />
-        </button>
+        </Button>
       </div>
-      <div ref={results} className="command-results">
-        {!!recentItems.length &&
-          group(
-            "Recent",
-            recentItems.map(({ title, path }) => ({
-              title,
-              path,
-              Icon: destinations.find((item) => item.path === path)?.Icon ?? History,
-              run: () => go(path),
-            })),
-          )}
-        {!!pageItems.length &&
-          group(
-            "Pages",
-            pageItems.map(({ title, path, Icon }) => ({ title, path, Icon, run: () => go(path) })),
-          )}
-        {!!actionItems.length && group("Actions", actionItems)}
+      <div ref={resultsRef} className="max-h-[min(52dvh,400px)] overflow-y-auto pt-2">
+        {!!recentItems.length && (
+          <CommandGroup label="Recent" onRun={run} items={recentItems.map(({ title, path }) => ({
+            title,
+            Icon: destinations.find((item) => item.path === path)?.Icon ?? History,
+            command: { kind: "navigate", path },
+          }))} />
+        )}
+        {!!pageItems.length && (
+          <CommandGroup label="Pages" onRun={run} items={pageItems.map(({ title, path, Icon }) => ({
+            title, Icon, command: { kind: "navigate", path },
+          }))} />
+        )}
+        {!!actionItems.length && <CommandGroup label="Actions" onRun={run} items={actionItems} />}
         {!choices.length && (
-          <p className="command-empty caption" role="status">
+          <p className="p-3 text-sm text-muted-foreground" role="status">
             No matching pages or actions.
           </p>
         )}
