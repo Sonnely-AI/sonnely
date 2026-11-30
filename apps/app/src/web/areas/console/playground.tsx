@@ -34,11 +34,12 @@ export function Playground({ children, signedIn }: { children: ReactNode; signed
     setEndpoint(next);
   }
 
-  const route = endpoint === "chat" ? "POST /chat/completions" : endpoint === "realtime" ? "WS /realtime" : "POST /" + endpoint;
+  const chat = endpoint === "chat";
+  const route = chat ? "POST /chat/completions" : endpoint === "realtime" ? "WS /realtime" : "POST /" + endpoint;
 
   return (
-    <div data-playground-canvas className="[min-inline-size:0]">
-      <div data-playground-request-toolbar className="flex flex-wrap items-center gap-2.5 [padding:.625rem_clamp(.75rem,_2vw,_1.25rem)]">
+    <div data-playground-canvas data-playground-chat={chat ? "" : undefined} className={chat ? "flex min-h-0 min-w-0 flex-1 flex-col" : "min-w-0"}>
+      <div data-playground-request-toolbar className="flex shrink-0 flex-wrap items-center gap-2.5 [padding:.625rem_clamp(.75rem,_2vw,_1.25rem)]">
         <label data-playground-endpoint-picker className="relative [min-inline-size:0]">
           <Terminal size={17} aria-hidden="true" />
           <span className="sr-only">Endpoint</span>
@@ -68,15 +69,15 @@ export function Playground({ children, signedIn }: { children: ReactNode; signed
       <PlaygroundControlsContext
         value={{
           mount: controls,
-          chat: endpoint === "chat",
+          chat,
           select: (next) => {
             choose(next);
             endpointPickerRef.current?.focus();
           },
         }}
       >
-        <div data-playground-stage className="[min-block-size:clamp(30rem,_calc(100dvh_-_9rem),_49rem)] [min-inline-size:0]">
-          <div data-playground-mode hidden={endpoint !== "chat"}>
+        <div data-playground-stage className={chat ? "flex min-h-0 min-w-0 flex-1 flex-col" : "min-w-0 [min-block-size:clamp(30rem,_calc(100dvh_-_9rem),_49rem)]"}>
+          <div data-playground-mode className={chat ? "flex min-h-0 flex-1 flex-col" : undefined} hidden={!chat}>
             {children}
           </div>
           {visited.map((id) => (
