@@ -17,7 +17,7 @@ const onboardingDialogClass = cn("p-0 w-[min(920px,_calc(100vw_-_2rem))] max-h-[
 ].join(" ")));
 
 const onboardingSceneClass = cn("flex flex-col justify-between min-h-full relative isolate overflow-hidden p-[1.6rem]", ([
-  "text-onboarding-scene-ink bg-gradient-onboarding-scene bg-cover [background-position:center_42%]",
+  "text-onboarding-scene-ink [background-image:var(--gradient-onboarding-scene),var(--art)] bg-cover [background-position:center_42%]",
   "[@media(width<=690px)]:min-h-27.5 [@media(width<=690px)]:[padding:1rem] [@media(width<=690px)]:justify-center",
 ].join(" ")));
 
