@@ -22,7 +22,7 @@ import {
   Trash2,
   Wallet,
 } from "lucide-react";
-import { Alert, Button, Checkbox, Label, Textarea } from "@repo/ui";
+import { cn, Alert, Button, Checkbox, Label, Textarea } from "@repo/ui";
 import { Machine } from "../../../../gen/app__console__chat.effect.vibe";
 import { useMachine } from "../../../../gen/app__console__chat.react.ts";
 import type { Chat, Event as ChatEvent, Message, Thread } from "../../../../gen/app__console__chat.ts";
@@ -37,6 +37,16 @@ import { models, providerIds, providerNames, providerRoute, type ProviderId } fr
 import { PlaygroundRoute } from "./playground-route.tsx";
 import { readPlaygroundReply } from "./playground-stream.ts";
 import "./playground.css";
+
+const entryClass = cn("shrink-0", ([
+  "[[data-console-part='console'][data-motion='on']_&:is([data-console-part='console-content']_>_*,_[data-chat-part='entry'],_[data-playground-entry])]:animate-workspace-content-in",
+  "[[data-console-part='console'][data-motion='off']_&:is([data-console-part='console-content']_>_*,_[data-chat-part='entry'],_[data-playground-entry])]:animate-none",
+].join(" ")));
+
+const conversationLayoutClass = cn("flex min-h-0 flex-1 flex-col", ([
+  "bg-background/36 [border-radius:var(--radius)]",
+  "[@media(prefers-reduced-transparency:reduce),_(prefers-contrast:more)]:[&:is([data-console-part='console-bar'],_[data-chat-part='layout'])]:bg-background",
+].join(" ")));
 
 const nameOf = (model: string) => models.find((entry) => entry.id === model)?.name ?? model;
 
@@ -285,7 +295,7 @@ function HistorySidebar({
   return (
     <aside
       id="playground-history"
-      data-chat-part="sessions" className="[padding:19px_13px]"
+      data-chat-part="sessions" className={cn("[padding:19px_13px]", "bg-card/58")}
       aria-label="Conversation history"
       onKeyDown={(event) => {
         if (event.key === "Escape") {
@@ -642,7 +652,7 @@ function ComposerPanel({
   text: string;
 }) {
   return (
-    <div data-chat-part="entry" className="shrink-0">
+    <div data-chat-part="entry" className={entryClass}>
       {editing && (
         <p data-chat-part="editing" className="flex items-center justify-between gap-2.5 m-0 [padding:8px_14px]" role="status">
           <span>Editing an earlier message. Sending replaces it and anything after it.</span>
@@ -651,7 +661,7 @@ function ComposerPanel({
           </Button>
         </p>
       )}
-      <form id="playground-message-form" data-chat-part="composer" className="m-0 p-0" onSubmit={onSubmit}>
+      <form id="playground-message-form" data-chat-part="composer" className={cn("m-0 p-0", "[&:is([data-chat-part='composer'],_[data-admin-access],_[data-wallet-pop])]:shadow-none")} onSubmit={onSubmit}>
         <Textarea
           ref={composerRef}
           rows={3}
@@ -930,7 +940,7 @@ function ChatPlayground({ local }: { local?: LocalChat }) {
   }
 
   return (
-    <div ref={noteModelHandoff} data-chat-part="layout" className="flex min-h-0 flex-1 flex-col" data-history={showHistory ? "open" : undefined}>
+    <div ref={noteModelHandoff} data-chat-part="layout" className={conversationLayoutClass} data-history={showHistory ? "open" : undefined}>
       <HistorySidebar
         activeId={state?.active}
         busy={busy}

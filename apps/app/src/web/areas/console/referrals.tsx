@@ -3,7 +3,7 @@ import { FailureNotice } from "../../../components/FailureNotice.tsx";
 import { CopyButton } from "../../../components/CopyButton.tsx";
 import { useCallback, useRef, useState } from "react";
 import { Users } from "lucide-react";
-import { Table, Button, Card } from "@repo/ui";
+import { cn, Table, Button, Card } from "@repo/ui";
 import { useConsoleShell } from "./frame.tsx";
 import { WorkspaceHeading, dateTime, shorten } from "./bits.tsx";
 
@@ -117,7 +117,17 @@ export function Referrals() {
                 Showing {rows.length} sign-ups · {rows.filter((row) => row.stage !== "SignedUp").length} funded ·{" "}
                 {rows.filter((row) => row.stage === "Active").length} active
               </p>
-              <div data-referral-rows className="w-full overflow-x-auto rounded-md border border-border">
+              <div data-referral-rows className={cn("w-full overflow-x-auto rounded-md border border-border", ([
+                "[@media(width<=720px)]:overflow-x-visible [@media(width<=720px)]:border-0",
+                "[@media(width<=720px)]:[&_table]:block [@media(width<=720px)]:[&_table]:w-full",
+                "[@media(width<=720px)]:[&_tbody]:block [@media(width<=720px)]:[&_tbody]:w-full",
+                "[@media(width<=720px)]:[&_thead]:absolute [@media(width<=720px)]:[&_thead]:w-[1px] [@media(width<=720px)]:[&_thead]:h-[1px] [@media(width<=720px)]:[&_thead]:overflow-hidden [@media(width<=720px)]:[&_thead]:[clip-path:inset(50%)] [@media(width<=720px)]:[&_thead]:whitespace-nowrap",
+                "[@media(width<=720px)]:[&_tbody_tr]:grid [@media(width<=720px)]:[&_tbody_tr]:grid-cols-[repeat(2,_minmax(0,_1fr))] [@media(width<=720px)]:[&_tbody_tr]:[gap:11px_14px] [@media(width<=720px)]:[&_tbody_tr]:[margin-block:10px] [@media(width<=720px)]:[&_tbody_tr]:[padding:13px_14px] [@media(width<=720px)]:[&_tbody_tr]:border [@media(width<=720px)]:[&_tbody_tr]:border-border [@media(width<=720px)]:[&_tbody_tr]:rounded-sm [@media(width<=720px)]:[&_tbody_tr]:bg-card",
+                "[@media(width<=720px)]:[&_tr_:is(th,_td)]:min-w-0 [@media(width<=720px)]:[&_tr_:is(th,_td)]:p-0 [@media(width<=720px)]:[&_tr_:is(th,_td)]:border-0 [@media(width<=720px)]:[&_tr_:is(th,_td)]:whitespace-normal [@media(width<=720px)]:[&_tr_:is(th,_td)]:[overflow-wrap:anywhere]",
+                "[@media(width<=720px)]:[&_th[scope='row']]:[grid-column:1_/_-1]",
+                "[@media(width<=720px)]:[&_td[data-label]]:grid [@media(width<=720px)]:[&_td[data-label]]:[align-content:start] [@media(width<=720px)]:[&_td[data-label]]:[justify-items:start] [@media(width<=720px)]:[&_td[data-label]]:gap-[3px]",
+                "[@media(width<=720px)]:[&_td[data-label]::before]:[content:attr(data-label)] [@media(width<=720px)]:[&_td[data-label]::before]:text-muted-foreground [@media(width<=720px)]:[&_td[data-label]::before]:font-mono [@media(width<=720px)]:[&_td[data-label]::before]:text-[10.5px] [@media(width<=720px)]:[&_td[data-label]::before]:font-[540] [@media(width<=720px)]:[&_td[data-label]::before]:tracking-[0.07em] [@media(width<=720px)]:[&_td[data-label]::before]:uppercase",
+              ].join(" ")))}>
                 <Table className="w-full border-collapse text-sm">
                   <thead className="bg-muted text-left text-muted-foreground">
                     <tr>

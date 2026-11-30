@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { ArrowRight, FileUp, History } from "lucide-react";
 import { useId, useRef, useState, type FormEvent, type Ref } from "react";
 import { z } from "zod";
-import { Select, Alert, Button, Input, Textarea } from "@repo/ui";
+import { cn, Select, Alert, Button, Input, Textarea } from "@repo/ui";
 import { providerIds, providerNames, specializedRoutes } from "./playground-data.ts";
 import { PlaygroundResultContent } from "./playground-result-content.tsx";
 import { transcribeRealtime } from "./realtime.vibe";
@@ -294,7 +294,10 @@ function RequestForm({
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }) {
   return (
-    <form id={formId} data-playground-request className="grid content-start gap-4 [padding:1rem_clamp(.875rem,_2vw,_1.375rem)] [min-inline-size:0]" data-playground-entry onSubmit={onSubmit}>
+    <form id={formId} data-playground-request className={cn("grid content-start gap-4 [padding:1rem_clamp(.875rem,_2vw,_1.375rem)] [min-inline-size:0]", ([
+      "[[data-console-part='console'][data-motion='on']_&:is([data-console-part='console-content']_>_*,_[data-chat-part='entry'],_[data-playground-entry])]:animate-workspace-content-in",
+      "[[data-console-part='console'][data-motion='off']_&:is([data-console-part='console-content']_>_*,_[data-chat-part='entry'],_[data-playground-entry])]:animate-none",
+    ].join(" ")))} data-playground-entry onSubmit={onSubmit}>
       <RequestFields endpoint={endpoint} workload={workload} busy={busy} fileHintId={fileHintId} fileName={fileName} onFileName={onFileName} />
       <div data-playground-run-actions className="flex flex-wrap justify-end items-center gap-2">
         <div data-playground-route-summary className="flex flex-wrap justify-between [gap:.25rem_.75rem]">

@@ -18,7 +18,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { Button, Input } from "@repo/ui";
+import { cn, Button, Input } from "@repo/ui";
 import { scheduleAfter } from "../../schedule.vibe";
 
 const recentKey = "sonnely.palette.recent";
@@ -170,7 +170,11 @@ function OpenCommandMenu({ onClose, pages, onToggleTheme, inviteUrl }: Omit<Comm
     <dialog
       ref={mountDialog}
       data-command-menu=""
-      className="m-auto w-[min(495px,calc(100vw_-_28px))] rounded-lg border border-border bg-popover p-2.5 text-popover-foreground shadow-lg"
+      className={cn("m-auto w-[min(495px,calc(100vw_-_28px))] rounded-lg border border-border bg-popover p-2.5 text-popover-foreground shadow-lg", ([
+      "[&::backdrop]:bg-console-dialog-scrim/67",
+      "[&[open]]:animate-surface-enter",
+      "rounded-xl",
+    ].join(" ")))}
       aria-label="Quick navigation"
       onClose={(event) => { if (!event.currentTarget.open) onClose(); }}
       onClick={(event) => {
