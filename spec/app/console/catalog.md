@@ -96,7 +96,7 @@ pure def endpointName(value: Models::Endpoint): str =
   }
 
 pure def price(rates: List[Models::Rate], unit: Models::RateUnit): int = {
-  val rate = rates.select(x => x.unit == unit).nthOr(0, { unit: unit, micros: -1 }).micros
+  val rate = rates.foldl(-1, (found, rateRow) => if (found < 0 and rateRow.unit == unit) rateRow.micros else found)
   if (rate >= 0) Models::markedUp(rate) else -1
 }
 

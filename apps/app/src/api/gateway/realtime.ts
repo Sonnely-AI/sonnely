@@ -1,6 +1,6 @@
 import { z } from "zod";
+import { realtimeModelId } from "../../../gen/app__gateway.ts";
 
-export const realtimeModelId = "voxtral-mini-4b-realtime";
 export const realtimeAudioLimit = 960_000;
 
 const base64Audio = z

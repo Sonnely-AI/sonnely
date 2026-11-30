@@ -15,6 +15,7 @@ requests and refuses any pair outside the catalog.
 
 ```quint
 import models as Models from "../models"
+import gateway as GatewayContract from "./index"
 
 type Endpoint =
   | ChatCompletions | BatchChatCompletions | Embeddings | Rerank | ResponsesApi | Redact | Systemone
@@ -45,12 +46,6 @@ pure def registered(endpoint: Endpoint, model: str): bool =
 
 ### A served request
 
-The request keeps a snapshot of the credential at authorization. API keys
-come from the workspace key registry; a signed-in console request carries
-an uncapped session credential. The snapshot retains the existing stored
-field names and uses `-1` for an uncapped credential. An active credential
-under its spend limit can serve; a revoked or exhausted one cannot.
-
 Each entry keeps the request's reference, the key record the shell resolved
 when it authorized the call, the endpoint and model, whether it streams —
 including whether a chat completion came through a batch row — the tokens it
@@ -60,15 +55,9 @@ has emitted, where it stands and — once — what it was charged.
 ```quint
 type RequestStatus = Serving | Complete | Failed
 
-type ServingKeyStatus = Active | Revoked
-type ServingKey = { id: str, prefix: str, status: ServingKeyStatus, spendLimit: int, spent: int }
-
-pure def mayServe(key: ServingKey): bool =
-  key.status == Active and (key.spendLimit < 0 or key.spent < key.spendLimit)
-
 type Served = {
   ref: str,
-  key: ServingKey,
+  key: GatewayContract::ServingKey,
   endpoint: Endpoint,
   model: str,
   stream: bool,
@@ -88,10 +77,10 @@ pure val initial: Gateway = { requests: List() }
 pure val refValues = Set("req_alpha", "req_beta", "req_gamma")
 
 pure val keyValues = Set(
-  { id: "key_alpha", prefix: "sonnely_live_a", status: Active, spendLimit: -1, spent: 0 },
-  { id: "key_beta", prefix: "sonnely_live_b", status: Active, spendLimit: 100, spent: 50 },
-  { id: "key_gamma", prefix: "sonnely_live_g", status: Revoked, spendLimit: -1, spent: 0 },
-  { id: "key_delta", prefix: "sonnely_live_d", status: Active, spendLimit: 0, spent: 0 }
+  { id: "key_alpha", prefix: "sonnely_live_a", status: GatewayContract::Active, spendLimit: -1, spent: 0 },
+  { id: "key_beta", prefix: "sonnely_live_b", status: GatewayContract::Active, spendLimit: 100, spent: 50 },
+  { id: "key_gamma", prefix: "sonnely_live_g", status: GatewayContract::Revoked, spendLimit: -1, spent: 0 },
+  { id: "key_delta", prefix: "sonnely_live_d", status: GatewayContract::Active, spendLimit: 0, spent: 0 }
 )
 
 pure val modelValues = Set("z-ai/glm-5.3-flash", "nomic-embed-text", "pii-filter", "unknown/model")
@@ -115,13 +104,13 @@ so a reference already in the ledger is refused — the shell answers that
 with `409` and the original reference.
 
 ```quint
-pure def canOpen(g: Gateway, ref: str, key: ServingKey, endpoint: Endpoint, model: str): bool =
+pure def canOpen(g: Gateway, ref: str, key: GatewayContract::ServingKey, endpoint: Endpoint, model: str): bool =
   key.spent >= 0 and key.spendLimit >= -1 and
   not(g.requests.some((r) => r.ref == ref)) and
-  mayServe(key) and
+  GatewayContract::mayServe(key) and
   registered(endpoint, model)
 
-pure def open(g: Gateway, ref: str, key: ServingKey, endpoint: Endpoint, model: str, stream: bool): Gateway =
+pure def open(g: Gateway, ref: str, key: GatewayContract::ServingKey, endpoint: Endpoint, model: str, stream: bool): Gateway =
   { requests: g.requests.concat(List({ ref: ref, key: key, endpoint: endpoint, model: model, stream: stream, emitted: 0, status: Serving, charged: -1 })) }
 ```
 
@@ -169,7 +158,7 @@ Two entries that carry the same reference are the same entry — a reference
 resolves to exactly one request.
 
 ```quint
-pure def sameKey(a: ServingKey, b: ServingKey): bool =
+pure def sameKey(a: GatewayContract::ServingKey, b: GatewayContract::ServingKey): bool =
   a.prefix == b.prefix and a.status == b.status and a.spendLimit == b.spendLimit and a.spent == b.spent
 
 pure def sameServed(a: Served, b: Served): bool =
@@ -188,7 +177,7 @@ moment: active, under its limit, well-formed.
 
 ```quint
 pure def alwaysOnlyServingKeys(g: Gateway): bool =
-  g.requests.every((r) => mayServe(r.key) and r.key.spent >= 0 and r.key.spendLimit >= -1)
+  g.requests.every((r) => GatewayContract::mayServe(r.key) and r.key.spent >= 0 and r.key.spendLimit >= -1)
 ```
 
 ### Every request names a registered model

@@ -1,4 +1,5 @@
 // spec/app/docs/index.md, "Every endpoint the reference lists is documented"
+import { realtimeModelId } from "../../gen/app__gateway.ts";
 
 const provider = { type: "string", enum: ["near-ai", "phala", "tinfoil"] };
 
@@ -737,7 +738,7 @@ export const openApiDocument = {
       get: {
         summary: "Open a realtime transcription session over a WebSocket upgrade.",
         description:
-          "The request must be a WebSocket upgrade carrying `model=voxtral-mini-4b-realtime` as its only parameter. " +
+          "The request must be a WebSocket upgrade carrying `model=" + realtimeModelId + "` as its only parameter. " +
           "Authentication uses a Sonnely API key as a bearer token, or the signed-in console session for same-origin browser clients. " +
           "Once upgraded, the client sends JSON frames: `input_audio_buffer.append` frames whose `audio` is base64 mono 16 kHz PCM16, " +
           "up to 30 seconds of audio in total, then one `input_audio_buffer.commit`. Sonnely answers `session.created` with the request reference, " +
@@ -750,7 +751,7 @@ export const openApiDocument = {
             name: "model",
             in: "query",
             required: true,
-            schema: { type: "string", const: "voxtral-mini-4b-realtime" },
+            schema: { type: "string", const: realtimeModelId },
             description: "The realtime transcription model. The native transcription protocol is the only intent.",
           },
         ],

@@ -15,6 +15,8 @@ catalog does not claim (`Unclassified`). An `Endpoint` is one of the
 OpenAI-compatible paths a route is served on.
 
 ```quint
+import gateway as Gateway from "./gateway"
+
 type ProviderId = NearAI | Phala | Tinfoil
 
 type PrivacyRoute = PrivateTee | Private3pTee | Incognito | Unclassified
@@ -205,7 +207,7 @@ pure val tinfoil: List[CatalogEntry] = List(
     { provider: Tinfoil, upstreamId: "whisper-large-v3-turbo", name: "Whisper Large V3 Turbo", privacy: PrivateTee, context: 0, workload: "audio/transcriptions", summary: "", mark: "", workspaceMark: "W", color: "", routes: List({ endpoint: AudioTranscriptions, modelId: "whisper-large-v3-turbo", rates: List({ unit: PerRequest, micros: 10000 }) }) },
     { provider: Tinfoil, upstreamId: "qwen3-tts", name: "Qwen3-TTS 1.7B", privacy: PrivateTee, context: 0, workload: "audio/speech", summary: "", mark: "", workspaceMark: "Q", color: "", routes: List() },
     { provider: Tinfoil, upstreamId: "voxtral-tts", name: "Voxtral TTS", privacy: PrivateTee, context: 0, workload: "audio/speech", summary: "", mark: "", workspaceMark: "V", color: "", routes: List({ endpoint: AudioSpeech, modelId: "voxtral-tts", rates: List({ unit: PerRequest, micros: 2000 }) }) },
-    { provider: Tinfoil, upstreamId: "voxtral-mini-4b-realtime", name: "Voxtral Mini 4B Realtime", privacy: PrivateTee, context: 0, workload: "realtime", summary: "", mark: "", workspaceMark: "V", color: "", routes: List({ endpoint: Realtime, modelId: "voxtral-mini-4b-realtime", rates: List({ unit: PerSession, micros: 2000 }) }) },
+    { provider: Tinfoil, upstreamId: Gateway::realtimeModelId, name: "Voxtral Mini 4B Realtime", privacy: PrivateTee, context: 0, workload: "realtime", summary: "", mark: "", workspaceMark: "V", color: "", routes: List({ endpoint: Realtime, modelId: Gateway::realtimeModelId, rates: List({ unit: PerSession, micros: 2000 }) }) },
     { provider: Tinfoil, upstreamId: "decision-large", name: "Decision Large", privacy: PrivateTee, context: 32768, workload: "decisions", summary: "", mark: "", workspaceMark: "D", color: "", routes: List() },
     { provider: Tinfoil, upstreamId: "decision-medium", name: "Decision Medium", privacy: PrivateTee, context: 32768, workload: "decisions", summary: "", mark: "", workspaceMark: "D", color: "", routes: List() },
     { provider: Tinfoil, upstreamId: "decision-small", name: "Decision Small", privacy: PrivateTee, context: 32768, workload: "decisions", summary: "", mark: "", workspaceMark: "D", color: "", routes: List() },
