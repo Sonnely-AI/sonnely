@@ -1,4 +1,3 @@
-/* stylelint-disable no-descending-specificity, no-duplicate-selectors */
 [data-site-shell] [data-cor-page]{
   max-width: 1180px;
   margin-inline: auto;
@@ -23,16 +22,17 @@
   color: inherit;
 }
 
-[data-site-shell] [data-correspondence-hero] > div > span,[data-site-shell] [data-cor-terms] > header > span,[data-site-shell] :is( [data-cor-sheet-head]) span:first-child{
-  color: var(--primary);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 560;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+[data-site-shell] [data-legal-contents] a {
+  color: var(--muted-foreground);
 }
 
-[data-site-shell] [data-correspondence-hero] nav a:any-link,[data-site-shell] [data-cor-terms] article a{
+[data-site-shell] [data-legal-content] a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+[data-site-shell] [data-cor-terms] article a:any-link,[data-site-shell] [data-correspondence-hero] nav a:any-link{
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -43,7 +43,11 @@
   text-decoration: none;
 }
 
-[data-site-shell] [data-correspondence-hero] nav a:any-link:hover,[data-site-shell] [data-cor-terms] article a:hover{
+[data-site-shell] [data-legal-contents] a:any-link:hover {
+  color: var(--primary);
+}
+
+[data-site-shell] [data-cor-terms] article a:any-link:hover,[data-site-shell] [data-correspondence-hero] nav a:any-link:hover{
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -121,21 +125,17 @@
   text-transform: uppercase;
 }
 
+[data-site-shell] [data-correspondence-hero] > div > span,[data-site-shell] [data-cor-terms] > header > span,[data-site-shell] :is( [data-cor-sheet-head]) span:first-child{
+  color: var(--primary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 560;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
 [data-site-shell] [data-correspondence-hero] dl{
   display: grid;
-}
-
-[data-site-shell] [data-correspondence-hero] dl div{
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 10px 0;
-  border-bottom: 1px dashed color-mix(in oklch, var(--border) 72%, transparent);
-}
-
-[data-site-shell] [data-correspondence-hero] dl div:last-child{
-  border-bottom: 0;
-  padding-bottom: 0;
 }
 
 [data-site-shell] [data-correspondence-hero] dt{
@@ -233,6 +233,14 @@
   gap: 6px;
 }
 
+[data-site-shell] [data-correspondence-hero] dl div{
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px dashed color-mix(in oklch, var(--border) 72%, transparent);
+}
+
 [data-site-shell] :is( [data-cor-stamp]){
   display: grid;
   place-items: center;
@@ -248,20 +256,6 @@
 [data-site-shell] [data-legal-letter] {
   background-image: repeating-linear-gradient(0deg, transparent 0 7px, color-mix(in oklch, var(--foreground) 1%, transparent) 7px 8px);
   box-shadow: var(--cor-shadow);
-}
-
-[data-site-shell] [data-legal-contents] a {
-  color: var(--muted-foreground);
-}
-
-[data-site-shell] [data-legal-contents] a:hover {
-  color: var(--primary);
-}
-
-[data-site-shell] [data-legal-content] a {
-  color: var(--primary);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
 }
 
 [data-site-shell][data-theme="light"] [data-cor-page]{
@@ -329,14 +323,13 @@
   margin-inline: clamp(18px, 3vw, 26px);
 }
 
-[data-site-shell] [data-cor-status-board] > *:first-of-type:not(:is( [data-cor-sheet-head])),
-[data-site-shell] [data-verify-panel] > :is( [data-cor-sheet-head]) + *{
-  margin-top: clamp(16px, 2.4vw, 24px);
-}
-
 [data-site-shell] [data-cor-status-board] > *:last-child,
 [data-site-shell] [data-verify-panel] > *:last-child{
   margin-bottom: clamp(18px, 3vw, 26px);
+}
+
+[data-site-shell] [data-verify-panel] > :is( [data-cor-sheet-head]) + *,[data-site-shell] [data-cor-status-board] > *:first-of-type:not(:is( [data-cor-sheet-head])){
+  margin-top: clamp(16px, 2.4vw, 24px);
 }
 
 [data-site-shell] [data-verify-panel-lede]{
@@ -357,6 +350,11 @@
   align-items: center;
   min-height: 46px;
   border-bottom: 1px solid var(--line);
+}
+
+[data-site-shell] [data-correspondence-hero] dl div:last-child{
+  border-bottom: 0;
+  padding-bottom: 0;
 }
 
 [data-site-shell] [data-cor-status-board] dd{
