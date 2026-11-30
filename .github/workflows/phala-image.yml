@@ -2,7 +2,7 @@ name: Build Phala staging image
 
 on:
   push:
-    branches: [vibestack]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -126,7 +126,7 @@ jobs:
           assert.ok(message.state)
           NODE
       - name: Tag the verified staging image
-        if: github.ref == 'refs/heads/vibestack'
+        if: github.ref == 'refs/heads/main'
         shell: bash
         env:
           IMAGE_DIGEST: ${{ steps.image.outputs.digest }}

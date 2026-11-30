@@ -5,12 +5,13 @@ import { SearchField } from "../../search.tsx";
 import { articles, categoryIcons, readingMinutes, type Article } from "./journal.ts";
 import { ProductIcon } from "./icons.tsx";
 import "./journal.css";
+import { siteContainer } from "./ui.ts";
 
 const topics = ["All", ...new Set(articles.map((article) => article.category))];
 
 export function JournalMeta({ article }: { article: Article }) {
   return (
-    <span data-journal-part="meta">
+    <span className="inline-flex items-center" data-journal-part="meta">
       <ProductIcon name={categoryIcons[article.category] ?? "Box"} size={13} aria-hidden="true" />
       {article.category} · {readingMinutes(article)} min read
     </span>
@@ -31,8 +32,8 @@ export function JournalIndex() {
   const featured = topic === "All" && !term ? entries[0] : undefined;
   const indexed = entries.filter((entry) => entry !== featured);
   return (
-    <section data-journal-part="index" id="journal-articles" aria-label="Journal articles">
-      <div data-journal-part="tools">
+    <section className="grid" data-journal-part="index" id="journal-articles" aria-label="Journal articles">
+      <div className="flex flex-wrap items-center justify-between gap-3" data-journal-part="tools">
         <div data-journal-part="topics" role="group" aria-label="Filter by topic">
           {topics.map((item) => (
             <button
@@ -53,32 +54,32 @@ export function JournalIndex() {
         />
       </div>
       {featured && (
-        <a data-journal-part="feature" href={"/blog/" + featured.slug} data-reveal="fade">
-          <span data-journal-part="feature-top">
+        <a className="grid" data-journal-part="feature" href={"/blog/" + featured.slug} data-reveal="fade">
+          <span className="flex items-center justify-between gap-3" data-journal-part="feature-top">
             <JournalMeta article={featured} />
             <span data-journal-part="number" aria-hidden="true">01</span>
           </span>
           <h2>{featured.title}</h2>
           <p>{featured.summary}</p>
-          <span data-journal-part="read">
+          <span className="inline-flex items-center mt-1" data-journal-part="read">
             Read article <ArrowUpRight size={15} aria-hidden="true" />
           </span>
         </a>
       )}
       {entries.length ? (
-        <ul data-journal-part="list" role="list">
+        <ul className="grid p-0" data-journal-part="list" role="list">
           {indexed.map((item, index) => (
             <li key={item.slug}>
               <a href={"/blog/" + item.slug} data-reveal="rise">
                 <span data-journal-part="number" aria-hidden="true">
                   {String(index + (featured ? 2 : 1)).padStart(2, "0")}
                 </span>
-                <span data-journal-part="row-main">
+                <span className="grid gap-1.5 min-w-0" data-journal-part="row-main">
                   <JournalMeta article={item} />
                   <h3>{item.title}</h3>
                   <p>{item.summary}</p>
                 </span>
-                <ArrowUpRight size={17} data-journal-part="row-arrow" aria-hidden="true" />
+                <ArrowUpRight className="self-center" size={17} data-journal-part="row-arrow" aria-hidden="true" />
               </a>
             </li>
           ))}
@@ -92,7 +93,7 @@ export function JournalIndex() {
 
 export function JournalPage() {
   return (
-    <div data-container="site" data-journal-part="page">
+    <div className={siteContainer} data-journal-part="page">
       <header data-journal-part="hero">
         <span data-journal-part="eyebrow">Journal</span>
         <h1>Field notes, written plainly.</h1>

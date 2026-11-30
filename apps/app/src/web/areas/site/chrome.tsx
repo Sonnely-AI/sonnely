@@ -8,11 +8,12 @@ import {
   Sun,
 } from "lucide-react";
 import { Button } from "@repo/ui";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { footerGroups, headerLinks } from "./content.ts";
 import "./appearance.ts";
 import { AmbientVisualizer, MotionSwitch } from "./motion.tsx";
 import { ProductIcon } from "./icons.tsx";
+import { siteContainer } from "./ui.ts";
 
 export const themeKey = "sonnely.theme";
 const themeChangeEvent = "sonnely:theme";
@@ -109,36 +110,30 @@ export function ThemeSwitch({ choose = setTheme }: { choose?: (theme: Theme) => 
   const on = theme === "light" || (theme === "system" && light);
   return (
     <button
-      data-chrome-part="theme-switch"
+      className="relative isolate grid grid-cols-3 place-items-center" data-chrome-part="theme-switch"
       type="button"
       aria-label={`Color theme: ${theme}. Activate for ${nextTheme[theme]}.`}
       data-light={on}
       data-theme-pos={theme}
       onClick={() => choose(nextTheme[theme])}
     >
-      <span data-chrome-part="theme-switch-thumb" aria-hidden="true" />
-      <span data-chrome-part="theme-switch-icon" data-theme-icon="moon" aria-hidden="true">
+      <span className="absolute" data-chrome-part="theme-switch-thumb" aria-hidden="true" />
+      <span className="grid place-items-center" data-chrome-part="theme-switch-icon" data-theme-icon="moon" aria-hidden="true">
         <Moon size={16} />
       </span>
-      <span data-chrome-part="theme-switch-icon" data-theme-icon="system" aria-hidden="true">
+      <span className="grid place-items-center" data-chrome-part="theme-switch-icon" data-theme-icon="system" aria-hidden="true">
         <MonitorSmartphone size={15} />
       </span>
-      <span data-chrome-part="theme-switch-icon" data-theme-icon="sun" aria-hidden="true">
+      <span className="grid place-items-center" data-chrome-part="theme-switch-icon" data-theme-icon="sun" aria-hidden="true">
         <Sun size={17} />
       </span>
     </button>
   );
 }
 
-const shellRules = "[data-site-shell][data-theme] button:disabled{filter:saturate(.3)}";
-
-export function ShellRules() {
-  return <style>{shellRules}</style>;
-}
-
-export function Brand({ href = "/" }: { href?: string }) {
+export function Brand({ href = "/", onClick }: { href?: string; onClick?: () => void }) {
   return (
-    <a href={href} data-chrome-part="brand" aria-label="Sonnely">
+    <a className="inline-flex items-center gap-2" href={href} data-chrome-part="brand" aria-label="Sonnely" onClick={onClick}>
       <span data-chrome-part="brand-icon" aria-hidden="true" />
       <span data-chrome-part="brand-wordmark" aria-hidden="true" />
     </a>
@@ -148,61 +143,85 @@ export function Brand({ href = "/" }: { href?: string }) {
 export function SiteHeader({ current }: { current: string }) {
   return (
     <header data-chrome-part="site-header" aria-label="Sonnely">
-      <div data-container="site" data-chrome-part="site-nav" data-chrome-glass="">
-        <Brand />
-        <SiteNavigation current={current} />
-      </div>
+      <SiteNavigation key={current} current={current} />
     </header>
   );
 }
 
 function SiteNavigation({ current }: { current: string }) {
-  const [openPath, setOpenPath] = useState<string | null>(null);
-  const mobileOpen = openPath !== null;
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const navigationId = useId();
   const consoleAction = (
     <Button asChild data-chrome-action="accent">
-      <a href="/console/chat">
+      <a href="/console/chat" onClick={() => setMobileOpen(false)}>
         Open console <ArrowUpRight size={15} aria-hidden="true" />
       </a>
     </Button>
   );
 
-  const closeMobile = () => setOpenPath(null);
+  function dismissMobile() {
+    setMobileOpen(false);
+    triggerRef.current?.focus();
+  }
 
   return (
     <>
       {mobileOpen && (
-        <button type="button" data-chrome-part="nav-dismiss" aria-label="Close navigation" onClick={closeMobile} />
-      )}
-      <nav aria-label="Main navigation" data-mobile-open={mobileOpen || undefined}>
-        {headerLinks.map(([href, label]) => (
-          <a
-            key={href}
-            href={href}
-            aria-current={current === href || current.startsWith(href + "/") ? "page" : undefined}
-            onClick={closeMobile}
-          >
-            {label}
-          </a>
-        ))}
-        <div data-chrome-part="nav-mobile-console" onClick={closeMobile}>
-          {consoleAction}
-        </div>
-      </nav>
-      <div data-chrome-part="site-actions">
-        <ThemeSwitch />
-        {consoleAction}
         <button
+          className="pointer-events-auto fixed p-0 min-[821px]:hidden"
+          type="button"
+          data-chrome-part="nav-dismiss"
+          tabIndex={-1}
+          aria-label="Close navigation"
+          onClick={dismissMobile}
+        />
+      )}
+      <div
+        className={`${siteContainer} relative z-1`}
+        data-chrome-part="site-nav"
+        data-chrome-glass=""
+        onKeyDown={(event) => {
+          if (mobileOpen && event.key === "Escape") {
+            event.stopPropagation();
+            dismissMobile();
+          }
+        }}
+      >
+        <Brand onClick={() => setMobileOpen(false)} />
+        <button
+          ref={triggerRef}
+          className="order-last hidden"
           data-chrome-part="mobile-menu-control"
           type="button"
           aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
           aria-expanded={mobileOpen}
-          onClick={() => setOpenPath(mobileOpen ? null : "/")}
+          aria-controls={navigationId}
+          onClick={() => setMobileOpen(!mobileOpen)}
         >
           <span data-chrome-part="mobile-menu-glyph" aria-hidden="true">
             <span />
           </span>
         </button>
+        <nav id={navigationId} aria-label="Main navigation" data-mobile-open={mobileOpen || undefined}>
+          {headerLinks.map(([href, label]) => (
+            <a
+              key={href}
+              href={href}
+              aria-current={current === href || current.startsWith(href + "/") ? "page" : undefined}
+              onClick={() => setMobileOpen(false)}
+            >
+              {label}
+            </a>
+          ))}
+          <div className="hidden" data-chrome-part="nav-mobile-console">
+            {consoleAction}
+          </div>
+        </nav>
+        <div className="relative max-[821px]:ms-auto" data-chrome-part="site-actions">
+          <ThemeSwitch />
+          {consoleAction}
+        </div>
       </div>
     </>
   );
@@ -211,29 +230,29 @@ function SiteNavigation({ current }: { current: string }) {
 export function SiteFooter() {
   return (
     <footer data-chrome-part="site-footer">
-      <div data-container="site" data-chrome-part="footer-inner">
-        <div data-chrome-part="footer-proof">
-          <div data-chrome-part="footer-proof-readout" aria-hidden="true">
-            <span data-chrome-part="footer-proof-segment">
+      <div className={`${siteContainer} grid items-start`} data-chrome-part="footer-inner">
+        <div className="relative flex items-center justify-between flex-wrap" data-chrome-part="footer-proof">
+          <div className="flex items-center flex-wrap min-w-0" data-chrome-part="footer-proof-readout" aria-hidden="true">
+            <span className="inline-flex items-center" data-chrome-part="footer-proof-segment">
               <i data-chrome-part="footer-proof-dot" />
               <ProductIcon name="Cpu" size={13} /> inference · tee enclave
             </span>
-            <span data-chrome-part="footer-proof-segment">
+            <span className="inline-flex items-center" data-chrome-part="footer-proof-segment">
               <ProductIcon name="Fingerprint" size={13} /> attestation · verifiable
             </span>
-            <span data-chrome-part="footer-proof-segment">
+            <span className="inline-flex items-center" data-chrome-part="footer-proof-segment">
               <ProductIcon name="ReceiptText" size={13} /> settlement · solana
             </span>
             <span data-chrome-part="footer-proof-cursor" />
           </div>
-          <a href="/verify" data-chrome-part="footer-proof-link">
+          <a className="inline-flex items-center" href="/verify" data-chrome-part="footer-proof-link">
             Verify a receipt <ArrowUpRight size={13} aria-hidden="true" />
           </a>
         </div>
-        <div data-chrome-part="footer-brand">
+        <div className="grid justify-items-start gap-2.5" data-chrome-part="footer-brand">
           <Brand />
           <p>Confidential AI inference, routed and verified on Solana.</p>
-          <div data-chrome-part="footer-social" aria-label="Sonnely elsewhere">
+          <div className="flex items-center gap-3.5" data-chrome-part="footer-social" aria-label="Sonnely elsewhere">
             <a href="https://github.com/Sonnely-AI" aria-label="Sonnely on GitHub">
               GitHub <ArrowUpRight size={13} aria-hidden="true" />
             </a>
@@ -244,7 +263,7 @@ export function SiteFooter() {
         </div>
         <nav data-chrome-part="footer-nav" aria-label="Footer">
           {footerGroups.map(({ title, links }) => (
-            <section data-chrome-part="footer-group" key={title} aria-labelledby={`footer-${title.toLowerCase()}`}>
+            <section className="min-w-0 grid justify-items-start content-start gap-1.5" data-chrome-part="footer-group" key={title} aria-labelledby={`footer-${title.toLowerCase()}`}>
               <h2 id={`footer-${title.toLowerCase()}`}>{title}</h2>
               <ul>
                 {links.map(([href, label]) => (
@@ -256,7 +275,7 @@ export function SiteFooter() {
             </section>
           ))}
         </nav>
-        <div data-chrome-part="footer-meta">
+        <div className="flex items-center justify-end flex-wrap" data-chrome-part="footer-meta">
           <a href="/docs/quickstart">API quickstart <ArrowUpRight size={13} aria-hidden="true" /></a>
           <MotionSwitch icon />
           <p>© Sonnely</p>
@@ -276,7 +295,6 @@ export function ThemeSurface({ current, children }: { current: string; children:
       data-theme={theme}
       data-motion={motion ? "on" : "off"}
     >
-      <ShellRules />
       <a href="#content" data-chrome-part="skip">
         Skip to content
       </a>
@@ -314,7 +332,7 @@ export function CorrespondenceHero({
   children: ReactNode;
 }) {
   return (
-    <header data-correspondence-hero="">
+    <header className="relative grid items-end" data-correspondence-hero="">
       <div>
         <span>{eyebrow}</span>
         <h1>{title}</h1>

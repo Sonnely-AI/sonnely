@@ -11,7 +11,7 @@ import {
 } from "./receipt.ts";
 import { creditBalance, providerNames, providerOfSlug } from "./data.ts";
 import { CorrespondenceHero } from "./chrome.tsx";
-import { buttonAccent, buttonQuiet, monoSm, textLink } from "./ui.ts";
+import { buttonAccent, buttonQuiet, monoSm, textLink, siteContainer } from "./ui.ts";
 
 const nearDocs = "https://docs.near.ai/cloud/verification/cloud-api/response-signatures";
 const phalaDocs = "https://phala.com/confidential-ai-models/verification";
@@ -399,7 +399,7 @@ function ReceiptInspector() {
 
 export function VerifyPage() {
   return (
-    <div data-container="site" data-cor-page="">
+    <div className={siteContainer} data-cor-page="">
       <CorrespondenceHero
         eyebrow="Receipt verification · Sonnely"
         title="Check the evidence yourself."

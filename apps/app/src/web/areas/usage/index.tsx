@@ -16,10 +16,10 @@ import {
   creditDecimal,
   date,
   day,
+  mobileCardTable,
   shortDate,
 } from "../console/bits.tsx";
 import { providerIds, providerNames } from "../console/logs-shared.tsx";
-import "./usage.css";
 
 const usageCount = new Intl.NumberFormat("en-US");
 const usagePercent = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 1 });
@@ -327,7 +327,7 @@ function UsageBreakdown({
           </div>
         </div>
         {entries.length ? (
-          <div data-usage="card-table" className={tableWrapClass} role="region" aria-labelledby="request-breakdown" tabIndex={0}>
+          <div data-usage="card-table" className={cn(tableWrapClass, mobileCardTable)} role="region" aria-labelledby="request-breakdown" tabIndex={0}>
             <table className={tableClass}>
               <thead><tr>{[group, "Requests", "Failed", "Input", "Cached input", "Output", "Spend", "Held"].map((value) => <th scope="col" className={tableHeadClass} key={value}>{value}</th>)}</tr></thead>
               <tbody>
@@ -360,7 +360,7 @@ function RecentRequests({ rows }: { rows: Row[] }) {
           <h2 id="recent-request-references" className="text-base font-semibold">Recent requests</h2>
           <a className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline" href="/console/logs">Open request logs <ArrowUpRight size={15} aria-hidden="true" /></a>
         </div>
-        <div data-usage="card-table" className={tableWrapClass} role="region" aria-labelledby="recent-request-references" tabIndex={0}>
+        <div data-usage="card-table" className={cn(tableWrapClass, mobileCardTable)} role="region" aria-labelledby="recent-request-references" tabIndex={0}>
           <table className={tableClass}>
             <thead><tr><th scope="col" className={tableHeadClass}>Request</th><th scope="col" className={tableHeadClass}>Tokens</th><th scope="col" className={tableHeadClass}>Billing</th></tr></thead>
             <tbody>

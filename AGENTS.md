@@ -407,11 +407,10 @@ its generated machines to the VibeLang HTTP shell and React interface.
 
 ### Git workflow
 
-- Use GitHub's default `main` as the development baseline. Make changes on
-  topic branches in isolated worktrees and submit them for review.
-- Railway deploys pushes to `vibestack` to `sonnely.com`. Treat that branch
-  as a release ref. Verify the exact release from a clean checkout before
-  advancing it through a pull request.
+- Start work from an up-to-date `origin/main`. Use isolated topic branches
+  and open pull requests against `main`.
+- Railway deploys `main` to `sonnely.com`. Verify the candidate from a clean
+  checkout before merging. Confirm the deployed commit after the merge.
 
 ### Upstream tools
 

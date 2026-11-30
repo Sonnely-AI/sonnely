@@ -25,6 +25,7 @@ import {
 import { modelApiExample } from "./content.ts";
 import { cleanModelName, groupCatalog } from "./catalog-groups.ts";
 import { availabilityStatus, useLiveAvailability, type LiveAvailability } from "./catalog-data.ts";
+import { siteContainer } from "./ui.ts";
 
 const canonicalGroups = groupCatalog(catalog);
 
@@ -282,7 +283,7 @@ export function ModelPage({ provider, model }: { provider: string; model: string
     : `${providerName} catalog entry with no routed Sonnely endpoint.`);
 
   return (
-    <div data-container="site" className="pt-8 pb-16 md:pt-10 md:pb-24">
+    <div className={`${siteContainer} pt-8 pb-16 md:pt-10 md:pb-24`}>
       <nav className="mb-6 flex flex-wrap items-center justify-between gap-3 md:mb-9" aria-label="Model navigation">
         <a href="/models" className={link}>
           <ArrowLeft size={14} aria-hidden="true" /> Models

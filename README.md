@@ -193,15 +193,14 @@ available for retry.
 ## Deployment
 
 The [Phala staging workflow](.github/workflows/phala-image.yml) builds the
-Vibestack image from the `vibestack` branch in GitHub Actions. It boots the
+Vibestack image from `main` in GitHub Actions. It boots the
 published digest on an isolated Linux runner and checks health, writable
 state, a console route, its JavaScript, and the machine event stream before
 updating the staging `latest` tag. Deploy that verified digest to the Sonnely
 staging CVM to check public ingress and runtime credentials when a CVM is
-provisioned. Public [Sonnely](https://sonnely.com) runs on Railway. Use
-`vibestack` as the service's GitHub trigger branch and confirm the deployed
-commit in Railway before checking the public site. A push to `vibestack`
-also runs the image workflow.
+provisioned. Public [Sonnely](https://sonnely.com) runs on Railway. Configure
+the service to watch `main` and confirm the deployed commit in Railway
+before checking the public site.
 
 The [Dockerfile](Dockerfile) generates the machine code, builds the app and
 serves the web assets and HTTP API from one Node process with

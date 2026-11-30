@@ -25,7 +25,7 @@ export function PlaygroundResultContent({
 }) {
   if (imageUrl)
     return (
-      <figure data-playground-artifact>
+      <figure data-playground-artifact className="grid gap-3 justify-items-start m-0">
         <img src={imageUrl} alt="Generated output" />
         <figcaption>
           <span>PNG preview</span>
@@ -66,7 +66,7 @@ export function PlaygroundResultContent({
     return (
       <>
         {ranks?.success && (
-          <ol data-playground-result-list aria-label="Ranked documents">
+          <ol data-playground-result-list className="grid gap-2 m-0 ps-0" aria-label="Ranked documents">
             {ranks.data.map(({ index, relevance_score }) => (
               <li key={index}>
                 <span>{documents?.[index] ?? `Document ${index + 1}`}</span>
@@ -76,7 +76,7 @@ export function PlaygroundResultContent({
           </ol>
         )}
         {embeddings?.success && (
-          <ul data-playground-result-list aria-label="Embedding vectors">
+          <ul data-playground-result-list className="grid gap-2 m-0 ps-0" aria-label="Embedding vectors">
             {embeddings.data.map(({ index, embedding }) => (
               <li key={index}>
                 <span>Input {index + 1}</span>
@@ -86,7 +86,7 @@ export function PlaygroundResultContent({
           </ul>
         )}
         {answers?.success && (
-          <dl data-playground-result-list>
+          <dl data-playground-result-list className="grid gap-2 m-0 ps-0">
             {Object.entries(answers.data).map(([key, value]) => (
               <div key={key}>
                 <dt>{key === "decision" ? "Decision score" : key}</dt>
@@ -107,5 +107,5 @@ export function PlaygroundResultContent({
     );
   }
 
-  return text ? <div data-playground-plain-result>{text}</div> : null;
+  return text ? <div data-playground-plain-result className="whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</div> : null;
 }
