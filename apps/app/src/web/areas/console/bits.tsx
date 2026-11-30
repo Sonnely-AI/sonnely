@@ -1,7 +1,7 @@
-/* eslint-disable better-tailwindcss/no-unknown-classes -- shared console controls intentionally use the migrated console class names */
-import { useState, type ReactNode } from "react";
+import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { Check, ChevronDown, Copy, SlidersHorizontal } from "lucide-react";
+import { Alert, Button, EmptyState, cn } from "@repo/ui";
 import "./data-rows.css";
 
 export const shorten = (wallet: string) => wallet.slice(0, 4) + "…" + wallet.slice(-4);
@@ -52,75 +52,84 @@ export function WorkspaceHeading({
   children?: ReactNode;
 }) {
   return (
-    <header className="console-title">
-      <div className="console-title-identity">
-        <span className="console-title-icon">
-          <Icon size={21} aria-hidden="true" />
+    <header className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3 border-b border-border pb-4">
+      <div className="flex min-w-0 items-start gap-2.5">
+        <span className="mt-1 text-muted-foreground">
+          <Icon size={16} aria-hidden="true" />
         </span>
-        <div>
-          <h1>{title}</h1>
-          <p>{description}</p>
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold tracking-tight text-balance">{title}</h1>
+          <p className="mt-1 max-w-prose text-sm text-muted-foreground">{description}</p>
         </div>
       </div>
-      {children ? <div className="console-title-actions">{children}</div> : null}
+      {children ? <div className="flex flex-wrap items-center justify-end gap-2.5">{children}</div> : null}
     </header>
   );
 }
 
+type CopyStatus = "idle" | "copied" | "failed";
+
 export function CopyButton({ value, label = "Copy", quiet = true, className = "" }: { value: string; label?: string; quiet?: boolean; className?: string }) {
-  const [status, setStatus] = useState("");
-  const reset = () => setStatus("");
+  const [status, setStatus] = useState<CopyStatus>("idle");
+  const statusLabel = status === "copied" ? "Copied" : status === "failed" ? "Copy failed" : null;
+  const reset = () => setStatus("idle");
   async function copy() {
     try {
       await navigator.clipboard.writeText(value);
-      setStatus("Copied");
+      setStatus("copied");
     } catch {
-      setStatus("Copy failed");
+      setStatus("failed");
     }
   }
   return (
-    <button
+    <Button
       type="button"
-      className={`button ${quiet ? "quiet" : ""} small ${className}`}
-      aria-label={status || label}
+      variant={quiet ? "ghost" : "outline"}
+      size="sm"
+      className={cn("gap-1.5", className)}
+      aria-label={statusLabel ?? label}
       onBlur={reset}
       onPointerLeave={reset}
       onClick={() => void copy()}
     >
-      {status === "Copied" ? <Check size={15} aria-hidden /> : <Copy size={15} aria-hidden />}
-      {status || label}
-    </button>
+      {status === "copied" ? <Check size={15} aria-hidden /> : <Copy size={15} aria-hidden />}
+      {statusLabel ?? label}
+    </Button>
   );
 }
 
 export function Empty({ title, children, icon }: { title: string; children: ReactNode; icon: ReactNode }) {
   return (
-    <div className="empty">
-      <span className="empty-icon">{icon}</span>
-      <h2>{title}</h2>
-      <div>{children}</div>
-    </div>
+    <EmptyState title={title} icon={icon} className="rounded-lg border border-border bg-card px-6 py-14">
+      {children}
+    </EmptyState>
   );
 }
 
 export function Failure({ message }: { message: string }) {
-  return message ? (
-    <p className="error" role="alert">
-      {message}
-    </p>
-  ) : null;
+  return message ? <Alert variant="destructive" className="break-words">{message}</Alert> : null;
 }
 
 export function Detail({ label, children, mono = false }: { label: string; children: ReactNode; mono?: boolean }) {
   return (
-    <div className="detail">
-      <dt>{label}</dt>
-      <dd className={mono ? "mono" : undefined}>{children}</dd>
+    <div className="grid min-w-0 gap-1">
+      <dt className="font-mono text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</dt>
+      <dd className={cn("min-w-0 wrap-anywhere text-sm", mono && "font-mono")}>{children}</dd>
     </div>
   );
 }
 
 const narrowViewport = "(width <= 720px)";
+
+function subscribeNarrowViewport(callback: () => void) {
+  const query = window.matchMedia(narrowViewport);
+  query.addEventListener("change", callback);
+  return () => query.removeEventListener("change", callback);
+}
+
+function narrowViewportMatches() {
+  return window.matchMedia(narrowViewport).matches;
+}
 
 export function FilterPanel({
   label,
@@ -133,25 +142,28 @@ export function FilterPanel({
   className?: string;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(
-    () => typeof window === "undefined" || !window.matchMedia(narrowViewport).matches,
-  );
+  const [open, setOpen] = useState(false);
+  const narrow = useSyncExternalStore(subscribeNarrowViewport, narrowViewportMatches, () => false);
+  const bodyId = useId();
   return (
-    <div className={`filter-panel ${className}`}>
-      <button
+    <div className={cn("min-w-0", narrow && "grid gap-3", className)}>
+      {narrow ? <Button
         type="button"
-        className="filter-toggle"
+        variant="outline"
+        size="sm"
+        className="h-11 w-full justify-between px-3 py-2"
         aria-expanded={open}
+        aria-controls={bodyId}
         onClick={() => setOpen((current) => !current)}
       >
-        <span className="filter-toggle-label">
+        <span className="inline-flex min-w-0 items-center gap-2">
           <SlidersHorizontal size={15} aria-hidden="true" />
           {label}
-          {active > 0 && <span className="filter-active-count">{active}</span>}
+          {active > 0 && <span className="inline-grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 font-mono text-xs font-semibold text-primary-foreground">{active}</span>}
         </span>
-        <ChevronDown size={15} aria-hidden="true" className="filter-chevron" />
-      </button>
-      <div className="filter-body" data-open={open}>
+        <ChevronDown size={15} aria-hidden="true" className={cn("shrink-0 transition-transform", open && "rotate-180")} />
+      </Button> : null}
+      <div id={bodyId} hidden={narrow && !open} className="min-w-0">
         {children}
       </div>
     </div>
