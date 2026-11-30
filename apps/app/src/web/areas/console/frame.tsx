@@ -129,6 +129,7 @@ export interface ConsoleShell {
   crm: Remote<Crm>;
   profile: ConsoleProfile | null;
   termsRequired: boolean;
+  playgroundNotices: ReactNode;
   theme: Theme;
   motion: boolean;
   signIn: (wallet: string) => Promise<boolean>;
@@ -469,6 +470,22 @@ export function ConsoleFrame({ section, children }: { section: Section; children
     return !changed || settings.send({ type: "chooseTheme", theme: machineTheme(next) });
   }
 
+  const showSetup = Boolean(serviceEnabled && (setupOpen || (signedIn && crmProfile?.onboarding === "pending" && signedIn !== dismissedWallet)));
+  const notices = (
+    <>
+      {session.error && <p role="alert" className="text-sm text-destructive">{session.error}</p>}
+      {serviceEnabled && !profile && selected.id === "chat" && (
+        <div data-console-part="workspace-setup-invite" className="flex flex-wrap items-center [gap:0.4rem_0.65rem] [padding:0.65rem_0.9rem]">
+          <Sparkles size={16} aria-hidden />
+          <span>New to Sonnely?</span>
+          <button type="button" data-console-part="text-link" onClick={() => setSetupOpen(true)}>
+            Set up your workspace <ArrowUpRight size={14} aria-hidden />
+          </button>
+        </div>
+      )}
+      {termsRequired && !showSetup && <TermsAcceptance accept={acceptTerms} />}
+    </>
+  );
   const shell: ConsoleShell = {
     session,
     settings,
@@ -477,6 +494,7 @@ export function ConsoleFrame({ section, children }: { section: Section; children
     crm,
     profile,
     termsRequired,
+    playgroundNotices: selected.id === "chat" ? notices : null,
     theme,
     motion,
     signIn,
@@ -494,7 +512,6 @@ export function ConsoleFrame({ section, children }: { section: Section; children
     .filter((group) => group.items.length > 0);
   const visibleItems = visibleGroups.flatMap((group) => group.items);
   const inviteUrl = profile?.referral ? `${window.location.origin}/console?ref=${profile.referral}` : undefined;
-  const showSetup = Boolean(serviceEnabled && (setupOpen || (signedIn && crmProfile?.onboarding === "pending" && signedIn !== dismissedWallet)));
   return (
     <div ref={attachConsole} data-site-shell="" data-area="console" data-theme={theme} data-motion={motion ? "on" : "off"}>
       <div data-console-part="console" className="contents">
@@ -541,21 +558,7 @@ export function ConsoleFrame({ section, children }: { section: Section; children
         <main id="console-content" tabIndex={-1} data-console-part={selected.id === "chat" ? "console-chat" : "console-content"}>
           <ConsoleShellContext value={shell}>
             <SessionContext value={session}>
-              {session.error && (
-                <p role="alert" className="text-sm text-destructive">
-                  {session.error}
-                </p>
-              )}
-              {serviceEnabled && !profile && selected.id === "chat" && (
-                <div data-console-part="workspace-setup-invite" className="flex flex-wrap items-center [gap:0.4rem_0.65rem] [padding:0.65rem_0.9rem]">
-                  <Sparkles size={16} aria-hidden />
-                  <span>New to Sonnely?</span>
-                  <button type="button" data-console-part="text-link" onClick={() => setSetupOpen(true)}>
-                    Set up your workspace <ArrowUpRight size={14} aria-hidden />
-                  </button>
-                </div>
-              )}
-              {termsRequired && !showSetup && <TermsAcceptance accept={acceptTerms} />}
+              {selected.id !== "chat" && notices}
               {showSetup && (
                 <Onboarding
                   wallet={signedIn || undefined}

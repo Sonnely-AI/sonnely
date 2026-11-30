@@ -27,7 +27,7 @@ import { MarkdownContent } from "../../syntax.tsx";
 import { SearchField } from "../../search.tsx";
 import { useRemote } from "../../remote.ts";
 import type { PrivateChatSession } from "../../session.ts";
-import { useWorkspaceSession } from "./frame.tsx";
+import { useConsoleShell, useWorkspaceSession } from "./frame.tsx";
 import { readReceiptEnvelope, type ReceiptEnvelope } from "../site/receipt.ts";
 import { Playground, PlaygroundControls } from "./playground.tsx";
 import { PlaygroundCopyButton } from "./playground-copy.tsx";
@@ -526,16 +526,23 @@ function attachTranscript(viewport: HTMLDivElement | null) {
 }
 
 function ChatTranscript({ hasMessages, children }: { hasMessages: boolean; children: ReactNode }) {
+  const { chat } = use(PlaygroundControls);
+  const { playgroundNotices } = useConsoleShell();
+  const notices = chat ? playgroundNotices : null;
   return (
     <div
       ref={hasMessages ? attachTranscript : undefined}
       data-chat-part="transcript"
-      className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+      className="relative min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
       role="region"
       aria-label="Messages"
       tabIndex={0}
     >
-      <div className="flow-root">{children}</div>
+      <div className="flow-root">
+        {!hasMessages && notices}
+        {children}
+        {hasMessages && notices}
+      </div>
     </div>
   );
 }

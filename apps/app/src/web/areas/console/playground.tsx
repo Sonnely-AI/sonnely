@@ -1,5 +1,6 @@
 import { createContext, useRef, useState, type ReactNode } from "react";
 import { Terminal } from "lucide-react";
+import { useConsoleShell } from "./frame.tsx";
 import { PlaygroundInference, workloadOptions, type Workload } from "./playground-inference.tsx";
 
 const groups = {
@@ -22,6 +23,7 @@ const PlaygroundControlsContext = createContext<{
 export const PlaygroundControls = PlaygroundControlsContext;
 
 export function Playground({ children, signedIn }: { children: ReactNode; signedIn: boolean }) {
+  const { playgroundNotices } = useConsoleShell();
   const [endpoint, setEndpoint] = useState<Workload | "chat">("chat");
   const [visited, setVisited] = useState<Workload[]>([]);
   const [controls, setControls] = useState<HTMLDivElement | null>(null);
@@ -77,6 +79,7 @@ export function Playground({ children, signedIn }: { children: ReactNode; signed
         }}
       >
         <div data-playground-stage className={chat ? "flex min-h-0 min-w-0 flex-1 flex-col" : "min-w-0 [min-block-size:clamp(30rem,_calc(100dvh_-_9rem),_49rem)]"}>
+          {!chat && playgroundNotices}
           <div data-playground-mode className={chat ? "flex min-h-0 flex-1 flex-col" : undefined} hidden={!chat}>
             {children}
           </div>
