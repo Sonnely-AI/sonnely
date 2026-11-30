@@ -1741,22 +1741,6 @@ html[data-initial-theme="light"] [data-site-shell] :is(.home,[data-home]) {
   }
 }
 
-[data-site-shell] [data-workspace-tabs] button {
-  min-height: 46px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 14px;
-  text-align: left;
-  border: 1px solid transparent;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--muted-foreground);
-  font: 500 12.5px var(--font-mono);
-  letter-spacing: 0.04em;
-  text-transform: lowercase;
-}
-
 [data-site-shell] [data-home-api-segments] button:hover {
   color: var(--foreground);
 }
@@ -1768,18 +1752,6 @@ html[data-initial-theme="light"] [data-site-shell] :is(.home,[data-home]) {
 [data-site-shell] [data-quickstart-request] [data-home-api-segments] button {
   min-height: 30px;
   font-size: 11.5px;
-}
-
-[data-site-shell] [data-workspace-tabs] button:hover {
-  color: var(--foreground);
-  background: var(--secondary);
-}
-
-[data-site-shell] [data-workspace-tabs] button[aria-selected="true"] {
-  border-color: var(--border);
-  background: var(--accent);
-  color: var(--foreground);
-  box-shadow: inset 3px 0 0 var(--ring);
 }
 
 [data-site-shell] :is([data-site-preview]) figcaption {
@@ -1802,11 +1774,6 @@ html[data-initial-theme="light"] [data-site-shell] :is(.home,[data-home]) {
 
 [data-site-shell] :is([data-site-preview]) figcaption svg {
   color: var(--ring);
-}
-
-[data-site-shell] [data-workspace-preview-copy] .text-link {
-  color: var(--ring);
-  min-height: 44px;
 }
 
 [data-site-shell] :is(.home,[data-home]) .section-head > .text-link {
@@ -1956,32 +1923,17 @@ html[data-initial-theme="light"] [data-site-shell] :is(.home,[data-home]) {
 }
 
 [data-site-shell] [data-workspace-showcase] {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: clamp(14px, 2.5vw, 36px);
-  padding: var(--home-inset);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: linear-gradient(135deg, var(--card), light-dark(var(--secondary), var(--secondary)));
+  background: linear-gradient(135deg, var(--card), var(--secondary));
 }
 
-[data-site-shell] [data-workspace-tabs] {
-  display: grid;
-  align-content: start;
-  gap: 7px;
-}
-
-[data-site-shell] [data-workspace-tab-index] {
-  color: var(--ring);
-  font-size: 10.5px;
-}
-
-[data-site-shell] [data-workspace-preview] {
-  min-width: 0;
-}
-
-[data-site-shell] [data-workspace-visual] {
-  min-width: 0;
+[data-site-shell] [data-workspace-tabs] button[aria-selected="true"]::before {
+  position: absolute;
+  inset-block: 1px;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: var(--radius-control) 0 0 var(--radius-control);
+  background: var(--ring);
+  content: "";
 }
 
 [data-site-shell] :is([data-site-preview]) {
@@ -2049,8 +2001,7 @@ html[data-initial-theme="light"] [data-site-shell] :is(.home,[data-home]) {
   border-top: 1px solid color-mix(in srgb, var(--border) 66%, transparent);
 }
 
-[data-site-shell] :is([data-site-preview]) dt,
-[data-site-shell] [data-workspace-preview-copy] p {
+[data-site-shell] :is([data-site-preview]) dt {
   color: var(--muted-foreground);
 }
 
@@ -2104,10 +2055,6 @@ html[data-initial-theme="light"] [data-site-shell] :is(.home,[data-home]) {
   color: var(--muted-foreground);
 }
 
-[data-site-shell] [data-workspace-tabs] button[aria-selected="true"] svg {
-  color: var(--ring);
-}
-
 [data-site-shell] :is([data-site-faq]) details[open] summary > svg {
   color: var(--ring);
   transform: rotate(45deg);
@@ -2152,24 +2099,10 @@ html[data-initial-theme="light"] [data-site-shell] :is(.home,[data-home]) {
   );
 }
 
-[data-site-shell] [data-workspace-preview-copy] {
-  padding: 18px 2px 0;
-}
-
-[data-site-shell] [data-workspace-preview-copy] h3 {
-  margin-bottom: 6px;
-  font-size: clamp(19px, 1.8vw, 25px);
-}
-
 [data-site-shell] [data-resource-row]:first-child h3 {
   font-size: clamp(18px, 2vw, 27px);
 }
 
-@media (width >= 741px) {
-  [data-site-shell] [data-workspace-showcase] {
-    grid-template-columns: minmax(172px, 0.42fr) minmax(0, 1.58fr);
-  }
-}
 
 @media (width >= 860px) {
   [data-site-shell] :is([data-preview-part="body"]) {

@@ -846,15 +846,21 @@ function WorkspacePreview() {
           See pricing <ArrowUpRight size={16} aria-hidden="true" />
         </a>
       </div>
-      <div data-workspace-showcase="" data-reveal="fade">
+      <div
+        data-workspace-showcase=""
+        data-reveal="fade"
+        className="grid grid-cols-[minmax(0,1fr)] gap-[clamp(14px,2.5vw,36px)] rounded-md border border-border p-(--home-inset) min-[741px]:grid-cols-[minmax(172px,0.42fr)_minmax(0,1.58fr)]"
+      >
         <div
           data-workspace-tabs=""
+          className="grid content-start gap-1.75"
           role="tablist"
           aria-orientation="vertical"
           aria-label="Workspace preview"
         >
           {workspaceCards.map(({ id, label, icon: Icon }, index) => (
             <Button variant="ghost" size="auto"
+              className="relative min-h-[46px] justify-start gap-2.5 rounded-control border border-transparent px-3.5 py-2 text-start font-mono text-[12.5px] tracking-[0.04em] text-muted-foreground lowercase hover:bg-secondary aria-selected:border-border aria-selected:bg-accent aria-selected:text-foreground aria-selected:[&_svg]:text-ring"
               id={"workspace-tab-" + id}
               type="button"
               role="tab"
@@ -865,7 +871,7 @@ function WorkspacePreview() {
               onClick={() => setActive(index)}
               onKeyDown={(event) => navigate(event, index)}
             >
-              <span data-workspace-tab-index="" aria-hidden="true">
+              <span data-workspace-tab-index="" className="text-[10.5px] text-ring" aria-hidden="true">
                 {String(index + 1).padStart(2, "0")}
               </span>
               <Icon size={18} aria-hidden="true" /> {label}
@@ -876,6 +882,7 @@ function WorkspacePreview() {
           ({ id, previewTitle, icon: Icon, title, description, link, action, Preview }, index) => (
             <div
               data-workspace-preview=""
+              className="min-w-0"
               id={"workspace-panel-" + id}
               role="tabpanel"
               aria-labelledby={"workspace-tab-" + id}
@@ -885,7 +892,7 @@ function WorkspacePreview() {
             >
               {index === active && (
                 <>
-                  <div data-workspace-visual="">
+                  <div data-workspace-visual="" className="min-w-0">
                     <figure data-site-preview="">
                       <figcaption>
                         <Icon size={15} aria-hidden="true" /> <strong>{previewTitle}</strong>
@@ -896,10 +903,10 @@ function WorkspacePreview() {
                       </div>
                     </figure>
                   </div>
-                  <div data-workspace-preview-copy="">
-                    <h3>{title}</h3>
-                    <p>{description}</p>
-                    <a className={textLink} href={link}>
+                  <div data-workspace-preview-copy="" className="px-0.5 pt-4.5">
+                    <h3 className="[margin-bottom:6px] text-[clamp(19px,1.8vw,25px)]">{title}</h3>
+                    <p className="text-muted-foreground">{description}</p>
+                    <a className={`${textLink} min-h-11 text-ring`} href={link}>
                       {action} <ArrowUpRight size={16} aria-hidden="true" />
                     </a>
                   </div>
