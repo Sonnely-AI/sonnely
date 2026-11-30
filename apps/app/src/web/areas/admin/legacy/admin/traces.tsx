@@ -180,9 +180,10 @@ export function TracesPanel({ open }: { open?: (id: string) => void }) {
   const [range, setRange] = useState<Range>("all");
   const [auto, setAuto] = useState(false);
   const [trail, setTrail] = useState<string[]>([]);
-  const [revision, setRevision] = useState(0);
+  const [manualRevision, setRevision] = useState(0);
+  const autoRevision = usePolling(30_000, auto);
+  const revision = manualRevision + autoRevision;
   const refresh = () => setRevision((value) => value + 1);
-  usePolling(refresh, 30_000, auto);
   const cursor = trail.at(-1);
   const since = useMemo(
     () => (range === "all" ? undefined : Date.now() - rangeMs[range]),

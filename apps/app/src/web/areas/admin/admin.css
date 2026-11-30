@@ -162,11 +162,6 @@
   }
 }
 
-/* Trace toolbar: wrap filter controls instead of forcing horizontal overflow. */
-.site .admin-toolbar {
-  row-gap: 8px;
-}
-
 .site .trace-panel .crm-search {
   flex: 1 1 12rem;
   min-width: 0;
@@ -213,15 +208,4 @@
 
 .site [data-admin-area] .section-head h3 {
   font-size: 16px;
-}
-
-/* Filter selects size to their longest option; without this a long model id
-   forces the toolbar (and the page) past the mobile viewport. */
-.site [data-admin-area] .admin-toolbar {
-  min-width: 0;
-}
-
-.site [data-admin-area] .admin-toolbar > select,
-.site [data-admin-area] .admin-toolbar > input {
-  min-width: 0;
 }

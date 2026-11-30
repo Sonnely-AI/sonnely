@@ -421,10 +421,10 @@ export function SupportInbox({ open }: { open?: (account: string) => void }) {
     search,
     ...(cursor ? { cursor } : {}),
   }).toString();
-  const state = useCrm<SupportPage>("admin-crm?" + params, revision);
+  const autoRevision = usePolling(30_000);
+  const state = useCrm<SupportPage>("admin-crm?" + params, revision + autoRevision);
   const page = state?.data;
   const refresh = () => setRevision((value) => value + 1);
-  usePolling(refresh, 30_000);
 
   async function apply(op: BulkOperation) {
     if (!selected.length) return;

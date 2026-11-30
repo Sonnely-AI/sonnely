@@ -971,7 +971,7 @@ html[data-initial-theme="light"]:not(.dark) [data-docs-part="shell"]{
   min-width: 0;
 }
 
-.site .trace-panel .admin-toolbar .crm-search{
+.site .trace-panel [data-admin-toolbar] .crm-search{
   flex: 0 1 14rem;
 }
 
