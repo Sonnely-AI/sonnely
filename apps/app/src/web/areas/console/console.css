@@ -188,7 +188,7 @@
   text-wrap: balance;
 }
 
-[data-site-shell][data-theme] [data-console-part="console"] :is(.panel, .composer, [data-admin-access], [data-wallet-pop]) {
+[data-site-shell][data-theme] [data-console-part="console"] :is(.panel, [data-chat-part="composer"], [data-admin-access], [data-wallet-pop]) {
   box-shadow: none;
 }
 
@@ -416,22 +416,22 @@
   background: var(--line);
 }
 
-[data-site-shell][data-theme] [data-console-part="console"] .chat-layout {
+[data-site-shell][data-theme] [data-console-part="console"] [data-chat-part="layout"] {
   background: color-mix(in srgb, var(--surface) 36%, transparent);
   border-radius: var(--radius);
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  [data-site-shell][data-theme] [data-console-part="console"] :is([data-console-part="console-bar"], .chat-layout) {
+  [data-site-shell][data-theme] [data-console-part="console"] :is([data-console-part="console-bar"], [data-chat-part="layout"]) {
     background: var(--surface);
   }
 }
 
-[data-site-shell][data-theme] [data-console-part="console"] .sessions {
+[data-site-shell][data-theme] [data-console-part="console"] [data-chat-part="sessions"] {
   background: color-mix(in srgb, var(--card) 58%, var(--surface));
 }
 
-[data-site-shell][data-theme] [data-console-part="console"][data-motion="on"] :is(.console-title, [data-console-part="console-content"] > *, .chat-welcome, .playground-entry) {
+[data-site-shell][data-theme] [data-console-part="console"][data-motion="on"] :is(.console-title, [data-console-part="console-content"] > *, [data-chat-part="entry"], .playground-entry) {
   animation-name: workspace-content-in;
   animation-duration: 280ms;
 }
@@ -449,7 +449,7 @@
 }
 
 [data-site-shell][data-theme] [data-console-part="console"][data-motion="off"]
-  :is(.console-title, [data-console-part="console-content"] > *, .chat-welcome, .playground-entry, .chart-panel .bars span) {
+  :is(.console-title, [data-console-part="console-content"] > *, [data-chat-part="entry"], .playground-entry, .chart-panel .bars span) {
   animation: none;
 }
 

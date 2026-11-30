@@ -1,6 +1,5 @@
-/* eslint-disable better-tailwindcss/no-unknown-classes, no-restricted-syntax, max-lines-per-function, react-hooks/refs, @eslint-react/no-use-context, @eslint-react/naming-convention-ref-name, @eslint-react/no-array-index-key -- playground migration preserves the original form markup, class names and screen structure */
 import { createPortal } from "react-dom";
-import { useCallback, useContext, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { use, useCallback, useRef, useState, useSyncExternalStore, type FormEvent, type RefObject } from "react";
 import {
   ArrowUp,
   ArrowUpRight,
@@ -19,7 +18,8 @@ import {
   Trash2,
   Wallet,
 } from "lucide-react";
-import { enabled, initial as chatInitial, parseEvent, step, type Chat, type Thread } from "../../../../gen/app__console__chat.ts";
+import { Alert, Button, Checkbox, Label, Textarea } from "@repo/ui";
+import { enabled, initial as chatInitial, parseEvent, step, type Chat, type Message, type Thread } from "../../../../gen/app__console__chat.ts";
 import type { Console as ConsoleSettings } from "../../../../gen/app__console.ts";
 import { MarkdownContent } from "../../syntax.tsx";
 import { SearchField } from "../../search.tsx";
@@ -69,6 +69,8 @@ const samples = [
       "Your wallet signs a message tied to this site and a one-time challenge. The server checks the signature against your public Solana address and opens a session. Signing in does not send a transaction or move your funds.",
   },
 ];
+
+type Sample = (typeof samples)[number];
 
 // spec/app/console/index.md, "The chat-history choice toggles"
 let ephemeralState: Chat = chatInitial;
@@ -159,6 +161,592 @@ function readSelection(): Selection {
   }
 }
 
+function hashText(text: string) {
+  let hash = 0;
+  for (let index = 0; index < text.length; index += 1) hash = (hash * 31 + text.charCodeAt(index)) >>> 0;
+  return hash.toString(36);
+}
+
+function conversationTooLong({
+  current,
+  model,
+  prompt,
+  selection,
+}: {
+  current: Thread | undefined;
+  model: string;
+  prompt: string;
+  selection: Selection;
+}) {
+  const history = [...(current?.messages ?? []), { role: "User" as const, content: prompt, model }]
+    .map((message) => ({ role: message.role.toLowerCase(), content: message.content }));
+  const input = {
+    model,
+    messages: [{ role: "system", content: "Use concise, clear language." }, ...history.slice(-31)],
+    max_tokens: 1024,
+    stream: true,
+    provider: { only: [selection.provider, ...selection.fallbacks], ...(selection.fallbacks.length ? { allow_fallbacks: true } : {}) },
+  };
+  return new TextEncoder().encode(JSON.stringify(input)).byteLength > 36_000;
+}
+
+async function finishStream({
+  chat,
+  controller,
+  historyOn,
+  id,
+  onLive,
+  onReceipt,
+  runModel,
+  selection,
+}: {
+  chat: Remote<Chat>;
+  controller: AbortController;
+  historyOn: boolean;
+  id: string;
+  onLive: (live: { id: string; model: string; text: string }) => void;
+  onReceipt: (receipt: { thread: string; envelope: ReceiptEnvelope }) => void;
+  runModel: string;
+  selection: Selection;
+}) {
+  let streamed = "";
+  try {
+    const result = await streamReply({
+      id,
+      model: runModel,
+      signal: controller.signal,
+      includeReceipt: selection.receipt,
+      provider: selection.provider,
+      fallbacks: selection.fallbacks,
+      messages: historyOn ? undefined : ephemeralThreadMessages(id),
+      onText: (next) => {
+        streamed = next;
+        onLive({ id, model: runModel, text: next });
+      },
+    });
+    streamed = result.content;
+    await chat.send({ type: "reply", id, model: runModel, text: result.content || "The model returned no text." });
+    if (result.envelope) onReceipt({ thread: id, envelope: result.envelope });
+    return { streamed, stopped: false };
+  } catch (failure) {
+    if (controller.signal.aborted) {
+      if (streamed) await chat.send({ type: "reply", id, model: runModel, text: streamed });
+      return { streamed, stopped: true };
+    }
+    throw failure;
+  }
+}
+
+function keyedMessages(messages: Message[]) {
+  const repeatedPrompts = new Map<string, number>();
+  let turn = "";
+  return messages.map((message) => {
+    if (message.role === "User") {
+      const prompt = [message.model, message.content.length, hashText(message.content)].join(":");
+      const occurrence = repeatedPrompts.get(prompt) ?? 0;
+      repeatedPrompts.set(prompt, occurrence + 1);
+      turn = prompt + ":" + occurrence;
+    }
+    return { key: turn + ":" + message.role, message };
+  });
+}
+
+function HistorySidebar({
+  activeId,
+  busy,
+  current,
+  historyOn,
+  historyButtonRef,
+  onClose,
+  onNew,
+  onOpen,
+  onRemove,
+  onSearch,
+  search,
+  threads,
+}: {
+  activeId: string | undefined;
+  busy: boolean;
+  current: Thread | undefined;
+  historyOn: boolean;
+  historyButtonRef: RefObject<HTMLButtonElement | null>;
+  onClose: () => void;
+  onNew: () => void;
+  onOpen: (id: string) => void;
+  onRemove: (id: string) => void;
+  onSearch: (value: string) => void;
+  search: string;
+  threads: Thread[];
+}) {
+  return (
+    <aside
+      id="playground-history"
+      data-chat-part="sessions"
+      aria-label="Conversation history"
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.stopPropagation();
+          onClose();
+          historyButtonRef.current?.focus();
+        }
+      }}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <strong className="text-sm">Conversations</strong>
+        <Button type="button" variant="outline" size="icon" className="size-7" aria-label="New chat" onClick={onNew} disabled={busy}>
+          <Plus size={18} />
+        </Button>
+      </div>
+      <SearchField
+        className="mt-4 mb-2.5"
+        aria-label="Search conversations"
+        placeholder="Search conversations"
+        value={search}
+        onChange={(event) => onSearch(event.target.value)}
+      />
+      {threads.length ? (
+        threads
+          .filter((thread) => thread.messages[0]?.content.toLowerCase().includes(search.toLowerCase()))
+          .map((thread) => {
+            const title = thread.messages[0]?.content || "Untitled chat";
+            return (
+              <div data-chat-part="thread-item" className="my-1.5 grid grid-cols-[minmax(0,1fr)_auto] gap-1" key={thread.id}>
+                <Button
+                  type="button"
+                  variant={thread.id === activeId ? "secondary" : "ghost"}
+                  className="h-auto min-h-0 justify-start overflow-hidden rounded-sm px-1.5 py-1 text-left text-[13px] font-normal"
+                  disabled={busy}
+                  aria-label={title}
+                  aria-current={thread.id === activeId ? "true" : undefined}
+                  onClick={() => onOpen(thread.id)}
+                >
+                  <span className="truncate">{title}</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-7"
+                  aria-label={"Delete " + title}
+                  disabled={busy}
+                  onClick={() => onRemove(thread.id)}
+                >
+                  <Trash2 size={14} />
+                </Button>
+              </div>
+            );
+          })
+      ) : (
+        <p className="mt-2 text-xs text-muted-foreground">
+          {historyOn
+            ? "Your conversations appear here. History is kept server-side in this workspace."
+            : "Your conversations appear here. With chat history off they last only for this browser session."}
+        </p>
+      )}
+      {!!current?.messages.length && (
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          <Button variant="outline" size="sm" type="button" onClick={() => downloadTranscript(current)} disabled={busy}>
+            <Download size={16} aria-hidden="true" /> Export
+          </Button>
+          <PlaygroundCopyButton value={transcript(current, "txt")} label="Copy transcript" />
+        </div>
+      )}
+      <a data-chat-link className="mt-7 inline-flex items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline" href="/console/keys">
+        <KeyRound size={15} /> Set up API access
+      </a>
+    </aside>
+  );
+}
+
+function downloadTranscript(current: Thread) {
+  const url = URL.createObjectURL(new Blob([transcript(current, "md")], { type: "text/markdown" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "sonnely-chat-" + current.id.slice(0, 8) + ".md";
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function downloadReceipt(envelope: ReceiptEnvelope) {
+  const data = {
+    sonnely_receipt: envelope.receipt,
+    ...(envelope.requestId ? { sonnely_request_id: envelope.requestId } : {}),
+  };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2) + "\n"], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "sonnely-receipt.json";
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function ChatToolbar({
+  busy,
+  controls,
+  fallbacks,
+  historyOpen,
+  historyButtonRef,
+  model,
+  onHistory,
+  onNew,
+  onRoute,
+  provider,
+}: {
+  busy: boolean;
+  controls: { mount: HTMLDivElement | null; chat: boolean };
+  fallbacks: ProviderId[];
+  historyOpen: boolean;
+  historyButtonRef: RefObject<HTMLButtonElement | null>;
+  model: string;
+  onHistory: () => void;
+  onNew: () => void;
+  onRoute: (model: string, provider: ProviderId, fallbacks: ProviderId[]) => void;
+  provider: ProviderId;
+}) {
+  if (!controls.chat || !controls.mount) return null;
+  return createPortal(
+    <div data-chat-part="controls">
+      <PlaygroundRoute
+        model={model}
+        provider={provider}
+        fallbacks={fallbacks}
+        availableProviders={[...providerIds]}
+        disabled={busy}
+        onChange={onRoute}
+      />
+      <div data-chat-part="tools">
+        <Button
+          variant="outline"
+          size="sm"
+          type="button"
+          onClick={onHistory}
+          ref={historyButtonRef}
+          aria-label="History"
+          aria-expanded={historyOpen}
+          aria-controls="playground-history"
+        >
+          <History size={16} aria-hidden="true" /> <span className="max-md:hidden">History</span>
+        </Button>
+        <Button variant="outline" size="sm" type="button" aria-label="New chat" onClick={onNew} disabled={busy}>
+          <Plus size={16} aria-hidden="true" /> <span className="max-md:hidden">New chat</span>
+        </Button>
+      </div>
+    </div>,
+    controls.mount,
+  );
+}
+
+function MessageFooter({
+  activeSample,
+  busy,
+  currentId,
+  index,
+  isLast,
+  lastReceipt,
+  message,
+  onEdit,
+  onRetry,
+  providerName,
+  ready,
+  stopped,
+}: {
+  activeSample: boolean;
+  busy: boolean;
+  currentId: string | undefined;
+  index: number;
+  isLast: boolean;
+  lastReceipt: { thread: string; envelope: ReceiptEnvelope } | null;
+  message: Message;
+  onEdit: (index: number) => void;
+  onRetry: () => void;
+  providerName: string;
+  ready: boolean;
+  stopped: boolean;
+}) {
+  if (activeSample) return message.role === "Assistant" ? <PlaygroundCopyButton value={message.content} label="Copy response" /> : null;
+  return (
+    <div data-chat-part="message-footer" className="mt-2.5 flex items-center justify-between gap-2.5">
+      <span data-chat-part="message-stamp" className="text-xs text-muted-foreground">
+        {stopped && isLast ? "Stopped · " : ""}
+        {providerName}
+      </span>
+      <span data-chat-part="message-actions" className="ms-auto flex items-center gap-1">
+        {message.role === "Assistant" && !(busy && isLast) && <PlaygroundCopyButton value={message.content} label="Copy response" />}
+        {message.role === "Assistant" && lastReceipt && lastReceipt.thread === currentId && isLast && (
+          <>
+            <Button variant="outline" size="sm" type="button" onClick={() => downloadReceipt(lastReceipt.envelope)}>
+              <Download size={14} aria-hidden="true" /> Download receipt
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <a href="/verify">
+                Inspect receipt <ArrowUpRight size={13} aria-hidden="true" />
+              </a>
+            </Button>
+          </>
+        )}
+        {message.role === "User" && (
+          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => onEdit(index)}>
+            <Pencil size={13} aria-hidden="true" /> Edit
+          </Button>
+        )}
+        {isLast && ready && (
+          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onRetry}>
+            <RotateCcw size={13} aria-hidden="true" /> Retry
+          </Button>
+        )}
+      </span>
+    </div>
+  );
+}
+
+function MessageList({
+  activeSample,
+  busy,
+  currentId,
+  fallbackModel,
+  lastReceipt,
+  messages,
+  onEdit,
+  onRetry,
+  providerName,
+  ready,
+  stopped,
+}: {
+  activeSample: Sample | null;
+  busy: boolean;
+  currentId: string | undefined;
+  fallbackModel: string;
+  lastReceipt: { thread: string; envelope: ReceiptEnvelope } | null;
+  messages: Message[];
+  onEdit: (index: number) => void;
+  onRetry: () => void;
+  providerName: string;
+  ready: boolean;
+  stopped: boolean;
+}) {
+  return (
+    <section data-chat-part="messages" aria-label="Messages">
+      {activeSample && <p data-chat-part="sample-note">Sample transcript</p>}
+      {keyedMessages(messages).map(({ key, message }, index) => (
+        <article data-chat-part="message" data-chat-role={message.role.toLowerCase()} key={key}>
+          <div className="mb-1.5 font-mono text-xs text-muted-foreground">
+            {message.role === "User" ? "You" : activeSample ? "Sonnely sample" : nameOf(message.model || fallbackModel)}
+          </div>
+          {message.role === "Assistant" ? (
+            <div data-chat-part="markdown">
+              <MarkdownContent mode="static" disallowedElements={["img", "video", "audio", "source", "iframe"]} controls={false}>
+                {message.content}
+              </MarkdownContent>
+            </div>
+          ) : (
+            <p>{message.content}</p>
+          )}
+          <MessageFooter
+            activeSample={activeSample !== null}
+            busy={busy}
+            currentId={currentId}
+            index={index}
+            isLast={index === messages.length - 1}
+            lastReceipt={lastReceipt}
+            message={message}
+            onEdit={onEdit}
+            onRetry={onRetry}
+            providerName={providerName}
+            ready={ready}
+            stopped={stopped}
+          />
+        </article>
+      ))}
+      {busy && (
+        <p data-chat-part="stream-state" aria-hidden="true">
+          <span /> {messages.at(-1)?.role === "Assistant" ? "Streaming response…" : "Waiting for model…"}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function ComposerPanel({
+  abortRef,
+  busy,
+  composerRef,
+  editing,
+  onCancelEdit,
+  onSubmit,
+  onText,
+  ready,
+  routeReady,
+  text,
+}: {
+  abortRef: React.RefObject<AbortController | null>;
+  busy: boolean;
+  composerRef: React.RefObject<HTMLTextAreaElement | null>;
+  editing: boolean;
+  onCancelEdit: () => void;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onText: (value: string) => void;
+  ready: boolean;
+  routeReady: boolean;
+  text: string;
+}) {
+  return (
+    <div data-chat-part="entry">
+      {editing && (
+        <p data-chat-part="editing" role="status">
+          <span>Editing an earlier message. Sending replaces it and anything after it.</span>
+          <Button type="button" variant="ghost" size="sm" data-chat-part="history-save" className="underline underline-offset-4" onClick={onCancelEdit}>
+            Cancel
+          </Button>
+        </p>
+      )}
+      <form id="playground-message-form" data-chat-part="composer" onSubmit={onSubmit}>
+        <Textarea
+          ref={composerRef}
+          rows={3}
+          value={text}
+          onChange={(event) => onText(event.target.value)}
+          maxLength={12000}
+          aria-label="Message"
+          enterKeyHint="send"
+          placeholder="Ask a question or describe a task…"
+          data-chat-part="composer-field"
+          className="min-h-24 max-h-60 resize-y rounded-none border-0 bg-transparent px-4 pb-2 pt-4 text-base shadow-none focus-visible:border-transparent focus-visible:ring-0"
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && ready && text.trim() && !busy && routeReady) {
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            }
+          }}
+        />
+      </form>
+      <div data-chat-part="composer-controls">
+        {busy ? (
+          <Button
+            variant="outline"
+            type="button"
+            data-chat-part="send"
+            className="min-h-11 px-3.5"
+            onClick={() => {
+              composerRef.current?.focus();
+              abortRef.current?.abort();
+            }}
+            aria-label="Stop response"
+          >
+            <span>Stop</span>
+            <Square size={13} aria-hidden="true" />
+          </Button>
+        ) : (
+          <Button
+            variant="primary"
+            type="submit"
+            form="playground-message-form"
+            data-chat-part="send"
+            className="min-h-11 px-3.5"
+            aria-label="Send message"
+            disabled={!ready || !text.trim() || !routeReady}
+          >
+            <span>Send</span>
+            <ArrowUp size={17} aria-hidden="true" />
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function EmptyPrompts({ onSelect }: { onSelect: (index: number) => void }) {
+  return (
+    <section data-chat-part="starters" className="mt-5 grid gap-2" aria-labelledby="playground-starters-title">
+      <h2 id="playground-starters-title" className="text-xs font-medium text-muted-foreground">
+        Try a sample
+      </h2>
+      <div data-chat-part="prompts" className="grid w-full gap-2 sm:grid-cols-3">
+        {samples.map(({ prompt, title, icon: Icon }, index) => (
+          <Button
+            type="button"
+            variant="outline"
+            key={prompt}
+            aria-description={prompt}
+            data-chat-part="prompt"
+            className="h-auto min-h-11 justify-start gap-2 rounded-md px-2.5 py-2 text-left"
+            onClick={() => onSelect(index)}
+          >
+            <Icon size={17} className="text-primary" aria-hidden="true" />
+            <strong>{title}</strong>
+            <ArrowUpRight size={14} aria-hidden="true" />
+          </Button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function WorkloadShortcuts({ select }: { select: (endpoint: "audio/transcriptions" | "convert/file" | "redact") => void }) {
+  return (
+    <div data-chat-part="workload-shortcuts" className="mt-4 flex flex-wrap gap-2" aria-label="Other inference tasks" role="group">
+      <Button type="button" variant="outline" className="min-h-11 rounded-full px-3.5" onClick={() => select("audio/transcriptions")}>
+        <AudioLines size={17} className="text-primary" aria-hidden="true" /> Transcribe audio
+      </Button>
+      <Button type="button" variant="outline" className="min-h-11 rounded-full px-3.5" onClick={() => select("convert/file")}>
+        <FileText size={17} className="text-primary" aria-hidden="true" /> Convert a PDF
+      </Button>
+      <Button type="button" variant="outline" className="min-h-11 rounded-full px-3.5" onClick={() => select("redact")}>
+        <ShieldCheck size={17} className="text-primary" aria-hidden="true" /> Redact text
+      </Button>
+    </div>
+  );
+}
+
+function ChatBelowComposer({
+  busy,
+  empty,
+  error,
+  historyOn,
+  onSample,
+  ready,
+  rememberSelection,
+  select,
+  selection,
+  signedIn,
+}: {
+  busy: boolean;
+  empty: boolean;
+  error: string;
+  historyOn: boolean;
+  onSample: (index: number) => void;
+  ready: boolean;
+  rememberSelection: (selection: Selection) => void;
+  select: (endpoint: "audio/transcriptions" | "convert/file" | "redact") => void;
+  selection: Selection;
+  signedIn: boolean;
+}) {
+  return (
+    <>
+      {error && <Alert variant="destructive">{error}</Alert>}
+      <p data-chat-part="note" className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+        <BadgeCheck size={15} className="shrink-0" />
+        {!signedIn
+          ? "Connect a wallet to run live inference."
+          : historyOn
+            ? "History is kept server-side in this workspace. Turn it off or clear it in Settings."
+            : "Chat history is off: this conversation lives in this browser session only and is never written to the server."}
+      </p>
+      {ready && (
+        <Label data-chat-part="receipt-opt-in" className="mt-1 min-h-8 w-fit text-xs font-normal text-muted-foreground">
+          <Checkbox
+            checked={selection.receipt}
+            disabled={busy}
+            onCheckedChange={(checked) => rememberSelection({ ...selection, receipt: checked === true })}
+          />
+          Include verification receipt
+        </Label>
+      )}
+      {empty && ready && <WorkloadShortcuts select={select} />}
+      {empty && !ready && <EmptyPrompts onSelect={onSample} />}
+    </>
+  );
+}
+
 function ChatPlayground() {
   const session = useWorkspaceSession();
   const settings = useRemote<ConsoleSettings>("console");
@@ -166,13 +754,10 @@ function ChatPlayground() {
   const ephemeral = useEphemeralChat();
   const historyOn = settings.state?.history ?? true;
   const chat = historyOn ? remote : ephemeral;
-  const controls = useContext(PlaygroundControls);
+  const controls = use(PlaygroundControls);
   const signedIn = session.state?.tag === "SignedIn";
   const state = chat.state;
-  const initialSelection = useRef<Selection | null>(null);
-  initialSelection.current ??= readSelection();
-  const modelHandoff = useRef<string | null>(null);
-  modelHandoff.current ??= new URLSearchParams(window.location.search).get("model");
+  const [selection, setSelection] = useState(readSelection);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -180,16 +765,14 @@ function ChatPlayground() {
   const [search, setSearch] = useState("");
   const [sample, setSample] = useState<number | null>(null);
   const [showHistory, setShowHistory] = useState(false);
-  const [provider, setProvider] = useState<ProviderId>(initialSelection.current.provider);
-  const [fallbacks, setFallbacks] = useState<ProviderId[]>(initialSelection.current.fallbacks);
-  const [includeReceipt, setIncludeReceipt] = useState(initialSelection.current.receipt);
   const [announcement, setAnnouncement] = useState("");
   const [live, setLive] = useState<{ id: string; model: string; text: string } | null>(null);
   const [lastReceipt, setLastReceipt] = useState<{ thread: string; envelope: ReceiptEnvelope } | null>(null);
   const [stoppedThread, setStoppedThread] = useState("");
   const composerRef = useRef<HTMLTextAreaElement>(null);
-  const historyButton = useRef<HTMLButtonElement>(null);
+  const historyButtonRef = useRef<HTMLButtonElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const handoffSentRef = useRef(false);
   const activeSample = sample === null ? null : samples[sample];
   const current = state?.threads.find((thread) => thread.id === state.active);
   const storedMessages = current?.messages ?? [];
@@ -202,33 +785,28 @@ function ChatPlayground() {
         { role: "User" as const, content: activeSample.prompt, model: "" },
         { role: "Assistant" as const, content: activeSample.reply, model: "" },
       ]
-      : [...storedMessages, ...liveMessages];
+    : [...storedMessages, ...liveMessages];
   const ready = signedIn && state !== undefined;
   const model = state?.model ?? models[0].id;
   const entry = models.find((item) => item.id === model) ?? models[0];
-  const routeReady = Boolean(providerRoute(entry, provider));
+  const routeReady = Boolean(providerRoute(entry, selection.provider));
   const threads = state?.threads ?? [];
 
-  const handoffSent = useRef(false);
-  const sendChat = chat.send;
-  const noteModelHandoff = useCallback(
-    (node: HTMLDivElement | null) => {
-      if (!node || handoffSent.current) return;
-      handoffSent.current = true;
-      const wanted = modelHandoff.current;
-      modelHandoff.current = null;
-      if (!wanted) return;
-      if (models.some((entry) => entry.id === wanted)) void sendChat({ type: "pickModel", model: wanted });
-      const params = new URLSearchParams(window.location.search);
-      params.delete("model");
-      const search = params.toString();
-      window.history.replaceState(null, "", window.location.pathname + (search ? "?" + search : "") + window.location.hash);
-    },
-    [sendChat],
-  );
+  function noteModelHandoff(node: HTMLDivElement | null) {
+    if (!node || handoffSentRef.current) return;
+    handoffSentRef.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const wanted = params.get("model");
+    if (!wanted) return;
+    if (models.some((entry) => entry.id === wanted)) void chat.send({ type: "pickModel", model: wanted });
+    params.delete("model");
+    const searchText = params.toString();
+    window.history.replaceState(window.history.state, "", window.location.pathname + (searchText ? "?" + searchText : "") + window.location.hash);
+  }
 
-  function rememberSelection(nextProvider = provider, nextFallbacks = fallbacks, receipt = includeReceipt) {
-    localStorage.setItem("sonnely.playground.selection", JSON.stringify({ provider: nextProvider, fallbacks: nextFallbacks, receipt }));
+  function rememberSelection(next: Selection) {
+    setSelection(next);
+    localStorage.setItem("sonnely.playground.selection", JSON.stringify(next));
   }
 
   function start() {
@@ -241,53 +819,14 @@ function ChatPlayground() {
     setLive(null);
   }
 
-  function conversationTooLong(prompt: string) {
-    const history = [...(current?.messages ?? []), { role: "User" as const, content: prompt, model }]
-      .map((message) => ({ role: message.role.toLowerCase(), content: message.content }));
-    const input = {
-      model,
-      messages: [{ role: "system", content: "Use concise, clear language." }, ...history.slice(-31)],
-      max_tokens: 1024,
-      stream: true,
-      provider: { only: [provider, ...fallbacks], ...(fallbacks.length ? { allow_fallbacks: true } : {}) },
-    };
-    return new TextEncoder().encode(JSON.stringify(input)).byteLength > 36_000;
-  }
-
-  async function finishStream(id: string, runModel: string, controller: AbortController) {
-    let streamed = "";
-    try {
-      const result = await streamReply({
-        id,
-        model: runModel,
-        signal: controller.signal,
-        includeReceipt,
-        provider,
-        fallbacks,
-        messages: historyOn ? undefined : ephemeralThreadMessages(id),
-        onText: (next) => {
-          streamed = next;
-          setLive({ id, model: runModel, text: next });
-        },
-      });
-      streamed = result.content;
-      await chat.send({ type: "reply", id, model: runModel, text: result.content || "The model returned no text." });
-      if (result.envelope) setLastReceipt({ thread: id, envelope: result.envelope });
-      return { streamed, stopped: false };
-    } catch (failure) {
-      if (controller.signal.aborted) {
-        if (streamed) await chat.send({ type: "reply", id, model: runModel, text: streamed });
-        return { streamed, stopped: true };
-      }
-      throw failure;
-    }
-  }
+  const streamTurn = (id: string, runModel: string, controller: AbortController) =>
+    finishStream({ chat, controller, historyOn, id, onLive: setLive, onReceipt: setLastReceipt, runModel, selection });
 
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const prompt = text.trim();
     if (!prompt || !ready || busy || !state || !routeReady) return;
-    if (conversationTooLong(prompt)) {
+    if (conversationTooLong({ current, model, prompt, selection })) {
       setError("This conversation is too long for the gateway. Start a new chat or shorten your message.");
       return;
     }
@@ -312,7 +851,7 @@ function ChatPlayground() {
       setEditIndex(null);
       composerRef.current?.focus();
       setLastReceipt(null);
-      const finished = await finishStream(id, model, controller);
+      const finished = await streamTurn(id, model, controller);
       setStoppedThread(finished.stopped ? id : "");
       setAnnouncement(finished.stopped ? "Response stopped." : "Model response ready in Messages.");
     } catch (failure) {
@@ -344,7 +883,7 @@ function ChatPlayground() {
       const sent = await chat.send({ type: "edit", id: current.id, index, text: prompt });
       if (!sent) throw new Error("The rules refused that retry.");
       setLastReceipt(null);
-      const finished = await finishStream(current.id, state.model, controller);
+      const finished = await streamTurn(current.id, state.model, controller);
       setStoppedThread(finished.stopped ? current.id : "");
       setAnnouncement(finished.stopped ? "Response stopped." : "Model response ready in Messages.");
     } catch (failure) {
@@ -366,344 +905,100 @@ function ChatPlayground() {
     composerRef.current?.focus();
   }
 
-  function downloadTranscript() {
-    if (!current) return;
-    const url = URL.createObjectURL(new Blob([transcript(current, "md")], { type: "text/markdown" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "sonnely-chat-" + current.id.slice(0, 8) + ".md";
-    link.click();
-    URL.revokeObjectURL(url);
-  }
-
-  function downloadReceipt(envelope: ReceiptEnvelope) {
-    const data = {
-      sonnely_receipt: envelope.receipt,
-      ...(envelope.requestId ? { sonnely_request_id: envelope.requestId } : {}),
-    };
-    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2) + "\n"], { type: "application/json" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "sonnely-receipt.json";
-    link.click();
-    URL.revokeObjectURL(url);
+  function openThread(id: string) {
+    void chat.send({ type: "open", id });
+    setSample(null);
+    setShowHistory(false);
+    composerRef.current?.focus();
+    setError("");
+    setEditIndex(null);
+    setLive(null);
   }
 
   return (
-    <div ref={noteModelHandoff} className={"chat-layout" + (showHistory ? " show-sessions" : "")}>
-      <aside
-        id="playground-history"
-        className="sessions"
-        aria-label="Conversation history"
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            event.stopPropagation();
-            setShowHistory(false);
-            historyButton.current?.focus();
-          }
-        }}
-      >
-        <div className="between">
-          <strong>Conversations</strong>
-          <button type="button" className="icon-button" aria-label="New chat" onClick={start} disabled={busy}>
-            <Plus size={18} />
-          </button>
-        </div>
-        <SearchField
-          aria-label="Search conversations"
-          placeholder="Search conversations"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
+    <div ref={noteModelHandoff} data-chat-part="layout" data-history={showHistory ? "open" : undefined}>
+      <HistorySidebar
+        activeId={state?.active}
+        busy={busy}
+        current={activeSample ? undefined : current}
+        historyOn={historyOn}
+        historyButtonRef={historyButtonRef}
+        onClose={() => setShowHistory(false)}
+        onNew={start}
+        onOpen={openThread}
+        onRemove={(id) => void chat.send({ type: "remove", id })}
+        onSearch={setSearch}
+        search={search}
+        threads={threads}
+      />
+      <section data-chat-part="main">
+        <ChatToolbar
+          busy={busy}
+          controls={controls}
+          fallbacks={selection.fallbacks}
+          historyOpen={showHistory}
+          historyButtonRef={historyButtonRef}
+          model={model}
+          onHistory={() => setShowHistory(!showHistory)}
+          onNew={start}
+          onRoute={(nextModel, nextProvider, nextFallbacks) => {
+            void chat.send({ type: "pickModel", model: nextModel });
+            rememberSelection({ provider: nextProvider, fallbacks: nextFallbacks, receipt: selection.receipt });
+            setError("");
+          }}
+          provider={selection.provider}
         />
-        {threads.length ? (
-          threads
-            .filter((thread) => thread.messages[0]?.content.toLowerCase().includes(search.toLowerCase()))
-            .map((thread) => {
-              const title = thread.messages[0]?.content || "Untitled chat";
-              return (
-                <div className="thread-item" key={thread.id}>
-                  <button
-                    type="button"
-                    className={thread.id === state?.active ? "selected" : ""}
-                    disabled={busy}
-                    aria-label={title}
-                    aria-current={thread.id === state?.active ? "true" : undefined}
-                    onClick={() => {
-                      void chat.send({ type: "open", id: thread.id });
-                      setSample(null);
-                      setShowHistory(false);
-                      composerRef.current?.focus();
-                      setError("");
-                      setEditIndex(null);
-                      setLive(null);
-                    }}
-                  >
-                    <span>{title}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="icon-button"
-                    aria-label={"Delete " + title}
-                    disabled={busy}
-                    onClick={() => void chat.send({ type: "remove", id: thread.id })}
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </div>
-              );
-            })
-        ) : (
-          <p className="caption">
-            {historyOn
-              ? "Your conversations appear here. History is kept server-side in this workspace."
-              : "Your conversations appear here. With chat history off they last only for this browser session."}
-          </p>
-        )}
-        {!activeSample && !!current?.messages.length && (
-          <div className="playground-history-actions">
-            <button className="button quiet small" type="button" onClick={downloadTranscript} disabled={busy}>
-              <Download size={16} aria-hidden="true" /> Export
-            </button>
-            <PlaygroundCopyButton value={transcript(current, "txt")} label="Copy transcript" />
-          </div>
-        )}
-        <a className="text-link" href="/console/keys">
-          <KeyRound size={15} /> Set up API access
-        </a>
-      </aside>
-      <section className="chat-main">
-        {controls.chat &&
-          controls.mount &&
-          createPortal(
-            <div className="playground-chat-controls">
-              <PlaygroundRoute
-                model={model}
-                provider={provider}
-                fallbacks={fallbacks}
-                availableProviders={[...providerIds]}
-                disabled={busy}
-                onChange={(nextModel, nextProvider, nextFallbacks) => {
-                  void chat.send({ type: "pickModel", model: nextModel });
-                  setProvider(nextProvider);
-                  setFallbacks(nextFallbacks);
-                  rememberSelection(nextProvider, nextFallbacks);
-                  setError("");
-                }}
-              />
-              <div className="chat-tools">
-                <button
-                  className="button quiet small"
-                  type="button"
-                  onClick={() => setShowHistory(!showHistory)}
-                  ref={historyButton}
-                  aria-label="History"
-                  aria-expanded={showHistory}
-                  aria-controls="playground-history"
-                >
-                  <History size={16} aria-hidden="true" /> <span>History</span>
-                </button>
-                <button className="button quiet small" type="button" aria-label="New chat" onClick={start} disabled={busy}>
-                  <Plus size={16} aria-hidden="true" /> <span>New chat</span>
-                </button>
-              </div>
-            </div>,
-            controls.mount,
-          )}
         {!messages.length && (
-          <div className="playground-editor-title">
-            <h2>What are you working on?</h2>
+          <div data-chat-part="welcome" className="mb-5">
+            <h2 className="text-4xl leading-tight font-medium tracking-tight">What are you working on?</h2>
           </div>
         )}
         {!!messages.length && (
-          <section className="messages" aria-label="Messages">
-            {activeSample && <p className="playground-sample-note">Sample transcript</p>}
-            {messages.map((message, index) => (
-              <article className={"message " + message.role.toLowerCase()} key={index}>
-                <div className="mono">
-                  {message.role === "User" ? "You" : activeSample ? "Sonnely sample" : nameOf(message.model || current?.model || model)}
-                </div>
-                {message.role === "Assistant" ? (
-                  <div className="playground-markdown">
-                    <MarkdownContent mode="static" disallowedElements={["img", "video", "audio", "source", "iframe"]} controls={false}>
-                      {message.content}
-                    </MarkdownContent>
-                  </div>
-                ) : (
-                  <p>{message.content}</p>
-                )}
-                {activeSample && message.role === "Assistant" && <PlaygroundCopyButton value={message.content} label="Copy response" />}
-                {!activeSample && (
-                  <div className="message-footer">
-                    <span className="message-stamp">
-                      {stoppedThread === current?.id && index === messages.length - 1 ? "Stopped · " : ""}
-                      {providerNames[provider]}
-                    </span>
-                    <span className="message-actions">
-                      {message.role === "Assistant" && !(busy && index === messages.length - 1) && (
-                        <PlaygroundCopyButton value={message.content} label="Copy response" />
-                      )}
-                      {message.role === "Assistant" && lastReceipt && lastReceipt.thread === current?.id && index === messages.length - 1 && (
-                        <>
-                          <button className="button quiet small" type="button" onClick={() => downloadReceipt(lastReceipt.envelope)}>
-                            <Download size={14} aria-hidden="true" /> Download receipt
-                          </button>
-                          <a className="button quiet small" href="/verify">
-                            Inspect receipt <ArrowUpRight size={13} aria-hidden="true" />
-                          </a>
-                        </>
-                      )}
-                      {message.role === "User" && (
-                        <button type="button" className="button quiet small" disabled={busy} onClick={() => edit(index)}>
-                          <Pencil size={13} aria-hidden="true" /> Edit
-                        </button>
-                      )}
-                      {index === messages.length - 1 && ready && (
-                        <button type="button" className="button quiet small" disabled={busy} onClick={() => void retry()}>
-                          <RotateCcw size={13} aria-hidden="true" /> Retry
-                        </button>
-                      )}
-                    </span>
-                  </div>
-                )}
-              </article>
-            ))}
-            {busy && (
-              <p className="playground-stream-state" aria-hidden="true">
-                <span /> {messages.at(-1)?.role === "Assistant" ? "Streaming response…" : "Waiting for model…"}
-              </p>
-            )}
-          </section>
+          <MessageList
+            activeSample={activeSample}
+            busy={busy}
+            currentId={current?.id}
+            fallbackModel={current?.model || model}
+            lastReceipt={lastReceipt}
+            messages={messages}
+            onEdit={edit}
+            onRetry={() => void retry()}
+            providerName={providerNames[selection.provider]}
+            ready={ready}
+            stopped={stoppedThread === current?.id}
+          />
         )}
-        <div role="status" className="visually-hidden">
+        <div role="status" className="sr-only">
           {announcement}
         </div>
-        <div className="playground-entry">
-          {editIndex !== null && (
-            <p className="playground-editing" role="status">
-              <span>Editing an earlier message. Sending replaces it and anything after it.</span>
-              <button type="button" className="playground-history-save" onClick={() => setEditIndex(null)}>
-                Cancel
-              </button>
-            </p>
-          )}
-          <form id="playground-message-form" className="composer" onSubmit={(event) => void sendMessage(event)}>
-            <textarea
-              ref={composerRef}
-              rows={3}
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-              maxLength={12000}
-              aria-label="Message"
-              enterKeyHint="send"
-              placeholder="Ask a question or describe a task…"
-              onKeyDown={(event) => {
-                if (
-                  event.key === "Enter" &&
-                  !event.shiftKey &&
-                  !event.nativeEvent.isComposing &&
-                  ready &&
-                  text.trim() &&
-                  !busy &&
-                  routeReady
-                ) {
-                  event.preventDefault();
-                  event.currentTarget.form?.requestSubmit();
-                }
-              }}
-            />
-          </form>
-          <div className="composer-controls">
-            {busy ? (
-              <button
-                className="button quiet playground-send"
-                type="button"
-                onClick={() => {
-                  composerRef.current?.focus();
-                  abortRef.current?.abort();
-                }}
-                aria-label="Stop response"
-              >
-                <span>Stop</span>
-                <Square size={13} aria-hidden="true" />
-              </button>
-            ) : (
-              <button
-                className="button accent playground-send"
-                type="submit"
-                form="playground-message-form"
-                aria-label="Send message"
-                disabled={!ready || !text.trim() || !routeReady}
-              >
-                <span>Send</span>
-                <ArrowUp size={17} aria-hidden="true" />
-              </button>
-            )}
-          </div>
-        </div>
-        {error && (
-          <p role="alert" className="error">
-            {error}
-          </p>
-        )}
-        <p className="chat-note">
-          <BadgeCheck size={15} />
-          {!signedIn
-            ? "Connect a wallet to run live inference."
-            : historyOn
-              ? "History is kept server-side in this workspace. Turn it off or clear it in Settings."
-              : "Chat history is off: this conversation lives in this browser session only and is never written to the server."}
-        </p>
-        {ready && (
-          <label className="playground-receipt-opt-in">
-            <input
-              type="checkbox"
-              checked={includeReceipt}
-              disabled={busy}
-              onChange={(event) => {
-                setIncludeReceipt(event.target.checked);
-                rememberSelection(provider, fallbacks, event.target.checked);
-              }}
-            />
-            Include verification receipt
-          </label>
-        )}
-        {!messages.length && ready && (
-          <div className="playground-workload-shortcuts" aria-label="Other inference tasks" role="group">
-            <button type="button" className="button quiet" onClick={() => controls.select("audio/transcriptions")}>
-              <AudioLines size={17} aria-hidden="true" /> Transcribe audio
-            </button>
-            <button type="button" className="button quiet" onClick={() => controls.select("convert/file")}>
-              <FileText size={17} aria-hidden="true" /> Convert a PDF
-            </button>
-            <button type="button" className="button quiet" onClick={() => controls.select("redact")}>
-              <ShieldCheck size={17} aria-hidden="true" /> Redact text
-            </button>
-          </div>
-        )}
-        {!messages.length && !ready && (
-          <section className="playground-starters" aria-labelledby="playground-starters-title">
-            <h2 id="playground-starters-title">Try a sample</h2>
-            <div className="prompts">
-              {samples.map(({ prompt, title, icon: Icon }, index) => (
-                <button
-                  type="button"
-                  className="button prompt"
-                  key={prompt}
-                  aria-description={prompt}
-                  onClick={() => {
-                    setSample(index);
-                    setError("");
-                    setEditIndex(null);
-                  }}
-                >
-                  <Icon size={17} className="prompt-icon" aria-hidden="true" />
-                  <strong>{title}</strong>
-                  <ArrowUpRight size={14} aria-hidden="true" />
-                </button>
-              ))}
-            </div>
-          </section>
-        )}
+        <ComposerPanel
+          abortRef={abortRef}
+          busy={busy}
+          composerRef={composerRef}
+          editing={editIndex !== null}
+          onCancelEdit={() => setEditIndex(null)}
+          onSubmit={(event) => void sendMessage(event)}
+          onText={setText}
+          ready={ready}
+          routeReady={routeReady}
+          text={text}
+        />
+        <ChatBelowComposer
+          busy={busy}
+          empty={!messages.length}
+          error={error}
+          historyOn={historyOn}
+          onSample={(index) => {
+            setSample(index);
+            setError("");
+            setEditIndex(null);
+          }}
+          ready={ready}
+          rememberSelection={rememberSelection}
+          select={controls.select}
+          selection={selection}
+          signedIn={signedIn}
+        />
       </section>
     </div>
   );
@@ -712,7 +1007,7 @@ function ChatPlayground() {
 export function ChatSection() {
   const session = useWorkspaceSession();
   return (
-    <div className="console-playground">
+    <div data-console-playground="">
       <Playground signedIn={session.state?.tag === "SignedIn"}>
         <ChatPlayground />
       </Playground>
