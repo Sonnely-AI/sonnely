@@ -100,20 +100,46 @@ DATABASE_URL="$TEST_POSTGRES_URL" pnpm -C apps/app exec vitest run test/store-pe
 
 ## Vibestack Studio
 
-After the frozen install, run these commands from the repository root.
+From the repository root after the frozen install, generate the application and
+shared UI catalogs, then start Studio.
 
 ```sh
 pnpm build
-pnpm -C packages/ui exec spec stories gen
-pnpm studio
+pnpm -C apps/app exec spec stories gen --check
+pnpm -C packages/ui exec spec stories gen --check
+pnpm studio --port 0
 ```
 
-The story generator supplies Studio's component catalog. Open the localhost
-URL printed in the terminal and use Stories, States, or Layout to inspect
-the Sonnely project. `pnpm studio --port 0` lets the OS choose a free port.
+Open the localhost URL printed in the terminal. **Stories** lists the generated
+application and component examples. **States** opens the state machines from
+[`spec/`](spec/index.md), and **Layout** opens the layout surface. Studio comes
+from the official `vibestack-studio` archive pinned alongside the compiler in
+[the workspace catalog](pnpm-workspace.yaml).
 
-Studio's server and interface come from the official `vibestack-studio`
-archive pinned alongside the compiler in [the workspace catalog](pnpm-workspace.yaml).
+Application examples use the same React components as the live app. Open
+**App / App** for route previews and the individual component stories for
+curated props and variations. The generated Storybook preview also applies
+story decorators that give individual components their normal page context.
+
+```sh
+pnpm -C apps/app exec storybook dev --port 6006 --no-open
+pnpm test:browser
+```
+
+The Chromium browser task checks generated stories for rendering and
+accessibility. Studio and Storybook show presentation states, including the
+wallet gate at protected routes. Use the running app and the corresponding
+journey tests to exercise wallet signing, metering, payments and operator
+mutations through their application boundaries.
+
+| Workflow | Studio and Storybook examples | Application journey |
+| --- | --- | --- |
+| Landing, catalog and docs | App home and catalog, CatalogCards, DocsPage, Blocks | [Public pages](apps/app/test/site.test.vibe), [model discovery](apps/app/test/models.test.vibe), [OpenAPI](apps/app/test/docs-openapi.test.ts) |
+| Wallet, onboarding, settings and teams | App settings and teams, WalletGate, Onboarding, SettingsSection | [Onboarding](apps/app/test/onboarding-focus.test.tsx), [session streams](apps/app/test/session-streams.test.tsx), [workspace journeys](apps/app/test/app.test.vibe) |
+| Playground and inference | App conversation, ChatSection, Playground | [Playground](apps/app/test/console-chat.test.ts), [gateway inference](apps/app/test/gateway-inference.test.ts) |
+| Keys, activity and usage | App keys, activity and usage, LogsSection, BatchSection | [Gateway requests](apps/app/test/gateway-inference.test.ts), [request logs](apps/app/test/console-logs-pipeline.test.ts), [usage export](apps/app/test/usage-export.test.ts) |
+| Billing and support | App billing and support, CreditRecovery, SupportFeedback | [Billing and recovery](apps/app/test/billing-payments.test.tsx), [admin and support API](apps/app/test/admin-api.test.ts) |
+| Operations | AdminWorkspace, AdminOverview, CustomersTable, TraceList, TicketList | [Admin access and management](apps/app/test/admin-api.test.ts), [payouts](apps/app/test/payouts-api.test.ts) |
 
 ## Architecture
 
