@@ -197,10 +197,17 @@ for the lifetime of a request or stream. Effect's `Cache` retains up to 200
 machines for reuse. A live request or subscriber keeps its instance even
 after the cache evicts its entry.
 
-[Console Batch](apps/app/src/web/areas/console/batch.tsx) keeps request bodies and
-results in IndexedDB. It checks that the persisted job and the generated server
-machine agree before it resumes. An interrupted request uses its original
-inference key and checkpoint ID so the gateway looks up the same attempt.
+The [Batch workflow](apps/app/src/web/areas/console/batch-workflow.vibe) locks
+each wallet’s IndexedDB checkpoint while it imports, runs, or clears a job.
+It checks the saved rows against the generated server machine before resuming
+and reuses the original checkpoint ID and inference key for interrupted
+requests. The [checkout shell](apps/app/src/web/areas/billing/checkout.vibe)
+opens and resumes generated deposit intents, validates quotes and wallet
+transactions, and asks the server to confirm finality. [Playground
+streaming](apps/app/src/web/areas/console/playground-stream.vibe) consumes the
+response through Effect Stream and publishes answer text as it arrives. It
+delivers the receipt after the completion marker. React renders these results
+and keeps temporary inputs such as the chat draft and checkout amount.
 
 [Server composition](apps/app/src/main.vibe) provides one scoped Effect
 `KeyValueStore` to the generated machines, background workers and readiness
