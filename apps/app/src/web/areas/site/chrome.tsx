@@ -321,7 +321,7 @@ export function CorrespondenceHero({
   children: ReactNode;
 }) {
   return (
-    <header className="cor-pricing-hero">
+    <header data-correspondence-hero="">
       <div>
         <span>{eyebrow}</span>
         <h1>{title}</h1>
