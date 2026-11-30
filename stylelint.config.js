@@ -4,6 +4,7 @@ import designTokens from "./packages/design-system/tokens.json" with { type: "js
 const literalRuleName = "sonnely/no-literal-colors";
 const semanticRuleName = "sonnely/no-semantic-token-override";
 const aliasRuleName = "sonnely/no-legacy-design-alias";
+const radiusRuleName = "sonnely/no-literal-corner-radius";
 
 const hexColor = /#[0-9a-f]{3,8}\b/gi;
 const colorFunction = /\b(?:color|rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch)\s*\(/gi;
@@ -50,7 +51,11 @@ const literalRule = stylelint.createPlugin(literalRuleName, (enabled) => (root, 
 });
 
 const semanticNames = [...Object.keys(designTokens.color.light), "ok-foreground", "warn-foreground", "info-foreground"];
-const semanticProperties = new Set(semanticNames.map((name) => `--${name}`));
+const semanticProperties = new Set([
+  ...semanticNames.map((name) => `--${name}`),
+  ...Object.keys(designTokens.rounded).map((name) => `--radius-${name}`),
+  "--radius", "--radius-sm", "--radius-md", "--radius-lg", "--radius-xl",
+]);
 const semanticRule = stylelint.createPlugin(semanticRuleName, (enabled) => (root, result) => {
   if (enabled !== true) return;
   root.walkDecls((decl) => {
@@ -79,9 +84,25 @@ const aliasRule = stylelint.createPlugin(aliasRuleName, (enabled) => (root, resu
   });
 });
 
+const cornerProperty = /^border(?:-[a-z]+)*-radius$/;
+const cornerLength = /(?:^|[\s/])(?:\d*\.\d+|\d+)(?:rem|px)(?=$|[\s/])/;
+const radiusRule = stylelint.createPlugin(radiusRuleName, (enabled) => (root, result) => {
+  if (enabled !== true) return;
+  root.walkDecls((decl) => {
+    const value = decl.value.replace(/(?:var|calc)\([^()]*(?:\([^()]*\)[^()]*)*\)/g, "");
+    if (!cornerProperty.test(decl.prop) || !cornerLength.test(value)) return;
+    stylelint.utils.report({
+      message: "Literal corner radius; use a design-system radius token",
+      node: decl,
+      result,
+      ruleName: radiusRuleName,
+    });
+  });
+});
+
 export default {
   extends: ["stylelint-config-standard"],
-  plugins: [literalRule, semanticRule, aliasRule],
+  plugins: [literalRule, semanticRule, aliasRule, radiusRule],
   ignoreFiles: [
     "**/node_modules/**",
     "**/gen/**",
@@ -99,6 +120,7 @@ export default {
     [literalRuleName]: true,
     [semanticRuleName]: true,
     [aliasRuleName]: true,
+    [radiusRuleName]: true,
     "at-rule-empty-line-before": [
       "always",
       {

@@ -119,6 +119,12 @@ this prose into tokens. To change the design, describe it, and have the change w
 | `breakpoint.md` | 48rem |
 | `breakpoint.lg` | 64rem |
 | `breakpoint.xl` | 80rem |
+| `rounded.line` | 1px |
+| `rounded.detail` | 3px |
+| `rounded.compact` | 6px |
+| `rounded.control` | 8px |
+| `rounded.panel` | 24px |
+| `rounded.pill` | 9999px |
 | `duration.fast` | 100ms |
 | `duration.base` | 150ms |
 | `duration.slow` | 300ms |
