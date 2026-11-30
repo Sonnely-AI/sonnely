@@ -206,8 +206,17 @@ opens and resumes generated deposit intents, validates quotes and wallet
 transactions, and asks the server to confirm finality. [Playground
 streaming](apps/app/src/web/areas/console/playground-stream.vibe) consumes the
 response through Effect Stream and publishes answer text as it arrives. It
-delivers the receipt after the completion marker. React renders these results
-and keeps temporary inputs such as the chat draft and checkout amount.
+delivers the receipt after the completion marker. The [specialized request
+shell](apps/app/src/web/areas/console/playground-request.vibe) uses the workload
+registry to encode and validate requests and decode their results. React renders
+these results and keeps temporary inputs such as the chat draft and checkout amount.
+
+The [model catalog](spec/app/models.md) supplies the public and console
+inventories, gateway endpoint registration, and the token charge calculation.
+The public and console views keep their own display badges. [Workspace
+Keys](spec/app/keys.md) owns key lifecycle and spend. The gateway records a
+[credential snapshot](spec/app/gateway/index.md) in each inference or realtime
+request for authorization and settlement.
 
 [Server composition](apps/app/src/main.vibe) provides one scoped Effect
 `KeyValueStore` to the generated machines, background workers and readiness
