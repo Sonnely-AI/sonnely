@@ -125,6 +125,43 @@ this prose into tokens. To change the design, describe it, and have the change w
 | `rounded.control` | 8px |
 | `rounded.panel` | 24px |
 | `rounded.pill` | 9999px |
+| `keyframes.footer-scan` | to{translate:115% 0} |
+| `keyframes.footer-cursor-blink` | 0%, 54%{opacity:0.8} 55%, 100%{opacity:0} |
+| `keyframes.footer-pulse` | 0%{box-shadow:0 0 0 0 color-mix(in oklch, var(--ring) 45%, transparent)} 70%{box-shadow:0 0 0 6px transparent} 100%{box-shadow:0 0 0 0 transparent} |
+| `keyframes.ember-lift` | 0%{transform:translate(0, 20px);opacity:0} 30%{opacity:0.84} 100%{transform:translate(var(--travel), -60px);opacity:0} |
+| `keyframes.settle-in` | from{opacity:0;transform:translateY(9px)} to{opacity:1;transform:translateY(0)} |
+| `keyframes.workspace-scene-in` | from{opacity:0} to{opacity:var(--workspace-scene-opacity, 0.29)} |
+| `keyframes.site-reveal` | from{opacity:0.78;translate:0 var(--site-reveal-shift, 12px)} to{opacity:1;translate:0 0} |
+| `keyframes.request-ticker-tick` | from{transform:translateX(0)} to{transform:translateX(1px)} |
+| `keyframes.signal-ripple` | from{scale:0.82;opacity:0.82} to{scale:1.72;opacity:0} |
+| `keyframes.site-response-appear` | from{opacity:0.72;translate:0 4px} to{opacity:1;translate:0 0} |
+| `keyframes.gateway-trace-run` | 0%{inset-inline-start:0;opacity:0} 6%{opacity:1} 58%{inset-inline-start:calc(100% - 9px);opacity:1} 64%,
+    100%{inset-inline-start:calc(100% - 9px);opacity:0} |
+| `keyframes.workspace-content-in` | from{opacity:0.84;translate:0 5px} to{opacity:1;translate:0 0} |
+| `keyframes.workspace-onboarding-lift` | from{opacity:0;transform:translateY(9px)} to{opacity:1;transform:translateY(0)} |
+| `keyframes.workspace-onboarding-orbit` | to{transform:rotate(360deg)} |
+| `keyframes.playground-content-in` | from{opacity:0.65;transform:translateY(3px)} to{opacity:1;transform:translateY(0)} |
+| `animate.request-ticker` | request-ticker-tick 3.6s linear infinite |
+| `animate.footer-scan` | footer-scan 9s linear infinite |
+| `animate.terminal-scan` | footer-scan 11s linear infinite |
+| `animate.terminal-cursor` | footer-cursor-blink 1.16s steps(1) infinite |
+| `animate.terminal-pulse` | footer-pulse 2.6s var(--ease-standard) infinite |
+| `animate.surface-enter` | settle-in 0.24s var(--ease-standard) both |
+| `animate.workspace-enter` | settle-in 0.42s var(--ease-standard) both |
+| `animate.home-heading` | settle-in 650ms var(--ease-standard) both |
+| `animate.home-intro` | settle-in 650ms 70ms var(--ease-standard) both |
+| `animate.scene-ember` | ember-lift 3.6s var(--ease-standard) both |
+| `animate.workspace-scene` | workspace-scene-in 760ms var(--ease-standard) both |
+| `animate.request-ripple` | signal-ripple 680ms var(--ease-standard) both |
+| `animate.site-response` | site-response-appear 210ms var(--ease-standard) both |
+| `animate.gateway-trace` | gateway-trace-run 7.5s var(--ease-standard) infinite |
+| `animate.site-reveal` | site-reveal linear both |
+| `animate.workspace-content-in` | workspace-content-in 280ms ease |
+| `animate.workspace-onboarding-enter` | workspace-onboarding-lift 260ms cubic-bezier(0.2, 0.75, 0.3, 1) both |
+| `animate.workspace-onboarding-step` | workspace-onboarding-lift 240ms ease-out both |
+| `animate.workspace-onboarding-note` | workspace-onboarding-lift 200ms ease-out both |
+| `animate.workspace-onboarding-orbit` | workspace-onboarding-orbit 12s linear infinite |
+| `animate.playground-content-in` | playground-content-in 160ms ease-out both |
 | `duration.fast` | 100ms |
 | `duration.base` | 150ms |
 | `duration.slow` | 300ms |
