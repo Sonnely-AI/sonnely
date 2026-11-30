@@ -1,4 +1,5 @@
-// spec/app/docs/index.md — the catalog the pages, the search endpoint and the
+// spec/app/docs/index.md, "Story: Read the documentation"; spec/app/docs/index.md, "Story: Serve the documentation as markdown"
+import { Option, Schema } from "effect";
 import { apiEndpoints, bodyAt, docAt, docs, docsIn, isDoc, sections } from "../gen/app__docs.ts";
 
 export const apiOrigin = "https://sonnely.com";
@@ -31,70 +32,78 @@ export type Block =
   | { kind: "apiref" };
 
 const DIRECTIVE = /^@([a-z]+)(?:\s+(\{.*\}))?\s*$/;
-const PUSH: Record<string, true> = { box: true, group: true, steps: true, step: true, tabs: true, tab: true };
+const decodeFields = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({
+  icon: Schema.optional(Schema.String),
+  id: Schema.optional(Schema.String),
+  title: Schema.optional(Schema.String),
+  href: Schema.optional(Schema.String),
+  description: Schema.optional(Schema.String),
+  primary: Schema.optional(Schema.Boolean),
+  kind: Schema.optional(Schema.String),
+  label: Schema.optional(Schema.String),
+})));
 
 export function parseBlocks(lines: string[]): Block[] {
   const root: Block[] = [];
-  const stack: { children: Block[] }[] = [{ children: root }];
-  const top = () => stack[stack.length - 1];
-  const emit = (line: string) => {
-    const last = top().children[top().children.length - 1];
-    if (last && last.kind === "md") last.lines.push(line);
-    else top().children.push({ kind: "md", lines: [line] });
-  };
+  const stack: Block[][] = [root];
   for (const line of lines) {
-    const m = DIRECTIVE.exec(line);
-    if (!m) {
-      emit(line);
+    const blocks = stack[stack.length - 1];
+    const emit = () => {
+      const last = blocks.at(-1);
+      if (last?.kind === "md") last.lines.push(line);
+      else blocks.push({ kind: "md", lines: [line] });
+    };
+    const directive = DIRECTIVE.exec(line);
+    if (!directive) {
+      emit();
       continue;
     }
-    const data = m[2] ? (JSON.parse(m[2]) as Record<string, unknown>) : {};
-    switch (m[1]) {
-      case "end":
-        stack.pop();
-        break;
-      case "card":
-        top().children.push({
-          kind: "card",
-          icon: String(data.icon ?? ""),
-          title: String(data.title ?? ""),
-          href: String(data.href ?? ""),
-          description: String(data.description ?? ""),
-          primary: data.primary === true,
-        });
-        break;
-      case "link":
-        top().children.push({
-          kind: "link",
-          id: String(data.id ?? ""),
-          href: String(data.href ?? ""),
-          title: String(data.title ?? ""),
-        });
-        break;
-      case "apiref":
-        top().children.push({ kind: "apiref" });
-        break;
-      default: {
-        if (!PUSH[m[1]]) {
-          emit(line);
-          break;
-        }
-        const block: Block =
-          m[1] === "box"
-            ? { kind: "box", box: String(data.kind ?? ""), label: data.label === undefined ? undefined : String(data.label), children: [] }
-            : m[1] === "group"
-              ? { kind: "group", icon: String(data.icon ?? ""), id: String(data.id ?? ""), title: String(data.title ?? ""), children: [] }
-              : m[1] === "tab"
-                ? { kind: "tab", label: String(data.label ?? ""), children: [] }
-                : ({ kind: m[1], children: [] } as Block);
-        top().children.push(block);
-        stack.push(block as { children: Block[] });
-      }
+    const kind = directive[1];
+    const data = Option.getOrUndefined(decodeFields(directive[2] ?? "{}"));
+    if (!data) {
+      emit();
+      continue;
     }
+    const children: Block[] = [];
+    switch (kind) {
+      case "end":
+        if (stack.length > 1) stack.pop();
+        else emit();
+        continue;
+      case "card":
+        blocks.push({
+          kind, icon: data.icon ?? "", title: data.title ?? "", href: data.href ?? "",
+          description: data.description ?? "", primary: data.primary === true,
+        });
+        continue;
+      case "link":
+        blocks.push({ kind, id: data.id ?? "", href: data.href ?? "", title: data.title ?? "" });
+        continue;
+      case "apiref":
+        blocks.push({ kind });
+        continue;
+      case "box":
+        blocks.push({ kind, box: data.kind ?? "", label: data.label, children });
+        break;
+      case "group":
+        blocks.push({ kind, icon: data.icon ?? "", id: data.id ?? "", title: data.title ?? "", children });
+        break;
+      case "tab":
+        blocks.push({ kind, label: data.label ?? "", children });
+        break;
+      case "steps":
+      case "step":
+      case "tabs":
+        blocks.push({ kind, children });
+        break;
+      default:
+        emit();
+        continue;
+    }
+    stack.push(children);
   }
   return root;
 }
-
 
 function* markdownOfBlocks(blocks: Block[]): Generator<string> {
   for (const block of blocks) {
