@@ -1,7 +1,12 @@
 // spec/app/admin/operators.md, "Story: Grant and revoke access"; spec/app/billing/deposits.md, "Story: Open a payment intent"
-import { ConfigProvider, Effect, Exit } from "effect";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { ConfigProvider, Effect, Exit, Layer } from "effect";
+import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http";
 import { describe, expect, it } from "vitest";
-import { validateStartup } from "../src/serve.vibe";
+import { listening, serve, validateStartup } from "../src/serve.vibe";
 
 const operator = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
 const support = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
@@ -101,4 +106,37 @@ describe("production startup validation", () => {
   it("passes with operators, mainnet, treasury, rpc and a usable provider", async () => {
     expect(Exit.isSuccess(await runWith(validProduction))).toBe(true);
   });
+});
+
+
+it('serves real deep links and keeps missing assets and API URLs as 404s (spec/app/nav.md, "Story: Move around")', async () => {
+  const web = mkdtempSync(join(tmpdir(), "sonnely-static-routing-"));
+  mkdirSync(join(web, "assets"));
+  writeFileSync(join(web, "index.html"), "<!doctype html><title>Sonnely</title>");
+  writeFileSync(join(web, "assets", "client.js"), "export default true;");
+  const api = HttpRouter.add("GET", "/api/fixture", HttpServerResponse.text("ok"));
+  const server = serve(web, listening(0), api, Layer.empty);
+  try {
+    const statuses = await Effect.runPromise(Effect.scoped(Effect.gen(function* () {
+      const { address } = yield* HttpServer.HttpServer;
+      if (!("port" in address)) throw new Error("Expected a local TCP address");
+      return yield* Effect.promise(() => Promise.all([
+        "/models/provider/model.v2",
+        "/console/admin/customers",
+        "/assets/client.js",
+        "/assets/missing.js",
+        "/assets/missing",
+        "/api/fixture",
+        "/api/missing",
+      ].map((path) => fetch(`http://127.0.0.1:${address.port}${path}`, {
+        headers: { accept: "text/html" }, signal: AbortSignal.timeout(3_000),
+      }).then(async (response) => {
+        await response.body?.cancel();
+        return response.status;
+      }))));
+    }).pipe(Effect.provide(server), Effect.provide(NodeServices.layer))));
+    expect(statuses).toEqual([200, 200, 200, 404, 404, 200, 404]);
+  } finally {
+    rmSync(web, { recursive: true, force: true });
+  }
 });

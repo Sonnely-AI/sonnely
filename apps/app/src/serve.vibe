@@ -69,7 +69,7 @@ export effect function validateStartup() {
 
 function isNavigationRequest(request: HttpServerRequest.HttpServerRequest) {
   const path = request.url.split("?")[0] ?? ""
-  return path !== "/api" && !path.startsWith("/api/") &&
+  return !["/api", "/assets"].some((prefix) => path === prefix || path.startsWith(prefix + "/")) &&
     ((request.headers["accept"] ?? "").includes("text/html") || !/\.[A-Za-z0-9]+$/.test(path))
 }
 
