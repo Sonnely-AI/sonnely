@@ -1,11 +1,12 @@
 // spec/app/nav.md, "Story: Move around"
 import { Effect, Exit, Layer, ManagedRuntime } from "effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useContext, useRef, useState } from "react";
 import { Machine } from "../../gen/app__nav.effect.vibe";
 import { useMachine } from "../../gen/app__nav.react.ts";
 import type { Page } from "../../gen/app__nav.ts";
 import { back, nav, open } from "./nav.vibe";
+import { NavigationRuntime, type NavRuntime } from "./nav-runtime.ts";
 import { pageOf, pathOf, redirectOf } from "./routes.ts";
 import { titleOf } from "./titles.ts";
 
@@ -15,11 +16,8 @@ export interface AreaModule {
 
 const areas = import.meta.glob<AreaModule>("./areas/*/index.tsx", { eager: true });
 
-type NavRuntime = ManagedRuntime.ManagedRuntime<Machine, unknown>;
-
 export interface AppProps {
   path: string;
-  runtime?: NavRuntime;
 }
 
 type ScrollTarget = { path: string; hash: string; position?: number };
@@ -129,10 +127,11 @@ function attachBrowserNavigation(root: HTMLDivElement, runtime: NavRuntime, path
 }
 
 /** @model spec/app/nav.md */
-export function App({ runtime, path }: AppProps) {
+export function App({ path }: AppProps) {
+  const runtime = useContext(NavigationRuntime);
   const [owned, setOwned] = useState<NavRuntime>();
   const attach = useCallback((node: HTMLDivElement | null) => {
-    if (node === null || runtime !== undefined) return;
+    if (node === null || runtime !== null) return;
     const browserRuntime = ManagedRuntime.make(Layer.provide(nav, KeyValueStore.layerStorage(() => localStorage)));
     setOwned(browserRuntime);
     return () => { void browserRuntime.dispose(); };

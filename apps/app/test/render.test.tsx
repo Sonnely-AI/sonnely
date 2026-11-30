@@ -9,6 +9,7 @@ import { afterEach, expect, it } from "vitest";
 import type { Machine } from "../gen/app__nav.effect.vibe";
 import { docs } from "../src/docs.ts";
 import { App, navigate } from "../src/web/App.tsx";
+import { NavigationRuntime } from "../src/web/nav-runtime.ts";
 import { nav } from "../src/web/nav.vibe";
 import { DocsPage } from "../src/web/areas/docs/page.tsx";
 
@@ -77,7 +78,11 @@ async function renderApp() {
   const root = createRoot(el);
   roots.push(root);
   await act(async () => {
-    root.render(<App runtime={runtime} path="/" />);
+    root.render(
+      <NavigationRuntime value={runtime}>
+        <App path="/" />
+      </NavigationRuntime>,
+    );
     await Promise.resolve();
   });
   return { el, runtime };

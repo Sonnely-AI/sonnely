@@ -30,7 +30,7 @@ export const meta: ComponentMeta<AppProps> = {
       await userEvent.type(input, "receipt");
       const results = canvas.getByRole("region", { name: "Documentation search results" });
       await userEvent.keyboard("{ArrowDown}");
-      await expect(results).toContainElement(canvasElement.ownerDocument.activeElement);
+      await expect(within(results).getAllByRole("link")[0]).toHaveFocus();
     },
   },
 };
