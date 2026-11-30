@@ -6,6 +6,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { HttpRouter, HttpServer } from "effect/http";
 import bs58 from "bs58";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { TOKEN_PROGRAM_ADDRESS, getTransferCheckedInstructionDataEncoder } from "@solana-program/token";
 import * as Session from "../gen/app__session.effect.vibe";
 import * as Ledger from "../gen/app__billing__ledger.effect.vibe";
@@ -29,9 +30,14 @@ const cleanups: Array<() => void | Promise<void>> = [];
 
 let chainBlockTime = 0;
 
+const rpcRequest = z.object({
+  id: z.union([z.string(), z.number(), z.null()]),
+  method: z.string(),
+});
+
 function stubChain() {
-  vi.stubGlobal("fetch", async (_url: unknown, init?: RequestInit) => {
-    const request = JSON.parse(String(init?.body));
+  vi.stubGlobal("fetch", async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    const request = rpcRequest.parse(await new Request(input, init).json());
     const reply = (result: unknown) => Response.json({ jsonrpc: "2.0", id: request.id, result });
     if (request.method === "getGenesisHash") return reply(genesis);
     expect(request.method).toBe("getTransaction");
