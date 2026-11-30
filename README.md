@@ -119,7 +119,10 @@ from the official `vibestack-studio` archive pinned alongside the compiler in
 Application examples use the same React components as the live app. Open
 **App / App** for route previews and the individual component stories for
 curated props and variations. Disable the element inspector to interact with
-the Studio preview. The generated Storybook preview also applies story decorators that give individual components their normal page context.
+the Studio preview. Vibestack Studio 0.2.1 renders component exports directly.
+Use an App route to exercise its normal providers and navigation. For a
+component that needs a story decorator, such as a section that lives under
+`ConsoleFrame`, open its generated Storybook story.
 
 ```sh
 pnpm -C apps/app exec storybook dev --port 6006 --no-open

@@ -1,6 +1,6 @@
 // spec/app/docs/index.md, "Story: Read the documentation"
 import { readDeviceValue, writeDeviceValue } from "../../device-store.vibe";
-import { Button } from "@repo/ui";
+import { Button, cn } from "@repo/ui";
 import { CopyButton } from "../../../components/CopyButton.tsx";
 import {
   ArrowUpRight,
@@ -195,7 +195,7 @@ function Sidebar({ slug, onCollapse, onOpenEnd }: { slug: string; onCollapse: ()
   return (
     <aside
       data-docs-part="sidebar"
-      className="sticky top-[var(--site-header-height)] flex h-[calc(100dvh-var(--site-header-height))] flex-col overflow-x-hidden overflow-y-auto border-r border-border bg-background/88 pt-4 pr-3 pb-3 pl-[13px] [font-size:14px] [scrollbar-width:thin] [@media(width<=820px)]:relative [@media(width<=820px)]:top-0 [@media(width<=820px)]:h-auto [@media(width<=820px)]:border-r-0 [@media(width<=820px)]:border-b [@media(width<=820px)]:py-0 [@media(width<=820px)]:pt-3.5"
+      className="group/docs-sidebar sticky top-[var(--site-header-height)] flex h-[calc(100dvh-var(--site-header-height))] flex-col overflow-x-hidden overflow-y-auto border-r border-border bg-background/88 pt-4 pr-3 pb-3 pl-[13px] [font-size:14px] [scrollbar-width:thin] [@media(width<=820px)]:relative [@media(width<=820px)]:top-0 [@media(width<=820px)]:h-auto [@media(width<=820px)]:border-r-0 [@media(width<=820px)]:border-b [@media(width<=820px)]:py-0 [@media(width<=820px)]:pt-3.5"
       aria-label="Documentation sidebar"
       data-open={open ? "" : undefined}
       onTransitionEnd={(event) => {
@@ -216,18 +216,19 @@ function Sidebar({ slug, onCollapse, onOpenEnd }: { slug: string; onCollapse: ()
         <Button variant="ghost" size="auto"
           type="button"
           data-docs-part="nav-toggle"
+          className="hidden min-h-10.5 w-full items-center justify-between gap-2.5 rounded-sm border border-border bg-secondary px-3 py-[7px] text-[13px] hover:border-ring/45 focus-visible:border-ring/45 [@media(width<=820px)]:flex"
           aria-expanded={open}
           aria-controls="docs-sidebar-nav"
           onClick={() => setOpen(!open)}
         >
-          <span data-docs-part="nav-toggle-label">
+          <span className="flex min-w-0 items-baseline gap-2 text-muted-foreground">
             Browse docs
-            <strong>{docAt(slug).title}</strong>
+            <strong className="truncate font-semibold text-foreground">{docAt(slug).title}</strong>
           </span>
-          <ChevronDown size={16} aria-hidden="true" />
+          <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-muted-foreground transition-transform duration-150 group-data-[open]/docs-sidebar:rotate-180" />
         </Button>
       </div>
-      <nav data-docs-part="sidebar-nav" className="grid gap-1" id="docs-sidebar-nav" aria-label="Documentation">
+      <nav data-docs-part="sidebar-nav" className={cn("grid gap-1", open ? "[@media(width<=820px)]:max-h-[56dvh] [@media(width<=820px)]:overflow-y-auto [@media(width<=820px)]:pb-2 [@media(width<=820px)]:[scrollbar-width:thin]" : "[@media(width<=820px)]:hidden")} id="docs-sidebar-nav" aria-label="Documentation">
         <a href="/docs" data-docs-part="sidebar-link" className={`${sidebarLinkClass} border border-border bg-secondary font-semibold text-foreground`} aria-current={slug === "index" ? "page" : undefined} onClick={close}>
           <BookOpen size={16} aria-hidden="true" />
           <span className="flex-1">Overview</span>
@@ -257,7 +258,7 @@ function Sidebar({ slug, onCollapse, onOpenEnd }: { slug: string; onCollapse: ()
           );
         })}
       </nav>
-        <footer data-docs-part="sidebar-footer" className="mt-auto grid gap-2.5 pt-2.5">
+        <footer data-docs-part="sidebar-footer" className={cn("mt-auto grid gap-2.5 pt-2.5", open ? "[@media(width<=820px)]:pb-3.5" : "[@media(width<=820px)]:hidden")}>
           <nav aria-label="Sonnely links" className="flex flex-wrap gap-x-[11px] gap-y-[7px] text-xs text-muted-foreground [&_a]:inline-flex [&_a]:items-center [&_a]:gap-0.5 [&_a:is(:hover,:focus-visible)]:text-ring [&_a:is(:hover,:focus-visible)]:underline [&_a:is(:hover,:focus-visible)]:underline-offset-4">
             <a href="/">
               Sonnely <ArrowUpRight size={13} aria-hidden="true" />

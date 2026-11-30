@@ -34,6 +34,13 @@ const ICONS: Record<string, typeof Box> = {
 const tryLinkClass = "inline-flex items-center gap-1 text-[13px] font-semibold whitespace-nowrap text-ring hover:underline focus-visible:underline underline-offset-3";
 
 const guideGridClass = "mt-5 grid grid-cols-2 gap-4 [@media(width<=820px)]:grid-cols-1";
+const orderedBoxClass = "my-5 rounded-lg border border-border bg-card px-[clamp(12px,2.8vw,20px)] py-0.75";
+const boxClass = new Map([
+  ["start", "mt-[18px] mb-11 grid grid-cols-[minmax(0,1.17fr)_repeat(2,minmax(0,1fr))] gap-3.5 [@media(width<=820px)]:grid-cols-1"],
+  ["facts", "my-[18px]"],
+  ["sequence", orderedBoxClass],
+  ["procedure", orderedBoxClass],
+]);
 
 export function Blocks({ blocks }: { blocks: Block[] }) {
   return (
@@ -71,14 +78,14 @@ function Block_({ block }: { block: Block }) {
       const content = <Blocks blocks={block.children} />;
       if (block.box === "guidegrid" || block.box === "next") {
         return (
-          <nav data-docs-box={block.box} className={block.box === "guidegrid" ? guideGridClass : undefined} aria-label={block.label}>
+          <nav data-docs-box={block.box} className={block.box === "guidegrid" ? guideGridClass : "mt-[clamp(28px,4vw,45px)]"} aria-label={block.label}>
             {content}
           </nav>
         );
       }
       if (block.box === "support") {
         return (
-          <aside data-docs-box={block.box} aria-label={block.label}>
+          <aside data-docs-box={block.box} className="mt-5 rounded-lg border border-border px-4 py-3 text-muted-foreground" aria-label={block.label}>
             {content}
           </aside>
         );
@@ -86,9 +93,7 @@ function Block_({ block }: { block: Block }) {
       return (
         <div
           data-docs-box={block.box}
-          className={block.box === "start"
-            ? "mt-[18px] mb-11 grid grid-cols-[minmax(0,1.17fr)_repeat(2,minmax(0,1fr))] gap-3.5 [@media(width<=820px)]:grid-cols-1"
-            : block.box === "facts" ? "my-[18px]" : undefined}
+          className={boxClass.get(block.box)}
         >
           {content}
         </div>
@@ -97,23 +102,24 @@ function Block_({ block }: { block: Block }) {
     case "card": {
       const Icon = ICONS[block.icon] ?? Box;
       return (
-        <a data-docs-part="start-card" data-docs-primary={block.primary ? "" : undefined} href={block.href}>
-          <Icon size={20} />
+        <a data-docs-part="start-card" className="group/start-card relative grid min-h-33 min-w-0 content-start gap-[9px] rounded-md border border-border bg-card/90 p-[18px] text-foreground shadow-sm hover:border-ring/45 focus-visible:border-ring/45 data-[docs-primary]:row-span-2 data-[docs-primary]:min-h-[278px] data-[docs-primary]:content-end data-[docs-primary]:border-ring/45 [@media(width<=820px)]:data-[docs-primary]:min-h-[230px]" data-docs-primary={block.primary ? "" : undefined} href={block.href}>
+          <Icon size={20} aria-hidden="true" className="size-[34px] rounded-sm bg-accent p-2 text-ring" />
+          <ArrowUpRight size={15} aria-hidden="true" className="absolute top-[15px] right-[15px] text-ring" />
           <span data-docs-part="start-card-title" className="text-[17px]/[1.2] font-[650]">{block.title}</span>
-          <span data-docs-part="start-card-description" className="text-sm/[1.45] text-muted-foreground">{block.description}</span>
+          <span data-docs-part="start-card-description" className="text-sm/[1.45] text-muted-foreground group-data-[docs-primary]/start-card:text-foreground/85">{block.description}</span>
         </a>
       );
     }
     case "group": {
       const Icon = ICONS[block.icon];
       return (
-        <section data-docs-part="guide-group">
-          <h3 id={block.id}>
-            {Icon && <Icon size={16} />} {block.title}
+        <section data-docs-part="guide-group" className="min-w-0 rounded-md border border-border bg-card/85 p-[18px] [&_a]:flex [&_a]:min-h-[38px] [&_a]:items-center [&_a]:justify-between [&_a]:rounded-compact [&_a]:px-1.5 [&_a]:py-1.25 [&_a]:text-sm [&_a]:text-foreground [&_a]:no-underline [&_a]:after:text-xl [&_a]:after:text-ring [&_a]:after:content-['›'] [&_a:is(:hover,:focus-visible)]:bg-accent [&_a:is(:hover,:focus-visible)]:text-ring">
+          <h3 id={block.id} className="mb-3 flex items-center gap-2 text-[17px]">
+            {Icon && <Icon size={16} aria-hidden="true" className="text-ring" />} {block.title}
           </h3>
           <ul className="m-0 grid list-none gap-0.5 p-0">
             {keyedBlocks(block.children).map(({ key, block: child }) => (
-              <li key={key}>
+              <li key={key} className="not-first:border-t not-first:border-border/65">
                 <Block_ block={child} />
               </li>
             ))}
@@ -129,13 +135,13 @@ function Block_({ block }: { block: Block }) {
       );
     case "steps":
       return (
-        <div data-docs-part="steps">
+        <div data-docs-part="steps" className="relative mt-7 mb-[34px] ml-3.5 grid gap-[30px] border-l border-border pl-[30px] [counter-reset:docs-step]">
           <Blocks blocks={block.children.filter((step): step is Block & { kind: "step" } => step.kind === "step")} />
         </div>
       );
     case "step":
       return (
-        <div data-docs-part="step">
+        <div data-docs-part="step" className="relative min-w-0 [counter-increment:docs-step] before:absolute before:top-0.5 before:-left-[46px] before:grid before:size-[31px] before:place-items-center before:rounded-full before:bg-accent before:font-[650] before:text-ring before:content-[counter(docs-step)]">
           <Blocks blocks={block.children} />
         </div>
       );
