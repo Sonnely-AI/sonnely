@@ -229,17 +229,18 @@ export function ConsoleFrame({ section, children }: { section: Section; children
 
   const attachNavigation = useCallback((panel: HTMLElement | null) => {
     if (!navOpen || !panel) return;
-    (panel.querySelector<HTMLAnchorElement>("[aria-current='page']") ?? panel.querySelector<HTMLAnchorElement>("nav a"))?.focus();
+    const navigation = panel;
+    (navigation.querySelector<HTMLAnchorElement>("[aria-current='page']") ?? navigation.querySelector<HTMLAnchorElement>("nav a"))?.focus();
     function dismiss(event: KeyboardEvent) {
       if (event.key === "Escape") closeNavigation();
     }
     function contain(event: KeyboardEvent) {
       if (event.key !== "Tab") return;
-      const focusable = [...panel.querySelectorAll<HTMLElement>("a[href], button:not([disabled])")].filter((element) => element.checkVisibility());
+      const focusable = [...navigation.querySelectorAll<HTMLElement>("a[href], button:not([disabled])")].filter((element) => element.checkVisibility());
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
       if (!first || !last) return;
-      const inside = panel.contains(document.activeElement);
+      const inside = navigation.contains(document.activeElement);
       if (event.shiftKey && (!inside || document.activeElement === first)) {
         event.preventDefault();
         last.focus();

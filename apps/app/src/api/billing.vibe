@@ -74,9 +74,9 @@ effect function reply(value: unknown, status: number = 200) {
   return try HttpServerResponse.json(value, { status, headers: noStore })
 }
 
-interface ReadMachine {
-  get(): unknown!!
-  changes: Stream.Stream<unknown>
+interface ReadMachine<State> {
+  get(): State!!
+  changes: Stream.Stream<State>
 }
 
 function projectLedger(state: Ledger.Ledger, wallet: string): Ledger.Ledger {
@@ -88,13 +88,13 @@ function projectDeposits(state: Deposits.Deposits, wallet: string): Deposits.Dep
   return { intents: state.intents.filter((intent) => intent.wallet == wallet) }
 }
 
-effect function getState(m: ReadMachine, project: (state: any, wallet: string) => unknown) {
+effect function getState<State>(m: ReadMachine<State>, project: (state: State, wallet: string) => unknown) {
   const wallet = try authenticatedWallet()
   if (wallet == "") return try reply({ error: "sign in required" }, 401)
   return try reply(project(try m.get(), wallet))
 }
 
-effect function getStream(m: ReadMachine, project: (state: any, wallet: string) => unknown) {
+effect function getStream<State>(m: ReadMachine<State>, project: (state: State, wallet: string) => unknown) {
   const wallet = try authenticatedWallet()
   if (wallet == "") return try reply({ error: "sign in required" }, 401)
   const pushes = Stream.map(m.changes, (s) => `data: ${JSON.stringify(project(s, wallet))}\n\n`)
