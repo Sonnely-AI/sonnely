@@ -1,11 +1,12 @@
 // spec/app/site/index.md, "Story: Check the service status"
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Layer, Scheduler } from "effect";
-import { HttpRouter, HttpServer } from "effect/http";
+import { ConfigProvider, Layer, Scheduler } from "effect";
+import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http";
 import { afterEach, describe, expect, it } from "vitest";
 import * as Admin from "../gen/app__admin.effect.vibe";
 import * as Session from "../gen/app__session.effect.vibe";
+import { parseState } from "../gen/app__site.ts";
 import { sessionDigest } from "../src/api/session/signin.ts";
 import { site, siteApi } from "../src/api/site.vibe";
 import { store } from "../src/serve.vibe";
@@ -31,7 +32,7 @@ function writeState(dir: string) {
   }));
 }
 
-function makeSiteApi() {
+function makeSiteApi(config: Record<string, string> = {}, providerFetch?: typeof fetch) {
   const dir = mkdtempSync(join(process.cwd(), ".tmp-site-api-"));
   cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
   writeState(dir);
@@ -43,6 +44,8 @@ function makeSiteApi() {
   const appLayer = Layer.provideMerge(siteApi, stateLayer).pipe(
     Layer.provide(HttpServer.layerServices),
     Layer.provideMerge(scheduler),
+    Layer.provideMerge(ConfigProvider.layer(ConfigProvider.fromEnvRecord(config))),
+    Layer.provideMerge(providerFetch === undefined ? Layer.empty : Layer.succeed(FetchHttpClient.Fetch, providerFetch)),
   );
   const app = HttpRouter.toWebHandler(appLayer);
   cleanups.push(() => app.dispose());
@@ -58,7 +61,6 @@ function probe(token?: string) {
 
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
-  delete process.env.SONNELY_DEPOSIT_RECOVERY;
 });
 
 describe("site status probes", () => {
@@ -82,11 +84,29 @@ describe("site status probes", () => {
   });
 
   it("lets an operator ask for a fresh probe", async () => {
-    delete process.env.SONNELY_DEPOSIT_RECOVERY;
-    const handler = makeSiteApi();
+    const near = "https://cloud-api.near.ai/v1/models";
+    const phala = "https://inference.phala.com/v1/models";
+    const requests: Array<{ url: string; init?: RequestInit }> = [];
+    const handler = makeSiteApi({ NEAR_AI_API_KEY: "near-fixture", PHALA_AI_API_KEY: "phala-fixture" }, (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      requests.push({ url, init });
+      return Promise.resolve(new Response(new ReadableStream<Uint8Array>(), { status: url === near ? 200 : 503 }));
+    });
     const response = await handler(probe(operatorToken));
-    const body = await response.json() as { tag: string; report?: { recoveryUp: boolean } };
-    expect({ status: response.status, recoveryUp: body.report?.recoveryUp }).toEqual({ status: 200, recoveryUp: true });
+    const state = parseState(await response.json());
+    const report = state?.tag === "Live" ? state.report : undefined;
+    expect({
+      status: response.status, recoveryUp: report?.recoveryUp,
+      probes: report?.probes.map(({ provider, state }) => [provider, state]),
+      providers: new Map(requests.map(({ url, init }) => [url, new Headers(init?.headers).get("authorization")])),
+      scopedRequests: requests.every(({ init }) => init?.method === "GET" && init.cache === "no-store" &&
+        init.redirect === "error" && init.signal?.aborted && !new Headers(init.headers).has("traceparent")),
+    }).toEqual({
+      status: 200, recoveryUp: true,
+      probes: [["near-ai", "Ok"], ["phala", "Down"], ["tinfoil", "Disabled"]],
+      providers: new Map([[near, "Bearer near-fixture"], [phala, "Bearer phala-fixture"]]),
+      scopedRequests: true,
+    });
   });
 
   it("probes by itself in the background without anyone asking", async () => {

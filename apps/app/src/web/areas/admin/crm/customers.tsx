@@ -1,0 +1,440 @@
+// spec/app/admin/crm.md, "Story: Review customers"
+import { Button, Checkbox, Input, cn } from "@repo/ui";
+import type { FormEvent } from "react";
+import { ChevronRight, Download } from "lucide-react";
+import { creditBalance, creditDecimal } from "../../billing/shared.tsx";
+import { CopyButton } from "../copy-button.tsx";
+import { EmptyState, Pill } from "../ui.tsx";
+import { Identity, type Customer, type Segment } from "./shared.tsx";
+
+export type CustomerSort = "recent" | "spend" | "balance";
+
+const avatarTones = [
+  "bg-primary/10 text-primary",
+  "bg-ok/10 text-ok",
+  "bg-warn/10 text-warn",
+  "bg-info/10 text-info",
+  "bg-accent text-accent-foreground",
+];
+const controlRowClass = "flex flex-wrap items-end gap-2";
+const searchRowClass = "flex flex-wrap items-end gap-2";
+const errorClass = "text-sm text-destructive";
+const selectClass = "h-9 max-w-full rounded-md border border-input bg-background px-2 text-sm";
+
+export function customerAvatarTone(seed: string) {
+  let hash = 0;
+  for (const char of seed) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return avatarTones[hash % avatarTones.length];
+}
+
+function initials(customer: Pick<Customer, "name" | "username" | "wallet">) {
+  const source = (customer.name || customer.username || customer.wallet).trim();
+  const words = source.split(/\s+/).filter(Boolean);
+  return (words.length > 1 ? words[0][0] + words[words.length - 1][0] : source.slice(0, 2)).toUpperCase();
+}
+
+function sortValue(value: string): CustomerSort {
+  return value === "spend" || value === "balance" ? value : "recent";
+}
+
+export function CustomerFilters({
+  flag,
+  setFlag,
+  funded,
+  setFunded,
+  activeOnly,
+  setActiveOnly,
+  sort,
+  setSort,
+  segmentId,
+  setSegmentId,
+  segments,
+  flagOptions,
+  applySegment,
+  deleteView,
+  saveView,
+  segmentError,
+  setTrail,
+}: {
+  flag: string;
+  setFlag: (flag: string) => void;
+  funded: string;
+  setFunded: (funded: string) => void;
+  activeOnly: boolean;
+  setActiveOnly: (active: boolean) => void;
+  sort: CustomerSort;
+  setSort: (sort: CustomerSort) => void;
+  segmentId: string;
+  setSegmentId: (id: string) => void;
+  segments: { data?: Segment[] } | undefined;
+  flagOptions: { data?: string[] } | undefined;
+  applySegment: (segment: Segment) => void;
+  deleteView: () => Promise<void>;
+  saveView: (event: FormEvent<HTMLFormElement>) => Promise<void>;
+  segmentError: string;
+  setTrail: (trail: string[]) => void;
+}) {
+  return (
+    <>
+      <select
+        aria-label="Flag filter"
+        className={selectClass}
+        value={flag}
+        onChange={(event) => {
+          setFlag(event.target.value);
+          setTrail([]);
+        }}
+      >
+        <option value="">Any flag</option>
+        {(flagOptions?.data ?? []).map((option) => (
+          <option key={option} value={option}>
+            {option}
+          </option>
+        ))}
+        {flag && !(flagOptions?.data ?? []).includes(flag) && <option value={flag}>{flag}</option>}
+      </select>
+      <select
+        aria-label="Funding filter"
+        className={selectClass}
+        value={funded}
+        onChange={(event) => {
+          setFunded(event.target.value);
+          setTrail([]);
+        }}
+      >
+        <option value="any">Any funding</option>
+        <option value="funded">Funded</option>
+        <option value="unfunded">Unfunded</option>
+      </select>
+      <label className="inline-flex items-center gap-2 text-sm whitespace-nowrap text-muted-foreground">
+        <Checkbox
+          aria-label="Active 30d"
+          checked={activeOnly}
+          onCheckedChange={(checked) => {
+            setActiveOnly(checked === true);
+            setTrail([]);
+          }}
+        />
+        Active 30d
+      </label>
+      <select
+        aria-label="Sort customers"
+        className={selectClass}
+        value={sort}
+        onChange={(event) => {
+          setSort(sortValue(event.target.value));
+          setTrail([]);
+        }}
+      >
+        <option value="recent">Newest</option>
+        <option value="spend">Top spenders</option>
+        <option value="balance">Highest balance</option>
+      </select>
+      <select
+        aria-label="Saved views"
+        className={selectClass}
+        value={segmentId}
+        onChange={(event) => {
+          const segment = segments?.data?.find((item) => item.id === event.target.value);
+          if (segment) applySegment(segment);
+          else setSegmentId("");
+        }}
+      >
+        <option value="">Saved views…</option>
+        {(segments?.data ?? []).map((segment) => (
+          <option key={segment.id} value={segment.id}>
+            {segment.name}
+          </option>
+        ))}
+      </select>
+      {segmentId && (
+        <Button type="button" variant="outline" size="sm" onClick={() => void deleteView()}>
+          Delete view
+        </Button>
+      )}
+      <form className={searchRowClass} onSubmit={(event) => void saveView(event)}>
+        <div className="w-44 max-w-full">
+          <Input
+            name="view-name"
+            type="text"
+            maxLength={40}
+            required
+            placeholder="Name this view"
+            aria-label="Name this view"
+          />
+        </div>
+        <Button type="submit" variant="outline" size="sm">
+          Save view
+        </Button>
+      </form>
+      {segmentError && (
+        <p role="alert" className={errorClass}>
+          {segmentError}
+        </p>
+      )}
+    </>
+  );
+}
+
+export function SegmentChips({
+  segments,
+  segmentId,
+  setSegmentId,
+  applySegment,
+}: {
+  segments: { data?: Segment[] } | undefined;
+  segmentId: string;
+  setSegmentId: (id: string) => void;
+  applySegment: (segment: Segment) => void;
+}) {
+  const items = segments?.data ?? [];
+  if (!items.length) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Saved views">
+      {items.map((segment) => {
+        const selected = segment.id === segmentId;
+        return (
+          <button
+            key={segment.id}
+            type="button"
+            className={cn(
+              "rounded-full border px-3 py-1 font-mono text-xs font-medium transition-colors",
+              selected
+                ? "border-primary/60 bg-primary/10 text-primary"
+                : "border-border text-muted-foreground hover:border-muted-foreground hover:text-foreground",
+            )}
+            aria-pressed={selected}
+            onClick={() => (selected ? setSegmentId("") : applySegment(segment))}
+          >
+            {segment.name}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function BulkFlagBar({
+  selected,
+  setSelected,
+  bulkFlag,
+  setBulkFlag,
+  flagOptions,
+  bulkBusy,
+  bulkError,
+  flagSelected,
+}: {
+  selected: Customer["id"][];
+  setSelected: (ids: Customer["id"][]) => void;
+  bulkFlag: string;
+  setBulkFlag: (flag: string) => void;
+  flagOptions: { data?: string[] } | undefined;
+  bulkBusy: boolean;
+  bulkError: string;
+  flagSelected: (event: FormEvent<HTMLFormElement>) => Promise<void>;
+}) {
+  return (
+    <form className={controlRowClass} onSubmit={(event) => void flagSelected(event)}>
+      <Pill>{selected.length} selected</Pill>
+      <div className="w-44">
+        <Input
+          type="text"
+          list="crm-flag-list"
+          value={bulkFlag}
+          onChange={(event) => setBulkFlag(event.target.value)}
+          maxLength={24}
+          required
+          placeholder="flag-name"
+          aria-label="Flag to apply"
+        />
+      </div>
+      <datalist id="crm-flag-list">
+        {(flagOptions?.data ?? []).map((option) => (
+          <option key={option} value={option} />
+        ))}
+      </datalist>
+      <Button type="submit" variant="outline" size="sm" disabled={bulkBusy}>
+        {bulkBusy ? "Flagging…" : "Flag selected"}
+      </Button>
+      <Button type="button" variant="outline" size="sm" onClick={() => setSelected([])}>
+        Clear
+      </Button>
+      {bulkError && (
+        <p role="alert" className={errorClass}>
+          {bulkError}
+        </p>
+      )}
+    </form>
+  );
+}
+
+function csvCell(value: string) {
+  return /[",\n]/.test(value) ? '"' + value.replace(/"/g, '""') + '"' : value;
+}
+
+function exportCsv(rows: Customer[]) {
+  const lines = rows.map((row) =>
+    [
+      row.wallet,
+      row.username ?? "",
+      row.flags.join("|"),
+      creditDecimal(row.balance),
+      new Date(row.joined).toISOString(),
+      String(row.funded),
+      String(row.active),
+    ]
+      .map(csvCell)
+      .join(","),
+  );
+  const blob = new Blob(
+    ["wallet,username,flags,balance,joined,funded,active\n" + lines.join("\n") + "\n"],
+    { type: "text/csv" },
+  );
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "sonnely-customers-" + new Date().toISOString().slice(0, 10) + ".csv";
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+export function ExportCustomers({ rows }: { rows: Customer[] }) {
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      onClick={() => rows.length && exportCsv(rows)}
+      disabled={!rows.length}
+      title="Export this page as CSV"
+    >
+      <Download size={14} /> Export CSV
+    </Button>
+  );
+}
+
+export function CustomersTable({
+  rows,
+  selected,
+  setSelected,
+  open,
+}: {
+  rows: Customer[];
+  selected: Customer["id"][];
+  setSelected: (ids: Customer["id"][]) => void;
+  open: (id: string) => void;
+}) {
+  if (!rows.length)
+    return (
+      <EmptyState
+        title="No customers match"
+        hint="Clear the search, flag, or funding filters to widen the list."
+      />
+    );
+  return (
+    <div
+      data-cards-wrap
+      className="overflow-x-auto rounded-md border border-border"
+      role="region"
+      aria-label="Customers"
+      tabIndex={0}
+    >
+      <table className="w-full" data-cards>
+        <thead>
+          <tr>
+            <th>
+              <Checkbox
+                aria-label="Select all customers on this page"
+                checked={rows.every((row) => selected.includes(row.id))}
+                onCheckedChange={(checked) => {
+                  const ids = rows.map((row) => row.id);
+                  setSelected(
+                    checked === true
+                      ? [...new Set([...selected, ...ids])]
+                      : selected.filter((id) => !ids.includes(id)),
+                  );
+                }}
+              />
+            </th>
+            <th>Customer</th>
+            <th>Status</th>
+            <th>Joined</th>
+            <th className="text-right tabular-nums">Balance</th>
+            <th>Role</th>
+            <th aria-label="Row actions" />
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => {
+            const seed = row.name || row.username || row.wallet;
+            return (
+              <tr key={row.id}>
+                <td>
+                  <Checkbox
+                    aria-label="Select customer"
+                    checked={selected.includes(row.id)}
+                    onCheckedChange={(checked) =>
+                      setSelected(
+                        checked === true
+                          ? [...selected, row.id]
+                          : selected.filter((id) => id !== row.id),
+                      )
+                    }
+                  />
+                </td>
+                <th scope="row">
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <span
+                      className={cn(
+                        "grid size-8 shrink-0 place-items-center rounded-full text-[11px] font-semibold tracking-wide",
+                        customerAvatarTone(seed),
+                      )}
+                      aria-hidden="true"
+                    >
+                      {initials(row)}
+                    </span>
+                    <Identity customer={row} />
+                  </span>
+                  {row.flags.length > 0 && (
+                    <span className="mt-1.5 flex flex-wrap gap-1">
+                      {row.flags.map((flag) => (
+                        <Pill key={flag}>{flag}</Pill>
+                      ))}
+                    </span>
+                  )}
+                </th>
+                <td data-label="Status">
+                  <span className="flex flex-wrap gap-1">
+                    {row.funded ? (
+                      <Pill tone="ok">Funded</Pill>
+                    ) : (
+                      <span className="text-sm text-muted-foreground">Unfunded</span>
+                    )}
+                    {row.active ? (
+                      <Pill tone="ok">Active</Pill>
+                    ) : (
+                      <span className="text-sm text-muted-foreground">Inactive</span>
+                    )}
+                  </span>
+                </td>
+                <td data-label="Joined">{new Date(row.joined).toLocaleDateString()}</td>
+                <td className="text-right font-mono tabular-nums" data-label="Balance">
+                  {creditBalance(row.balance)}
+                </td>
+                <td data-label="Role">{row.role}</td>
+                <td data-label="Actions">
+                  <span className="flex items-center justify-end gap-1">
+                    <CopyButton value={row.wallet} label="Copy wallet" text="" />
+                    <Button type="button" variant="outline" size="sm" onClick={() => open(row.id)}>
+                      View <ChevronRight size={14} />
+                    </Button>
+                  </span>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}

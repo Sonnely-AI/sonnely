@@ -4,11 +4,6 @@ import type { Page } from "../../gen/app__nav.ts"
 
 export const nav = stored("nav2")
 
-export effect function current() {
-  const machine = try Machine
-  return try machine.get()
-}
-
 export effect function open(page: Page) {
   const machine = try Machine
   return try machine.send({ type: "open", page })

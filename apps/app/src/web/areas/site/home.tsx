@@ -4,20 +4,25 @@ import {
   ArrowDown,
   ArrowRight,
   ArrowUpRight,
+  Braces,
   Check,
+  Code2,
+  FileText,
+  Fingerprint,
   KeyRound,
   Pause,
   Play,
   Plus,
+  ScanLine,
+  Server,
+  Terminal,
   Wallet,
 } from "lucide-react";
-import { useRef, useState, type CSSProperties } from "react";
-import { Button, CopyButton, SegmentedControl, SegmentedControlItem, Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui";
-import traceStyles from "./gateway-trace.module.css";
+import { useCallback, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { catalog } from "../../../../gen/app__models.ts";
 import type { CatalogEntry, Route } from "../../../../gen/app__models.ts";
-import { useAmbientMotion } from "../../shell/theme.tsx";
-import { HighlightedCode, SyntaxTokens, useSyntaxHighlight, type SyntaxLanguage } from "../../syntax.tsx";
+import { CopyButton, useAmbientMotion } from "./chrome.tsx";
+import { HighlightedCode, sourceLines, SyntaxTokens, useSyntaxHighlight, type SyntaxLanguage } from "../../syntax.tsx";
 import { Scene } from "./scene.tsx";
 import {
   apiBasePath,
@@ -39,7 +44,19 @@ import {
   type DemoLanguage,
 } from "./content.ts";
 import { articles } from "./journal.ts";
+import { PlatformLinks } from "./products.tsx";
 import { ProductIcon } from "./icons.tsx";
+import {
+  buttonAccent,
+  buttonQuiet,
+  buttonSmall,
+  cardLinkArrow,
+  eyebrow,
+  markColors,
+  modelMark,
+  sectionHead,
+  textLink,
+} from "./ui.ts";
 
 const featured = (id: string): CatalogEntry | undefined =>
   catalog.find((entry) => entry.provider === "NearAI" && entry.upstreamId === id);
@@ -64,7 +81,23 @@ function RequestPath() {
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
   const motion = useAmbientMotion();
-  const looping = motion && !paused;
+  const [visible, setVisible] = useState(false);
+  const looping = motion && !paused && visible;
+  const observeVisibility = useCallback((element: HTMLElement | null) => {
+    if (!element) return;
+    let intersects = false;
+    const sync = () => setVisible(intersects && !document.hidden);
+    const observer = new IntersectionObserver(([entry]) => {
+      intersects = entry.isIntersecting;
+      sync();
+    });
+    observer.observe(element);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, []);
   const pulseRef = useRef<HTMLSpanElement>(null);
   const pulseAnimationRef = useRef<Animation | undefined>(undefined);
   const step = requestPathSteps[active];
@@ -96,7 +129,12 @@ function RequestPath() {
   }
 
   return (
-    <section data-request-landscape="" id="request-path" aria-labelledby="request-path-title">
+    <section
+      ref={observeVisibility}
+      data-request-landscape=""
+      id="request-path"
+      aria-labelledby="request-path-title"
+    >
       {looping && (
         <span
           data-request-ticker=""
@@ -128,9 +166,9 @@ function RequestPath() {
         </div>
         <div data-request-stations="" role="group" aria-labelledby="request-path-title">
           {requestPathSteps.map(({ point, label, short, icon }, index) => (
-            <Button
+            <button
+              type="button"
               data-request-station=""
-              variant="ghost"
               key={label}
               style={{
                 left: `${requestPathPoints[point][0]}%`,
@@ -145,13 +183,13 @@ function RequestPath() {
                 <ProductIcon name={icon} size={16} />
               </span>
               <span data-request-station-label="">{short}</span>
-            </Button>
+            </button>
           ))}
         </div>
       </div>
       <div data-request-caption="">
         <div data-request-caption-heading="">
-          <h2 id="request-path-title">Explore the request path</h2>
+          <h2 id="request-path-title">Follow the request</h2>
           <span data-request-step-count="">
             Step {active + 1} of {requestPathSteps.length}
           </span>
@@ -171,13 +209,19 @@ function RequestPath() {
           </div>
         </div>
         <div data-request-caption-actions="">
-          <a data-text-link="" href={step.link}>
+          <a href={step.link} className={textLink}>
             <span>{step.action}</span> <ArrowUpRight size={15} />
           </a>
-          <Button data-request-tour-button="" type="button" variant="outline" disabled={!motion} onClick={() => setPaused(!paused)}>
+          <button
+            type="button"
+            className={buttonQuiet}
+            data-request-tour-button=""
+            disabled={!motion}
+            onClick={() => setPaused(!paused)}
+          >
             {looping ? <Pause size={15} /> : <Play size={15} />}
             {!motion ? "Motion off" : looping ? "Pause trace" : "Resume trace"}
-          </Button>
+          </button>
         </div>
       </div>
     </section>
@@ -191,8 +235,8 @@ function HomeDemo() {
   const example = demoExamples[active];
   const model = demoModels[active] ?? featuredEntries[0];
   const modelId = model ? (chatRoute(model)?.modelId ?? model.upstreamId) : "";
-  const lines = requestCode(language, modelId, example.instruction + "\n\n" + example.input);
-  const source = lines.join("\n");
+  const source = requestCode(language, modelId, example.instruction + "\n\n" + example.input).join("\n");
+  const lines = sourceLines(source);
   const highlighted = useSyntaxHighlight(source, demoSyntaxLanguages[language]);
   const sampleResponse = {
     model: modelId,
@@ -201,88 +245,108 @@ function HomeDemo() {
 
   return (
     <section data-home-quickstart="" id="quickstart" aria-labelledby="home-quickstart-heading">
-      <div data-section-head="">
-        <h2 id="home-quickstart-heading">Send your first request.</h2>
-        <div data-home-quickstart-aside="" >
+      <div className={sectionHead} data-reveal="rise">
+        <div>
+          <h2 id="home-quickstart-heading">Your first API request.</h2>
+        </div>
+        <div data-home-quickstart-aside="">
           <p>
-            <a href="/console/keys">Create an API key</a> and set <code>SONNELY_API_KEY</code>.
-            Then copy the example for your language.
+            <a href="/console/keys">Create an API key</a> and export it as{" "}
+            <code>SONNELY_API_KEY</code>. Pick a language, then copy the example into your terminal
+            or app.
           </p>
-          <div data-home-quickstart-links="" >
-            <a data-text-link="" href="/docs/quickstart" >
+          <div data-home-quickstart-links="">
+            <a href="/docs/quickstart" className={textLink}>
               Read the quickstart <ArrowRight size={16} aria-hidden="true" />
+            </a>
+            <a href="/docs/sdks" className={textLink}>
+              SDKs <ArrowUpRight size={14} aria-hidden="true" />
             </a>
           </div>
         </div>
       </div>
-      <div data-term="" data-home-quickstart-term="" >
-        <div data-term-chrome="" >
-          <span data-quickstart-endpoint="" >
-            <span data-quickstart-method="" >POST</span>
+      <div data-term="" data-home-quickstart-term="" data-scan data-reveal="fade">
+        <div data-term-chrome="">
+          <span data-term-path="">
+            <Terminal size={13} aria-hidden="true" /> ~/quickstart
+            <span data-term-caret="" aria-hidden="true" />
+          </span>
+          <span data-quickstart-endpoint="">
+            <span data-quickstart-method="">post</span>
             <code>{apiBasePath}/chat/completions</code>
           </span>
         </div>
-        <div data-quickstart-toolbar="" >
+        <div data-quickstart-toolbar="">
           <span data-quickstart-toolbar-label="" id="home-api-example-label">
-            Sample task
+            example
           </span>
-          <SegmentedControl
+          <div
+            data-home-api-segments=""
+            role="group"
             aria-labelledby="home-api-example-label"
-            value={String(active)}
-            onValueChange={(value) => setActive(Number(value))}
+            style={{ "--segment": active } as CSSProperties}
           >
             {demoExamples.map(({ label }, index) => (
-              <SegmentedControlItem key={label} value={String(index)}>
+              <button
+                type="button"
+                key={label}
+                aria-pressed={active === index}
+                onClick={() => setActive(index)}
+              >
                 {label}
-              </SegmentedControlItem>
+              </button>
             ))}
-          </SegmentedControl>
+          </div>
         </div>
-        <div data-quickstart-panes="" >
-          <div data-quickstart-request="" >
-            <div data-quickstart-pane-head="" >
-              <span data-quickstart-pane-label="" >
-                Request
+        <div data-quickstart-panes="">
+          <div data-quickstart-request="">
+            <div data-quickstart-pane-head="">
+              <span data-quickstart-pane-label="">
+                <i aria-hidden="true">→</i> request
               </span>
-              <SegmentedControl
+              <div
+                data-home-api-segments=""
+                role="group"
                 aria-label="Request language"
-                value={language}
-                onValueChange={(value) => setLanguage(value as (typeof demoLanguages)[number])}
+                style={{ "--segment": demoLanguages.indexOf(language) } as CSSProperties}
               >
                 {demoLanguages.map((option) => (
-                  <SegmentedControlItem key={option} value={option}>
+                  <button
+                    type="button"
+                    key={option}
+                    aria-pressed={language === option}
+                    onClick={() => setLanguage(option)}
+                  >
                     {option}
-                  </SegmentedControlItem>
+                  </button>
                 ))}
-              </SegmentedControl>
+              </div>
               <CopyButton key={language + active} value={source} label="Copy request" />
             </div>
             <pre data-home-api-code="" aria-label={language + " request"}>
               <code>
                 {lines.map((line, index) => (
-                  // eslint-disable-next-line @eslint-react/no-array-index-key -- source lines never reorder
-                  <span data-home-api-line="" key={index}>
+                  <span data-home-api-line="" key={line.offset}>
                     <span aria-hidden="true">{index + 1}</span>
-                    <span>{highlighted ? <SyntaxTokens line={highlighted.tokens[index] ?? []} /> : line}</span>
+                    <span>{highlighted ? <SyntaxTokens line={highlighted.tokens[index] ?? [line]} /> : line.content}</span>
                   </span>
                 ))}
               </code>
             </pre>
           </div>
-          <div data-quickstart-response="" >
-            <div data-quickstart-pane-head="" >
-              <span data-quickstart-pane-label="" >
-                Sample response
+          <div data-quickstart-response="">
+            <div data-quickstart-pane-head="">
+              <span data-quickstart-pane-label="">
+                <i aria-hidden="true">←</i> response · sample
               </span>
-              <Button
-                variant="ghost"
-                size="sm"
+              <button
+                className={buttonSmall}
                 type="button"
                 aria-pressed={showJson}
                 onClick={() => setShowJson(!showJson)}
               >
-                Show JSON
-              </Button>
+                json
+              </button>
             </div>
             <div data-quickstart-result="" aria-live="polite">
               {showJson ? (
@@ -292,19 +356,20 @@ function HomeDemo() {
               ) : (
                 <p key={active}>
                   {example.output}
+                  <span data-term-caret="" aria-hidden="true" />
                 </p>
               )}
             </div>
-            <div data-quickstart-response-foot="" >
+            <div data-quickstart-response-foot="">
               <span>
                 <i data-term-dot="" aria-hidden="true" /> {model?.name}
               </span>
               {model && (
-                <a data-text-link=""
-
- href={modelPlaygroundHref(modelId, model.provider)}
- aria-label={"Open in playground: " + model.name}
- >
+                <a
+                  className={textLink}
+                  href={modelPlaygroundHref(modelId, model.provider)}
+                  aria-label={"Open in playground: " + model.name}
+                >
                   Open in playground <ArrowUpRight size={13} aria-hidden="true" />
                 </a>
               )}
@@ -316,40 +381,105 @@ function HomeDemo() {
   );
 }
 
+function RouteSample() {
+  return (
+    <div data-gateway-sample="" data-gateway-route="">
+      <p>Example route</p>
+      <ul>
+        <li data-selected="">
+          <Server size={15} aria-hidden="true" /> <strong>Confidential TEE</strong>
+          <span>
+            <Check size={13} aria-hidden="true" /> Selected
+          </span>
+        </li>
+      </ul>
+    </div>
+  );
+}
+
+function EndpointSample() {
+  return (
+    <div data-gateway-sample="" data-gateway-endpoint="">
+      <p>Typed clients</p>
+      <dl>
+        <div>
+          <dt>typescript</dt>
+          <dd>
+            <code>new Sonnely(…)</code>
+          </dd>
+        </div>
+        <div>
+          <dt>python</dt>
+          <dd>
+            <code>Sonnely(…)</code>
+          </dd>
+        </div>
+      </dl>
+    </div>
+  );
+}
+
+function BudgetSample() {
+  return (
+    <div data-gateway-sample="" data-gateway-budget="">
+      <p>Example key budget</p>
+      <dl>
+        <div>
+          <dt>Daily limit</dt>
+          <dd>$5.00</dd>
+        </div>
+        <div>
+          <dt>Lifetime limit</dt>
+          <dd>$75.00</dd>
+        </div>
+      </dl>
+    </div>
+  );
+}
+
+function FundingPath() {
+  return (
+    <div data-gateway-sample="" data-gateway-funding="">
+      <span>USDC or SOL</span>
+      <ArrowRight size={16} aria-hidden="true" />
+      <span>Compute credits</span>
+    </div>
+  );
+}
 
 const traceTotal = traceStages[traceStages.length - 1].end;
 
 function GatewayTrace() {
   return (
-    <figure className={traceStyles["gateway-trace"]} data-reveal="fade">
-      <figcaption className={traceStyles["gateway-trace-head"]}>
-        <span className={traceStyles["gateway-trace-label"]}>
-          Example trace ·{" "}
+    <figure data-gateway-trace="" data-reveal="fade">
+      <figcaption data-gateway-trace-head="">
+        <span data-gateway-trace-label="">
+          <i data-gateway-trace-dot="" aria-hidden="true" /> example trace ·{" "}
           {(traceTotal / 1000).toFixed(1)} s
         </span>
-        <span className={traceStyles["gateway-trace-outcome"]}>
+        <span data-gateway-trace-outcome="">
           <Check size={12} aria-hidden="true" /> settled
         </span>
       </figcaption>
-      <div className={traceStyles["gateway-trace-bar"]} aria-hidden="true">
+      <div data-gateway-trace-bar="" aria-hidden="true">
         {traceStages.map(({ name, start, end }) => (
           <span
             key={name}
-            className={traceStyles["gateway-trace-segment"]}
-            data-stage={name.split(" ")[0].toLowerCase()}
+            data-gateway-trace-segment={name.split(" ")[0].toLowerCase()}
             style={{
               insetInlineStart: (start / traceTotal) * 100 + "%",
               width: ((end - start) / traceTotal) * 100 + "%",
             }}
           />
         ))}
+        <span data-gateway-trace-scan="" />
       </div>
-      <ol className={traceStyles["gateway-trace-stages"]}>
+      <ol data-gateway-trace-stages="">
         {traceStages.map(({ name, start, end, icon }) => (
           <li key={name}>
             <ProductIcon name={icon} size={13} />
-            <span className={traceStyles["gateway-trace-name"]}>{name}</span>
-            <span className={traceStyles["gateway-trace-ms"]}>{end - start} ms</span>
+            <span data-gateway-trace-name="">{name}</span>
+            <span data-gateway-trace-ms="">{end - start} ms</span>
           </li>
         ))}
       </ol>
@@ -359,50 +489,95 @@ function GatewayTrace() {
 
 const capabilities = [
   {
-    title: "Check where your request ran",
-    body: "Inspect the attestation published by the confidential environment.",
-    href: "/inference#evidence",
-    action: "Verify the evidence",
-  },
-  {
-    title: "Get a receipt in your app",
-    body: "Read request references and receipts with the TypeScript or Python SDK.",
+    id: "api",
+    stage: "request",
+    icon: Braces,
+    title: "Sonnely SDKs",
+    body: "Use the typed TypeScript or Python client for completions, streams, receipts, and request references.",
     href: "/docs/sdks",
     action: "Install an SDK",
+    Sample: EndpointSample,
+  },
+  {
+    id: "budget",
+    stage: "limit",
+    icon: KeyRound,
+    title: "A budget for each key",
+    body: "Set daily and lifetime limits for each key. See what each request cost in Usage.",
+    href: "/docs/keys",
+    action: "Set up API keys",
+    Sample: BudgetSample,
+  },
+  {
+    id: "route",
+    stage: "execute",
+    icon: Fingerprint,
+    title: "Confidential inference",
+    body: "Run models on confidential compute and check the evidence published for each request.",
+    href: "/inference#evidence",
+    action: "Verify the attestation",
+    Sample: RouteSample,
+  },
+  {
+    id: "funding",
+    stage: "settle",
+    icon: Wallet,
+    title: "Solana sign-in and funding",
+    body: "Sign in with your Solana wallet. When checkout is available, top up with USDC or SOL.",
+    href: "/docs/billing",
+    action: "See how funding works",
+    Sample: FundingPath,
   },
 ] as const;
 
 function HomeCapabilities() {
   return (
-    <section data-section="" data-home-capabilities="" aria-labelledby="capabilities-heading">
-      <header data-section-head="">
-        <h2 id="capabilities-heading">See what happened to a request.</h2>
+    <section data-site-section="" data-home-capabilities="" aria-labelledby="capabilities-heading">
+      <header className={sectionHead}>
+        <div>
+          <p className={eyebrow}>The gateway</p>
+          <h2 id="capabilities-heading">From request to receipt.</h2>
+        </div>
+        <p>Send a request, set a limit, and see what you were charged.</p>
       </header>
-      <div data-home-evidence="">
-        <GatewayTrace />
-        <ul data-home-proof-links="" role="list">
-          {capabilities.map(({ title, body, href, action }) => (
-            <li key={href}>
-              <h3>{title}</h3>
-              <p data-home-proof-description="">{body}</p>
-              <a href={href} data-text-link="" data-home-proof-action="">
-                {action} <ArrowUpRight size={14} aria-hidden="true" />
-              </a>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <GatewayTrace />
+      <ul data-gateway-grid="" role="list">
+        {capabilities.map(({ id, stage, icon: Icon, title, body, href, action, Sample }, index) => (
+          <li
+            key={id}
+            data-gateway-tile=""
+            data-reveal={id === "route" ? "fade" : "rise"}
+          >
+            <div data-gateway-part="copy">
+              <span data-gateway-part="icon">
+                <Icon size={19} aria-hidden="true" />
+              </span>
+              <div>
+                <p data-gateway-part="stage" aria-hidden="true">
+                  {String(index + 1).padStart(2, "0")} · {stage}
+                </p>
+                <h3>{title}</h3>
+                <p>{body}</p>
+              </div>
+            </div>
+            <Sample />
+            <a href={href} className={textLink}>
+              {action} <ArrowUpRight size={14} aria-hidden="true" />
+            </a>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
 
 function HomeModelList() {
   return (
-    <section data-section="" data-home-models="" aria-labelledby="home-models-heading">
-      <div data-section-head="">
-        <h2 id="home-models-heading">Compare models before you run.</h2>
-        <a href="/models#available-models" data-text-link="">
-          Browse all models <ArrowRight size={16} aria-hidden="true" />
+    <section data-site-section="" data-home-models="" aria-labelledby="home-models-heading">
+      <div className={sectionHead}>
+        <h2 id="home-models-heading">Choose your model.</h2>
+        <a href="/models#available-models" className={textLink}>
+          Compare models and pricing <ArrowRight size={16} aria-hidden="true" />
         </a>
       </div>
       <div data-home-model-catalog="" data-reveal="fade">
@@ -419,14 +594,13 @@ function HomeModelList() {
             const featuredType = featuredTypes[model.upstreamId];
             return (
               <li key={model.upstreamId}>
-                <a data-home-model-row=""
- href={route ? modelPlaygroundHref(route.modelId, model.provider) : "/console/chat"}
-
- >
-                  <div data-catalog-identity="" >
+                <a
+                  href={route ? modelPlaygroundHref(route.modelId, model.provider) : "/console/chat"}
+                  data-home-model-row=""
+                >
+                  <div data-home-model-identity="">
                     <span
-                      data-model-mark=""
-                      data-model-color={model.color}
+                      className={modelMark + " " + (markColors[model.color] ?? markColors.smoke)}
                       aria-hidden="true"
                     >
                       {model.mark || (model.name.match(/[a-z0-9]/i)?.[0].toUpperCase() ?? "•")}
@@ -436,15 +610,15 @@ function HomeModelList() {
                       <p>{model.summary}</p>
                     </div>
                   </div>
-                  <span data-home-model-route="" >{routeLabels[model.privacy]}</span>
-                  <span data-home-model-context="" >
+                  <span data-home-model-route="">{routeLabels[model.privacy]}</span>
+                  <span data-home-model-context="">
                     {featuredType?.context ?? "—"} <span>tokens</span>
                   </span>
-                  <span data-home-model-rates="" >
+                  <span data-home-model-rates="">
                     {formatRate(rates.Input ?? 0)} <span>/</span> {formatRate(rates.Output ?? 0)}
                     <small>input / output per 1M</small>
                   </span>
-                  <span data-home-model-action="" >
+                  <span data-home-model-action="">
                     Try <ArrowUpRight size={15} aria-hidden="true" />
                   </span>
                 </a>
@@ -457,11 +631,75 @@ function HomeModelList() {
   );
 }
 
+const workloads = [
+  {
+    icon: FileText,
+    slug: "notes",
+    title: "Make sense of messy notes",
+    prompt: "What did we decide, and what’s still open?",
+    model: 0,
+  },
+  {
+    icon: ScanLine,
+    slug: "handoff",
+    title: "Pull out the details",
+    prompt: "Find the owner and due date in this handoff.",
+    model: 1,
+  },
+  {
+    icon: Code2,
+    slug: "retry",
+    title: "Read unfamiliar code",
+    prompt: "Explain how this retry delay changes after each failure.",
+    model: 2,
+  },
+] as const;
+
+function HomeWorkloads() {
+  return (
+    <section data-site-section="" data-home-workloads="" aria-labelledby="workloads-heading">
+      <div className={sectionHead}>
+        <h2 id="workloads-heading">Start with a real task.</h2>
+      </div>
+      <div data-home-workload-grid="">
+        {workloads.map(({ icon: Icon, slug, title, prompt, model }, index) => {
+          const entry = featuredEntries[model];
+          const route = entry ? chatRoute(entry) : undefined;
+          return (
+            <article data-workload-card="" key={title} data-reveal="rise">
+              <header data-workload-card-head="">
+                <Icon size={14} aria-hidden="true" />
+                <span>
+                  task/{String(index + 1).padStart(2, "0")} · {slug}
+                </span>
+              </header>
+              <h3>{title}</h3>
+              <blockquote data-workload-prompt="">
+                <span data-workload-prompt-mark="" aria-hidden="true">
+                  ›
+                </span>
+                <span>
+                  {prompt}
+                  <span data-workload-caret="" aria-hidden="true" />
+                </span>
+              </blockquote>
+              {entry && route && (
+                <a className={textLink} href={modelPlaygroundHref(route.modelId, entry.provider)}>
+                  Try {entry.name} <ArrowUpRight size={14} aria-hidden="true" />
+                </a>
+              )}
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
 
 function KeyPreview() {
   return (
     <>
-      <div data-preview-hero="" >
+      <div data-preview-part="hero">
         <strong>$5.00</strong>
         <span>daily cap</span>
       </div>
@@ -486,7 +724,7 @@ function KeyPreview() {
 function UsagePreview() {
   return (
     <>
-      <div data-preview-hero="" >
+      <div data-preview-part="hero">
         <strong>$0.000193</strong>
         <span>charge · glm 5.3 flash</span>
         <div data-preview-usage-bar="" aria-hidden="true">
@@ -511,7 +749,7 @@ function UsagePreview() {
 function PaymentPreview() {
   return (
     <>
-      <div data-preview-hero="" >
+      <div data-preview-part="hero">
         <strong>+$5.00</strong>
         <span>compute credits</span>
       </div>
@@ -567,59 +805,110 @@ const workspaceCards = [
     icon: Wallet,
     title: "Fund from a Solana wallet",
     description:
-      "When checkout is enabled, top up with USDC or SOL and verify the finalized transfer.",
+      "When checkout is enabled, fund credits with USDC and verify the finalized transfer.",
     link: "/docs/billing",
-    action: "Read the funding guide",
+    action: "See how settlement works",
     Preview: PaymentPreview,
   },
 ] as const;
 
 function WorkspacePreview() {
-  const [active, setActive] = useState<string>(workspaceCards[0].id);
+  const [active, setActive] = useState(0);
+
+  function navigate(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    let next: number;
+    switch (event.key) {
+      case "ArrowUp":
+        next = (index + workspaceCards.length - 1) % workspaceCards.length;
+        break;
+      case "ArrowDown":
+        next = (index + 1) % workspaceCards.length;
+        break;
+      case "Home":
+        next = 0;
+        break;
+      case "End":
+        next = workspaceCards.length - 1;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    setActive(next);
+    event.currentTarget.parentElement?.querySelectorAll("button")[next]?.focus();
+  }
 
   return (
-    <section data-section="" data-home-workspace="" aria-labelledby="workspace-title">
-      <div data-section-head="">
-        <h2 id="workspace-title">Control what you spend.</h2>
-        <a data-text-link="" href="/pricing">
+    <section data-site-section="" data-home-workspace="" aria-labelledby="workspace-title">
+      <div className={sectionHead}>
+        <h2 id="workspace-title">Keys, usage, and credits.</h2>
+        <a className={textLink} href="/pricing">
           See pricing <ArrowUpRight size={16} aria-hidden="true" />
         </a>
       </div>
-      <Tabs data-workspace-showcase="" value={active} onValueChange={setActive} >
-        <TabsList data-workspace-tabs="" aria-label="Workspace preview">
-          {workspaceCards.map(({ id, label, icon: Icon }) => (
-            <TabsTrigger
-              value={id}
+      <div data-workspace-showcase="" data-reveal="fade">
+        <div
+          data-workspace-tabs=""
+          role="tablist"
+          aria-orientation="vertical"
+          aria-label="Workspace preview"
+        >
+          {workspaceCards.map(({ id, label, icon: Icon }, index) => (
+            <button
+              id={"workspace-tab-" + id}
+              type="button"
+              role="tab"
               key={id}
-              className="min-h-[46px] gap-1.5 rounded-md border border-border bg-transparent px-1 py-2 text-ui text-muted-foreground shadow-none hover:bg-secondary hover:text-foreground data-[state=active]:border-ring data-[state=active]:bg-accent data-[state=active]:font-strong data-[state=active]:text-foreground data-[state=active]:shadow-none"
+              aria-selected={active === index}
+              aria-controls={"workspace-panel-" + id}
+              tabIndex={active === index ? 0 : -1}
+              onClick={() => setActive(index)}
+              onKeyDown={(event) => navigate(event, index)}
             >
-              <Icon size={18} aria-hidden="true" className={active === id ? "text-ring" : undefined} /> {label}
-            </TabsTrigger>
+              <span data-workspace-tab-index="" aria-hidden="true">
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <Icon size={18} aria-hidden="true" /> {label}
+            </button>
           ))}
-        </TabsList>
-        {workspaceCards.map(({ id, previewTitle, icon: Icon, title, description, link, action, Preview }) => (
-          <TabsContent data-workspace-preview="" value={id} key={id}>
-            <div data-workspace-preview-copy="" >
-              <h3>{title}</h3>
-              <p>{description}</p>
-              <a data-text-link="" href={link}>
-                {action} <ArrowUpRight size={16} aria-hidden="true" />
-              </a>
+        </div>
+        {workspaceCards.map(
+          ({ id, previewTitle, icon: Icon, title, description, link, action, Preview }, index) => (
+            <div
+              data-workspace-preview=""
+              id={"workspace-panel-" + id}
+              role="tabpanel"
+              aria-labelledby={"workspace-tab-" + id}
+              hidden={index !== active}
+              tabIndex={0}
+              key={id}
+            >
+              {index === active && (
+                <>
+                  <div data-workspace-visual="">
+                    <figure data-site-preview="">
+                      <figcaption>
+                        <Icon size={15} aria-hidden="true" /> <strong>{previewTitle}</strong>
+                        <small>example</small>
+                      </figcaption>
+                      <div data-preview-part="body">
+                        <Preview />
+                      </div>
+                    </figure>
+                  </div>
+                  <div data-workspace-preview-copy="">
+                    <h3>{title}</h3>
+                    <p>{description}</p>
+                    <a className={textLink} href={link}>
+                      {action} <ArrowUpRight size={16} aria-hidden="true" />
+                    </a>
+                  </div>
+                </>
+              )}
             </div>
-            <div data-workspace-visual="" >
-              <figure data-preview-data="" >
-                <figcaption>
-                  <Icon size={15} aria-hidden="true" /> <strong>{previewTitle}</strong>
-                  <small>Sample data</small>
-                </figcaption>
-                <div data-preview-body="" >
-                  <Preview />
-                </div>
-              </figure>
-            </div>
-          </TabsContent>
-        ))}
-      </Tabs>
+          ),
+        )}
+      </div>
     </section>
   );
 }
@@ -629,18 +918,18 @@ const featuredArticles = ["read-a-gateway-trace", "choose-a-model", "credits-and
 function HomeResources() {
   return (
     <>
-      <section data-section="" data-home-guides="" aria-labelledby="guides-heading">
-        <div data-section-head="">
-          <h2 id="guides-heading">Build and verify with Sonnely.</h2>
-          <a data-text-link="" href="/blog">
+      <section data-site-section="" data-home-guides="" aria-labelledby="guides-heading">
+        <div className={sectionHead}>
+          <h2 id="guides-heading">Practical guides.</h2>
+          <a className={textLink} href="/blog">
             Read the journal <ArrowRight size={16} aria-hidden="true" />
           </a>
         </div>
-        <div data-home-resources="" >
+        <div data-home-resources="">
           {featuredArticles.map((slug) => {
             const article = articles.find((item) => item.slug === slug)!;
             return (
-              <a data-resource-row="" href={"/blog/" + slug} key={slug}>
+              <a href={"/blog/" + slug} data-resource-row="" key={slug} data-reveal="rise">
                 <span>{article.category}</span>
                 <div>
                   <h3>{article.title}</h3>
@@ -652,14 +941,14 @@ function HomeResources() {
           })}
         </div>
       </section>
-      <section data-section="" data-home-split="" data-home-faq="" aria-labelledby="questions-heading">
-        <div data-home-section-intro="" data-reveal="rise">
-          <h2 id="questions-heading">Before you get started.</h2>
-          <a data-text-link="" href="/contact">
+      <section data-site-section="" data-site-split="" data-site-faq="" aria-labelledby="questions-heading">
+        <div data-site-intro="" data-reveal="rise">
+          <h2 id="questions-heading">Good to know.</h2>
+          <a className={textLink} href="/contact">
             Contact Sonnely <ArrowUpRight size={16} aria-hidden="true" />
           </a>
         </div>
-        <div data-faq="" data-home-faq-list="">
+        <div data-site-questions="">
           <details name="home-questions" data-reveal="fade">
             <summary>
               What can I try without a wallet? <Plus size={17} aria-hidden="true" />
@@ -709,59 +998,87 @@ function HomeResources() {
 export function Home() {
   return (
     <>
-      <section data-wrap="" data-hero="" aria-labelledby="home-hero-heading">
-        <div data-hero-intro="" >
+      <section data-home-hero="" aria-labelledby="home-hero-heading">
+        <div data-container="site" data-hero-intro="">
           <h1 id="home-hero-heading">
-            Private AI.<br />
-            <span>Prove it.</span>
+            Private AI<span>.</span>
           </h1>
-          <p data-hero-description="" >
-            Run models through an OpenAI-compatible API. Check the attestation to see where your
-            request ran, and the receipt to see what it cost.
-          </p>
-          <div data-actions="" >
-            <Button asChild className="rounded-full">
-              <a href="#quickstart">
+          <div data-hero-content="">
+            <p data-hero-description="">
+              Confidential inference for your apps through one OpenAI-compatible API.
+            </p>
+            <div data-site-actions="">
+              <a href="/console/chat" className={buttonAccent}>
+                Open console <ArrowUpRight size={17} aria-hidden="true" />
+              </a>
+              <a href="#quickstart" className={buttonQuiet}>
                 API quickstart <ArrowDown size={16} aria-hidden="true" />
               </a>
-            </Button>
-            <Button asChild variant="outline" className="rounded-full">
-              <a href="/console/chat">
-                Open playground <ArrowUpRight size={17} aria-hidden="true" />
-              </a>
-            </Button>
+            </div>
           </div>
         </div>
         <RequestPath />
       </section>
-      <div data-wrap="" data-home="" >
+      <div data-container="site" data-home="">
         <HomeDemo />
+        <nav data-home-platform="" data-reveal="fade" aria-label="Platform integrations">
+          <a href="/docs/billing">
+            <span data-home-platform-icon="">
+              <Wallet size={18} aria-hidden="true" />
+            </span>
+            <span>
+              <strong>Solana</strong>
+              <small>Wallet sign-in and USDC funding</small>
+            </span>
+            <ArrowUpRight size={14} aria-hidden="true" className={cardLinkArrow} />
+          </a>
+          <a href="/inference#routing">
+            <span data-home-platform-icon="">
+              <Fingerprint size={18} aria-hidden="true" />
+            </span>
+            <span>
+              <strong>Confidential compute</strong>
+              <small>Hardware-isolated execution</small>
+            </span>
+            <ArrowUpRight size={14} aria-hidden="true" className={cardLinkArrow} />
+          </a>
+          <a href="/docs/api">
+            <span data-home-platform-icon="">
+              <Terminal size={18} aria-hidden="true" />
+            </span>
+            <span>
+              <strong>OpenAI-compatible API</strong>
+              <small>Chat Completions</small>
+            </span>
+            <ArrowUpRight size={14} aria-hidden="true" className={cardLinkArrow} />
+          </a>
+        </nav>
         <HomeCapabilities />
         <HomeModelList />
+        <HomeWorkloads />
         <WorkspacePreview />
+        <PlatformLinks />
         <HomeResources />
-        <section data-home-closing=""
-
- aria-labelledby="home-closing-heading"
- data-reveal="fade"
- >
+        <section
+          data-home-closing=""
+          aria-labelledby="home-closing-heading"
+          data-reveal="fade"
+        >
+          <Scene />
           <div>
-            <h2 id="home-closing-heading">Try an example. Then run your own.</h2>
+            <h2 id="home-closing-heading">Start in the console.</h2>
             <p>
-              Open the playground for a sample, or follow the setup guide to send a live API request.
+              Try a sample in the playground. When you’re ready to run a live request, connect your
+              Solana wallet.
             </p>
           </div>
-          <div data-actions="" >
-            <Button asChild className="rounded-full">
-              <a href="/console/chat">
-                Open playground <ArrowUpRight size={16} aria-hidden="true" />
-              </a>
-            </Button>
-            <Button asChild variant="outline" className="rounded-full">
-              <a href="/docs/quickstart">
-                Read the setup guide <ArrowUpRight size={15} aria-hidden="true" />
-              </a>
-            </Button>
+          <div data-site-actions="">
+            <a className={buttonAccent} href="/console/chat">
+              Open console <ArrowUpRight size={16} aria-hidden="true" />
+            </a>
+            <a className={buttonQuiet} href="/docs/sdks">
+              SDKs <ArrowUpRight size={15} aria-hidden="true" />
+            </a>
           </div>
         </section>
       </div>

@@ -25,7 +25,8 @@ type Doc = { slug: str, title: str, description: str, section: str }
 
 ### The catalog lists every guide in sidebar order
 
-The overview leads, then the guides of each section in `meta.json` order.
+The overview leads. The remaining guides are grouped by the sidebar order
+in `sections` and appear within each section in catalog order.
 `apiEndpoints` is the endpoint table the API reference opens with.
 
 ```quint
@@ -790,7 +791,7 @@ pure val bodies: List[List[str]] = List(
         "| Field                          | Behavior                                                                |",
         "| ------------------------------ | ----------------------------------------------------------------------- |",
         "| `model`                        | Required. Use the exact public ID from `/models`.                       |",
-        "| `messages`                     | Required. Text-only objects with `role` and `content`.                  |",
+        "| `messages`                     | Required. Text messages and, on tool-capable routes, tool calls and their results. |",
         "| `max_tokens`                   | Optional output allowance. Defaults to 512.                             |",
         "| `provider.only`                | One advertised route ID to pin, or an ordered list with failover enabled. |",
         "| `provider.allow_fallbacks`     | Set to `true` with two or three distinct Private TEE provider IDs. |",
@@ -817,9 +818,9 @@ pure val bodies: List[List[str]] = List(
         "",
         "On success, `X-Sonnely-Provider` identifies the serving provider. JSON completions also include `sonnely_provider`. Use [Request logs](/console/logs) to review the attempted providers and the original request reference. In Playground, set the first and optional second fallback in the model picker.",
         "",
-        "## Chat Completions limits",
+        "## Request limits",
         "",
-        "The gateway accepts up to 36,000 bytes of JSON, up to 32 messages with roles `system`, `user`, or `assistant`, and up to 12,000 characters per message. `max_tokens` accepts integers from 1 to 2,048.",
+        "Chat Completions accepts up to 36,000 bytes of serialized UTF-8 JSON and 1 to 32 messages. Text content can be up to 12,000 characters per message. Use `system`, `user`, or `assistant` for text, and `tool` for results on tool-capable routes. `max_tokens` accepts integers from 1 to 2,048.",
         "",
         "Use the fields listed above and the features advertised on the selected provider route. For audio, documents, embeddings, and the Responses API, use the [specialized endpoints](#specialized-inference). See [errors and recovery](/docs/troubleshooting) for HTTP and stream failures.",
         "",
@@ -1164,8 +1165,9 @@ pure val apiEndpoints: List[Endpoint] = List(
 
 ### The docs a slug names are found in the catalog
 
-`docAt` answers the first doc with a slug, or the empty doc when none
-matches; `bodyAt` gives its markdown lines. `prevSlugs` and `nextSlugs` name
+`docAt` answers the guide with the given slug, or the empty doc when none
+matches. `bodyAt` gives the guide’s markdown lines or an empty list.
+`prevSlugs` and `nextSlugs` name
 the previous and next guides in catalog order, and `slugBefore` and
 `slugAfter` read them for a slug, answering "" for a slug the catalog does
 not hold and at the ends.
@@ -1230,10 +1232,13 @@ pure def lawSlugListedOnce(i: int, j: int): bool =
 
 ### The sidebar leads with the overview
 
+The first catalog entry is the overview, and only the overview has no section.
+
 ```quint
 pure def lawOverviewFirst(i: int): bool =
-  (0 <= i and i < docs.length()) implies
-    ((docs.nthOr(i, emptyDoc).section == "") iff docs.nthOr(i, emptyDoc).slug == "index")
+  docs.nthOr(0, emptyDoc).slug == "index" and
+  ((0 <= i and i < docs.length()) implies
+    ((docs.nthOr(i, emptyDoc).section == "") iff docs.nthOr(i, emptyDoc).slug == "index"))
 ```
 
 ### Every guide sits in a named section
@@ -1250,8 +1255,9 @@ pure def lawDocSection(i: int): bool =
 
 ### Each section lists its guides
 
-`sectionFirst` names the catalog index of each section's first guide, and
-that guide names the section.
+`sectionFirst` records the first guide’s catalog position for each sidebar
+section. Each recorded position points to a guide in the corresponding
+section.
 
 ```quint
 pure def lawEachSectionListsGuides(k: int): bool =

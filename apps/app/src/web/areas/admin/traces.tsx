@@ -1,99 +1,357 @@
-import { Fragment, useMemo, useState } from "react";
-import { ChevronDown, Download } from "lucide-react";
-import { Button, cn, Input, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@repo/ui";
-import { dateTime, money, shortWallet, type AdminJoin, type UsageRow } from "./data.ts";
-import { ChoiceGroup, Empty, Panel, StatusMark, TableFrame, stateTone } from "./ui.tsx";
+// spec/app/admin/index.md, "What the admin reads elsewhere"
+import { useMemo, useState, type ReactNode } from "react";
+import { Button, Checkbox, Label } from "@repo/ui";
+import { ChevronDown, Download, RefreshCw, Search } from "lucide-react";
+import { creditBalance, creditDecimal } from "../billing/shared.tsx";
+import { models } from "./model-display.ts";
+import { shorten } from "../console/bits.tsx";
+import { providerIds, providerNames, type ProviderId } from "../console/playground-data.ts";
+import { CopyButton } from "./copy-button.tsx";
+import { SearchField } from "../../search.tsx";
+import {
+  localTime,
+  outcomes,
+  traceStates,
+  type Trace,
+} from "./crm/shared.tsx";
+import { readTraces } from "./api.ts";
+import { useAdminRead } from "./use-admin-read.ts";
+import { EmptyState, Pill, Skeleton, Toolbar, usePollingSnapshot } from "./ui.tsx";
 
-type StatusFilter = "all" | UsageRow["status"];
-type ProviderFilter = "all" | UsageRow["provider"];
+const tones = { pending: "warn", complete: "ok", failed: "error", unreported: "muted" } as const;
+const ranges = {
+  all: "All time",
+  "24h": "Last 24 hours",
+  "7d": "Last 7 days",
+  "30d": "Last 30 days",
+} as const;
+const rangeMs = { "24h": 86_400_000, "7d": 604_800_000, "30d": 2_592_000_000 } as const;
+const selectClass = "h-9 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-sm text-foreground";
 
-const statusChoices = [
-  { value: "all", label: "All" },
-  { value: "Complete", label: "Complete" },
-  { value: "Pending", label: "Pending" },
-  { value: "Failed", label: "Failed" },
-  { value: "Unreported", label: "Unreported" },
-] as const;
-const providerChoices = [
-  { value: "all", label: "All" },
-  { value: "NearAI", label: "NearAI" },
-  { value: "Phala", label: "Phala" },
-  { value: "Tinfoil", label: "Tinfoil" },
-] as const;
+type Range = keyof typeof ranges;
 
-function download(rows: UsageRow[]) {
-  const lines = rows.map((row) => [row.id, row.wallet, row.model, row.provider, row.status, row.input, row.output, row.cached, row.cost, row.providerMs, new Date(row.time).toISOString()].map((value) => JSON.stringify(String(value))).join(","));
-  const blob = new Blob([["id,wallet,model,provider,status,input,output,cached,cost_micros,provider_ms,time", ...lines].join("\n")], { type: "text/csv" });
+const isRange = (value: string): value is Range => Object.hasOwn(ranges, value);
+const isProviderId = (value: string): value is ProviderId => providerIds.some((id) => id === value);
+const isTraceStatus = (value: string): value is keyof typeof traceStates => Object.hasOwn(traceStates, value);
+
+function statusView(status: string) {
+  if (isTraceStatus(status)) return { tone: tones[status], label: traceStates[status] };
+  return { tone: "muted" as const, label: status };
+}
+
+function providerName(provider: string) {
+  return isProviderId(provider) ? providerNames[provider] : "NEAR AI";
+}
+
+function csvCell(value: string) {
+  return /[",\n]/.test(value) ? '"' + value.replace(/"/g, '""') + '"' : value;
+}
+
+function exportCsv(rows: Trace[]) {
+  const lines = rows.map((row) =>
+    [
+      new Date(row.started).toISOString(),
+      row.wallet,
+      row.model,
+      row.provider,
+      row.status,
+      creditDecimal(row.cost),
+      String(row.input),
+      String(row.output),
+    ]
+      .map(csvCell)
+      .join(","),
+  );
+  const blob = new Blob(["time,wallet,model,provider,status,cost,input,output\n" + lines.join("\n") + "\n"], {
+    type: "text/csv",
+  });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = "sonnely-traces.csv";
+  link.download = "traces-" + new Date().toISOString().slice(0, 10) + ".csv";
   link.click();
   URL.revokeObjectURL(url);
 }
 
-function TraceFacts({ row }: { row: UsageRow }) {
-  const facts = [
-    ["Wallet", row.wallet],
-    ["Key", row.keyName || row.keyId || "—"],
-    ["Project", row.project || "—"],
-    ["Input tokens", row.input.toLocaleString()],
-    ["Output tokens", row.output.toLocaleString()],
-    ["Cached tokens", row.cached.toLocaleString()],
-    ["Cost", money(row.cost)],
-    ["Provider latency", `${row.providerMs.toLocaleString()} ms`],
-  ];
+export function TraceList({
+  rows,
+  open,
+  compact = false,
+  toolbar,
+}: {
+  rows: Trace[];
+  open?: (id: string) => void;
+  compact?: boolean;
+  toolbar?: ReactNode;
+}) {
   return (
-    <TableRow className="bg-muted">
-      <TableCell colSpan={8}>
-        <dl className="grid gap-3 px-4 py-3 sm:grid-cols-2 xl:grid-cols-4">
-          {facts.map(([label, value]) => <div key={label}><dt className="text-micro uppercase tracking-micro text-muted-foreground">{label}</dt><dd className="mt-1 break-all font-mono text-meta text-foreground">{value}</dd></div>)}
-        </dl>
-      </TableCell>
-    </TableRow>
+    <div className="grid min-w-0 gap-4">
+      {!compact && toolbar}
+      {rows.length ? (
+        <div className="grid min-w-0 gap-3">
+          {rows.map((row) => {
+            const status = statusView(row.status);
+            return (
+              <details key={row.id} className="group min-w-0 rounded-lg border border-border bg-card p-3 text-card-foreground shadow-sm">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+                  <span className="grid min-w-0 gap-1">
+                    <strong className="break-words text-sm font-medium">
+                      {models.find((item) => item.id === row.model)?.name ?? row.model}
+                    </strong>
+                    <span className="break-words text-sm text-muted-foreground">
+                      {localTime(row.started)} · {row.keyName} · {providerName(row.provider)}
+                      {row.wallet ? " · " + shorten(row.wallet) : ""}
+                    </span>
+                    <span className="break-words text-sm text-foreground tabular-nums">
+                      {creditBalance(row.cost)}
+                      {row.settled !== undefined &&
+                        " · " + ((row.settled - row.started) / 1000).toFixed(2) + " s"}
+                      {" · "}
+                      {row.input.toLocaleString()} / {row.output.toLocaleString()} tokens
+                    </span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    <Pill tone={status.tone}>{status.label}</Pill>
+                    <ChevronDown aria-hidden="true" size={16} className="text-muted-foreground transition-transform group-open:rotate-180" />
+                  </span>
+                </summary>
+                <dl className="mb-3 mt-3 grid grid-cols-1 gap-3 border-t border-border pt-3 sm:grid-cols-2 xl:grid-cols-3">
+                  <div className="grid min-w-0 gap-1">
+                    <dt className="text-xs font-medium text-muted-foreground">Request ID</dt>
+                    <dd className="break-all text-sm">
+                      <code className="font-mono text-xs">{row.id}</code>
+                    </dd>
+                  </div>
+                  <div className="grid min-w-0 gap-1">
+                    <dt className="text-xs font-medium text-muted-foreground">Provider request</dt>
+                    <dd className="break-all text-sm">
+                      <code className="font-mono text-xs">{row.providerRequest ?? "Unavailable"}</code>
+                    </dd>
+                  </div>
+                  <div className="grid min-w-0 gap-1">
+                    <dt className="text-xs font-medium text-muted-foreground">Provider outcome</dt>
+                    <dd className="break-words text-sm">
+                      {(row.outcome && outcomes[row.outcome]) || "Unavailable"}
+                    </dd>
+                  </div>
+                  <div className="grid min-w-0 gap-1">
+                    <dt className="text-xs font-medium text-muted-foreground">Time to settlement</dt>
+                    <dd className="text-sm tabular-nums">
+                      {row.settled === undefined
+                        ? "—"
+                        : ((row.settled - row.started) / 1000).toFixed(2) + " s"}
+                    </dd>
+                  </div>
+                  <div className="grid min-w-0 gap-1">
+                    <dt className="text-xs font-medium text-muted-foreground">Tokens in / out</dt>
+                    <dd className="text-sm tabular-nums">
+                      {row.input.toLocaleString()} / {row.output.toLocaleString()}
+                    </dd>
+                  </div>
+                  <div className="grid min-w-0 gap-1">
+                    <dt className="text-xs font-medium text-muted-foreground">
+                      {row.status === "pending" || row.status === "unreported"
+                        ? "Held credit"
+                        : "Customer charge"}
+                    </dt>
+                    <dd className="text-sm tabular-nums">{creditBalance(row.cost)}</dd>
+                  </div>
+                  <div className="grid min-w-0 gap-1">
+                    <dt className="text-xs font-medium text-muted-foreground">Reconciled provider cost</dt>
+                    <dd className="text-sm tabular-nums">—</dd>
+                  </div>
+                </dl>
+                <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+                  <CopyButton value={row.id} label="Copy request ID" />
+                  {open && (
+                    <Button type="button" variant="outline" size="sm" onClick={() => open(row.account)}>
+                      Open customer
+                    </Button>
+                  )}
+                </div>
+              </details>
+            );
+          })}
+        </div>
+      ) : compact ? (
+        <EmptyState title="No requests recorded" hint="Request history for this customer appears here." />
+      ) : (
+        <EmptyState
+          title="No traces in this window"
+          hint="Try a wider time range or clear the model, provider, and status filters."
+        />
+      )}
+    </div>
   );
 }
 
-export function AdminTraces({ join }: { join: AdminJoin }) {
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<StatusFilter>("all");
-  const [provider, setProvider] = useState<ProviderFilter>("all");
-  const [openId, setOpenId] = useState("");
-  const rows = useMemo(() => (join.usage?.rows ?? [])
-    .filter((row) => (status === "all" || row.status === status) && (provider === "all" || row.provider === provider))
-    .filter((row) => !query.trim() || [row.id, row.wallet, row.model].some((value) => value.toLowerCase().includes(query.trim().toLowerCase())))
-    .sort((a, b) => b.time - a.time), [join, query, status, provider]);
+export function TracesPanel({ open }: { open?: (id: string) => void }) {
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("all");
+  const [model, setModel] = useState("");
+  const [provider, setProvider] = useState("");
+  const [range, setRange] = useState<{ value: Range; at: number }>({ value: "all", at: 0 });
+  const [auto, setAuto] = useState(false);
+  const [trail, setTrail] = useState<string[]>([]);
+  const [manual, setManual] = useState({ revision: 0, at: 0 });
+  const poll = usePollingSnapshot(30_000, auto);
+  const revision = manual.revision + poll.revision;
+  const cursor = trail.at(-1);
+  const since = range.value === "all" ? undefined : Math.max(range.at, manual.at, poll.at) - rangeMs[range.value];
 
+  function refresh() {
+    const at = Date.now();
+    setManual(({ revision }) => ({ revision: revision + 1, at }));
+  }
+  const filters = useMemo(() => {
+    const params = new URLSearchParams({ filter: status, search });
+    if (model) params.set("model", model);
+    if (provider) params.set("provider", provider);
+    if (since !== undefined) params.set("since", String(since));
+    if (cursor) params.set("cursor", cursor);
+    return params.toString();
+  }, [status, search, model, provider, since, cursor]);
+  const state = useAdminRead(readTraces, filters, revision);
+  const page = state?.data;
+  const rows = page?.page ?? [];
+  const reset = () => setTrail([]);
+  const chooseRange = (value: string) => {
+    setRange({ value: isRange(value) ? value : "all", at: Date.now() });
+    reset();
+  };
+  const toolbar = (
+    <Toolbar>
+      <select
+        className={selectClass}
+        aria-label="Trace status"
+        value={status}
+        onChange={(event) => {
+          setStatus(event.target.value);
+          reset();
+        }}
+      >
+        <option value="all">All statuses</option>
+        {Object.entries(traceStates).map(([value, label]) => (
+          <option key={value} value={value}>
+            {label}
+          </option>
+        ))}
+      </select>
+      <select
+        className={selectClass}
+        aria-label="Model"
+        value={model}
+        onChange={(event) => {
+          setModel(event.target.value);
+          reset();
+        }}
+      >
+        <option value="">All models</option>
+        {models.map((item) => (
+          <option key={item.id} value={item.id}>
+            {item.name}
+          </option>
+        ))}
+      </select>
+      <select
+        className={selectClass}
+        aria-label="Provider"
+        value={provider}
+        onChange={(event) => {
+          setProvider(event.target.value);
+          reset();
+        }}
+      >
+        <option value="">All providers</option>
+        {providerIds.map((id) => (
+          <option key={id} value={id}>
+            {providerNames[id]}
+          </option>
+        ))}
+      </select>
+      <form
+        className="flex min-w-0 flex-[1_1_12rem] flex-wrap items-center gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const text = new FormData(event.currentTarget).get("search");
+          setSearch(typeof text === "string" ? text.trim() : "");
+          reset();
+        }}
+      >
+        <SearchField
+          name="search"
+          maxLength={80}
+          aria-label="Search request traces"
+          placeholder="Request ID"
+        />
+        <Button type="submit" variant="outline" size="sm" aria-label="Search traces">
+          <Search size={16} />
+        </Button>
+      </form>
+      <select
+        className={selectClass}
+        aria-label="Time range"
+        value={range.value}
+        onChange={(event) => chooseRange(event.target.value)}
+      >
+        {Object.entries(ranges).map(([value, label]) => (
+          <option key={value} value={value}>
+            {label}
+          </option>
+        ))}
+      </select>
+      <Label className="inline-flex items-center gap-2 text-sm">
+        <Checkbox checked={auto} onCheckedChange={(checked) => setAuto(checked === true)} />
+        Auto 30s
+      </Label>
+      <Button type="button" variant="outline" size="sm" onClick={refresh}>
+        <RefreshCw size={15} /> Refresh
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={!rows.length}
+        onClick={() => exportCsv(rows)}
+      >
+        <Download size={15} /> CSV
+      </Button>
+    </Toolbar>
+  );
   return (
-    <Panel>
-      <div className="grid gap-3 border-b border-border px-4 py-3 xl:grid-cols-[minmax(12rem,1fr)_auto_auto_auto]">
-        <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search request, wallet, or model" aria-label="Search traces" />
-        <ChoiceGroup label="Trace status" value={status} choices={statusChoices} onChange={setStatus} />
-        <ChoiceGroup label="Provider" value={provider} choices={providerChoices} onChange={setProvider} />
-        <Button type="button" variant="outline" size="sm" onClick={() => download(rows)}><Download size={14} aria-hidden="true" />CSV</Button>
-      </div>
-      {rows.length === 0 ? <Empty title="No traces match" /> : (
-        <TableFrame>
-          <TableHeader><TableRow><TableHead><span className="sr-only">Expand</span></TableHead><TableHead>Request</TableHead><TableHead>Customer</TableHead><TableHead>Model</TableHead><TableHead>Provider</TableHead><TableHead>Status</TableHead><TableHead>Cost</TableHead><TableHead>Time</TableHead></TableRow></TableHeader>
-          <TableBody>
-            {rows.slice(0, 120).map((row) => (
-              <Fragment key={row.id}>
-                <TableRow className={cn("cursor-pointer", openId === row.id && "bg-secondary")} onClick={() => setOpenId(openId === row.id ? "" : row.id)}>
-                  <TableCell label="Expand"><ChevronDown size={14} className={cn("transition-transform", openId === row.id && "rotate-180")} aria-hidden="true" /></TableCell>
-                  <TableCell className="font-mono text-meta" label="Request">{row.id.slice(0, 14)}</TableCell>
-                  <TableCell className="font-mono text-meta" label="Customer">{shortWallet(row.wallet)}</TableCell>
-                  <TableCell label="Model">{row.model}</TableCell>
-                  <TableCell label="Provider">{row.provider}</TableCell>
-                  <TableCell label="Status"><StatusMark tone={stateTone(row.status)}>{row.status}</StatusMark></TableCell>
-                  <TableCell label="Cost">{money(row.cost)}</TableCell>
-                  <TableCell label="Time">{dateTime(row.time)}</TableCell>
-                </TableRow>
-                {openId === row.id && <TraceFacts row={row} />}
-              </Fragment>
-            ))}
-          </TableBody>
-        </TableFrame>
+    <div className="grid min-w-0 gap-4">
+      {state?.error || !page ? toolbar : null}
+      {state?.error ? (
+        <p className="text-sm text-destructive" role="alert">
+          {state.error}
+        </p>
+      ) : !page ? (
+        <Skeleton rows={6} />
+      ) : (
+        <TraceList rows={rows} open={open} toolbar={toolbar} />
       )}
-    </Panel>
+      {page && !state?.error && (trail.length > 0 || !page.isDone) && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={!trail.length}
+            onClick={() => setTrail(trail.slice(0, -1))}
+          >
+            Previous page
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={page.isDone}
+            onClick={() => setTrail([...trail, page.continueCursor])}
+          >
+            Next page
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }

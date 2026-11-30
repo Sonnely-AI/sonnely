@@ -112,6 +112,32 @@ pure def record(l: Logs, entry: LogEntry): Logs =
   { ...l, entries: List(entry).concat(l.entries) }
 ```
 
+### A held request can settle on its existing row
+
+A request with unreported usage keeps its original position and measurements
+when the billing review finishes. A final charge within the logged amount
+updates the row's cost and marks it complete. A zero charge marks it failed.
+A settled row stays fixed.
+
+```quint
+pure def canSettleReview(l: Logs, id: str, cost: int): bool =
+  cost >= 0 and l.entries.some(e => e.id == id and e.status == Unreported and cost <= e.cost)
+
+pure def settleReview(l: Logs, id: str, cost: int): Logs =
+  { ...l, entries: l.entries.listMap(e =>
+      if (e.id == id and e.status == Unreported and cost >= 0 and cost <= e.cost)
+      { ...e, cost: cost, status: (if (cost == 0) Failed else Complete) }
+      else e) }
+
+pure def sometimesReviewSettles(l: Logs): bool =
+  l.entries.some(e => e.id == "req-held" and e.status == Failed and e.cost == 0)
+
+pure val eval_witness_sometimesReviewSettles =
+  (("record", { id: "req-held", model: "deepseek-ai/DeepSeek-V4.1-Flash-1017", provider: "near-ai",
+    endpoint: "chat/completions", keyName: "playground", status: Unreported, input: 10, output: 5,
+    cost: 30, durationMs: 400, ageDays: 0, time: 1764000000000 }), ("settleReview", "req-held", 0))
+```
+
 ### Each filter can be set on its own
 
 ```quint

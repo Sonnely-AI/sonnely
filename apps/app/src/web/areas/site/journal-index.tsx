@@ -1,49 +1,25 @@
 // spec/app/site/index.md, "Story: Check the service status"
 import { ArrowUpRight } from "lucide-react";
-import { useRef, useState } from "react";
-import { Button, cn, SearchField, SegmentedControl, SegmentedControlItem } from "@repo/ui";
-import { articles, categoryIcons, type Article } from "./journal.ts";
+import { useState } from "react";
+import { SearchField } from "../../search.tsx";
+import { articles, categoryIcons, readingMinutes, type Article } from "./journal.ts";
 import { ProductIcon } from "./icons.tsx";
+import "./journal.css";
 
 const topics = ["All", ...new Set(articles.map((article) => article.category))];
-const pageWidth = "mx-auto w-full max-w-[1320px] px-4 md:px-8 xl:px-12";
 
-export function JournalEntry({ article, lead = false, compact = false }: { article: Article; lead?: boolean; compact?: boolean }) {
-  const Title = lead ? "h2" : "h3";
+export function JournalMeta({ article }: { article: Article }) {
   return (
-    <li className="border-b border-border">
-      <a
-        href={"/blog/" + article.slug}
-        className={cn(
-          "group -mx-2.5 grid gap-2 rounded-xl px-2.5 py-4 text-foreground no-underline transition-colors hover:bg-accent/55 focus-visible:bg-accent/55 focus-visible:outline-none md:-mx-3.5 md:px-3.5",
-          compact ? "md:grid-cols-[minmax(0,1fr)_auto]" : "md:grid-cols-[10.5rem_minmax(0,1fr)_auto] md:items-baseline md:gap-x-10",
-          lead && "py-6 md:py-8",
-        )}
-      >
-        {!compact && (
-          <span className="flex items-center gap-2 text-meta font-medium text-muted-foreground">
-            <span className="shrink-0 translate-y-0.5 text-primary"><ProductIcon name={categoryIcons[article.category] ?? "Box"} size={14} aria-hidden="true" /></span>
-            {article.category}
-          </span>
-        )}
-        <span className={cn("grid min-w-0 gap-1.5", compact && "col-span-2 md:col-span-1", lead && "gap-2")}>
-          <Title className="text-heading font-strong leading-heading tracking-heading text-balance transition-colors group-hover:text-primary group-focus-visible:text-primary">
-            {article.title}
-          </Title>
-          <p className={cn("max-w-[64ch] text-body leading-body text-muted-foreground text-pretty", compact && "text-ui", lead && "text-lead leading-lead")}>
-            {article.summary}
-          </p>
-        </span>
-        <ArrowUpRight className="self-center text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary group-focus-visible:text-primary" size={16} aria-hidden="true" />
-      </a>
-    </li>
+    <span data-journal-part="meta">
+      <ProductIcon name={categoryIcons[article.category] ?? "Box"} size={13} aria-hidden="true" />
+      {article.category} · {readingMinutes(article)} min read
+    </span>
   );
 }
 
 export function JournalIndex() {
   const [topic, setTopic] = useState("All");
   const [search, setSearch] = useState("");
-  const searchRef = useRef<HTMLInputElement>(null);
   const term = search.trim().toLowerCase();
   const entries = articles.filter(
     (article) =>
@@ -52,52 +28,63 @@ export function JournalIndex() {
         .toLowerCase()
         .includes(term),
   );
-  const leading = topic === "All" && !term;
+  const featured = topic === "All" && !term ? entries[0] : undefined;
+  const indexed = entries.filter((entry) => entry !== featured);
   return (
-    <section className="grid gap-3.5" id="journal-articles" aria-label="Journal articles">
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3 max-sm:flex-col max-sm:items-stretch">
-        <div className="min-w-0 max-sm:-mx-4 max-sm:w-[calc(100%+2rem)] max-sm:overflow-x-auto max-sm:px-4 max-sm:[scrollbar-width:none]">
-          <SegmentedControl value={topic} onValueChange={setTopic} aria-label="Filter by topic">
-            {topics.map((item) => (
-              <SegmentedControlItem key={item} value={item} className="shrink-0">
-                {item}
-              </SegmentedControlItem>
-            ))}
-          </SegmentedControl>
+    <section data-journal-part="index" id="journal-articles" aria-label="Journal articles">
+      <div data-journal-part="tools">
+        <div data-journal-part="topics" role="group" aria-label="Filter by topic">
+          {topics.map((item) => (
+            <button
+              key={item}
+              type="button"
+              aria-pressed={item === topic}
+              onClick={() => setTopic(item)}
+            >
+              {item}
+            </button>
+          ))}
         </div>
         <SearchField
-          ref={searchRef}
-          className="min-w-0 w-full sm:w-[300px]"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Search articles"
-          aria-label="Search articles"
+          aria-label="Search the journal"
         />
       </div>
+      {featured && (
+        <a data-journal-part="feature" href={"/blog/" + featured.slug} data-reveal="fade">
+          <span data-journal-part="feature-top">
+            <JournalMeta article={featured} />
+            <span data-journal-part="number" aria-hidden="true">01</span>
+          </span>
+          <h2>{featured.title}</h2>
+          <p>{featured.summary}</p>
+          <span data-journal-part="read">
+            Read article <ArrowUpRight size={15} aria-hidden="true" />
+          </span>
+        </a>
+      )}
       {entries.length ? (
-        <ul className="grid border-t border-foreground" role="list" data-reveal="fade">
-          {entries.map((item, index) => (
-            <JournalEntry key={item.slug} article={item} lead={leading && index === 0} />
+        <ul data-journal-part="list" role="list">
+          {indexed.map((item, index) => (
+            <li key={item.slug}>
+              <a href={"/blog/" + item.slug} data-reveal="rise">
+                <span data-journal-part="number" aria-hidden="true">
+                  {String(index + (featured ? 2 : 1)).padStart(2, "0")}
+                </span>
+                <span data-journal-part="row-main">
+                  <JournalMeta article={item} />
+                  <h3>{item.title}</h3>
+                  <p>{item.summary}</p>
+                </span>
+                <ArrowUpRight size={17} data-journal-part="row-arrow" aria-hidden="true" />
+              </a>
+            </li>
           ))}
         </ul>
       ) : (
-        <div className="grid justify-items-start gap-3.5 border-t border-foreground py-8 text-body text-muted-foreground" role="status">
-          <p>
-            No {topic === "All" ? "" : topic + " "}articles match “{search.trim()}”.
-          </p>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setTopic("All");
-              setSearch("");
-              searchRef.current?.focus();
-            }}
-          >
-            Show all articles
-          </Button>
-        </div>
+        <p data-journal-part="empty" role="status">No articles match this search.</p>
       )}
     </section>
   );
@@ -105,14 +92,11 @@ export function JournalIndex() {
 
 export function JournalPage() {
   return (
-    <div className={`${pageWidth} py-8 md:py-14`}>
-      <header className="mb-8 grid gap-3 md:mb-9">
-        <h1 className="max-w-[14ch] text-title font-strong leading-tight tracking-title text-balance">
-          Field notes, written plainly.
-        </h1>
-        <p className="max-w-[46ch] text-lead leading-lead text-muted-foreground text-pretty">
-          Notes on how requests run, how you’re billed and what to check when something breaks.
-        </p>
+    <div data-container="site" data-journal-part="page">
+      <header data-journal-part="hero">
+        <span data-journal-part="eyebrow">Journal</span>
+        <h1>Field notes, written plainly.</h1>
+        <p>Notes on how requests run, how you’re billed and what to check when something breaks.</p>
       </header>
       <JournalIndex />
     </div>

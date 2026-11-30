@@ -1,54 +1,70 @@
 // spec/app/support.md, "Story: Open a request"
-import { useState, type FormEvent } from "react";
-import { Alert, Button, Field, Input, Textarea } from "@repo/ui";
-import type { Tickets } from "../../../../gen/app__support.ts";
+import { useId, useState, type FormEvent } from "react";
+import type { LucideIcon } from "lucide-react";
+import { Code2, CreditCard, Handshake, MessageSquare } from "lucide-react";
+import { Button, Input, Textarea } from "@repo/ui";
 import { useRemote } from "../../remote.ts";
 import { useSession } from "../../session.ts";
-import { useBillingCluster, WalletControl } from "../../shell/wallet.tsx";
+import { useBillingCluster, WalletControl } from "../console/wallet.tsx";
 
 export type ContactTopicId = "workspace" | "billing" | "partnership" | "feedback";
 
 export interface ContactDestination {
   id: ContactTopicId;
   topic: string;
+  name: string;
   shortName: string;
   summary: string;
   evidence: string;
   prompt: string;
+  route: readonly [string, string, string];
+  Icon: LucideIcon;
 }
 
 export const contactDestinations: readonly [ContactDestination, ContactDestination, ContactDestination, ContactDestination] = [
   {
     id: "workspace",
     topic: "Workspace support",
+    name: "Workspace & API",
     shortName: "Workspace",
     summary: "Sign-in, keys, API errors and model access",
     evidence: "Status code · model ID · approximate time",
     prompt: "What happened, which model, and when?",
+    route: ["You", "Gateway", "Workspace support"],
+    Icon: Code2,
   },
   {
     id: "billing",
     topic: "Billing",
+    name: "Billing & credits",
     shortName: "Billing",
     summary: "Payments, balances and usage charges",
     evidence: "Payment reference or public transaction signature",
     prompt: "Which payment or charge should we inspect?",
+    route: ["You", "Ledger", "Billing"],
+    Icon: CreditCard,
   },
   {
     id: "partnership",
     topic: "Provider partnership",
+    name: "Provider partnerships",
     shortName: "Providers",
     summary: "Serving inference through Sonnely, routing and integrations",
     evidence: "Models served · privacy tier · capacity · timeline",
     prompt: "What inference capacity or integration are you proposing?",
+    route: ["You", "Routing desk", "Providers"],
+    Icon: Handshake,
   },
   {
     id: "feedback",
     topic: "Product feedback",
+    name: "Product feedback",
     shortName: "Feedback",
     summary: "Ideas, gaps and what Sonnely should build next",
     evidence: "Workflow · expected result · current workaround",
     prompt: "What should change, and what are you doing today?",
+    route: ["You", "Product", "Feedback"],
+    Icon: MessageSquare,
   },
 ];
 
@@ -93,13 +109,13 @@ const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function recoverable(setSubmission: (value: ContactSubmission) => void) {
   setSubmission({
     kind: "failed",
-    message: "We couldn’t send your request. Try again or switch to email. Your draft is still here.",
+    message: "The request could not be sent. Your draft is still here; check the connection and try again.",
   });
 }
 
 export function useSupportRequest(): SupportRequestController {
   const session = useSession();
-  const support = useRemote<Tickets>("support");
+  const support = useRemote("support");
   const cluster = useBillingCluster();
   const [topicId, setTopicId] = useState<ContactTopicId>("workspace");
   const [email, setEmail] = useState("");
@@ -149,11 +165,11 @@ export function useSupportRequest(): SupportRequestController {
     const cleanEmail = email.trim();
     const cleanMessage = drafts[topicId].trim();
     const errors: ContactFieldErrors = {};
-    if (!cleanEmail) errors.email = "Enter an email address for replies.";
-    else if (cleanEmail.length > 254) errors.email = "Use 254 characters or fewer for the email address.";
+    if (!cleanEmail) errors.email = "Enter the email we should answer.";
+    else if (cleanEmail.length > 254) errors.email = "Keep the email under 254 characters.";
     else if (!emailPattern.test(cleanEmail)) errors.email = "Enter a valid email address.";
-    if (!cleanMessage) errors.message = "Enter a message for the support team.";
-    else if (cleanMessage.length > 3000) errors.message = "Use 3,000 characters or fewer for the message.";
+    if (!cleanMessage) errors.message = "Write a few details so the team can act.";
+    else if (cleanMessage.length > 3000) errors.message = "Keep the message under 3,000 characters.";
     setFieldErrors(errors);
     if (errors.email || errors.message) return;
     if (!wallet) {
@@ -203,10 +219,10 @@ export function mailtoFor(destination: ContactDestination) {
   return `mailto:sonnely@symbaiex.com?subject=${encodeURIComponent(destination.topic)}`;
 }
 
-export function WalletGate({ request }: { request: SupportRequestController }) {
+export function WalletGate({ request, compact = false }: { request: SupportRequestController; compact?: boolean }) {
   const wallet = request.sessionState.kind === "ready" ? request.sessionState.wallet : undefined;
   return (
-    <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 border-b border-border pb-3">
+    <div data-contact={compact ? "wallet wallet-compact" : "wallet"}>
       <WalletControl
         wallet={wallet}
         cluster={request.cluster}
@@ -214,53 +230,69 @@ export function WalletGate({ request }: { request: SupportRequestController }) {
         onSignIn={request.signIn}
         onSignOut={request.signOut}
       />
-      <p className="flex-1 basis-32 text-meta leading-meta text-muted-foreground">
-        {request.sessionState.kind === "ready"
-          ? "Your wallet’s public key is included with the request."
-          : request.sessionState.kind === "checking"
-            ? "Checking whether you’re signed in."
-            : "Sign in to send a request. No funds move."}
-      </p>
+      <div data-contact="wallet-copy">
+        <span>
+          {request.sessionState.kind === "ready"
+            ? "Workspace attached"
+            : request.sessionState.kind === "checking"
+              ? "Checking workspace"
+              : "Connect a wallet"}
+        </span>
+        <small>
+          {request.sessionState.kind === "ready"
+            ? "Your public key travels with the request"
+            : request.sessionState.kind === "checking"
+              ? "Restoring the current workspace session"
+              : "Attach your workspace, or use the email fallback"}
+        </small>
+      </div>
     </div>
   );
 }
 
 export function ContactFields({ request, messageRows = 6 }: { request: SupportRequestController; messageRows?: number }) {
+  const id = useId();
+  const emailErrorId = `${id}-email-error`;
+  const messageErrorId = `${id}-message-error`;
+  const messageHelpId = `${id}-message-help`;
   return (
     <>
-      <Field
-        label="Email for replies"
-        error={request.fieldErrors.email}
-        control={(field) => (
-          <Input
-            {...field}
-            name="email"
-            type="email"
-            maxLength={254}
-            autoComplete="email"
-            placeholder="you@example.com"
-            value={request.email}
-            onChange={(event) => request.updateEmail(event.currentTarget.value)}
-          />
+      <label data-contact="field">
+        <span>Email</span>
+        <Input
+          name="email"
+          type="email"
+          maxLength={254}
+          autoComplete="email"
+          placeholder="you@example.com"
+          value={request.email}
+          invalid={Boolean(request.fieldErrors.email)}
+          aria-describedby={request.fieldErrors.email ? emailErrorId : undefined}
+          onChange={(event) => request.updateEmail(event.currentTarget.value)}
+        />
+        {request.fieldErrors.email && (
+          <span role="alert" data-contact="field-error" id={emailErrorId}>{request.fieldErrors.email}</span>
         )}
-      />
-      <Field
-        label="Message"
-        description={`Include: ${request.destination.evidence}. Don’t share API keys, wallet recovery phrases, or private prompts.`}
-        error={request.fieldErrors.message}
-        control={(field) => (
-          <Textarea
-            {...field}
-            name="message"
-            rows={messageRows}
-            className="min-h-21!"
-            maxLength={3000}
-            placeholder={request.destination.prompt}
-            value={request.message}
-            onChange={(event) => request.updateMessage(event.currentTarget.value)}
-          />
+      </label>
+      <label data-contact="field message-field">
+        <span>Message</span>
+        <Textarea
+          name="message"
+          rows={messageRows}
+          maxLength={3000}
+          placeholder={request.destination.prompt}
+          value={request.message}
+          invalid={Boolean(request.fieldErrors.message)}
+          aria-describedby={`${messageHelpId}${request.fieldErrors.message ? ` ${messageErrorId}` : ""}`}
+          onChange={(event) => request.updateMessage(event.currentTarget.value)}
+        />
+        <span data-contact="safety" id={messageHelpId}>
+          {request.destination.evidence}. Keep API keys, wallet recovery phrases and private prompt text out of the request.
+        </span>
+        {request.fieldErrors.message && (
+          <span role="alert" data-contact="field-error" id={messageErrorId}>{request.fieldErrors.message}</span>
         )}
-      />
+      </label>
     </>
   );
 }
@@ -272,7 +304,7 @@ export function SubmitButton({ request, children = "Submit request" }: { request
       size="lg"
       loading={request.submission.kind === "sending"}
       disabled={request.sessionState.kind !== "ready"}
-      className="min-h-11 self-start"
+      data-contact="submit"
     >
       {request.submission.kind === "sending" ? "Sending…" : children}
     </Button>
@@ -282,32 +314,31 @@ export function SubmitButton({ request, children = "Submit request" }: { request
 export function SupportFeedback({ request }: { request: SupportRequestController }) {
   if (request.submission.kind === "failed") {
     return (
-      <Alert variant="destructive">
-        <p className="font-strong">{request.submission.message}</p>
-        <div className="mt-2.5 flex flex-wrap gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={() => void request.submit()}>Try again</Button>
-          <Button asChild variant="outline" size="sm">
-            <a href={mailtoFor(request.destination)}>Email instead</a>
-          </Button>
+      <div role="alert" data-contact="error">
+        <p>{request.submission.message}</p>
+        <small>Nothing was lost. The message above is still editable.</small>
+        <div data-contact="error-actions">
+          <button type="button" data-contact="error-action" onClick={() => void request.submit()}>Try again</button>
+          <a data-contact="error-action" href={mailtoFor(request.destination)}>Email instead</a>
         </div>
-      </Alert>
+      </div>
     );
   }
   if (request.submission.kind === "sent") {
     return (
-      <Alert variant="ok" className="grid gap-2">
-        <h3 className="text-ui font-strong">Request received</h3>
-        <p className="text-meta text-muted-foreground">Save this reference and include it if you follow up.</p>
-        <code className="w-fit max-w-full rounded-md border border-border bg-background px-2 py-1 font-mono text-micro wrap-anywhere">{request.submission.reference}</code>
-      </Alert>
+      <div role="status" data-contact="confirmation">
+        <h3>Request received</h3>
+        <p>Save this reference. The team can use it to find the thread when you write again.</p>
+        <code data-contact="reference">{request.submission.reference}</code>
+      </div>
     );
   }
   if (request.remoteError) {
     return (
-      <Alert variant="destructive">
-        <p className="font-strong">{request.remoteError}</p>
-        <p className="mt-1 text-meta text-muted-foreground">Use “Email us instead” if the form is still unavailable.</p>
-      </Alert>
+      <div role="alert" data-contact="error">
+        <p>{request.remoteError}</p>
+        <small>Use the email fallback if the support channel stays unavailable.</small>
+      </div>
     );
   }
   return null;

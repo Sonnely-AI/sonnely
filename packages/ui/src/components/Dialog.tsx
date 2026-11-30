@@ -6,8 +6,6 @@ export type DialogProps = ComponentProps<typeof DialogPrimitive.Root>;
 export type DialogContentProps = ComponentProps<typeof DialogPrimitive.Content> & {
   /** The accessible name of the close button. */
   closeLabel?: string;
-  /** Hide the default close button when the dialog supplies its own. */
-  hideClose?: boolean;
 };
 export type DialogTitleProps = ComponentProps<typeof DialogPrimitive.Title>;
 
@@ -23,23 +21,21 @@ export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
 
 /** The panel over a dimmed page. Needs a `DialogTitle`; Escape and the close button dismiss it. */
-export function DialogContent({ closeLabel = "Close", hideClose = false, className, children, ...props }: DialogContentProps) {
+export function DialogContent({ closeLabel = "Close", className, children, ...props }: DialogContentProps) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 bg-foreground/50 dark:bg-background/75" />
+      <DialogPrimitive.Overlay className="fixed inset-0 bg-foreground/50" />
       <DialogPrimitive.Content
         aria-describedby={undefined}
         className={cn("fixed top-1/2 left-1/2 flex w-full max-w-md -translate-1/2 flex-col gap-4 rounded-lg border border-border bg-popover p-6 text-popover-foreground shadow-lg outline-none", className)}
         {...props}
       >
         {children}
-        {!hideClose && (
-          <DialogPrimitive.Close aria-label={closeLabel} className={cn(focusRing, "absolute top-4 right-4 z-10 rounded-sm text-muted-foreground hover:text-foreground")}>
-            <svg aria-hidden viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-4">
-              <path d="m3 3 10 10M13 3 3 13" />
-            </svg>
-          </DialogPrimitive.Close>
-        )}
+        <DialogPrimitive.Close aria-label={closeLabel} className={cn(focusRing, "absolute top-4 right-4 rounded-sm text-muted-foreground hover:text-foreground")}>
+          <svg aria-hidden viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="size-4">
+            <path d="m3 3 10 10M13 3 3 13" />
+          </svg>
+        </DialogPrimitive.Close>
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   );
@@ -47,5 +43,5 @@ export function DialogContent({ closeLabel = "Close", hideClose = false, classNa
 
 /** The dialog's heading and accessible name. */
 export function DialogTitle({ className, ...props }: DialogTitleProps) {
-  return <DialogPrimitive.Title className={cn("text-body leading-tight font-strong", className)} {...props} />;
+  return <DialogPrimitive.Title className={cn("text-base leading-none font-semibold", className)} {...props} />;
 }

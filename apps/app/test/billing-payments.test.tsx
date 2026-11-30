@@ -1,6 +1,7 @@
 // spec/app/billing/deposits.md, "A finalized transfer is bound to wallet, asset, exact amounts and reference"
 import { describe, expect, it, vi } from "vitest";
 import bs58 from "bs58";
+import { z } from "zod";
 import { decompileTransactionMessage, getCompiledTransactionMessageDecoder, getTransactionDecoder, getBase64Encoder } from "@solana/kit";
 import {
   TOKEN_PROGRAM_ADDRESS,
@@ -27,9 +28,14 @@ const order: PaymentOrder = {
   atomic: 5_000_000,
 };
 
-function jsonRpc(result: unknown, id: unknown) {
-  return Response.json({ jsonrpc: "2.0", id, result });
-}
+const rpcRequest = z.object({
+  id: z.union([z.string(), z.number(), z.null()]),
+  method: z.string(),
+  params: z.array(z.unknown()).optional(),
+});
+const rpcPayload = z.union([rpcRequest, z.tuple([rpcRequest]).rest(rpcRequest)]);
+const transactionOptions = z.looseObject({ commitment: z.string().optional() });
+const quoteRequestBody = z.looseObject({ amount: z.string(), deadline: z.string() });
 
 describe("Solana deposit verification", () => {
   it("requires the exact finalized network, signer, reference and amount", async () => {
@@ -42,18 +48,18 @@ describe("Solana deposit verification", () => {
     const source = "11111111111111111111111111111115";
     const destination = "11111111111111111111111111111116";
     const otherSigner = "11111111111111111111111111111117";
-    vi.stubGlobal("fetch", async (_url: unknown, init?: RequestInit) => {
-      const payload = JSON.parse(String(init?.body));
-      const batched = Array.isArray(payload) ? payload : [payload];
-      const request = batched[0];
+    vi.stubGlobal("fetch", async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      const payload = rpcPayload.parse(await new Request(input, init).json());
+      const request = Array.isArray(payload) ? payload[0] : payload;
       const reply = (result: unknown) => {
-        const one = jsonRpc(result, request.id);
-        return Array.isArray(payload) ? Response.json([JSON.parse(JSON.stringify(one))].map(() => ({ jsonrpc: "2.0", id: request.id, result }))) : one;
+        const envelope = { jsonrpc: "2.0", id: request.id, result };
+        return Response.json(Array.isArray(payload) ? [envelope] : envelope);
       };
       if (request.method === "getGenesisHash") return reply(reportedGenesis);
       expect(request.method).toBe("getTransaction");
-      expect(request.params[1].commitment ?? "finalized").toBe("finalized");
-      expect(request.params[1]).toMatchObject({ encoding: "json", maxSupportedTransactionVersion: 1 });
+      const options = transactionOptions.parse(request.params?.[1]);
+      expect(options.commitment ?? "finalized").toBe("finalized");
+      expect(options).toMatchObject({ encoding: "json", maxSupportedTransactionVersion: 1 });
       if (!finalized) return reply(null);
       const balance = (owner: string, amount: number, accountIndex: number) => ({
         owner,
@@ -110,16 +116,14 @@ describe("Solana deposit verification", () => {
 
 describe("server-prepared deposits", () => {
   function stubPreparationRpc(err: unknown = null) {
-    vi.stubGlobal("fetch", async (_url: unknown, init?: RequestInit) => {
-      const request = JSON.parse(String(init?.body));
+    vi.stubGlobal("fetch", async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      const request = rpcRequest.parse(await new Request(input, init).json());
+      const reply = (result: unknown) => Response.json({ jsonrpc: "2.0", id: request.id, result });
       if (request.method === "getLatestBlockhash") {
-        return jsonRpc(
-          { context: { slot: 10 }, value: { blockhash: "11111111111111111111111111111111", lastValidBlockHeight: 123 } },
-          request.id,
-        );
+        return reply({ context: { slot: 10 }, value: { blockhash: "11111111111111111111111111111111", lastValidBlockHeight: 123 } });
       }
       expect(request.method).toBe("simulateTransaction");
-      return jsonRpc({ context: { slot: 10 }, value: err === null ? { err, logs: [], unitsConsumed: 40_000, loadedAccountsDataSize: 32_700 } : { err, logs: [] } }, request.id);
+      return reply({ context: { slot: 10 }, value: err === null ? { err, logs: [], unitsConsumed: 40_000, loadedAccountsDataSize: 32_700 } : { err, logs: [] } });
     });
   }
 
@@ -178,8 +182,8 @@ describe("NEAR Intents server quotes", () => {
       refundTo: wallet,
       refundType: "ORIGIN_CHAIN",
     };
-    vi.stubGlobal("fetch", async (_url: unknown, init?: RequestInit) => {
-      const sent = JSON.parse(String(init?.body));
+    vi.stubGlobal("fetch", async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      const sent = quoteRequestBody.parse(await new Request(input, init).json());
       expect(init?.headers).toMatchObject({ Authorization: "Bearer token-fixture" });
       return Response.json({
         quoteRequest: { ...quoteRequest, deadline: sent.deadline },
@@ -200,8 +204,8 @@ describe("NEAR Intents server quotes", () => {
 
   it("refuses a prepared quote whose echoed request or input amount changed", async () => {
     const { quoteIntentFunding, IntentQuoteRejected } = await import("../src/api/billing/intents.ts");
-    vi.stubGlobal("fetch", async (_url: unknown, init?: RequestInit) => {
-      const sent = JSON.parse(String(init?.body));
+    vi.stubGlobal("fetch", async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      const sent = quoteRequestBody.parse(await new Request(input, init).json());
       return Response.json({
         quoteRequest: { ...sent, recipient: order.recipient },
         quote: { amountIn: sent.amount, amountOut: "1", minAmountOut: "1", depositAddress: order.recipient, deadline: sent.deadline },

@@ -1,7 +1,7 @@
 // spec/app/models.md, "Story: Filter the catalog"
-import { ArrowDown, ArrowRight, ArrowUpRight, Network, SlidersHorizontal } from "lucide-react";
-import { useRef, useState, type Ref } from "react";
-import { Button, Card, Field, SearchField, SegmentedControl, SegmentedControlItem, Select } from "@repo/ui";
+import { Button, cn, focusRing } from "@repo/ui";
+import { ArrowDown, ArrowRight, ArrowUpRight, Terminal } from "lucide-react";
+import { SearchField } from "../../search.tsx";
 import { useMachine } from "../../../../gen/app__models.react.ts";
 import {
   catalog,
@@ -35,118 +35,92 @@ import {
   type CatalogStatus,
 } from "./catalog-cards.tsx";
 
-const sortOptions: readonly { value: Sort; label: string }[] = [
-  { value: "AvailableFirst", label: "Available first" },
-  { value: "ByName", label: "Model name (A–Z)" },
-  { value: "ByInputRate", label: "Lowest input token rate" },
-  { value: "ByOutputRate", label: "Lowest output token rate" },
-];
+const link = cn(focusRing, "inline-flex items-center gap-1 rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline");
+const eyebrow = "font-mono text-xs font-semibold uppercase tracking-widest text-primary";
+const selectClass = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30";
+const filterLabelClass = "grid gap-1.5 text-xs font-medium text-muted-foreground";
+const factLabel = "font-mono text-xs uppercase tracking-wide text-muted-foreground";
+const factValue = "min-w-0 break-words text-sm font-medium text-foreground";
 
 function CatalogTools({
   filter,
-  searchRef,
   send,
 }: {
   filter: CatalogFilter;
-  searchRef: Ref<HTMLInputElement>;
   send: (event: Event) => unknown;
 }) {
-  const [showFilters, setShowFilters] = useState(false);
   const providerValue = filter.provider.tag === "Only" ? filter.provider.provider : "";
   const workloadValue = filter.workload.tag === "OnEndpoint" ? filter.workload.endpoint : "";
-  const activeFilters = Number(providerValue !== "") + Number(workloadValue !== "");
   return (
-    <div className="border-b border-border">
-      <div className="grid gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:px-5">
-        <Field
-          label="Find a model"
-          control={(field) => (
-            <SearchField
-              {...field}
-              ref={searchRef}
-              value={filter.query}
-              onChange={(event) => void send({ type: "search", query: event.target.value })}
-              placeholder="Name or ID"
-            />
-          )}
+    <div className="rounded-lg border border-border bg-card shadow-sm">
+      <div className="grid grid-cols-2 gap-3 p-3 sm:p-4 xl:grid-cols-4 xl:items-end">
+        <SearchField
+          className="col-span-2 self-end xl:col-span-1"
+          value={filter.query}
+          onChange={(event) => void send({ type: "search", query: event.target.value })}
+          placeholder="Find a model"
+          aria-label="Find a model"
         />
-        <Button
-          type="button"
-          variant="outline"
-          aria-expanded={showFilters}
-          aria-controls="models-filter-fields"
-          onClick={() => setShowFilters(!showFilters)}
-          className="justify-self-start sm:justify-self-end"
-        >
-          <SlidersHorizontal size={16} aria-hidden="true" />
-          Filter &amp; sort{activeFilters > 0 && ` (${activeFilters})`}
-        </Button>
+        <label className={filterLabelClass}>
+          <span>provider</span>
+          <select
+            className={selectClass}
+            value={providerValue}
+            onChange={(event) =>
+              void send({
+                type: "chooseProvider",
+                provider: event.target.value
+                  ? { tag: "Only", provider: event.target.value as ProviderId }
+                  : { tag: "EveryProvider" },
+              })
+            }
+          >
+            <option value="">All providers</option>
+            {(Object.keys(providerNames) as ProviderId[]).map((id) => (
+              <option key={id} value={id}>
+                {providerNames[id]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={filterLabelClass}>
+          <span>workload</span>
+          <select
+            className={selectClass}
+            value={workloadValue}
+            onChange={(event) =>
+              void send({
+                type: "chooseWorkload",
+                workload: event.target.value
+                  ? { tag: "OnEndpoint", endpoint: event.target.value as Endpoint }
+                  : { tag: "EveryWorkload" },
+              })
+            }
+          >
+            <option value="">All workloads</option>
+            {endpointIds.map((id) => (
+              <option key={id} value={id}>
+                {workloadNames[id]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={filterLabelClass}>
+          <span>sort models</span>
+          <select
+            className={selectClass}
+            value={filter.sort}
+            onChange={(event) =>
+              void send({ type: "chooseSort", sort: event.target.value as Sort })
+            }
+          >
+            <option value="AvailableFirst">Available first</option>
+            <option value="ByName">Model name</option>
+            <option value="ByInputRate">Lowest input token rate</option>
+            <option value="ByOutputRate">Lowest output token rate</option>
+          </select>
+        </label>
       </div>
-      {showFilters && (
-        <div id="models-filter-fields" className="grid gap-5 border-t border-border px-4 py-4 sm:px-5">
-          <div className="grid gap-4 lg:grid-cols-3">
-            <Field
-              label="Provider"
-              control={(field) => (
-                <Select
-                  {...field}
-                  value={providerValue}
-                  onChange={(event) => {
-                    const provider = event.target.value;
-                    void send({
-                      type: "chooseProvider",
-                      provider: provider === "" ? { tag: "EveryProvider" } : { tag: "Only", provider: provider as ProviderId },
-                    });
-                  }}
-                >
-                  <option value="">All providers</option>
-                  {(Object.keys(providerNames) as ProviderId[]).map((id) => (
-                    <option key={id} value={id}>{providerNames[id]}</option>
-                  ))}
-                </Select>
-              )}
-            />
-            <Field
-              label="Workload"
-              control={(field) => (
-                <Select
-                  {...field}
-                  value={workloadValue}
-                  onChange={(event) => {
-                    const endpoint = endpointIds.find((id) => id === event.target.value);
-                    void send({
-                      type: "chooseWorkload",
-                      workload: endpoint ? { tag: "OnEndpoint", endpoint } : { tag: "EveryWorkload" },
-                    });
-                  }}
-                >
-                  <option value="">All workloads</option>
-                  {endpointIds.map((id: Endpoint) => (
-                    <option key={id} value={id}>{workloadNames[id]}</option>
-                  ))}
-                </Select>
-              )}
-            />
-            <Field
-              label="Sort by"
-              control={(field) => (
-                <Select
-                  {...field}
-                  value={filter.sort}
-                  onChange={(event) => {
-                    const sort = sortOptions.find((option) => option.value === event.target.value)?.value;
-                    if (sort) void send({ type: "chooseSort", sort });
-                  }}
-                >
-                  {sortOptions.map((option) => (
-                    <option key={option.value} value={option.value}>{option.label}</option>
-                  ))}
-                </Select>
-              )}
-            />
-          </div>
-        </div>
-      )}
     </div>
   );
 }
@@ -189,7 +163,6 @@ function statusRank(status: CatalogStatus) {
 export function ModelCatalog() {
   const { state, send } = useMachine(catalogRuntime);
   const live = useLiveAvailability();
-  const searchRef = useRef<HTMLInputElement>(null);
   const filter = state ?? {
     query: "",
     provider: { tag: "EveryProvider" } as const,
@@ -236,85 +209,73 @@ export function ModelCatalog() {
   const providerValue = filter.provider.tag === "Only" ? filter.provider.provider : "every";
   const workloadValue = filter.workload.tag === "OnEndpoint" ? filter.workload.endpoint : "every";
   const filterSignature = [filter.query, providerValue, workloadValue, filter.availability, filter.sort].join("|");
-  const empty = displayed.length === 0;
-
-  async function clearFilters() {
-    searchRef.current?.focus();
-    if (filter.query) await send({ type: "search", query: "" });
-    if (chosenProvider) await send({ type: "chooseProvider", provider: { tag: "EveryProvider" } });
-    if (chosenEndpoint) await send({ type: "chooseWorkload", workload: { tag: "EveryWorkload" } });
-  }
-
-  const catalogHeader = (
-    <>
-      <div className="border-b border-border px-4 py-3 sm:px-5">
-        <SegmentedControl
-          aria-label="Model lists"
-          value={inventory ? "CatalogOnly" : "Available"}
-          onValueChange={(value) => {
-            if (value === "Available" || value === "CatalogOnly") {
-              void send({ type: "chooseAvailability", availability: value });
-            }
-          }}
-        >
-          <SegmentedControlItem value="Available">
-            On Sonnely <span className="ml-1 font-mono text-micro text-muted-foreground">{routableCount}</span>
-          </SegmentedControlItem>
-          <SegmentedControlItem value="CatalogOnly">
-            Provider only <span className="ml-1 font-mono text-micro text-muted-foreground">{inventoryCount}</span>
-          </SegmentedControlItem>
-        </SegmentedControl>
-      </div>
-      <CatalogTools filter={filter} searchRef={searchRef} send={send} />
-    </>
-  );
 
   return (
-    <div>
-      <CatalogCards groups={displayed} filterSignature={filterSignature} statuses={statuses} header={catalogHeader} />
-      {empty && (
-        <div className="mt-3">
-          <Button type="button" variant="outline" onClick={() => void clearFilters()}>
-            Clear search and filters
-          </Button>
-        </div>
-      )}
-      <aside className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-meta text-muted-foreground">
-        <span>Prices shown are the final Sonnely rates.</span>
-        <a href="/pricing" className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline">How billing works <ArrowUpRight size={12} aria-hidden="true" /></a>
-        <a href={apiBasePath + "/provider-models"} className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline">Catalog JSON <ArrowUpRight size={12} aria-hidden="true" /></a>
-        {!live.loaded && !inventory && <span>Models marked Routed don’t have confirmed live availability.</span>}
+    <>
+      <div className="mb-3 flex flex-wrap gap-2" aria-label="Catalog inventory">
+        <Button
+          type="button"
+          size="sm"
+          variant={inventory ? "outline" : "primary"}
+          aria-pressed={!inventory}
+          data-active={!inventory || undefined}
+          onClick={() => void send({ type: "chooseAvailability", availability: "Available" })}
+        >
+          on sonnely <b className="tabular-nums">{routableCount}</b>
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant={inventory ? "primary" : "outline"}
+          aria-pressed={inventory}
+          data-active={inventory || undefined}
+          onClick={() => void send({ type: "chooseAvailability", availability: "CatalogOnly" })}
+        >
+          provider inventory <b className="tabular-nums">{inventoryCount}</b>
+        </Button>
+      </div>
+      <CatalogTools filter={filter} send={send} />
+      <div className="mt-4">
+        <CatalogCards groups={displayed} filterSignature={filterSignature} statuses={statuses} />
+      </div>
+      <aside className="mt-4 border-t border-border pt-3 font-mono text-xs text-muted-foreground">
+        rates shown are the final sonnely rates ·{" "}
+        <a className="text-primary hover:underline" href="/pricing">how billing works</a>
+        {" · "}
+        <a className="text-primary hover:underline" href={apiBasePath + "/provider-models"}>catalog json</a>
       </aside>
-    </div>
+    </>
   );
 }
+
 
 function ModelGuide() {
   const entries = featuredUpstreamIds
     .map((id) => catalog.find((entry) => entry.provider === "NearAI" && entry.upstreamId === id))
     .filter((entry): entry is CatalogEntry => entry !== undefined);
   return (
-    <section className="mt-14 grid gap-6 lg:grid-cols-[minmax(190px,0.55fr)_minmax(0,1.45fr)]" aria-labelledby="compare-models-heading">
-      <div>
-        <h2 id="compare-models-heading" className="text-heading font-strong leading-heading tracking-heading sm:text-title sm:leading-title sm:tracking-title">Choose by workload</h2>
+    <section className="mt-16 grid gap-6 lg:grid-cols-3 lg:gap-10" aria-labelledby="compare-models-heading">
+      <div className="self-start">
+        <p className={eyebrow}>workload notes</p>
+        <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl" id="compare-models-heading">Choose by workload.</h2>
       </div>
-      <dl className="border-t border-border">
+      <dl className="divide-y divide-border border-y border-border lg:col-span-2">
         {entries.map((model) => {
           const type = featuredTypes[model.upstreamId]?.type as keyof typeof workloadGuide | undefined;
           return (
-            <div key={model.upstreamId} className="grid gap-1 border-b border-border py-3 sm:grid-cols-[minmax(150px,0.36fr)_minmax(0,1fr)] sm:gap-7">
-              <dt className="font-mono text-meta font-medium text-foreground">{model.name}</dt>
-              <dd className="text-ui text-muted-foreground">{type ? workloadGuide[type] : model.summary}</dd>
+            <div className="grid gap-1 py-4 sm:grid-cols-3 sm:gap-6" key={model.upstreamId}>
+              <dt className="font-mono text-sm font-medium text-foreground">{model.name}</dt>
+              <dd className="text-sm leading-relaxed text-muted-foreground sm:col-span-2">{type ? workloadGuide[type] : model.summary}</dd>
             </div>
           );
         })}
-        <div className="grid gap-1 border-b border-border py-3 sm:grid-cols-[minmax(150px,0.36fr)_minmax(0,1fr)] sm:gap-7">
-          <dt className="font-mono text-meta font-medium text-foreground">Sonnely request limits</dt>
-          <dd className="text-ui text-muted-foreground">
+        <div className="grid gap-1 py-4 sm:grid-cols-3 sm:gap-6">
+          <dt className="font-mono text-sm font-medium text-foreground">request limits</dt>
+          <dd className="text-sm leading-relaxed text-muted-foreground sm:col-span-2">
             The context window describes the underlying model. Sonnely currently accepts up to{" "}
             {limits.bodyBytes.toLocaleString("en-US")} bytes per request and returns up to{" "}
             {limits.maxOutputTokens.toLocaleString("en-US")} output tokens.{" "}
-            <a href="/docs/api#request-limits" className="inline-flex items-center gap-1 whitespace-nowrap text-primary underline-offset-4 hover:underline">
+            <a className={cn(link, "font-mono text-xs whitespace-nowrap")} href="/docs/api#request-limits">
               See request limits <ArrowUpRight size={12} aria-hidden="true" />
             </a>
           </dd>
@@ -325,64 +286,75 @@ function ModelGuide() {
 }
 
 export function ModelsPage() {
-  const [title] = pages.models;
+  const [title, description] = pages.models;
   const entry = entryActions.models;
+  const sonnelyModels = canonicalGroups.filter((group) => !group.catalogOnly).length;
+  const inventoryModels = canonicalGroups.length - sonnelyModels;
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-8 sm:py-10">
-      <header className="mb-8 grid items-end gap-5 lg:grid-cols-[minmax(0,1fr)_auto]">
-        <div>
-          <h1 className="text-title font-strong leading-title tracking-title md:text-display md:leading-display md:tracking-display">{title}</h1>
-          <p className="mt-3 max-w-prose text-lead text-muted-foreground">Compare model prices, context windows, and provider routes.</p>
-          <nav className="mt-4 flex flex-wrap gap-2" aria-label="Model catalog actions">
-            <Button asChild>
-              <a
-                href={entry.section}
-                onClick={(event) => {
-                  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-                  const section = document.getElementById(entry.section.slice(1));
-                  if (!section) return;
-                  event.preventDefault();
-                  history.replaceState(history.state, "", entry.section);
-                  section.focus({ preventScroll: true });
-                  section.scrollIntoView();
-                }}
-              >
+    <div data-container="site" className="pb-16 pt-8 md:pb-24 md:pt-10">
+      <header className="grid items-end gap-8 lg:grid-cols-3 lg:gap-12">
+        <div className="grid min-w-0 justify-items-start gap-4 lg:col-span-2">
+          <p className={eyebrow}>provider routes · final rates</p>
+          <h1 className="max-w-sm break-words text-5xl font-semibold leading-none tracking-tighter sm:text-6xl xl:max-w-xl xl:text-8xl">
+            {title}
+            <span className="text-primary">.</span>
+          </h1>
+          <p className="max-w-prose leading-relaxed text-muted-foreground sm:text-lg">{description}</p>
+          <nav className="flex flex-wrap items-center gap-2" aria-label="Model catalog actions">
+            <Button asChild size="lg">
+              <a href={entry.section}>
                 {entry.label} <ArrowDown size={15} aria-hidden="true" />
               </a>
             </Button>
-            <Button asChild variant="ghost" className="px-0 text-primary">
+            <Button asChild size="lg" variant="outline">
               <a href={entry.next}>
-                Open playground <ArrowRight size={15} aria-hidden="true" />
+                {entry.action} <ArrowRight size={15} aria-hidden="true" />
               </a>
             </Button>
           </nav>
         </div>
-        <Card className="flex-row items-center gap-3 p-3 sm:p-4" aria-label="Catalog providers">
-          <Network size={17} aria-hidden="true" className="shrink-0 text-primary" />
-          <div>
-            <span className="block text-meta text-muted-foreground">Catalog providers</span>
-            <strong className="text-ui font-strong">{Object.values(providerNames).join(" · ")}</strong>
+        <aside className="w-full max-w-lg overflow-hidden rounded-lg border border-border bg-card lg:max-w-none" aria-label="Model catalog at a glance">
+          <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/30 px-4 py-2 font-mono text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-2">
+              <Terminal size={12} aria-hidden="true" />
+              <span>~/models</span>
+            </span>
+            <span>provider snapshot</span>
           </div>
-        </Card>
+          <dl className="grid gap-4 p-4 sm:grid-cols-2">
+            <div className="grid min-w-0 gap-1">
+              <dt className={factLabel}>on sonnely</dt>
+              <dd className="font-mono text-3xl font-medium tracking-tight tabular-nums">{sonnelyModels}</dd>
+            </div>
+            <div className="grid min-w-0 gap-1">
+              <dt className={factLabel}>provider inventory</dt>
+              <dd className="font-mono text-3xl font-medium tracking-tight tabular-nums">{inventoryModels}</dd>
+            </div>
+            <div className="grid min-w-0 gap-1 border-t border-border pt-4 sm:col-span-2">
+              <dt className={factLabel}>providers</dt>
+              <dd className={factValue}>NEAR AI · Phala · Tinfoil</dd>
+            </div>
+          </dl>
+        </aside>
       </header>
       <section
-        className="scroll-mt-24"
+        className="mt-14"
         id="available-models"
         aria-labelledby="model-comparison-title"
-        tabIndex={-1}
       >
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h2 id="model-comparison-title" className="text-heading font-strong leading-heading tracking-heading sm:text-title sm:leading-title sm:tracking-title">Models and rates</h2>
-          <Button asChild variant="ghost" size="sm" className="px-0 text-primary">
-            <a href="/inference#routing">
-              How routing works <ArrowUpRight size={15} aria-hidden="true" />
-            </a>
-          </Button>
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className={eyebrow}>catalog browser</p>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl" id="model-comparison-title">Models and rates.</h2>
+          </div>
+          <a className={link} href="/inference#routing">
+            How routing works <ArrowUpRight size={15} aria-hidden="true" />
+          </a>
         </div>
         <ModelCatalog />
       </section>
       <ModelGuide />
-      <PlatformLinks compact className="mt-12" />
+      <PlatformLinks compact className="mt-14" />
     </div>
   );
 }

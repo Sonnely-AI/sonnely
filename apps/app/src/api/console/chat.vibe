@@ -1,13 +1,13 @@
 // spec/app/console/chat.md, "Story: Converse with a model"
-import { Machine, stored, initial } from "../../../gen/app__console__chat.effect.vibe"
+import { Machine, stored, initial, lastMessage } from "../../../gen/app__console__chat.effect.vibe"
 import type { Chat } from "../../../gen/app__console__chat.ts"
 import type { Console as ConsoleSettings } from "../../../gen/app__console.ts"
 import type { Endpoint as GatewayEndpoint } from "../../../gen/app__gateway__requests.ts"
 import { fleetMachineApi } from "../../machines.vibe"
 import { Fleet } from "../../fleet.vibe"
 import { inferChat, inferSpecialized } from "../gateway.vibe"
-import { authenticatedWallet } from "../session.vibe"
-import { configuredProviders, stagingInference } from "../gateway/providers.ts"
+import { authenticatedChatSession, authenticatedWallet } from "../session.vibe"
+import { configuredProviders, stagingInference, type ProviderId } from "../gateway/providers.ts"
 
 module playgroundNode {
   import { randomUUID } from "node:crypto"
@@ -48,101 +48,73 @@ effect function plainWritingOn(fleet: Fleet.Shape, wallet: string) {
   return state.plain
 }
 
-function withPlainWriting(messages: { role: string; content: string }[], plain: boolean) {
+function withPlainWriting(messages: readonly { role: string; content: string }[], plain: boolean) {
   return plain ? [{ role: "system", content: plainWritingInstruction }, ...messages] : messages
 }
 
+schema ChatRequest {
+  id: string
+  model: string
+  provider?: Schema.Unknown
+  fallbacks?: Schema.Unknown
+  messages?: Schema.Unknown
+}
+
+schema InlineMessage {
+  role: "user" | "assistant"
+  content: Schema.NonEmptyString
+}
+
+const readInlineMessages = Schema.decodeUnknownOption(Schema.NonEmptyArray(InlineMessage))
+
 // spec/app/console/index.md, "The chat-history choice toggles"
-function inlineMessages(raw: unknown) {
-  if (!Array.isArray(raw) || raw.length == 0) return undefined
-  const out: { role: string; content: string }[] = []
-  for (const item of raw) {
-    if (item == undefined || typeof item != "object") return undefined
-    const message = item as { role?: unknown; content?: unknown }
-    if (typeof message.role != "string" || (message.role != "user" && message.role != "assistant")) return undefined
-    if (typeof message.content != "string" || message.content == "") return undefined
-    out.push({ role: message.role, content: message.content })
-  }
-  return out
-}
-
-function storedMessages(thread: { messages: { role: string; content: string }[] } | undefined) {
-  if (thread == undefined || thread.messages[thread.messages.length - 1]?.role !== "User") return undefined
-  return thread.messages.map((message) => message.role == "User" ? { role: "user", content: message.content } : { role: "assistant", content: message.content })
-}
-
-effect function conversationMessages(fleet: Fleet.Shape, wallet: string, parsed: { id: string; messages?: unknown }) {
+effect function conversationMessages(fleet: Fleet.Shape, wallet: string, parsed: ChatRequest) {
   if (parsed.messages !== undefined) {
-    const inline = inlineMessages(parsed.messages)
-    if (inline == undefined) return { error: "send well-formed messages" } as const
-    if (inline[inline.length - 1]?.role != "user") return { pending: true } as const
-    return { messages: inline } as const
+    const inline = readInlineMessages(parsed.messages)
+    if (Option.isNone(inline)) return { error: "send well-formed messages" } as const
+    if (inline.value[inline.value.length - 1]?.role != "user") return { pending: true } as const
+    return { messages: inline.value } as const
   }
   const machine = try fleet.machine("console__chat", wallet)
   const state = (try machine.get()) as Chat
   const thread = state.threads.find((item) => item.id === parsed.id)
-  const stored = storedMessages(thread)
-  if (stored == undefined) return { pending: true } as const
-  return { messages: stored } as const
+  if (thread == undefined || thread.messages.length == 0 || lastMessage(thread).role != "User") return { pending: true } as const
+  const messages = thread.messages.map((message) => ({
+    role: message.role == "User" ? "user" : "assistant",
+    content: message.content,
+  }))
+  return { messages } as const
 }
 
-effect function replyRoute() {
+effect function chatRoute(stream: boolean) {
   const request = try HttpServerRequest.HttpServerRequest
   if (!request.headers["content-type"]?.startsWith("application/json")) {
     return try HttpServerResponse.json({ error: "send application/json" }, { status: 415, headers: noStore })
   }
-  const wallet = try authenticatedWallet()
-  if (wallet == "") return try HttpServerResponse.json({ error: "Sign in with a Solana wallet." }, { status: 401, headers: noStore })
-  const raw = request.json catch () => undefined
-  const parsed = raw as { id?: unknown; model?: unknown; provider?: unknown; fallbacks?: unknown; messages?: unknown } | undefined
-  if (!parsed || typeof parsed.id !== "string" || typeof parsed.model !== "string") {
-    return try HttpServerResponse.json({ error: "send {id, model}" }, { status: 400, headers: noStore })
-  }
+  const authorization = try authenticatedChatSession()
+  if ("status" in authorization) return try HttpServerResponse.json({ error: authorization.message }, { status: authorization.status, headers: noStore })
+  const { wallet } = authorization
+  const parsed = HttpServerRequest.schemaBodyJson(ChatRequest) catch () => undefined
+  if (parsed == undefined) return try HttpServerResponse.json({ error: "send {id, model}" }, { status: 400, headers: noStore })
+
   const fleet = try Fleet
-  const conversation = try conversationMessages(fleet, wallet, { id: parsed.id, messages: parsed.messages })
+  const conversation = try conversationMessages(fleet, wallet, parsed)
   if ("error" in conversation) return try HttpServerResponse.json({ error: conversation.error }, { status: 400, headers: noStore })
   if ("pending" in conversation) return try HttpServerResponse.json({ error: "There is no pending user message to answer." }, { status: 409, headers: noStore })
-  const fallbacks = Array.isArray(parsed.fallbacks) ? parsed.fallbacks.filter((provider): provider is "near-ai" | "phala" | "tinfoil" => provider == "near-ai" || provider == "phala" || provider == "tinfoil") : []
+
+  const fallbacks = Array.isArray(parsed.fallbacks)
+    ? parsed.fallbacks.filter((provider): provider is ProviderId => provider == "near-ai" || provider == "phala" || provider == "tinfoil")
+    : []
   const primary = parsed.provider == "phala" || parsed.provider == "tinfoil" ? parsed.provider : "near-ai"
-  const only = [primary, ...fallbacks.filter((provider) => provider != primary)] as ["near-ai" | "phala" | "tinfoil"]
+  const only = [primary, ...fallbacks.filter((provider) => provider != primary)]
   const plain = try plainWritingOn(fleet, wallet)
   const ref = try Effect.try(() => newRef())
   return try inferChat({
     model: parsed.model,
     messages: withPlainWriting(conversation.messages, plain),
+    ...(stream ? { stream: true, stream_options: { include_usage: true } } : {}),
     provider: { only, ...(only.length > 1 ? { allow_fallbacks: true } : {}) },
   }, undefined, wallet, ref, request.headers["x-sonnely-receipt"] == "v1")
-}
-
-effect function streamRoute() {
-  const request = try HttpServerRequest.HttpServerRequest
-  if (!request.headers["content-type"]?.startsWith("application/json")) {
-    return try HttpServerResponse.json({ error: "send application/json" }, { status: 415, headers: noStore })
-  }
-  const wallet = try authenticatedWallet()
-  if (wallet == "") return try HttpServerResponse.json({ error: "Sign in with a Solana wallet." }, { status: 401, headers: noStore })
-  const raw = request.json catch () => undefined
-  const parsed = raw as { id?: unknown; model?: unknown; provider?: unknown; fallbacks?: unknown; messages?: unknown } | undefined
-  if (!parsed || typeof parsed.id !== "string" || typeof parsed.model !== "string") {
-    return try HttpServerResponse.json({ error: "send {id, model}" }, { status: 400, headers: noStore })
-  }
-  const fleet = try Fleet
-  const conversation = try conversationMessages(fleet, wallet, { id: parsed.id, messages: parsed.messages })
-  if ("error" in conversation) return try HttpServerResponse.json({ error: conversation.error }, { status: 400, headers: noStore })
-  if ("pending" in conversation) return try HttpServerResponse.json({ error: "There is no pending user message to answer." }, { status: 409, headers: noStore })
-  const fallbacks = Array.isArray(parsed.fallbacks) ? parsed.fallbacks.filter((provider): provider is "near-ai" | "phala" | "tinfoil" => provider == "near-ai" || provider == "phala" || provider == "tinfoil") : []
-  const primary = parsed.provider == "phala" || parsed.provider == "tinfoil" ? parsed.provider : "near-ai"
-  const only = [primary, ...fallbacks.filter((provider) => provider != primary)] as ["near-ai" | "phala" | "tinfoil"]
-  const plain = try plainWritingOn(fleet, wallet)
-  const input = {
-    model: parsed.model,
-    messages: withPlainWriting(conversation.messages, plain),
-    stream: true,
-    stream_options: { include_usage: true },
-    provider: { only, ...(only.length > 1 ? { allow_fallbacks: true } : {}) },
-  }
-  const ref = try Effect.try(() => newRef())
-  return try inferChat(input, undefined, wallet, ref, request.headers["x-sonnely-receipt"] == "v1")
 }
 
 function playgroundShape(endpoint: string, ref: string) {
@@ -182,9 +154,7 @@ function specializedFallback(endpoint: string) {
   return ""
 }
 
-// spec/app/console/chat.md, "Story: Converse with a model": the deterministic playground shapes are
-// a staging convenience — unmetered and invented. Production never fake-serves: as the gateway does,
-// anything but staging falls through to inferSpecialized, which refuses honestly when no provider is live.
+// spec/app/console/chat.md, "Story: Converse with a model"
 effect function playgroundJson(endpoint: string) {
   const request = try HttpServerRequest.HttpServerRequest
   const wallet = try authenticatedWallet()
@@ -237,8 +207,8 @@ export const chatApi = Layer.unwrap(effect {
     playgroundRoute("audio/transcriptions", "audio/transcriptions"),
     playgroundRoute("audio/translations", "audio/translations"),
     HttpRouter.add("POST", "/api/console/playground/audio/speech", provideService(playgroundSpeech(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
-    HttpRouter.add("POST", "/api/console/chat/stream", provideService(streamRoute(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
-    HttpRouter.add("POST", "/api/console/chat/reply", provideService(replyRoute(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
+    HttpRouter.add("POST", "/api/console/chat/stream", provideService(chatRoute(true), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
+    HttpRouter.add("POST", "/api/console/chat/reply", provideService(chatRoute(false), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
   )
 })
 

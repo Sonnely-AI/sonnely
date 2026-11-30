@@ -3,12 +3,11 @@ import * as Admin from "../../gen/app__admin.effect.vibe"
 import * as Ledger from "../../gen/app__billing__ledger.effect.vibe"
 import * as Payouts from "../../gen/app__billing__payouts.effect.vibe"
 import * as Usage from "../../gen/app__usage.effect.vibe"
-import { sessionBoundSse } from "../machines.vibe"
-import { stateStore } from "../serve.vibe"
+import { operatorBoundSse } from "../machines.vibe"
 import { billingConfig, CheckoutUnavailable, VerificationUnavailable } from "./billing.vibe"
 import type { PaymentOrder } from "./billing/solana.ts"
 import * as solana from "./billing/solana.ts"
-import { authenticatedSession, authenticatedWallet } from "./session.vibe"
+import { authenticatedWallet } from "./session.vibe"
 
 const noStore = { "cache-control": "no-store" }
 
@@ -63,8 +62,7 @@ effect function readPosition() {
   return payoutPosition(try ledger.get(), try usage.get(), try payouts.get())
 }
 
-// spec/app/admin/operators.md, "Operator roles": treasury payouts are the Finance and Admin
-// roles' alone — a support operator cannot prepare, execute, cancel or even read them.
+// spec/app/admin/operators.md, "Operator roles"
 effect function operatorAccess() {
   const operator = try authenticatedWallet()
   if (operator == "") return { error: "sign in required", status: 401 }
@@ -265,9 +263,7 @@ effect function cancelPayout() {
   if (payout == undefined) return try reply({ ok: false, error: "Payout unavailable." }, 404)
   if (payout.status.tag == "Cancelled") return try reply({ ok: true, status: "cancelled" })
   if (payout.status.tag != "Prepared") return try reply({ ok: false, error: "Only a prepared payout can be cancelled." }, 409)
-  // spec/app/billing/payouts.md, "A prepared payout can be cancelled only once its transaction can
-  // never land": a signed copy of the prepared transaction could still be submitted while its
-  // blockhash is valid, so cancellation waits on the chain passing its last valid block height.
+  // spec/app/billing/payouts.md, "A prepared payout can be cancelled only once its transaction can never land"
   const config = billingConfig() catch (e) => e
   if (config instanceof CheckoutUnavailable) return try reply({ ok: false, error: "Payout cancellation is unavailable." }, 503)
   const height = tryPromise({ try: () => solana.finalizedBlockHeight(config.rpc), catch: () => new VerificationUnavailable({ reason: "height" }) }) catch (e) => e
@@ -286,28 +282,22 @@ interface ReadMachine {
   changes: Stream.Stream<unknown>
 }
 
+function canReadPayouts(registry: Admin.Registry, wallet: string): boolean {
+  const role = registry.ops.roster.find((operator) => operator.wallet == wallet)?.role
+  return role == "Finance" || role == "Admin"
+}
+
 effect function operatorRequired() {
   const wallet = try authenticatedWallet()
   if (wallet == "") return ""
   const admin = try Admin.Machine
-  const registry = try admin.get()
-  const role = registry.ops.roster.find((o) => o.wallet == wallet)?.role ?? "Member"
-  if (role != "Finance" && role != "Admin") return ""
-  return wallet
+  return canReadPayouts(try admin.get(), wallet) ? wallet : ""
 }
 
 effect function getState(m: ReadMachine) {
   const operator = try operatorRequired()
   if (operator == "") return try reply({ error: "operator access required" }, 403)
   return try reply(try m.get())
-}
-
-effect function getStream(m: ReadMachine) {
-  const session = try authenticatedSession()
-  const operator = try operatorRequired()
-  if (operator == "") return try reply({ error: "operator access required" }, 403)
-  const pushes = Stream.map(m.changes, (s) => `data: ${JSON.stringify(s)}\n\n`)
-  return try sessionBoundSse(pushes, operator, session.digest)
 }
 
 export const payoutsApi = Layer.unwrap(effect {
@@ -318,15 +308,11 @@ export const payoutsApi = Layer.unwrap(effect {
     HttpRouter.add("POST", "/api/admin/payouts/execute", provideService(executePayout(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(16))),
     HttpRouter.add("POST", "/api/admin/payouts/cancel", provideService(cancelPayout(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(16))),
     HttpRouter.add("GET", "/api/machines/billing-payouts", getState(payouts)),
-    HttpRouter.add("GET", "/api/machines/billing-payouts/stream", getStream(payouts)),
+    HttpRouter.add("GET", "/api/machines/billing-payouts/stream", operatorBoundSse(payouts.changes, canReadPayouts)),
   )
 })
 
 export const payoutsMachine = Payouts.stored("billing-payouts")
-
-export function payoutsState(dir: string) {
-  return Layer.provide(payoutsMachine, stateStore(dir))
-}
 
 export effect function dispatchPayouts(input: unknown) {
   const machine = try Payouts.Machine

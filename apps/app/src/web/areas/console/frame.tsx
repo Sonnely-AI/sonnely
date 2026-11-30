@@ -1,27 +1,123 @@
-import { createContext, use, useRef, useState, type ReactNode } from "react";
-import { ArrowUpRight, Search, Sparkles, Wallet } from "lucide-react";
+// spec/app/console/index.md, "Story: Set up the workspace profile"
+import { Fragment, createContext, use, useCallback, useRef, useState, type ReactNode, type Ref } from "react";
+import { Button } from "@repo/ui";
+import {
+  Activity,
+  ArrowUpRight,
+  BookOpen,
+  CircleHelp,
+  Cpu,
+  Files,
+  KeyRound,
+  LifeBuoy,
+  List,
+  Menu,
+  MessageSquare,
+  Search,
+  Settings,
+  ShieldCheck,
+  Sparkles,
+  Users,
+  Wallet,
+} from "lucide-react";
 import type { Section } from "../../../../gen/app__nav.ts";
-import type { Console as ConsoleSettings } from "../../../../gen/app__console.ts";
-import type { Ledger } from "../../../../gen/app__billing__ledger.ts";
+import type { Console as ConsoleSettings, Theme as ConsoleTheme } from "../../../../gen/app__console.ts";
+import { balanceOf, type Ledger } from "../../../../gen/app__billing__ledger.ts";
 import type { Referrals as ReferralState } from "../../../../gen/app__admin__referrals.ts";
 import type { Crm } from "../../../../gen/app__admin__crm.ts";
 import { useRemote, type Remote } from "../../remote.ts";
-import { useSession, type SessionSnapshot } from "../../session.ts";
-import { Button } from "@repo/ui";
-import { Brand } from "../../shell/brand.tsx";
-import { CommandMenu } from "../../shell/command-menu.tsx";
-import { MobileDock } from "../../shell/dock.tsx";
-import { MobileMenuButton, useNavDisclosure } from "../../shell/navigation.tsx";
-import { ShellSurface } from "../../shell/surface.tsx";
-import { ThemeSwitch, useTheme, type Theme } from "../../shell/theme.tsx";
-import { useBillingCluster, WalletControl } from "../../shell/wallet.tsx";
-import { creditBalance, walletBalance } from "./bits.tsx";
-import { all, ConsoleRail, groups, type ConsoleProfile } from "./rail.tsx";
-import { useConsoleActions } from "./use-console-actions.ts";
+import { useSession, type SessionSnapshot, type WorkspaceSession } from "../../session.ts";
+import { Brand, ShellRules, ThemeSwitch, setTheme as applyTheme, useAmbientMotion, useTheme, type Theme } from "../site/chrome.tsx";
+import { AmbientVisualizer } from "../site/motion.tsx";
+import { creditBalance, shorten } from "./bits.tsx";
+import { CommandMenu } from "./command-menu.tsx";
 import { Onboarding } from "./onboarding.tsx";
 import { TermsAcceptance, termsVersion } from "./terms-acceptance.tsx";
+import { useBillingCluster, WalletControl } from "./wallet.tsx";
 import "./console.css";
 
+export type { WorkspaceSession };
+
+const groups = [
+  {
+    label: "Inference",
+    items: [
+      { section: "Chat" as Section, id: "chat", title: "Playground", path: "/console/chat", Icon: MessageSquare },
+      { section: "Catalog" as Section, id: "models", title: "Models", path: "/console/models", Icon: Cpu },
+      { section: "Keys" as Section, id: "keys", title: "API keys", path: "/console/keys", Icon: KeyRound },
+      { section: "Usage" as Section, id: "usage", title: "Usage", path: "/console/usage", Icon: Activity },
+      { section: "Logs" as Section, id: "logs", title: "Request logs", path: "/console/logs", Icon: List },
+      { section: "Batch" as Section, id: "batch", title: "Batch", path: "/console/batch", Icon: Files },
+    ],
+  },
+  {
+    label: "Workspace",
+    items: [
+      { section: "Billing" as Section, id: "billing", title: "Billing", path: "/console/billing", Icon: Wallet },
+      { section: "Teams" as Section, id: "teams", title: "Teams", path: "/console/teams", Icon: Users },
+      { section: "Referrals" as Section, id: "referrals", title: "Referrals", path: "/console/referrals", Icon: Users },
+      { section: "Support" as Section, id: "support", title: "Support", path: "/console/support", Icon: LifeBuoy },
+      { section: "Admin" as Section, id: "admin", title: "Admin", path: "/console/admin", Icon: ShieldCheck },
+      { section: "Settings" as Section, id: "settings", title: "Settings", path: "/console/settings", Icon: Settings },
+    ],
+  },
+];
+
+const all = groups.flatMap((group) => group.items);
+
+function walletBalance(ledger: Ledger | undefined, wallet: string) {
+  return ledger ? balanceOf(ledger, wallet) : 0;
+}
+
+const referralCookie = "sonnely_referral";
+
+function readReferralCookie() {
+  const prefix = referralCookie + "=";
+  try {
+    const entry = document.cookie.split(";").map((value) => value.trimStart()).find((value) => value.startsWith(prefix));
+    return entry ? decodeURIComponent(entry.slice(prefix.length)) : "";
+  } catch {
+    return "";
+  }
+}
+
+// spec/app/admin/referrals.md, "Story: Invite a wallet"
+function pendingInvite() {
+  const url = new URL(window.location.href);
+  const incoming = url.searchParams.get("ref");
+  const parked = readReferralCookie();
+  const code = incoming || parked;
+  if (!code) return "";
+  if (code !== parked) {
+    const secure = url.protocol === "https:" ? "; Secure" : "";
+    try {
+      document.cookie = `${referralCookie}=${encodeURIComponent(code)}; Path=/; SameSite=Lax${secure}`;
+    } catch {
+      return "";
+    }
+    if (readReferralCookie() !== code) return "";
+  }
+  if (incoming) {
+    url.searchParams.delete("ref");
+    window.history.replaceState(window.history.state, "", url);
+  }
+  return code;
+}
+
+function machineTheme(theme: Theme): ConsoleTheme {
+  return theme === "light" ? "Light" : theme === "system" ? "System" : "Dark";
+}
+
+const operatorRoles = { Admin: "admin", Support: "support", Finance: "finance", Member: "member" } as const;
+
+export interface ConsoleProfile {
+  wallet: string;
+  name: string;
+  username: string;
+  balance: number;
+  referral: string;
+  role: "member" | "admin" | "support" | "finance";
+}
 
 export type WorkspaceSessionRemote = SessionSnapshot;
 
@@ -34,6 +130,7 @@ export interface ConsoleShell {
   profile: ConsoleProfile | null;
   termsRequired: boolean;
   theme: Theme;
+  motion: boolean;
   signIn: (wallet: string) => Promise<boolean>;
   signOut: () => Promise<boolean>;
   saveProfile: (name: string, username: string) => Promise<boolean>;
@@ -50,22 +147,210 @@ export function useConsoleShell() {
   return shell;
 }
 
+type ConsoleDestination = (typeof all)[number];
+
+function ConsoleRail({
+  attachNavigation, navOpen, visibleGroups, selected, profile, serviceEnabled, dismissNavigation, chooseTheme, openSetup,
+}: {
+  attachNavigation: Ref<HTMLElement>;
+  navOpen: boolean;
+  visibleGroups: typeof groups;
+  selected: ConsoleDestination;
+  profile: ConsoleProfile | null;
+  serviceEnabled: boolean;
+  dismissNavigation: () => void;
+  chooseTheme: ConsoleShell["chooseTheme"];
+  openSetup: () => void;
+}) {
+  const sidebar = (items: typeof all) =>
+    items.map(({ id, title, path, Icon }) => (
+      <a key={id} href={path} onClick={dismissNavigation} aria-current={id === selected.id ? "page" : undefined}>
+        <Icon size={18} aria-hidden="true" />
+        <span>{title}</span>
+      </a>
+    ));
+  return (
+    <aside ref={attachNavigation} id="console-navigation" data-console-part="rail" data-console-glass="" data-console-rail-open={navOpen ? "" : undefined}>
+      <div data-console-part="rail-top">
+        <Brand />
+        <p className="font-mono" data-console-part="rail-caption">Developer console</p>
+      </div>
+      <a data-console-part="rail-identity" href="/console/settings" onClick={dismissNavigation}>
+        <span data-console-part="rail-identity-icon">
+          <Wallet size={17} aria-hidden="true" />
+        </span>
+        <span>
+          <strong>{profile ? profile.name || shorten(profile.wallet) : "Your workspace"}</strong>
+          <small>{profile?.role === "admin" ? "Administrator" : profile ? "Solana wallet connected" : "Solana wallet access"}</small>
+        </span>
+      </a>
+      <nav aria-label="Workspace navigation" data-console-part="rail-nav">
+        {visibleGroups.map((group) => (
+          <Fragment key={group.label}>
+            <p className="font-mono" data-console-part="rail-group-label">{group.label}</p>
+            {sidebar(group.items)}
+          </Fragment>
+        ))}
+      </nav>
+      <div data-console-part="rail-bottom">
+        <span data-console-part="rail-theme">
+          <ThemeSwitch choose={(next) => void chooseTheme(next)} />
+        </span>
+        {serviceEnabled && (
+          <Button type="button" variant="outline" size="sm" data-console-part="rail-setup" onClick={openSetup}>
+            <Sparkles size={16} aria-hidden /> Workspace setup
+          </Button>
+        )}
+        <a href="/docs">
+          <BookOpen size={17} /> Documentation <ArrowUpRight size={13} />
+        </a>
+        <a href="/contact">
+          <CircleHelp size={17} /> Contact us <ArrowUpRight size={13} />
+        </a>
+        <a data-console-part="balance" href="/console/billing">
+          <span>Credit balance</span>
+          <b>{profile ? creditBalance(profile.balance) : "—"}</b>
+        </a>
+      </div>
+    </aside>
+  );
+}
+
+function ConsoleHeader({
+  selected, profile, chooseTheme, signedIn, cluster, checkingAccount, signIn, signOut, navOpen, toggleNavigation, showPalette,
+}: {
+  selected: ConsoleDestination;
+  profile: ConsoleProfile | null;
+  chooseTheme: ConsoleShell["chooseTheme"];
+  signedIn: string;
+  cluster: ReturnType<typeof useBillingCluster>;
+  checkingAccount: boolean;
+  signIn: ConsoleShell["signIn"];
+  signOut: ConsoleShell["signOut"];
+  navOpen: boolean;
+  toggleNavigation: (trigger: HTMLButtonElement) => void;
+  showPalette: () => void;
+}) {
+  const PageIcon = selected.Icon;
+  return (
+    <header data-console-part="console-bar" data-console-glass="">
+      <div data-console-part="crumb">
+        <span data-console-part="compact-brand">
+          <Brand />
+        </span>
+        <span>Workspace</span>
+        <span data-console-part="slash">/</span>
+        <strong data-console-part="crumb-page">
+          <PageIcon size={15} aria-hidden="true" /> {selected.title}
+        </strong>
+      </div>
+      <div data-console-part="bar-controls">
+        {profile && (
+          <a href="/console/billing" data-console-part="console-credit">
+            <Wallet size={16} aria-hidden="true" />
+            <span>Credits</span>
+            <strong>{creditBalance(profile.balance)}</strong>
+          </a>
+        )}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          data-console-part="command-toggle"
+          onClick={showPalette}
+          aria-label="Jump to ⌘ K"
+          aria-keyshortcuts="Meta+K Control+K"
+        >
+          <Search size={16} />
+          <span>Jump to</span>
+          <kbd aria-hidden="true">⌘ K</kbd>
+        </Button>
+        <span data-console-part="console-theme">
+          <ThemeSwitch choose={(next) => void chooseTheme(next)} />
+        </span>
+        <WalletControl wallet={signedIn || undefined} cluster={cluster} checkingAccount={checkingAccount} onSignIn={signIn} onSignOut={signOut} />
+        <button
+          type="button"
+          data-console-part="console-menu-toggle" data-console-menu-control=""
+          aria-expanded={navOpen}
+          aria-controls="console-navigation"
+          aria-label={navOpen ? "Close workspace menu" : "Open workspace menu"}
+          onClick={(event) => toggleNavigation(event.currentTarget)}
+        >
+          <span data-console-part="mobile-menu-glyph" aria-hidden="true">
+            <span />
+          </span>
+        </button>
+      </div>
+    </header>
+  );
+}
+
+function ConsoleDock({
+  selected, navOpen, dismissNavigation, toggleNavigation,
+}: {
+  selected: ConsoleDestination;
+  navOpen: boolean;
+  dismissNavigation: () => void;
+  toggleNavigation: (trigger: HTMLButtonElement) => void;
+}) {
+  return (
+    <nav data-console-part="mobile-dock" data-console-glass="" aria-label="Quick workspace navigation">
+      {all
+        .filter(({ id }) => ["chat", "models", "usage"].includes(id))
+        .map(({ id, path, Icon, title }) => (
+          <a key={id} href={path} data-console-part="dock-item" aria-current={id === selected.id ? "page" : undefined} onClick={dismissNavigation}>
+            <Icon size={20} aria-hidden />
+            <span>{title}</span>
+          </a>
+        ))}
+      <button data-console-part="dock-item" type="button" aria-expanded={navOpen} aria-controls="console-navigation" onClick={(event) => toggleNavigation(event.currentTarget)}>
+        <Menu size={20} aria-hidden />
+        <span>All pages</span>
+      </button>
+    </nav>
+  );
+}
+
+function useInviteCapture(signedIn: string) {
+  const inFlightRef = useRef(new Set<string>());
+  return useCallback((stage: HTMLDivElement | null) => {
+    if (!stage) return;
+    const code = pendingInvite();
+    if (!signedIn || !code) return;
+    const request = JSON.stringify([signedIn, code]);
+    if (inFlightRef.current.has(request)) return;
+    inFlightRef.current.add(request);
+    void fetch("/api/session/referral", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{}",
+      cache: "no-store",
+    }).catch(() => undefined).finally(() => inFlightRef.current.delete(request));
+  }, [signedIn]);
+}
+
 export function ConsoleFrame({ section, children }: { section: Section; children: ReactNode }) {
   const session = useSession();
-  const settings = useRemote<ConsoleSettings>("console");
-  const ledger = useRemote<Ledger>("billing-ledger");
-  const referrals = useRemote<ReferralState>("admin-referrals");
-  const crm = useRemote<Crm>("admin-crm");
+  const settings = useRemote("console");
+  const ledger = useRemote("billing-ledger");
+  const referrals = useRemote("admin-referrals");
+  const admin = useRemote("admin");
+  const crm = useRemote("admin-crm");
   const theme = useTheme();
+  const motion = useAmbientMotion();
   const [palette, setPalette] = useState(false);
-  const nav = useNavDisclosure({ contain: true });
+  const [navOpen, setNavOpen] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
   const [dismissedWallet, setDismissedWallet] = useState<string>();
-  const paletteTriggerRef = useRef<HTMLButtonElement>(null);
+  const navToggleRef = useRef<HTMLButtonElement>(null);
   const selected = all.find((item) => item.section === section) ?? all[0];
   const signedIn = session.state?.tag === "SignedIn" ? session.state.wallet : "";
   const referral = signedIn ? referrals.state?.codes.find((code) => code.owner === signedIn)?.code ?? "" : "";
-  const role: ConsoleProfile["role"] = session.state?.tag === "SignedIn" ? session.state.operatorRole ?? "member" : "member";
+  const roster = admin.state?.ops.roster;
+  const operator = signedIn ? roster?.find((row) => row.wallet === signedIn) : undefined;
+  const bootstrapOperator = Boolean(signedIn && admin.state && roster?.length === 0);
+  const role: ConsoleProfile["role"] = operator ? operatorRoles[operator.role] : bootstrapOperator ? "admin" : "member";
   const crmProfile = signedIn ? crm.state?.profiles.find((row) => row.wallet === signedIn) : undefined;
   const termsRequired = Boolean(signedIn) && crm.state !== undefined && crmProfile?.termsVersion !== termsVersion;
   const profile: ConsoleProfile | null = signedIn
@@ -82,15 +367,106 @@ export function ConsoleFrame({ section, children }: { section: Section; children
   const checkingAccount = session.state === undefined && !session.error;
   const cluster = useBillingCluster();
 
-  const actions = useConsoleActions({ session, settings, crm, signedIn, crmProfile });
-  const { signIn, signOut, saveProfile, acceptTerms, finishOnboarding, chooseTheme } = actions;
-
-  function onFrameKeyDown(event: Parameters<typeof nav.onKeyDown>[0]) {
-    nav.onKeyDown(event);
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+  const attachConsole = useCallback((root: HTMLDivElement | null) => {
+    if (!root) return;
+    function shortcut(event: KeyboardEvent) {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "k") return;
       event.preventDefault();
       setPalette((isOpen) => !isOpen);
     }
+    document.addEventListener("keydown", shortcut);
+    return () => document.removeEventListener("keydown", shortcut);
+  }, []);
+
+  const attachStage = useInviteCapture(signedIn);
+
+  const closeNavigation = useCallback(() => {
+    setNavOpen(false);
+    navToggleRef.current?.focus();
+  }, []);
+
+  const attachNavigation = useCallback((panel: HTMLElement | null) => {
+    if (!navOpen || !panel) return;
+    const navigation = panel;
+    (navigation.querySelector<HTMLAnchorElement>("[aria-current='page']") ?? navigation.querySelector<HTMLAnchorElement>("nav a"))?.focus();
+    function dismiss(event: KeyboardEvent) {
+      if (event.key === "Escape") closeNavigation();
+    }
+    function contain(event: KeyboardEvent) {
+      if (event.key !== "Tab") return;
+      const focusable = [...navigation.querySelectorAll<HTMLElement>("a[href], button:not([disabled])")].filter((element) => element.checkVisibility());
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!first || !last) return;
+      const inside = navigation.contains(document.activeElement);
+      if (event.shiftKey && (!inside || document.activeElement === first)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (!inside || document.activeElement === last)) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+    document.addEventListener("keydown", dismiss);
+    document.addEventListener("keydown", contain);
+    return () => {
+      document.removeEventListener("keydown", dismiss);
+      document.removeEventListener("keydown", contain);
+    };
+  }, [closeNavigation, navOpen]);
+
+  function toggleNavigation(trigger: HTMLButtonElement) {
+    navToggleRef.current = trigger;
+    if (navOpen) closeNavigation();
+    else setNavOpen(true);
+  }
+
+  async function signIn(wallet: string) {
+    const state = await session.refresh();
+    return state?.tag === "SignedIn" && state.wallet === wallet;
+  }
+
+  async function signOut() {
+    return session.send({ type: "signOut" });
+  }
+
+  const saveCrmProfile = useCallback(async (fields: Partial<{ name: string; username: string; onboarding: string; termsVersion: string; termsAcceptedAt: number }>) => {
+    if (!signedIn) return false;
+    const now = Date.now();
+    return crm.send({
+      type: "saveProfile",
+      wallet: signedIn,
+      name: fields.name ?? crmProfile?.name ?? "",
+      username: fields.username ?? crmProfile?.username ?? "",
+      joined: crmProfile?.joined ?? now,
+      onboarding: fields.onboarding ?? crmProfile?.onboarding ?? "pending",
+      termsVersion: fields.termsVersion ?? crmProfile?.termsVersion ?? "",
+      termsAcceptedAt: fields.termsAcceptedAt ?? crmProfile?.termsAcceptedAt ?? 0,
+      inviter: crmProfile?.inviter ?? "",
+      now,
+    });
+  }, [crm, crmProfile, signedIn]);
+
+  async function saveProfile(name: string, username: string) {
+    const deviceChanged = name !== settings.state?.name || username !== settings.state?.username;
+    if (deviceChanged && !(await settings.send({ type: "saveProfile", name, username }))) return false;
+    const crmChanged = name !== (crmProfile?.name ?? "") || username !== (crmProfile?.username ?? "");
+    return !crmChanged || saveCrmProfile({ name, username });
+  }
+
+  const acceptTerms = useCallback(async () => {
+    if (crmProfile?.termsVersion === termsVersion) return true;
+    return saveCrmProfile({ termsVersion, termsAcceptedAt: Date.now() });
+  }, [crmProfile, saveCrmProfile]);
+
+  async function finishOnboarding(funding: "fund" | "later") {
+    return saveCrmProfile({ onboarding: funding });
+  }
+
+  async function chooseTheme(next: Theme) {
+    applyTheme(next);
+    const changed = settings.state?.theme !== machineTheme(next);
+    return !changed || settings.send({ type: "chooseTheme", theme: machineTheme(next) });
   }
 
   const shell: ConsoleShell = {
@@ -102,7 +478,13 @@ export function ConsoleFrame({ section, children }: { section: Section; children
     profile,
     termsRequired,
     theme,
-    ...actions,
+    motion,
+    signIn,
+    signOut,
+    saveProfile,
+    acceptTerms,
+    finishOnboarding,
+    chooseTheme,
   };
   const visibleGroups = groups
     .map((group) => ({
@@ -111,70 +493,42 @@ export function ConsoleFrame({ section, children }: { section: Section; children
     }))
     .filter((group) => group.items.length > 0);
   const visibleItems = visibleGroups.flatMap((group) => group.items);
-  const PageIcon = selected.Icon;
   const inviteUrl = profile?.referral ? `${window.location.origin}/console?ref=${profile.referral}` : undefined;
   const showSetup = Boolean(serviceEnabled && (setupOpen || (signedIn && crmProfile?.onboarding === "pending" && signedIn !== dismissedWallet)));
-
   return (
-    <ShellSurface area="console" skipHref="#console-content">
-      <div data-console="" onKeyDown={onFrameKeyDown}>
+    <div ref={attachConsole} data-site-shell="" data-area="console" data-theme={theme} data-motion={motion ? "on" : "off"}>
+      <div data-console-part="console">
+      <ShellRules />
+      <a href="#console-content" data-console-part="skip">
+        Skip to workspace
+      </a>
+      <div data-console-part="workspace-scene" aria-hidden="true" />
       <ConsoleRail
-        panelRef={nav.panelRef}
-        open={nav.open}
+        attachNavigation={attachNavigation}
+        navOpen={navOpen}
+        visibleGroups={visibleGroups}
+        selected={selected}
         profile={profile}
-        groups={visibleGroups}
-        selectedId={selected.id}
         serviceEnabled={serviceEnabled}
-        onNavigate={() => nav.setOpen(false)}
-        onChooseTheme={chooseTheme}
-        onOpenSetup={() => setSetupOpen(true)}
+        dismissNavigation={() => setNavOpen(false)}
+        chooseTheme={chooseTheme}
+        openSetup={() => setSetupOpen(true)}
       />
-      {nav.open && <button type="button" data-shell-scrim tabIndex={-1} aria-label="Close navigation" onClick={nav.close} />}
-      <div data-console-stage="" >
-        <header data-console-bar="" data-glass >
-          <div data-crumb="" >
-            <span data-compact-brand="" >
-              <Brand />
-            </span>
-            <span>Workspace</span>
-            <span data-slash="" >/</span>
-            <strong data-crumb-page="" >
-              <PageIcon size={15} aria-hidden="true" /> {selected.title}
-            </strong>
-          </div>
-          <div data-bar-controls="" >
-            {profile && (
-              <a data-console-credit="" href="/console/billing" >
-                <Wallet size={16} aria-hidden="true" />
-                <span>Credits</span>
-                <strong>{creditBalance(profile.balance)}</strong>
-              </a>
-            )}
-            <Button data-command-toggle=""
- variant="outline"
- size="sm"
- ref={paletteTriggerRef}
-
- onClick={() => setPalette(true)}
- aria-label="Jump to ⌘ K"
- aria-keyshortcuts="Meta+K Control+K"
- >
-              <Search size={16} />
-              <span>Jump to</span>
-              <kbd aria-hidden="true">⌘ K</kbd>
-            </Button>
-            <span data-console-theme="" >
-              <ThemeSwitch choose={(next) => void chooseTheme(next)} />
-            </span>
-            <WalletControl wallet={signedIn || undefined} cluster={cluster} checkingAccount={checkingAccount} onSignIn={signIn} onSignOut={signOut} />
-            <MobileMenuButton
-              open={nav.open}
-              controls="console-navigation"
-              label="workspace menu"
-              onClick={nav.toggle}
-            />
-          </div>
-        </header>
+      {navOpen && <button type="button" data-console-part="nav-scrim" tabIndex={-1} aria-label="Close navigation" onClick={closeNavigation} />}
+      <div ref={attachStage} data-console-part="console-stage">
+        <ConsoleHeader
+          selected={selected}
+          profile={profile}
+          chooseTheme={chooseTheme}
+          signedIn={signedIn}
+          cluster={cluster}
+          checkingAccount={checkingAccount}
+          signIn={signIn}
+          signOut={signOut}
+          navOpen={navOpen}
+          toggleNavigation={toggleNavigation}
+          showPalette={() => setPalette(true)}
+        />
         <CommandMenu
           open={palette}
           onClose={() => setPalette(false)}
@@ -184,24 +538,22 @@ export function ConsoleFrame({ section, children }: { section: Section; children
             void chooseTheme(cycle[(cycle.indexOf(theme) + 1) % cycle.length]);
           }}
           inviteUrl={inviteUrl}
-          returnFocusRef={paletteTriggerRef}
         />
-        <main id="console-content" tabIndex={-1} data-console-chat={selected.id === "chat" ? "" : undefined}
-          data-console-content={selected.id === "chat" ? undefined : ""}>
+        <main id="console-content" tabIndex={-1} data-console-part={selected.id === "chat" ? "console-chat" : "console-content"}>
           <ConsoleShellContext value={shell}>
             <SessionContext value={session}>
               {session.error && (
-                <p data-error="" role="alert" >
+                <p role="alert" className="text-sm text-destructive">
                   {session.error}
                 </p>
               )}
               {serviceEnabled && !profile && selected.id === "chat" && (
-                <div data-workspace-setup-invite="" >
+                <div data-console-part="workspace-setup-invite">
                   <Sparkles size={16} aria-hidden />
                   <span>New to Sonnely?</span>
-                  <Button variant="ghost" size="sm" className="h-auto min-h-8 px-1 font-medium" onClick={() => setSetupOpen(true)}>
+                  <button type="button" data-console-part="text-link" onClick={() => setSetupOpen(true)}>
                     Set up your workspace <ArrowUpRight size={14} aria-hidden />
-                  </Button>
+                  </button>
                 </div>
               )}
               {termsRequired && !showSetup && <TermsAcceptance accept={acceptTerms} />}
@@ -229,16 +581,10 @@ export function ConsoleFrame({ section, children }: { section: Section; children
           </ConsoleShellContext>
         </main>
       </div>
-      <MobileDock
-        items={all.filter(({ id }) => ["chat", "models", "usage"].includes(id))}
-        current={selected.id}
-        menuOpen={nav.open}
-        controls="console-navigation"
-        onNavigate={() => nav.setOpen(false)}
-        onToggleMenu={nav.toggle}
-      />
+      <ConsoleDock selected={selected} navOpen={navOpen} dismissNavigation={() => setNavOpen(false)} toggleNavigation={toggleNavigation} />
+      <AmbientVisualizer motion={motion} theme={theme} />
       </div>
-    </ShellSurface>
+    </div>
   );
 }
 

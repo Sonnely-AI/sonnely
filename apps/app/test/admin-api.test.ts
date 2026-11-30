@@ -8,6 +8,7 @@ import * as Crm from "../gen/app__admin__crm.effect.vibe";
 import * as Referrals from "../gen/app__admin__referrals.effect.vibe";
 import * as Ledger from "../gen/app__billing__ledger.effect.vibe";
 import * as Session from "../gen/app__session.effect.vibe";
+import * as WorkspaceKeys from "../gen/app__keys.effect.vibe";
 import { adminApi } from "../src/api/admin.vibe";
 import { sessionDigest } from "../src/api/session/signin.ts";
 import { store } from "../src/serve.vibe";
@@ -25,6 +26,7 @@ function stateLayer(dir: string) {
       Referrals.stored("admin-referrals"),
       Ledger.stored("billing-ledger"),
       Session.stored("session"),
+      WorkspaceKeys.stored("workspace-keys"),
     ),
     store(dir),
   );
@@ -79,22 +81,19 @@ afterEach(async () => {
 });
 
 describe("admin API", () => {
-  // spec/app/admin/operators.md, "Only an operator can grant access": the deployment
-  // environment names the first operators, each role through its own variable
+  // spec/app/admin/operators.md, "Only an operator can grant access"
   it("bootstraps the role-specific operator wallets from the deployment environment", async () => {
     const support = "4vMsoUT2BWatFweudnQM1xedRLKEJgM8v4z2o2o9c2d";
     const finance = "7vMsoUT2BWatFweudnQM1xedRLKEJgM8v4z2o2o9c2e";
-    const legacy = "8vMsoUT2BWatFweudnQM1xedRLKEJgM8v4z2o2o9c2f";
+    const secondAdmin = "8vMsoUT2BWatFweudnQM1xedRLKEJgM8v4z2o2o9c2f";
     const saved = {
       SONNELY_ADMIN_WALLETS: process.env.SONNELY_ADMIN_WALLETS,
       SONNELY_SUPPORT_WALLETS: process.env.SONNELY_SUPPORT_WALLETS,
       SONNELY_FINANCE_WALLETS: process.env.SONNELY_FINANCE_WALLETS,
-      SONNELY_OPERATORS: process.env.SONNELY_OPERATORS,
     };
-    process.env.SONNELY_ADMIN_WALLETS = operator + ", " + account;
+    process.env.SONNELY_ADMIN_WALLETS = [operator, account, secondAdmin, operator].join(", ");
     process.env.SONNELY_SUPPORT_WALLETS = support;
     process.env.SONNELY_FINANCE_WALLETS = finance;
-    process.env.SONNELY_OPERATORS = legacy;
     try {
       const { handler } = makeAdminApi();
       const response = await handler(new Request("http://localhost/api/machines/admin", { headers: { cookie: "sonnely_session=" + token } }));
@@ -104,7 +103,7 @@ describe("admin API", () => {
         roster: [
           { wallet: operator, role: "Admin" },
           { wallet: account, role: "Admin" },
-          { wallet: legacy, role: "Admin" },
+          { wallet: secondAdmin, role: "Admin" },
           { wallet: support, role: "Support" },
           { wallet: finance, role: "Finance" },
         ],
@@ -132,6 +131,37 @@ describe("admin API", () => {
     });
   });
 
+  // spec/app/keys.md, "Only an active key can be revoked"
+  it("lets an administrator revoke the selected customer's key once", async () => {
+    const { handler, dir } = makeAdminApi();
+    const path = "/api/admin/revoke-key";
+    const denied = await post(handler, path, { account, id: "customer-key" }, false);
+    await grantOperator(handler);
+    await post(handler, "/api/machines/admin", { type: "register", id: account, subject: "User", at: Date.now() });
+    const customerKey = {
+      id: "customer-key", label: "Customer", prefix: "sonnely_live_customer", hash: "customer-hash", wallet: account,
+      project: "", scopes: ["inference"], cap: 0, dailyCap: 0, expiresAt: 0, status: "Active",
+      createdAt: 1, lastUsedAt: 0, spent: 0, dayKey: "", daySpent: 0,
+    };
+    const operatorKey = { ...customerKey, id: "operator-key", prefix: "sonnely_live_operator", hash: "operator-hash", wallet: operator };
+    writeFileSync(join(dir, "workspace-keys"), JSON.stringify({ keys: [customerKey, operatorKey], refundRefs: [] }));
+    const payload = { account, id: customerKey.id };
+    const wrongOwner = await post(handler, path, { ...payload, id: operatorKey.id });
+    const revoked = await post(handler, path, payload);
+    const retried = await post(handler, path, payload);
+    const overview = await handler(new Request("http://localhost/api/admin/overview", { headers: { cookie: "sonnely_session=" + token } }));
+    const result = await overview.json() as { keys: WorkspaceKeys.Keys; registry: Admin.Registry };
+    expect({
+      statuses: [denied.status, wrongOwner.status, revoked.status, retried.status],
+      keys: result.keys.keys.map(({ id, status }) => ({ id, status })),
+      audit: result.registry.audit.filter(({ act }) => act === "account.revoke-key").map(({ actor, target }) => ({ actor, target })),
+    }).toEqual({
+      statuses: [403, 404, 200, 200],
+      keys: [{ id: customerKey.id, status: "Revoked" }, { id: operatorKey.id, status: "Active" }],
+      audit: [{ actor: operator, target: account }],
+    });
+  });
+
   // spec/app/billing/ledger.md, "Story: Adjust a balance"
   // spec/app/admin/crm.md, "A balance adjustment is recorded without overdrawing the balance read"
   it("treats a repeated adjustment request as the same audited write", async () => {
@@ -144,67 +174,37 @@ describe("admin API", () => {
       delta: 5_000,
       reason: "goodwill credit for the outage",
     };
+    const direct = await post(handler, "/api/machines/admin-crm", {
+      ...adjustment, type: "recordAdjustment", admin: operator, balanceBefore: 0, summary: adjustment.reason, now: 1,
+    });
     const first = await post(handler, "/api/admin/adjust", adjustment);
     const second = await post(handler, "/api/admin/adjust", adjustment);
     const distinct = await post(handler, "/api/admin/adjust", { ...adjustment, id: "adjustment-repeat-2", activityId: "activity-repeat-2" });
-    const firstBody = await first.json() as { ok?: boolean; balanceAfter?: number };
-    const secondBody = await second.json() as { ok?: boolean; balanceAfter?: number };
     const crmResponse = await handler(new Request("http://localhost/api/machines/admin-crm", { headers: { cookie: "sonnely_session=" + token } }));
     const ledger = (existsSync(join(dir, "billing-ledger")) ? JSON.parse(readFileSync(join(dir, "billing-ledger"), "utf8")) : Ledger.initial) as Ledger.Ledger;
     const crm = await crmResponse.json() as Crm.Crm;
     expect({
-      statuses: [first.status, second.status, distinct.status],
-      bodies: [firstBody, secondBody],
+      statuses: [direct.status, first.status, second.status, distinct.status],
+      replies: [await first.json(), await second.json()],
       ledgerAdjustments: ledger.entries.filter((entry) => entry.detail.startsWith("adjustment-repeat")),
       crmAdjustments: crm.adjustments.filter((row) => row.id.startsWith("adjustment-repeat")),
       crmActivities: crm.activities.filter((row) => row.kind === "adjust"),
     }).toEqual({
-      statuses: [200, 200, 200],
-      bodies: [
-        { ok: true, balanceAfter: 5_000 },
-        { ok: true, balanceAfter: 5_000 },
-      ],
+      statuses: [403, 200, 200, 200],
+      replies: [{ ok: true, balanceAfter: 5_000 }, { ok: true, balanceAfter: 5_000 }],
       ledgerAdjustments: [
         { wallet: account, kind: "AdjustCredit", detail: adjustment.id, amount: 5_000 },
         { wallet: account, kind: "AdjustCredit", detail: "adjustment-repeat-2", amount: 5_000 },
       ],
       crmAdjustments: [
-        expect.objectContaining({ id: adjustment.id, account, delta: 5_000 }),
-        expect.objectContaining({ id: "adjustment-repeat-2", account, delta: 5_000 }),
+        expect.objectContaining({ id: adjustment.id, account, admin: operator, delta: 5_000 }),
+        expect.objectContaining({ id: "adjustment-repeat-2", account, admin: operator, delta: 5_000 }),
       ],
       crmActivities: [
         expect.objectContaining({ account, kind: "adjust" }),
         expect.objectContaining({ account, kind: "adjust" }),
       ],
     });
-  });
-
-  // spec/app/billing/ledger.md, "Story: Adjust a balance"
-  // spec/app/admin/crm.md, "A balance adjustment is recorded without overdrawing the balance read"
-  it("refuses a direct CRM adjustment write outside the coordinated adjustment path", async () => {
-    const { handler, dir } = makeAdminApi();
-    await grantOperator(handler);
-    const direct = await post(handler, "/api/machines/admin-crm", {
-      type: "recordAdjustment",
-      id: "adjustment-direct",
-      activityId: "activity-direct",
-      account,
-      admin: operator,
-      delta: 5_000,
-      reason: "direct ledger bypass",
-      balanceBefore: 0,
-      summary: "direct ledger bypass",
-      now: 1,
-    });
-    const crmResponse = await handler(new Request("http://localhost/api/machines/admin-crm", { headers: { cookie: "sonnely_session=" + token } }));
-    const crm = await crmResponse.json() as Crm.Crm;
-    const ledger = (existsSync(join(dir, "billing-ledger")) ? JSON.parse(readFileSync(join(dir, "billing-ledger"), "utf8")) : Ledger.initial) as Ledger.Ledger;
-    expect({
-      status: direct.status,
-      adjustments: crm.adjustments,
-      activities: crm.activities.filter((row) => row.kind === "adjust"),
-      entries: ledger.entries,
-    }).toEqual({ status: 403, adjustments: [], activities: [], entries: [] });
   });
 
   // spec/app/billing/ledger.md, "An adjustment credits or debits once per record"

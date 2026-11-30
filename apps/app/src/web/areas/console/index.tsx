@@ -1,3 +1,4 @@
+// spec/app/nav.md, "Any page can be opened"
 import type { Page } from "../../../../gen/app__nav.ts";
 import { ConsoleFrame } from "./frame.tsx";
 import { BatchSection } from "./batch.tsx";

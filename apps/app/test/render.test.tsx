@@ -1,58 +1,100 @@
-// spec/app/docs/index.md, "Story: Read the documentation" — every guide's page renders a landmark.
+// spec/app/docs/index.md, "Story: Read the documentation"
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRoot } from "react-dom/client";
-import { flushSync } from "react-dom";
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+import { Layer, ManagedRuntime } from "effect";
+import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import { act } from "react";
-import { docs } from "../gen/app__docs.ts";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, expect, it } from "vitest";
+import type { Machine } from "../gen/app__nav.effect.vibe";
+import { docs } from "../src/docs.ts";
+import { App, navigate } from "../src/web/App.tsx";
+import { nav } from "../src/web/nav.vibe";
 import { DocsPage } from "../src/web/areas/docs/page.tsx";
 
-for (const d of docs) {
-  it(`renders ${d.slug} with a landmark`, () => {
-    const el = document.createElement("div");
-    document.body.appendChild(el);
-    flushSync(() => createRoot(el).render(<DocsPage slug={d.slug} />));
-    if (!el.querySelector("main,header,nav")) throw new Error(`no landmark for ${d.slug}`);
+const roots: Root[] = [];
+const runtimes: ManagedRuntime.ManagedRuntime<Machine, unknown>[] = [];
+
+afterEach(async () => {
+  for (const root of roots.splice(0)) {
+    await act(async () => {
+      root.unmount();
+      await Promise.resolve();
+    });
+  }
+  for (const runtime of runtimes.splice(0)) {
+    await runtime.dispose();
+  }
+  document.body.innerHTML = "";
+  history.pushState(null, "", "/");
+});
+
+async function renderDocs(slug: string) {
+  const el = document.createElement("div");
+  document.body.appendChild(el);
+  const root = createRoot(el);
+  roots.push(root);
+  await act(async () => {
+    root.render(<DocsPage slug={slug} />);
+    await Promise.resolve();
+  });
+  return el;
+}
+
+function hrefsOf(el: Element, selector: string): (string | null)[] {
+  return [...el.querySelectorAll(selector)].map((link) => link.getAttribute("href"));
+}
+
+const catalogHrefs = ["/docs", ...docs.filter((d) => d.slug !== "index").map((d) => `/docs/${d.slug}`)];
+
+for (const [index, d] of docs.entries()) {
+  // spec/app/docs/index.md, "Story: Move between guides"
+  it(`renders ${d.slug} with catalog navigation`, async () => {
+    const el = await renderDocs(d.slug);
+    const previous = index === 0 ? null : `/docs${docs[index - 1].slug === "index" ? "" : `/${docs[index - 1].slug}`}`;
+    const next = index + 1 === docs.length ? null : `/docs/${docs[index + 1].slug}`;
+    expect({
+      main: el.querySelector("main#docs-page") instanceof HTMLElement,
+      article: el.querySelector("main article") instanceof HTMLElement,
+      sidebar: hrefsOf(el, "nav[aria-label='Documentation'] a"),
+      footer: hrefsOf(el, "article footer a"),
+    }).toEqual({
+      main: true,
+      article: true,
+      sidebar: catalogHrefs,
+      footer: [previous, next].filter((href) => href !== null),
+    });
   });
 }
 
-describe("Docs wayfinding", () => {
-  beforeEach(() => vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true));
-  afterEach(() => vi.unstubAllGlobals());
-
-  it("offers the quickstart on the overview without a redundant contents rail", () => {
-    const el = document.createElement("div");
-    const root = createRoot(el);
-    act(() => root.render(<DocsPage slug="index" />));
-
-    const quickstart = [...el.querySelectorAll("main a")].find((link) => link.textContent?.includes("Send your first request"));
-    expect(quickstart?.getAttribute("href")).toBe("/docs/quickstart");
-    expect(el.querySelector('[aria-label="On this page"]')).toBeNull();
-    expect(el.querySelector('nav[aria-label="Documentation"] [aria-current="page"]')?.textContent).toBe("Overview");
-    act(() => root.unmount());
+async function renderApp() {
+  const runtime: ManagedRuntime.ManagedRuntime<Machine, unknown> = ManagedRuntime.make(
+    Layer.provide(nav, KeyValueStore.layerMemory),
+  );
+  runtimes.push(runtime);
+  const el = document.createElement("div");
+  document.body.appendChild(el);
+  const root = createRoot(el);
+  roots.push(root);
+  await act(async () => {
+    root.render(<App runtime={runtime} path="/" />);
+    await Promise.resolve();
   });
+  return { el, runtime };
+}
 
-  it("keeps section navigation for the API reference", () => {
-    const el = document.createElement("div");
-    const root = createRoot(el);
-    act(() => root.render(<DocsPage slug="api" />));
-
-    const contents = el.querySelector('nav[aria-label="On this page"]');
-    const anchor = contents?.querySelector("a")?.hash;
-    expect(anchor).toBeTruthy();
-    expect(el.querySelector(anchor ?? "#missing")).not.toBeNull();
-    act(() => root.unmount());
+// spec/app/docs/index.md, "Story: Read the documentation"
+it("opens a guide through real docs navigation", async () => {
+  const { el, runtime } = await renderApp();
+  await act(async () => {
+    await navigate(runtime, { tag: "Docs" });
   });
-
-  it("keeps the single desktop section link on the migration guide", () => {
-    const el = document.createElement("div");
-    const root = createRoot(el);
-    act(() => root.render(<DocsPage slug="migration" />));
-
-    const link = el.querySelector('aside[aria-label="On this page"] a');
-    expect(link?.textContent).toBe("Move your integration");
-    expect(link?.getAttribute("href")).toBe("#move-your-integration");
-    expect(el.querySelector("#move-your-integration")).not.toBeNull();
-    act(() => root.unmount());
+  expect(location.pathname).toBe("/docs");
+  const link = el.querySelector("nav[aria-label='Documentation'] a[href='/docs/quickstart']");
+  if (!(link instanceof HTMLAnchorElement)) throw new Error("quickstart link did not render");
+  act(() => {
+    link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
   });
+  await expect.poll(() => location.pathname).toBe("/docs/quickstart");
+  expect(el.querySelector("nav[aria-label='Documentation'] a[aria-current='page']")?.getAttribute("href")).toBe("/docs/quickstart");
 });

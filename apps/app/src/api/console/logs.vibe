@@ -1,17 +1,11 @@
-// spec/app/console/logs.md, "Story: Review request activity": the request-history machine, and the
-// pipeline that records one row for each request the gateway settles. The worker watches the usage
-// meter — rows reach a terminal status there only after settlement — joins the served-request ledger
-// for the endpoint, and records the row on the owning wallet's logs machine. The machine's own
-// canRecord refuses a repeated id, so a restart or a replayed scan never double-records. The `record`
-// event is never user-writable over HTTP: it enters only here.
-import { Machine, stored, initial } from "../../../gen/app__console__logs.effect.vibe"
+// spec/app/console/logs.md, "Story: Review request activity"
+import { Machine, stored, initial, decodeState } from "../../../gen/app__console__logs.effect.vibe"
 import * as Usage from "../../../gen/app__usage.effect.vibe"
 import * as Requests from "../../../gen/app__gateway__requests.effect.vibe"
-import type { Event } from "../../../gen/app__console__logs.ts"
-import type { Logs, LogEntry } from "../../../gen/app__console__logs.ts"
+import type { LogEntry } from "../../../gen/app__console__logs.ts"
 import type { Row } from "../../../gen/app__usage.ts"
 import { fleetMachineApi } from "../../machines.vibe"
-import { Fleet, type FleetMachine } from "../../fleet.vibe"
+import { Fleet } from "../../fleet.vibe"
 
 function logProvider(provider: Row["provider"]): string {
   if (provider == "Phala") return "phala"
@@ -54,48 +48,40 @@ function entryOf(row: Row, endpoint: Requests.Endpoint | undefined, now: number)
   }
 }
 
-function terminal(row: Row): boolean {
-  return row.status != "Pending"
-}
-
-/** Rows settle seconds after they open, so a scan looks back seven days: enough for any plausible
- * worker downtime, bounded so a long-lived meter cannot make the rescan quadratic without end.
- * Rows older than the window that never recorded are dropped rather than retried forever. */
 const scanWindowMs = 7 * dayMs
 
-/** Records every terminal metered row `seen` has not settled yet, for tests and the worker. A row
- * enters `seen` only once its write is final: success, or a typed refusal, which the machine only
- * ever gives a row it already holds. A dead write — the store refusing the keep — leaves the row
- * unseen so the next scan retries it instead of skipping it until restart. */
-export effect function scanServed(state: Usage.Usage, seen: Set<string>) {
+export effect function scanServed(state: Usage.Usage, projected: Map<string, Row["status"]>) {
   const requests = try Requests.Machine
   const fleet = try Fleet
   const served = try requests.get()
   const now = try Clock.currentTimeMillis
   for (const row of state.rows) {
-    if (!terminal(row) || seen.has(row.id)) continue
-    if (now - row.time > scanWindowMs) continue
-    const endpoint = served.requests.find((servedRequest) => servedRequest.ref == row.id)?.endpoint
-    const result = try exit(effect {
+    if (row.status == "Pending" || projected.get(row.id) == row.status) continue
+    const recent = now - row.time <= scanWindowMs
+    if (!recent && row.status == "Unreported") continue
+    const result = try exit(scoped(effect {
       const machine = try fleet.machine("console__logs", row.wallet)
-      return try machine.receive({ type: "record", entry: entryOf(row, endpoint, now) })
-    })
-    if (Exit.isSuccess(result) || Option.isSome(Cause.findErrorOption(result.cause))) seen.add(row.id)
+      const logs = try Effect.orDie(decodeState(try machine.get()))
+      const existing = logs.entries.find((entry) => entry.id == row.id)
+      if (existing?.status == "Unreported" && row.status != "Unreported") {
+        try machine.receive({ type: "settleReview", id: row.id, cost: row.cost })
+      } else if (existing == undefined && recent) {
+        const endpoint = served.requests.find((servedRequest) => servedRequest.ref == row.id)?.endpoint
+        try machine.receive({ type: "record", entry: entryOf(row, endpoint, now) })
+      }
+    }))
+    if (Exit.isSuccess(result)) projected.set(row.id, row.status)
   }
 }
 
-/** Watches the meter: the stream opens with the current rows, so the scan also covers settlements
- * that landed while the worker was down. */
 effect function watchServed() {
   const usage = try Usage.Machine
-  const seen = new Set<string>()
-  for try (const state of usage.changes) {
-    try scanServed(state, seen)
-  }
+  const projected = new Map<string, Row["status"]>()
+  try Stream.runForEach(usage.changes, (state) => scanServed(state, projected))
 }
 
 export const logsWorker = Layer.effectDiscard(effect {
-  fork.detached watchServed()
+  fork.scoped watchServed()
 })
 
 export const logsApi = Layer.unwrap(effect {
@@ -105,13 +91,10 @@ export const logsApi = Layer.unwrap(effect {
   )
 })
 
-/** The logs machine's store, for tests and drivers. */
 export const logsStore = stored("console__logs")
 
-/** The empty history, for tests and drivers. */
 export { initial }
 
-/** An untrusted input, decoded and applied to the logs machine. */
 export effect function logsDispatch(input: unknown) {
   const machine = try Machine
   return try machine.receive(input)

@@ -1,22 +1,77 @@
-import { Effect, Fiber } from "effect";
 import { useCallback, useSyncExternalStore } from "react";
 import { z } from "zod";
+import { parseState as parseAdmin } from "../../gen/app__admin.ts";
+import { parseState as parseCrm } from "../../gen/app__admin__crm.ts";
+import { parseState as parseReferrals } from "../../gen/app__admin__referrals.ts";
+import { parseState as parseDeposits } from "../../gen/app__billing__deposits.ts";
+import { parseState as parseLedger } from "../../gen/app__billing__ledger.ts";
+import { parseState as parseConsole } from "../../gen/app__console.ts";
+import { parseState as parseBatch } from "../../gen/app__console__batch.ts";
+import { parseState as parseChat } from "../../gen/app__console__chat.ts";
+import { parseState as parseLogs } from "../../gen/app__console__logs.ts";
+import { parseState as parseKeys } from "../../gen/app__keys.ts";
+import { parseState as parseSite } from "../../gen/app__site.ts";
+import { parseState as parseTeams } from "../../gen/app__teams.ts";
+import { parseState as parseUsage } from "../../gen/app__usage.ts";
+import { parseSupportState } from "../support-model.ts";
+import { scheduleAfter } from "./schedule.vibe";
 
 export interface Remote<T> {
   state: T | undefined;
-  send(input: unknown): Promise<boolean>;
-  error: string | undefined;
   receivedAt?: number | undefined;
-}
-
-interface MachineSnapshot {
-  state: unknown;
+  send: (input: unknown, expectedWallet?: string) => Promise<boolean>;
   error: string | undefined;
-  receivedAt: number | undefined;
 }
 
-const base = (name: string) => `/api/machines/${name}`;
-const emptySnapshot: MachineSnapshot = { state: undefined, error: undefined, receivedAt: undefined };
+const workspaceKeysSchema = z.strictObject({ keys: z.array(z.unknown()) });
+const teamDirectorySchema = z.strictObject({ teams: z.array(z.unknown()) });
+
+function parseWorkspaceKeys(input: unknown) {
+  const wire = workspaceKeysSchema.safeParse(input);
+  if (!wire.success) return undefined;
+  const parsed = parseKeys({ keys: wire.data.keys, refundRefs: [] });
+  return parsed && { keys: parsed.keys };
+}
+
+function parseTeamDirectory(input: unknown) {
+  const wire = teamDirectorySchema.safeParse(input);
+  if (!wire.success) return undefined;
+  const parsed = parseTeams({ teams: wire.data.teams, releaseRefs: [] });
+  return parsed && { teams: parsed.teams };
+}
+
+const stateParsers = {
+  admin: (input: unknown) => input === null ? null : parseAdmin(input),
+  "admin-crm": parseCrm,
+  "admin-referrals": parseReferrals,
+  "billing-deposits": parseDeposits,
+  "billing-ledger": parseLedger,
+  console: parseConsole,
+  console__batch: parseBatch,
+  console__chat: parseChat,
+  console__logs: parseLogs,
+  site: parseSite,
+  support: parseSupportState,
+  teams: parseTeamDirectory,
+  usage: parseUsage,
+  "workspace-keys": parseWorkspaceKeys,
+};
+
+type MachineName = keyof typeof stateParsers;
+type MachineState = { [Name in MachineName]: Exclude<ReturnType<typeof stateParsers[Name]>, undefined> };
+const decode: { [Name in MachineName]: (input: unknown) => MachineState[Name] | undefined } = stateParsers;
+
+type MachineSnapshots = {
+  [Name in MachineName]?: {
+    state: MachineState[Name] | undefined;
+    receivedAt: number | undefined;
+    error: string | undefined;
+  };
+};
+type MachineSnapshot<Name extends MachineName> = NonNullable<MachineSnapshots[Name]>;
+
+const base = (name: MachineName) => `/api/machines/${name}`;
+const emptySnapshot = { state: undefined, receivedAt: undefined, error: undefined };
 
 const frameSchema = z.object({
   machine: z.string(),
@@ -29,15 +84,19 @@ const postAnswerSchema = z.looseObject({
   state: z.unknown().optional(),
 });
 
-const writeAnswerStateVisible = new Set(["console", "console__chat", "console__logs", "console__batch", "workspace-keys"]);
+const writeAnswerStateVisible = new Set<MachineName>(["console", "console__chat", "console__logs", "console__batch", "workspace-keys"]);
 
 type MachineFrame = z.infer<typeof frameSchema>;
 
-const machineSnapshots = new Map<string, MachineSnapshot>();
-const machineListeners = new Map<string, Set<() => void>>();
-const scopedSources = new Map<string, EventSource>();
-const scopedMachines = new Set(["workspace-keys", "usage", "admin", "admin-crm", "admin-referrals", "console", "console__chat", "console__logs", "console__batch"]);
-let source: EventSource | undefined;
+let machineSnapshots: MachineSnapshots = {};
+const machineListeners = new Map<MachineName, Set<() => void>>();
+const multiplexed = Symbol("multiplexed");
+type StreamKey = MachineName | typeof multiplexed;
+type Connection =
+  | { kind: "streaming"; source: EventSource }
+  | { kind: "backoff"; cancel: () => void };
+const connections = new Map<StreamKey, Connection>();
+const scopedMachines = new Set<MachineName>(["workspace-keys", "usage"]);
 let streamError: string | undefined;
 
 function parseFrame(raw: string): MachineFrame | undefined {
@@ -49,15 +108,16 @@ function parseFrame(raw: string): MachineFrame | undefined {
   }
 }
 
-function machineSnapshot(name: string): MachineSnapshot {
-  return machineSnapshots.get(name) ?? emptySnapshot;
+function machineSnapshot<Name extends MachineName>(name: Name): MachineSnapshot<Name> {
+  return machineSnapshots[name] ?? emptySnapshot;
 }
 
-function updateMachine(name: string, update: Partial<MachineSnapshot>) {
+function updateMachine<Name extends MachineName>(name: Name, update: Partial<Pick<MachineSnapshot<Name>, "state" | "error">>) {
   const current = machineSnapshot(name);
-  const next = { ...current, ...update };
-  if (next.state === current.state && next.error === current.error && next.receivedAt === current.receivedAt) return;
-  machineSnapshots.set(name, next);
+  const next: MachineSnapshot<Name> = { ...current, ...update };
+  if (next.state === current.state && next.error === current.error) return;
+  if (next.state !== current.state) next.receivedAt = next.state === undefined ? undefined : Date.now();
+  machineSnapshots[name] = next;
   for (const notify of machineListeners.get(name) ?? []) notify();
 }
 
@@ -70,153 +130,118 @@ function setStreamError(next: string | undefined) {
   }
 }
 
-function publish(frame: MachineFrame) {
-  updateMachine(frame.machine, { state: frame.state, receivedAt: Date.now() });
+function isMachineName(name: string): name is MachineName {
+  return Object.hasOwn(stateParsers, name);
 }
 
-const reopenCap = 30_000;
-const scopedReopenTimers = new Map<string, Parameters<typeof Fiber.interrupt>[0]>();
-const scopedReopenDelays = new Map<string, number>();
-let streamReopenTimer: Parameters<typeof Fiber.interrupt>[0] | undefined;
-let streamReopenDelay = 0;
-
-function reopenDelayAfter(previous: number) {
-  return Math.min(Math.max(previous * 2, 1000), reopenCap);
+function publish<Name extends MachineName>(name: Name, input: unknown) {
+  const state = decode[name](input);
+  if (state !== undefined) updateMachine(name, { state });
 }
 
-function scheduleScopedReopen(name: string) {
-  if (scopedReopenTimers.has(name)) return;
-  const delay = reopenDelayAfter(scopedReopenDelays.get(name) ?? 0);
-  scopedReopenDelays.set(name, delay);
-  scopedReopenTimers.set(
-    name,
-    Effect.runFork(
-      Effect.sleep(`${delay} millis`).pipe(
-        Effect.andThen(
-          Effect.sync(() => {
-            scopedReopenTimers.delete(name);
-            if (machineListeners.has(name) && !scopedSources.has(name)) openScopedStream(name);
-          }),
-        ),
-      ),
-    ),
-  );
+function connectionKey(name: MachineName): StreamKey {
+  return scopedMachines.has(name) ? name : multiplexed;
 }
 
-function openScopedStream(name: string) {
-  if (scopedSources.has(name) || boundWallet === undefined) return;
-  const next = new EventSource(`${base(name)}/stream`);
-  scopedSources.set(name, next);
+function hasListeners(key: StreamKey): boolean {
+  return key === multiplexed
+    ? [...machineListeners.keys()].some((name) => connectionKey(name) === key)
+    : machineListeners.has(key);
+}
+
+function openConnection(key: StreamKey, previousDelay = 0) {
+  if (walletSuspended || connections.has(key)) return;
+  const next = new EventSource(key === multiplexed ? "/api/machines/stream" : `${base(key)}/stream`);
+  const live: Connection = { kind: "streaming", source: next };
+  connections.set(key, live);
+  const current = () => connections.get(key) === live;
+  const setError = (error: string | undefined) => {
+    if (key === multiplexed) setStreamError(error);
+    else updateMachine(key, { error });
+  };
+
   next.onopen = () => {
-    if (scopedSources.get(name) !== next) return;
-    scopedReopenDelays.delete(name);
-    updateMachine(name, { error: undefined });
+    if (!current()) return;
+    previousDelay = 0;
+    setError(undefined);
   };
   next.onmessage = (message) => {
-    if (scopedSources.get(name) !== next) return;
+    if (!current()) return;
+    if (key === multiplexed) {
+      const frame = parseFrame(String(message.data));
+      if (frame && isMachineName(frame.machine)) publish(frame.machine, frame.state);
+      return;
+    }
     try {
-      updateMachine(name, { state: JSON.parse(String(message.data)), receivedAt: Date.now() });
+      publish(key, JSON.parse(String(message.data)));
     } catch {
       return;
     }
   };
   next.onerror = () => {
-    if (scopedSources.get(name) !== next) return;
-    updateMachine(name, { error: "stream disconnected" });
+    if (!current()) return;
     if (next.readyState === EventSource.CLOSED) {
-      scopedSources.delete(name);
-      scheduleScopedReopen(name);
+      const delay = Math.min(Math.max(previousDelay * 2, 1000), 30_000);
+      const pending: Connection = {
+        kind: "backoff",
+        cancel: scheduleAfter(delay, () => {
+          if (connections.get(key) !== pending) return;
+          connections.delete(key);
+          if (hasListeners(key)) openConnection(key, delay);
+        }),
+      };
+      connections.set(key, pending);
     }
+    setError("stream disconnected");
   };
 }
 
-function closeScopedStream(name: string) {
-  const timer = scopedReopenTimers.get(name);
-  if (timer !== undefined) {
-    Effect.runFork(Fiber.interrupt(timer));
-    scopedReopenTimers.delete(name);
-  }
-  const closing = scopedSources.get(name);
-  scopedSources.delete(name);
-  closing?.close();
-}
-
-function openStream() {
-  if (source) return;
-  const next = new EventSource("/api/machines/stream");
-  source = next;
-  next.onopen = () => {
-    if (source !== next) return;
-    streamReopenDelay = 0;
-    setStreamError(undefined);
-  };
-  next.onmessage = (message) => {
-    if (source !== next) return;
-    const frame = parseFrame(String(message.data));
-    if (frame) publish(frame);
-  };
-  next.onerror = () => {
-    if (source !== next) return;
-    setStreamError("stream disconnected");
-    if (next.readyState === EventSource.CLOSED) {
-      source = undefined;
-      if (streamReopenTimer === undefined) {
-        streamReopenDelay = reopenDelayAfter(streamReopenDelay);
-        const reopenDelay = streamReopenDelay;
-        streamReopenTimer = Effect.runFork(
-          Effect.sleep(`${reopenDelay} millis`).pipe(
-            Effect.andThen(
-              Effect.sync(() => {
-                streamReopenTimer = undefined;
-                if ([...machineListeners.keys()].some((name) => !scopedMachines.has(name))) openStream();
-              }),
-            ),
-          ),
-        );
-      }
-    }
-  };
-}
-
-function closeStream() {
-  if (streamReopenTimer !== undefined) {
-    Effect.runFork(Fiber.interrupt(streamReopenTimer));
-    streamReopenTimer = undefined;
-  }
-  const closing = source;
-  source = undefined;
-  closing?.close();
-  streamError = undefined;
+function closeConnection(key: StreamKey) {
+  const connection = connections.get(key);
+  connections.delete(key);
+  if (connection?.kind === "streaming") connection.source.close();
+  else connection?.cancel();
+  if (key === multiplexed) streamError = undefined;
 }
 
 function closeStreams() {
-  closeStream();
-  for (const name of [...scopedSources.keys()]) closeScopedStream(name);
+  for (const key of connections.keys()) closeConnection(key);
 }
 
 function openStreams() {
-  if (machineListeners.size === 0) return;
-  if ([...machineListeners.keys()].some((name) => !scopedMachines.has(name))) openStream();
-  for (const name of machineListeners.keys()) if (scopedMachines.has(name)) openScopedStream(name);
+  if (hasListeners(multiplexed)) openConnection(multiplexed);
+  for (const name of machineListeners.keys()) if (scopedMachines.has(name)) openConnection(name);
 }
 
 // spec/app/session.md, "Only an active session can sign out"
 let boundWallet: string | undefined;
 let walletBound = false;
-let walletEpoch = 0;
+let walletSuspended = false;
+let walletGeneration = 0;
 
 export function bindSessionWallet(wallet: string | undefined) {
-  if (!walletBound || boundWallet !== wallet) {
-    walletEpoch += 1;
+  if (walletBound && boundWallet !== wallet) {
+    walletGeneration += 1;
     closeStreams();
-    machineSnapshots.clear();
+    machineSnapshots = {};
     for (const listeners of machineListeners.values()) {
       for (const notify of listeners) notify();
     }
   }
   boundWallet = wallet;
   walletBound = true;
+  walletSuspended = false;
   openStreams();
+}
+
+export function suspendSessionWallet() {
+  walletSuspended = true;
+  walletGeneration += 1;
+  closeStreams();
+  machineSnapshots = {};
+  for (const listeners of machineListeners.values()) {
+    for (const notify of listeners) notify();
+  }
 }
 
 if (typeof window !== "undefined") {
@@ -224,67 +249,70 @@ if (typeof window !== "undefined") {
   window.addEventListener("pageshow", openStreams);
 }
 
-function subscribeMachine(name: string, notify: () => void) {
-  const scoped = scopedMachines.has(name);
+function subscribeMachine(name: MachineName, notify: () => void) {
+  const key = connectionKey(name);
   const listeners = machineListeners.get(name) ?? new Set<() => void>();
   listeners.add(notify);
   machineListeners.set(name, listeners);
-  if (!scoped && streamError !== undefined) updateMachine(name, { error: streamError });
-  if (scoped) openScopedStream(name);
-  else openStream();
+  if (key === multiplexed && streamError !== undefined) updateMachine(name, { error: streamError });
+  openConnection(key);
   return () => {
     listeners.delete(notify);
     if (listeners.size === 0) {
       machineListeners.delete(name);
-      if (scoped) closeScopedStream(name);
+      if (!hasListeners(key)) closeConnection(key);
     }
-    if (machineListeners.size === 0) closeStream();
   };
 }
 
-export function reconnectMachine(name: string) {
+export function reconnectMachine(name: MachineName) {
   updateMachine(name, { error: undefined });
-  if (scopedMachines.has(name)) {
-    closeScopedStream(name);
-    if (machineListeners.has(name)) openScopedStream(name);
-    return;
-  }
-  if (machineListeners.size === 0) return;
-  closeStream();
-  openStream();
+  const key = connectionKey(name);
+  closeConnection(key);
+  if (hasListeners(key)) openConnection(key);
 }
 
-export function useRemote<T>(name: string): Remote<T> {
+export async function readRemoteState<Name extends MachineName>(name: Name, wallet: string): Promise<MachineState[Name] | undefined> {
+  const generation = walletGeneration;
+  if (walletSuspended || boundWallet !== wallet) return undefined;
+  const response = await fetch(base(name), { cache: "no-store" });
+  if (!response.ok) return undefined;
+  const state: unknown = await response.json().catch(() => undefined);
+  return generation === walletGeneration ? decode[name](state) : undefined;
+}
+
+export function useRemote<Name extends MachineName>(name: Name, chatDigest?: string): Remote<MachineState[Name]> {
   const subscribe = useCallback((notify: () => void) => subscribeMachine(name, notify), [name]);
   const snapshot = useSyncExternalStore(subscribe, () => machineSnapshot(name), () => emptySnapshot);
 
   const send = useCallback(
-    async (input: unknown) => {
-      const epoch = walletEpoch;
-      const currentWrite = () => epoch === walletEpoch;
+    async (input: unknown, expectedWallet?: string) => {
+      if (walletSuspended || (expectedWallet !== undefined && expectedWallet !== boundWallet)) return false;
+      const generation = walletGeneration;
       try {
         const response = await fetch(base(name), {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          headers: { "content-type": "application/json", ...(chatDigest ? { "x-sonnely-chat-session": chatDigest } : {}) },
           body: JSON.stringify(input),
         });
         const parsed = postAnswerSchema.safeParse(await response.json().catch(() => undefined));
+        if (generation !== walletGeneration) return false;
         const answer = parsed.success ? parsed.data : undefined;
         if (!answer?.ok) {
-          if (currentWrite()) updateMachine(name, { error: answer?.error ?? `request failed (HTTP ${response.status})` });
+          updateMachine(name, { error: answer?.error ?? `request failed (HTTP ${response.status})` });
           return false;
         }
-        if (currentWrite()) {
-          updateMachine(name, writeAnswerStateVisible.has(name) && answer.state !== undefined ? { state: answer.state, error: undefined } : { error: undefined });
-        }
+        const state = writeAnswerStateVisible.has(name) ? decode[name](answer.state) : undefined;
+        updateMachine(name, state === undefined ? { error: undefined } : { state, error: undefined });
         return true;
       } catch (cause) {
-        if (currentWrite()) updateMachine(name, { error: cause instanceof Error ? cause.message : "request failed" });
+        if (generation !== walletGeneration) return false;
+        updateMachine(name, { error: cause instanceof Error ? cause.message : "request failed" });
         return false;
       }
     },
-    [name],
+    [name, chatDigest],
   );
 
-  return { state: snapshot.state as T | undefined, send, error: snapshot.error, receivedAt: snapshot.receivedAt };
+  return { state: snapshot.state, receivedAt: snapshot.receivedAt, send, error: snapshot.error };
 }

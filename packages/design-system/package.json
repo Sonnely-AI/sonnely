@@ -9,8 +9,8 @@
     "./theme.css": "./generated/theme.css"
   },
   "scripts": {
-    "build": "node ../../packages/vibestack/src/spec.ts tokens build",
-    "check": "node ../../packages/vibestack/src/spec.ts tokens check"
+    "build": "spec tokens build",
+    "check": "spec tokens check"
   },
   "devDependencies": {
     "eslint": "catalog:",

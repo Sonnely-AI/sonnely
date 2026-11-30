@@ -41,7 +41,6 @@ effect function openApi() {
   return try HttpServerResponse.json(openApiDocument, { headers: { "cache-control": "public, max-age=300" } })
 }
 
-/** The documentation feeds, the search endpoint and the api-reference redirect, all reading the same catalog. */
 export const docsApi = Layer.mergeAll(
   HttpRouter.add("GET", "/api/openapi", openApi()),
   HttpRouter.add("GET", "/llms.txt", llmsTxt()),

@@ -43,7 +43,7 @@ function makeApp() {
 function post(handler: (request: Request) => Promise<Response>, body: unknown) {
   return handler(new Request("http://localhost/api/machines/console__chat", {
     method: "POST",
-    headers: { "content-type": "application/json", cookie: "sonnely_session=" + tokenA },
+    headers: { "content-type": "application/json", cookie: "sonnely_session=" + tokenA, "x-sonnely-chat-session": sessionDigest(tokenA) },
     body: JSON.stringify(body),
   }));
 }
@@ -59,9 +59,7 @@ afterEach(async () => {
 });
 
 describe("console chat turns", () => {
-  // spec/app/console/chat.md, "Sending takes one turn at a time": the answer to a send can die
-  // before any reply arrives — a dropped stream, a stopped answer with nothing streamed, a closed
-  // tab. The question is still waiting, so the next send re-asks it rather than being refused.
+  // spec/app/console/chat.md, "Sending takes one turn at a time"
   it("re-asks an unanswered turn instead of deadlocking the thread", async () => {
     const handler = makeApp();
     const first = await post(handler, { type: "send", id: "thread-x", model: "m", text: "hello" });
@@ -94,8 +92,7 @@ describe("console chat turns", () => {
     });
   });
 
-  // spec/app/console/chat.md, "An earlier user message can be edited and sent again":
-  // retrying after a failure edits the waiting question and the thread keeps alternating.
+  // spec/app/console/chat.md, "An earlier user message can be edited and sent again"
   it("keeps alternation when an edit re-asks the last user message", async () => {
     const handler = makeApp();
     await post(handler, { type: "send", id: "thread-x", model: "m", text: "hello" });

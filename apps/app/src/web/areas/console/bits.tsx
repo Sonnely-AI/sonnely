@@ -1,14 +1,10 @@
-import type { ReactNode } from "react";
+import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { balanceOf, type Ledger } from "../../../../gen/app__billing__ledger.ts";
-import { CopyButton as UiCopyButton, EmptyState, cn } from "@repo/ui";
-import { shortenWallet } from "../../shell/format.ts";
+import { Check, ChevronDown, Copy, SlidersHorizontal } from "lucide-react";
+import { Alert, Button, EmptyState, cn } from "@repo/ui";
+import "./data-rows.css";
 
-export const shorten = shortenWallet;
-
-export function walletBalance(ledger: Ledger | undefined, wallet: string) {
-  return ledger ? balanceOf(ledger, wallet) : 0;
-}
+export const shorten = (wallet: string) => wallet.slice(0, 4) + "…" + wallet.slice(-4);
 
 export function creditDecimal(micros: number, minimumDecimals = 0) {
   const units = BigInt(Math.trunc(Math.abs(micros)));
@@ -56,14 +52,14 @@ export function WorkspaceHeading({
   children?: ReactNode;
 }) {
   return (
-    <header className="flex flex-wrap items-start justify-between gap-x-5 gap-y-4">
-      <div className="flex min-w-0 items-start gap-2">
+    <header className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3 border-b border-border pb-4">
+      <div className="flex min-w-0 items-start gap-2.5">
         <span className="mt-1 text-muted-foreground">
           <Icon size={16} aria-hidden="true" />
         </span>
         <div className="min-w-0">
-          <h1 className="text-heading leading-heading font-strong tracking-heading">{title}</h1>
-          <p className="mt-1 max-w-prose text-ui text-muted-foreground">{description}</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-balance">{title}</h1>
+          <p className="mt-1 max-w-prose text-sm text-muted-foreground">{description}</p>
         </div>
       </div>
       {children ? <div className="flex flex-wrap items-center justify-end gap-2.5">{children}</div> : null}
@@ -71,27 +67,105 @@ export function WorkspaceHeading({
   );
 }
 
+type CopyStatus = "idle" | "copied" | "failed";
+
 export function CopyButton({ value, label = "Copy", quiet = true, className = "" }: { value: string; label?: string; quiet?: boolean; className?: string }) {
-  return <UiCopyButton value={value} label={label} text={label} variant={quiet ? "ghost" : "outline"} size="sm" className={className} />;
+  const [status, setStatus] = useState<CopyStatus>("idle");
+  const statusLabel = status === "copied" ? "Copied" : status === "failed" ? "Copy failed" : null;
+  const reset = () => setStatus("idle");
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setStatus("copied");
+    } catch {
+      setStatus("failed");
+    }
+  }
+  return (
+    <Button
+      type="button"
+      variant={quiet ? "ghost" : "outline"}
+      size="sm"
+      className={cn("gap-1.5", className)}
+      aria-label={statusLabel ?? label}
+      onBlur={reset}
+      onPointerLeave={reset}
+      onClick={() => void copy()}
+    >
+      {status === "copied" ? <Check size={15} aria-hidden /> : <Copy size={15} aria-hidden />}
+      {statusLabel ?? label}
+    </Button>
+  );
 }
 
 export function Empty({ title, children, icon }: { title: string; children: ReactNode; icon: ReactNode }) {
-  return <EmptyState title={title} icon={icon} className="rounded-lg border border-border bg-card px-6 py-14">{children}</EmptyState>;
+  return (
+    <EmptyState title={title} icon={icon} className="rounded-lg border border-border bg-card px-6 py-14">
+      {children}
+    </EmptyState>
+  );
 }
 
 export function Failure({ message }: { message: string }) {
-  return message ? (
-    <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-ui text-destructive" role="alert">
-      {message}
-    </p>
-  ) : null;
+  return message ? <Alert variant="destructive" className="break-words">{message}</Alert> : null;
 }
 
 export function Detail({ label, children, mono = false }: { label: string; children: ReactNode; mono?: boolean }) {
   return (
     <div className="grid min-w-0 gap-1">
-      <dt className="font-mono text-micro font-medium uppercase tracking-micro text-muted-foreground">{label}</dt>
-      <dd className={cn("min-w-0 wrap-anywhere text-ui", mono && "font-mono")}>{children}</dd>
+      <dt className="font-mono text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</dt>
+      <dd className={cn("min-w-0 wrap-anywhere text-sm", mono && "font-mono")}>{children}</dd>
+    </div>
+  );
+}
+
+const narrowViewport = "(width <= 720px)";
+
+function subscribeNarrowViewport(callback: () => void) {
+  const query = window.matchMedia(narrowViewport);
+  query.addEventListener("change", callback);
+  return () => query.removeEventListener("change", callback);
+}
+
+function narrowViewportMatches() {
+  return window.matchMedia(narrowViewport).matches;
+}
+
+export function FilterPanel({
+  label,
+  active = 0,
+  className = "",
+  children,
+}: {
+  label: string;
+  active?: number;
+  className?: string;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const narrow = useSyncExternalStore(subscribeNarrowViewport, narrowViewportMatches, () => false);
+  const bodyId = useId();
+  return (
+    <div className={cn("min-w-0", narrow && "grid gap-3", className)}>
+      {narrow ? <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="h-11 w-full justify-between px-3 py-2"
+        aria-expanded={open}
+        aria-controls={bodyId}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <span className="inline-flex min-w-0 items-center gap-2">
+          <SlidersHorizontal size={15} aria-hidden="true" />
+          {label}
+          {active > 0 && <span className="inline-grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 font-mono text-xs font-semibold text-primary-foreground">{active}</span>}
+        </span>
+        <ChevronDown size={15} aria-hidden="true" className={cn("shrink-0 transition-transform", open && "rotate-180")} />
+      </Button> : null}
+      <div id={bodyId} hidden={narrow && !open} className="min-w-0">
+        {children}
+      </div>
     </div>
   );
 }

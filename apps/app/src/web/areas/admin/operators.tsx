@@ -1,88 +1,143 @@
-import { useState, type FormEvent } from "react";
-import { Button, Field, Input, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@repo/ui";
-import { postMachine, shortWallet, type AdminJoin } from "./data.ts";
-import { ChoiceGroup, Empty, FormError, Panel, StatusMark, TableFrame } from "./ui.tsx";
+// spec/app/admin/operators.md, "Operator roles"
+import { Button } from "@repo/ui";
+import { useState, type ComponentProps } from "react";
+import type { Operator } from "../../../../gen/app__admin__operators.ts";
+import { shorten } from "../console/bits.tsx";
+import { EmptyState, Pill, Skeleton } from "./ui.tsx";
+import { readOperators } from "./api.ts";
+import { useAdminRead } from "./use-admin-read.ts";
+import { CopyButton } from "./copy-button.tsx";
 
-type Role = "Admin" | "Support" | "Finance" | "Member";
-const roles = [
-  { value: "Admin", label: "Admin" },
-  { value: "Support", label: "Support" },
-  { value: "Finance", label: "Finance" },
-  { value: "Member", label: "Member" },
-] as const;
+type OperatorRow = Pick<Operator, "wallet"> & {
+  name: string;
+  role: Lowercase<Operator["role"]>;
+  lastActiveAt?: number;
+  openTickets: number;
+  openTasks: number;
+};
+type PillTone = NonNullable<ComponentProps<typeof Pill>["tone"]>;
 
-export function AdminOperators({ join }: { join: AdminJoin }) {
-  const [wallet, setWallet] = useState("");
-  const [role, setRole] = useState<Role>("Support");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const roster = join.registry.ops.roster;
+const localTime = (date: number) => new Date(date).toLocaleString();
+const roleTones: Record<OperatorRow["role"], PillTone> = {
+  admin: "info",
+  support: "ok",
+  finance: "warn",
+  member: "muted",
+};
 
-  async function run(work: () => Promise<void>) {
-    setBusy(true);
-    setError("");
-    try {
-      await work();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "operator update failed");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    if (!wallet.trim()) return;
-    void run(async () => {
-      await postMachine("admin", { type: "grant", wallet: wallet.trim(), role, at: Date.now() });
-      setWallet("");
-    });
-  }
+export function AdminOperators() {
+  const [revision, setRevision] = useState(0);
+  const state = useAdminRead(readOperators, undefined, revision);
+  const rows = state?.data;
 
   return (
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
-      <Panel title="Operator roster">
-        {roster.length === 0 ? <Empty title="No operators listed" /> : (
-          <TableFrame>
-            <TableHeader><TableRow><TableHead>Wallet</TableHead><TableHead>Role</TableHead><TableHead>Open tickets</TableHead><TableHead>Open follow-ups</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader>
-            <TableBody>
-              {roster.map((operator) => {
-                const tickets = (join.support?.tickets ?? []).filter((row) => row.assignedTo === operator.wallet && row.state !== "Resolved").length;
-                const tasks = (join.crm?.tasks ?? []).filter((row) => row.assignee === operator.wallet && row.doneAt === 0).length;
-                return (
-                  <TableRow key={operator.wallet}>
-                    <TableCell className="font-mono text-meta" title={operator.wallet} label="Wallet">{shortWallet(operator.wallet)}</TableCell>
-                    <TableCell label="Role"><StatusMark tone={operator.role === "Admin" ? "info" : "muted"}>{operator.role}</StatusMark></TableCell>
-                    <TableCell label="Open tickets">{tickets}</TableCell>
-                    <TableCell label="Open follow-ups">{tasks}</TableCell>
-                    <TableCell label="Actions" wide>
-                      <span className="flex w-full flex-wrap gap-2">
-                        {roles.filter((choice) => choice.value !== operator.role).map((choice) => (
-                          <Button key={choice.value} type="button" size="sm" variant="ghost" className="px-2" disabled={busy} onClick={() => void run(async () => postMachine("admin", { type: "grant", wallet: operator.wallet, role: choice.value, at: Date.now() }))}>{choice.label}</Button>
-                        ))}
-                        <Button type="button" size="sm" variant="destructive" className="px-2" disabled={busy} onClick={() => void run(async () => postMachine("admin", { type: "revoke", wallet: operator.wallet, at: Date.now() }))}>Revoke</Button>
-                      </span>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </TableFrame>
-        )}
-      </Panel>
-
-      <Panel title="Grant access">
-        <form onSubmit={submit} className="grid gap-3 px-4 py-4">
-          <Field label="Wallet" control={(props) => <Input {...props} value={wallet} onChange={(event) => setWallet(event.target.value)} placeholder="Solana wallet" />} />
-          <ChoiceGroup label="Role" value={role} choices={roles} onChange={setRole} />
-          <Button type="submit" disabled={busy || !wallet.trim()} className="justify-self-start">Grant role</Button>
-          <FormError message={error} />
-        </form>
-        <div className="border-t border-border px-4 py-4 text-meta text-muted-foreground">
-          <p>Roles come from this deployment’s roster. Initial production access is provisioned with `ADMIN_WALLETS`; support and finance wallets can be added here after bootstrap.</p>
-          <p className="mt-2">Ledger actions are audited. Last active time is not retained by the roster.</p>
+    <section className="grid gap-4 rounded-lg border border-border bg-card p-4" aria-labelledby="operators-heading">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 id="operators-heading">Operators</h2>
+          <p className="text-sm text-muted-foreground">Admin, support, and finance wallets for this deployment.</p>
         </div>
-      </Panel>
-    </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setRevision((value) => value + 1)}
+        >
+          Refresh operators
+        </Button>
+      </div>
+      {state?.error ? (
+        <p className="text-sm text-destructive" role="alert">
+          {state.error}
+        </p>
+      ) : !rows ? (
+        <Skeleton rows={4} />
+      ) : rows.length === 0 ? (
+        <EmptyState
+          title="No operators configured"
+          hint="Add wallets to SONNELY_ADMIN_WALLETS, SONNELY_SUPPORT_WALLETS, or SONNELY_FINANCE_WALLETS and redeploy. The first wallet to sign in with an empty roster becomes the bootstrap administrator."
+        />
+      ) : (
+        <>
+          <div
+            data-cards-wrap
+            className="overflow-x-auto rounded-md border border-border"
+            role="region"
+            aria-labelledby="operators-heading"
+            tabIndex={0}
+          >
+            <table className="w-full" data-cards>
+              <thead>
+                <tr>
+                  <th>Operator</th>
+                  <th>Role</th>
+                  <th>Last active</th>
+                  <th className="text-right tabular-nums">Open tickets</th>
+                  <th className="text-right tabular-nums">Open tasks</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={row.wallet}>
+                    <th scope="row">
+                      <span className="flex min-w-0 items-center gap-1">
+                        <span className="grid min-w-0" title={row.wallet}>
+                          <strong className="truncate">{row.name || shorten(row.wallet)}</strong>
+                          {row.name && (
+                            <span className="truncate text-sm text-muted-foreground">{shorten(row.wallet)}</span>
+                          )}
+                        </span>
+                        <CopyButton value={row.wallet} label="Copy operator wallet" />
+                      </span>
+                    </th>
+                    <td data-label="Role">
+                      <Pill tone={roleTones[row.role]}>{row.role}</Pill>
+                    </td>
+                    <td data-label="Last active">
+                      {row.lastActiveAt === undefined ? "—" : localTime(row.lastActiveAt)}
+                    </td>
+                    <td className="text-right tabular-nums" data-label="Open tickets">
+                      {row.openTickets.toLocaleString()}
+                    </td>
+                    <td className="text-right tabular-nums" data-label="Open tasks">
+                      {row.openTasks.toLocaleString()}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <details className="rounded-md border border-border bg-card px-4 py-3">
+            <summary className="cursor-pointer text-sm">
+              <strong>Read-only roster</strong> — manage operators through deployment configuration
+            </summary>
+            <p className="mt-3 text-sm text-muted-foreground">
+              Operator roles are sourced from environment variables at deploy time. There is no in-app grant
+              or revoke flow: a wallet appears here once it is listed and has signed in.
+            </p>
+            <ul className="my-3 grid gap-2 pl-5 text-sm text-muted-foreground">
+              <li>
+                <code>SONNELY_ADMIN_WALLETS</code> — full access: customers, treasury, reconciliation,
+                operators, and every workspace below.
+              </li>
+              <li>
+                <code>SONNELY_SUPPORT_WALLETS</code> — the support workspace: ticket triage, assignment,
+                and replies.
+              </li>
+              <li>
+                <code>SONNELY_FINANCE_WALLETS</code> — the finance workspace: provider statement
+                reconciliation.
+              </li>
+            </ul>
+            <p className="text-sm text-muted-foreground">
+              Set each variable to a comma-separated list of Solana wallets, redeploy the service, and ask
+              the operator to sign in once. Remove a wallet and redeploy to revoke access. When the roster
+              is empty, the first wallet to sign in becomes the bootstrap administrator.
+            </p>
+          </details>
+          <p className="text-sm text-muted-foreground">Wallets that have not signed in cannot be assigned work yet.</p>
+        </>
+      )}
+    </section>
   );
 }

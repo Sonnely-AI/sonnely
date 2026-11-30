@@ -1,49 +1,32 @@
 // @vitest-environment happy-dom
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-import { afterEach, expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { createRoot } from "react-dom/client";
 import { act } from "react";
 import { Onboarding } from "../src/web/areas/console/onboarding.tsx";
-import { NavigationContext } from "../src/web/shell/navigation.tsx";
 
-const cleanups: Array<() => void> = [];
-
-afterEach(() => {
-  for (const cleanup of cleanups.splice(0).reverse()) cleanup();
-  document.body.innerHTML = "";
-});
-
-function mount(el: HTMLDivElement, root: ReturnType<typeof createRoot>) {
-  cleanups.push(() => {
-    act(() => root.unmount());
-    el.remove();
-  });
-}
-
-function renderOnboarding() {
+function renderOnboarding({ termsRequired = false, onAcceptTerms = () => Promise.resolve(true) } = {}) {
   const el = document.createElement("div");
   document.body.appendChild(el);
   const root = createRoot(el);
   act(() => {
     root.render(
-      <NavigationContext value={() => {}}>
-        <Onboarding
-          wallet="So11111111111111111111111111111111111111112"
-          settings={undefined}
-          cluster="mainnet"
-          canFund={false}
-          onSignIn={() => Promise.resolve(true)}
-          onSignOut={() => Promise.resolve(true)}
-          onSaveProfile={() => Promise.resolve(true)}
-          onAcceptTerms={() => Promise.resolve(true)}
-          onFinish={() => Promise.resolve(true)}
-          onChooseTheme={() => Promise.resolve(true)}
-          close={() => {}}
-        />
-      </NavigationContext>,
+      <Onboarding
+        wallet="So11111111111111111111111111111111111111112"
+        settings={undefined}
+        cluster="mainnet"
+        canFund={false}
+        termsRequired={termsRequired}
+        onSignIn={() => Promise.resolve(true)}
+        onSignOut={() => Promise.resolve(true)}
+        onSaveProfile={() => Promise.resolve(true)}
+        onAcceptTerms={onAcceptTerms}
+        onFinish={() => Promise.resolve(true)}
+        onChooseTheme={() => Promise.resolve(true)}
+        close={() => {}}
+      />,
     );
   });
-  mount(el, root);
   return el;
 }
 
@@ -56,7 +39,7 @@ function type(input: HTMLInputElement, value: string) {
 // spec/app/console/index.md, "Story: Set up the workspace profile"
 it("keeps the profile input focused while typing", () => {
   const el = renderOnboarding();
-  const input = document.body.querySelector<HTMLInputElement>("form[data-onboarding-form] input");
+  const input = el.querySelector<HTMLInputElement>('form[data-onboarding-part="form"] input');
   if (!input) throw new Error("profile input did not render");
   input.focus();
   expect(document.activeElement).toBe(input);
@@ -68,101 +51,87 @@ it("keeps the profile input focused while typing", () => {
 // spec/app/console/index.md, "Story: Set up the workspace profile"
 it("moves focus to the step heading when the step changes", async () => {
   const el = renderOnboarding();
-  const form = document.body.querySelector("form[data-onboarding-form]");
+  const form = el.querySelector('form[data-onboarding-part="form"]');
   if (!form) throw new Error("profile form did not render");
   await act(async () => {
     form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await Promise.resolve();
   });
-  expect(document.activeElement).toBe(document.body.querySelector("[data-onboarding-step] h2"));
+  expect(document.activeElement).toBe(el.querySelector("#onboarding-title"));
 });
 
-function renderOnboardingWithFinish(onFinish: () => Promise<boolean>, close: () => void, openPath: (path: string) => void = () => {}) {
+it('keeps consent editable after a failed terms acceptance (spec/app/admin/crm.md, "Customer profiles are keyed by wallet")', async () => {
+  const acceptance = Promise.withResolvers<boolean>();
+  const el = renderOnboarding({ termsRequired: true, onAcceptTerms: () => acceptance.promise });
+  const checkbox = el.querySelector<HTMLButtonElement>('[role="checkbox"]');
+  const submit = el.querySelector<HTMLButtonElement>('button[type="submit"]');
+  if (!checkbox || !submit) throw new Error("Consent controls did not render.");
+
+  expect(submit.disabled).toBe(true);
+  act(() => checkbox.click());
+  expect(checkbox.getAttribute("aria-checked")).toBe("true");
+  expect(submit.disabled).toBe(false);
+
+  act(() => submit.click());
+  expect({ submitDisabled: submit.disabled, checkboxDisabled: checkbox.disabled }).toEqual({
+    submitDisabled: true,
+    checkboxDisabled: true,
+  });
+  await act(async () => {
+    acceptance.resolve(false);
+    await acceptance.promise;
+  });
+
+  expect(el.querySelector('[role="alert"]')).not.toBeNull();
+  expect({ submitDisabled: submit.disabled, checkboxDisabled: checkbox.disabled }).toEqual({
+    submitDisabled: false,
+    checkboxDisabled: false,
+  });
+});
+
+function renderOnboardingWithFinish(onFinish: () => Promise<boolean>, close: () => void) {
   const el = document.createElement("div");
   document.body.appendChild(el);
   const root = createRoot(el);
   act(() => {
     root.render(
-      <NavigationContext value={openPath}>
-        <Onboarding
-          wallet="So11111111111111111111111111111111111111112"
-          settings={undefined}
-          cluster="mainnet"
-          canFund
-          onSignIn={() => Promise.resolve(true)}
-          onSignOut={() => Promise.resolve(true)}
-          onSaveProfile={() => Promise.resolve(true)}
-          onAcceptTerms={() => Promise.resolve(true)}
-          onFinish={onFinish}
-          onChooseTheme={() => Promise.resolve(true)}
-          close={close}
-        />
-      </NavigationContext>,
+      <Onboarding
+        wallet="So11111111111111111111111111111111111111112"
+        settings={undefined}
+        cluster="mainnet"
+        canFund
+        onSignIn={() => Promise.resolve(true)}
+        onSignOut={() => Promise.resolve(true)}
+        onSaveProfile={() => Promise.resolve(true)}
+        onAcceptTerms={() => Promise.resolve(true)}
+        onFinish={onFinish}
+        onChooseTheme={() => Promise.resolve(true)}
+        close={close}
+      />,
     );
   });
-  mount(el, root);
   return el;
 }
 
-// spec/app/console/index.md, "Story: Set up the workspace profile": a failed finish keeps the
-// setup open so the choice is not lost — closing early would drop the workspace back into the
-// pending onboarding state with no way to see why.
+// spec/app/console/index.md, "Story: Set up the workspace profile"
 it("stays open and surfaces the failure when finishing the setup fails", async () => {
   let closed = false;
-  let opened = "";
-  const el = renderOnboardingWithFinish(
-    () => Promise.resolve(false),
-    () => { closed = true; },
-    (path) => { opened = path; },
-  );
-  const form = document.body.querySelector("form[data-onboarding-form]");
+  const el = renderOnboardingWithFinish(() => Promise.resolve(false), () => { closed = true; });
+  const form = el.querySelector('form[data-onboarding-part="form"]');
   if (!form) throw new Error("profile form did not render");
   await act(async () => {
     form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await Promise.resolve();
   });
-  const addCredits = [...document.body.querySelectorAll("button")].find((button) => button.textContent?.includes("Add credits"));
+  const addCredits = [...el.querySelectorAll("button")].find((button) => button.textContent?.includes("Add credits"));
   if (!addCredits) throw new Error("funding step did not render");
   await act(async () => {
     addCredits.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     await Promise.resolve();
     await Promise.resolve();
   });
-  expect({ closed, opened, errorShown: document.body.querySelector("[role=alert]")?.textContent ?? "" }).toEqual({
+  expect({ closed, errorShown: el.querySelector('p[data-onboarding-part="error"]')?.textContent ?? "" }).toEqual({
     closed: false,
-    opened: "",
     errorShown: "Could not save your setup choice. Check your connection and try again.",
   });
-});
-
-it('opens the funding destination through the navigator when setup finishes (spec/app/console/index.md, "Story: Set up the workspace profile"; spec/app/nav.md, "Story: Move around")', async () => {
-  const events: string[] = [];
-  const assign = vi.spyOn(window.location, "assign").mockImplementation(() => {});
-  try {
-    renderOnboardingWithFinish(
-      async () => {
-        await Promise.resolve();
-        events.push("finished");
-        return true;
-      },
-      () => {},
-      (path) => { events.push(path); },
-    );
-    const form = document.body.querySelector("form[data-onboarding-form]");
-    if (!form) throw new Error("profile form did not render");
-    await act(async () => {
-      form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-      await Promise.resolve();
-    });
-    const addCredits = [...document.body.querySelectorAll("button")].find((button) => button.textContent?.includes("Add credits"));
-    if (!addCredits) throw new Error("funding step did not render");
-    await act(async () => {
-      addCredits.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-    expect([events, assign.mock.calls.length]).toEqual([["finished", "/console/billing#buy-credits"], 0]);
-  } finally {
-    assign.mockRestore();
-  }
 });

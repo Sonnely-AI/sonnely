@@ -17,36 +17,203 @@ drives the HTTP shell against the spec, and explores the page with Bombadil.
 
 ## Getting started
 
-Requires Node 26+, pnpm 10+, and Dafny 4.11 (`pnpm doctor` checks the toolchain).
+Use Node 26 (see [`.nvmrc`](.nvmrc)) and pnpm 10.24.0 from the repository
+root. The default local setup uses file-backed state under
+`apps/app/dist/data` and needs no cloud credentials.
 
 ```sh
-pnpm install
-pnpm doctor
-pnpm check
+pnpm install --frozen-lockfile
+pnpm build
+PORT=3010 node apps/app/dist/src/main.js
 ```
 
-Run the app:
+Open [the local app](http://localhost:3010), visit `/models` and `/docs`, and
+check the API with `curl -fsS http://localhost:3010/api/health`. Open
+`/console/chat`, connect a Solana Wallet Standard wallet, and sign the one-time login
+message. In the console you can change workspace preferences, create a test
+API key, inspect usage and sign out. Use a disposable wallet and local state
+for this walkthrough. Live inference needs an enabled provider and a funded
+account. On-chain funding needs a configured treasury and Solana RPC for the
+wallet's network.
+
+To exercise metering locally without a provider, set `SONNELY_ADMIN_WALLETS`
+to your disposable wallet before starting the server. After signing in, open
+`/console/admin/customers`, select your account and apply a small audited
+balance adjustment. Create an inference key at `/console/keys` and select a
+chat model from the local catalog at `/api/sonnely/v1/models`.
 
 ```sh
-# Full stack, production-style: builds and serves the app with the API on one port.
-pnpm -C apps/app start          # PORT=8080 pnpm -C apps/app start to choose a port
-
-# Development: vite with hot reload on http://localhost:5173, /api proxied to the server.
-pnpm -C apps/app start &        # the API server (any port; 3010 by convention)
-bun run dev                     # or: pnpm dev
+curl -N http://localhost:3010/api/sonnely/v1/chat/completions \
+  -H "Authorization: Bearer $SONNELY_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"MODEL_ID","messages":[{"role":"user","content":"Hello"}],"stream":true}'
 ```
 
-## Commands
+Set `SONNELY_KEY` to the key you just created and replace `MODEL_ID`. With
+no provider configured, the local server emits a deterministic staging
+response. Open `/console/usage` to find the request and its charge.
 
-| Command | Does |
-| --- | --- |
-| `pnpm dev` | vite dev server with hot reload |
-| `pnpm check` | Full verification: model, simulation, replay, Dafny proofs, types, tests, traces, browser explore, review |
-| `pnpm gen` | Regenerates `gen/` from `spec/` |
-| `pnpm accept` | Records reviewed rules in `spec/lock.json` |
-| `pnpm doctor` | Checks Node, pnpm, Dafny, Quint, Chromium, and skill links |
+For frontend hot reload, keep the app server on port 3010 and run
+`pnpm -C apps/app dev` in a second terminal. Vite prints the UI address and
+proxies `/api` to port 3010. Use the same browser hostname throughout a wallet
+sign-in.
+
+With a disposable administrator and a second signed-in wallet, open
+`/console/admin/customers` and select the second wallet. Create a disposable
+key as that customer before testing **Revoke key**. Use **Reset sessions**
+after a fresh administrator sign-in, then reload the customer’s console to
+confirm the prior session ended. Both actions record the administrator and
+target account in the audit log.
+
+The Overview at `/console/admin` shows provider reconciliation and
+held-credit review when matching request data is available. The existing HTTP
+journeys seed these scenarios with a local provider fixture, including a
+second reconciliation and settlement attempt to verify that charges are
+applied once. After `pnpm build`, run them with the account security journeys.
+
+```sh
+pnpm -C apps/app exec vitest run test/admin-api.test.ts test/row-security.test.ts
+```
+
+## Verification
+
+```sh
+pnpm exec vibestack doctor --install-dafny
+pnpm -C apps/app exec playwright install chromium
+pnpm verify
+```
+
+- `pnpm build` generates the spec output and builds the workspace app.
+- `pnpm check` runs the spec checks, including simulation, replay, Dafny proofs,
+  application tests, conformance traces and browser exploration.
+- `pnpm quick` runs types, tests and lint. `pnpm verify` also runs the build,
+  browser tests and spec checks.
+- `pnpm gen` refreshes derived code after changing the spec.
+  `pnpm accept` records reviewed rules.
+
+Run the PostgreSQL persistence cases against a disposable local database.
+Pass its connection URL only to the persistence suite.
+
+```sh
+DATABASE_URL="$TEST_POSTGRES_URL" pnpm -C apps/app exec vitest run test/store-persistence.test.ts
+```
+
+## Vibestack Studio
+
+After the frozen install, run these commands from the repository root.
+
+```sh
+pnpm build
+pnpm -C packages/ui exec spec stories gen
+pnpm studio
+```
+
+The story generator supplies Studio's component catalog. Open the localhost
+URL printed in the terminal and use Stories, States, or Layout to inspect
+the Sonnely project. `pnpm studio --port 0` lets the OS choose a free port.
+
+Studio's server and interface come from the official `vibestack-studio`
+archive pinned alongside the compiler in [the workspace catalog](pnpm-workspace.yaml).
+
+## Architecture
+
+Sonnely pins the Vibestack compiler and Studio to the 0.2.1 archives in the
+[pnpm catalog](pnpm-workspace.yaml). The lockfile records the exact archive
+contents from the [official release](https://github.com/lalalune/vibestack/releases/tag/v0.2.1).
+Start at [the root spec](spec/index.md), follow a story to its Quint model, and
+use the generated TypeScript core, Effect `Machine` layer or React hooks at
+the boundary that runs it.
+
+| Workflow | Start here | How it runs |
+| --- | --- | --- |
+| Public pages, model discovery, docs and navigation | [Navigation spec](spec/app/nav.md), [model spec](spec/app/models.md), [docs spec](spec/app/docs/index.md) | [App](apps/app/src/web/App.tsx) uses generated React hooks for local navigation. The documentation catalog is generated from the spec and served through the [docs API](apps/app/src/api/docs.vibe). |
+| Wallet sign-in, workspace preferences, API keys, teams and support | [Session spec](spec/app/session.md), [console spec](spec/app/console/index.md), [keys](spec/app/keys.md), [teams](spec/app/teams.md), [support](spec/app/support.md) | The [session shell](apps/app/src/api/session.vibe) verifies Solana signatures before sending typed events. The [machine transport](apps/app/src/machines.vibe) streams authorized snapshots to React. |
+| Chat, API inference, batch, realtime and usage | [Gateway specs](spec/app/gateway/index.md), [console specs](spec/app/console/index.md), [usage spec](spec/app/usage.md) | The [gateway shell](apps/app/src/api/gateway.vibe) connects the HTTP API and provider I/O to generated request and metering transitions. The [gateway journey](apps/app/test/gateway-inference.test.ts) exercises this boundary. |
+| Deposits, balances, payouts and operations | [Billing specs](spec/app/billing/index.md), [admin specs](spec/app/admin/index.md) | The [billing shell](apps/app/src/api/billing.vibe) supplies chain evidence to the generated deposit and ledger machines. The [admin shell](apps/app/src/api/admin.vibe) enforces wallet roles when applying operator transitions. |
+| Persistence and recovery | [Server composition](apps/app/src/main.vibe), [storage adapter](apps/app/src/store.ts), [PostgreSQL adapter](apps/app/src/postgres-store.ts) | Generated `stored(key)` layers consume Effect's `KeyValueStore`. Sonnely supplies file or PostgreSQL storage, including the data cutover and writer policy. |
+
+The [upstream full-stack example](https://github.com/lalalune/vibestack/tree/v0.2.1/examples/fullstack)
+implements HTTP synchronization in its shell and uses generated React hooks
+over a local Effect runtime. Sonnely's [server transport](apps/app/src/machines.vibe)
+streams its remote machines over one session-bound connection. The [React client](apps/app/src/web/remote.ts)
+selects a runtime decoder by machine name. Whole snapshots use generated
+state decoders. Authorized projections validate the fields they publish
+and use generated decoders for their nested data. Operator role changes
+update the admin registry, CRM and referral views on the open connection.
+
+[Wallet-scoped machines](apps/app/src/fleet.vibe) borrow from Effect's `RcMap`
+for the lifetime of a request or stream. Effect's `Cache` retains up to 200
+machines for reuse. A live request or subscriber keeps its instance even
+after the cache evicts its entry.
+
+[Console Batch](apps/app/src/web/areas/console/batch.tsx) keeps request bodies and
+results in IndexedDB. It checks that the persisted job and the generated server
+machine agree before it resumes. An interrupted request uses its original
+inference key and checkpoint ID so the gateway looks up the same attempt.
+
+[Server composition](apps/app/src/main.vibe) provides one scoped Effect
+`KeyValueStore` to the generated machines, background workers and readiness
+endpoint. Separately started PostgreSQL runtimes acquire their own writer lock.
+
+The [file store](apps/app/src/store.ts) uses Effect's `KeyValueStore.layerFileSystem`
+and replaces its direct writes with same-directory atomic renames. An upstream
+atomic write option would let Sonnely use the layer directly. Moving the
+[PostgreSQL store](apps/app/src/postgres-store.ts) to Effect's `KeyValueStore.layerSql`
+requires migrating existing `machine_state` rows to Effect's storage schema.
+Keep the advisory writer lock and file cutover guard around either SQL layer.
+
+The billing shell supplies the on-chain verifier with Effect's
+`HttpRouter.provideRequest`. Both recovery loops use scoped fibers supplied
+by the same application machine layer that serves HTTP requests.
+
+## Reviewing changes
+
+Run `pnpm verify` before publishing changes. The `review` stage lists
+changed rules and stories whose prose and Quint models need sign-off. The
+build, app tests, and browser tests can also run individually through
+`pnpm build`, `pnpm -C apps/app test`, and `pnpm test:browser`.
+
+The operator console uses the [account security audit](spec/app/admin/index.md),
+[provider-cost report](apps/app/src/api/billing/reconciliation.vibe), and
+[held-credit review](apps/app/src/api/billing/reviews.vibe). Session reset
+requires a recent wallet sign-in. Customer key revocation is scoped to the
+selected account. The provider report reconciles completed NEAR requests
+with authoritative billing IDs. NEAR has announced a move for its
+[billing cost endpoint](https://github.com/nearai/docs/blob/main/api-reference/openapi.json#L6984-L7048).
+The integration uses the current endpoint until NEAR publishes the replacement
+base URL. Held-credit review records the decision before settlement and
+resumes an approved decision after a restart.
+
+Invite links park a same-site cookie until [wallet verification](apps/app/src/api/session.vibe)
+or an authenticated session claims the invite. The generated
+[Referrals machine](spec/app/admin/referrals.md) owns the attribution and
+keeps one credited invite per wallet. A failed storage write keeps the invite
+available for retry.
 
 ## Deployment
+
+The [Phala staging workflow](.github/workflows/phala-image.yml) builds the
+Vibestack image from the `vibestack` branch in GitHub Actions. It boots the
+published digest on an isolated Linux runner and checks health, writable
+state, a console route, its JavaScript, and the machine event stream before
+updating the staging `latest` tag. Deploy that verified digest to the Sonnely
+staging CVM to check public ingress and runtime credentials when a CVM is
+provisioned. Public [Sonnely](https://sonnely.com) runs on Railway. Use
+`vibestack` as the service's GitHub trigger branch and confirm the deployed
+commit in Railway before checking the public site. A push to `vibestack`
+also runs the image workflow.
+
+The [Dockerfile](Dockerfile) generates the machine code, builds the app and
+serves the web assets and HTTP API from one Node process with
+`NODE_ENV=production`. Before releasing, configure `SONNELY_ADMIN_WALLETS`
+with the administrator wallet list for the target environment. The
+[container entrypoint](deploy/railway/entrypoint.sh) prepares the attached
+volume and drops privileges before starting Node. The
+[Phala Compose configuration](deploy/phala/docker-compose.yml) forwards
+`SONNELY_ADMIN_WALLETS`, `SOLANA_TREASURY`, `SOLANA_RPC_URL` and credentials
+for a provider (`NEAR_AI_API_KEY`, `PHALA_AI_API_KEY` or `TINFOIL_API_KEY`)
+from the deployment environment. Set any secrets in the deployment's
+encrypted environment.
 
 With `DATABASE_URL` set, machine state has exactly one active PostgreSQL writer per schema. A
 booting instance takes the database advisory writer lock and waits up to 60 seconds for an
@@ -63,4 +230,4 @@ The container healthcheck start period is longer than that handover window.
 | `apps/app/` | The application: VibeLang server + React areas in `src/web/areas/` |
 | `packages/design-system/` | Sonnely's design tokens (oklch palette, Geist fonts) |
 | `packages/ui/` | Shared shadcn-style components |
-| `packages/vibestack/` | Vendored [Vibestack](https://github.com/lalalune/vibestack) compiler and tooling (upstream, MIT) |
+| [pnpm workspace catalog](pnpm-workspace.yaml) | Pinned Vibestack compiler and Studio packages |

@@ -156,7 +156,7 @@
         "981d45cdf4fb"
       ],
       "## Story: Moderate accounts": [
-        "9805535b84b8"
+        "b372039659b3"
       ],
       "Story: Moderate accounts / Every admin change checks the sender": [
         "52b6209545d1",
@@ -181,6 +181,11 @@
       "Story: Moderate accounts / A suspended account cannot accrue usage": [
         "819968557889",
         "63c68ce342bf",
+        "3569ac309440"
+      ],
+      "Story: Moderate accounts / An administrator approves account security actions": [
+        "27fd132f4823",
+        "37103a4e0eb0",
         "3569ac309440"
       ],
       "Story: Moderate accounts / Suspending leaves the account reinstatable": [
@@ -318,6 +323,37 @@
     "spec/app/billing/index.md": {
       "@document": [
         "53f2a96a37a0"
+      ],
+      "## Story: Reconcile provider costs": [
+        "320be4c2d5a7"
+      ],
+      "Story: Reconcile provider costs / A request can bind one upstream billing identifier": [
+        "a1657a1a003e",
+        "08d87ccde7c8",
+        "138d7e22e576"
+      ],
+      "Story: Reconcile provider costs / A positive upstream cost is recorded once for its bound request": [
+        "4de03a2f2bb0",
+        "cff447fecfb7",
+        "a32b8eefa4cd"
+      ],
+      "Story: Reconcile provider costs / Bindings and reported costs are append-only": [
+        "e3b0c44298fc",
+        "a2bbd1ee1740",
+        "a32b8eefa4cd"
+      ],
+      "## Story: Record a held-credit decision": [
+        "3b7d2dd1ee72"
+      ],
+      "Story: Record a held-credit decision / A request has one durable review decision": [
+        "def5ea0f72c9",
+        "618ff55f1719",
+        "5d19bd25c4e0"
+      ],
+      "Story: Record a held-credit decision / A review can be completed once": [
+        "35ac38c24cf6",
+        "5c06995a0c0a",
+        "a32b8eefa4cd"
       ]
     },
     "spec/app/billing/ledger.md": {
@@ -844,6 +880,11 @@
         "2788fe978149",
         "f9f8c7a7e118"
       ],
+      "Story: Review request activity / A held request can settle on its existing row": [
+        "2f3770d54769",
+        "db32502bc9b1",
+        "f9f8c7a7e118"
+      ],
       "Story: Review request activity / Each filter can be set on its own": [
         "e3b0c44298fc",
         "d3e6717e4253",
@@ -892,14 +933,14 @@
         "7fe7b31df164"
       ],
       "Domain / The catalog lists every guide in sidebar order": [
-        "af50b211fbc3",
-        "17bd59a0fbfb",
+        "5f4c949f216c",
+        "a538eadfa3de",
         "b2644373e008"
       ],
       "Domain / The docs a slug names are found in the catalog": [
-        "f6657d389203",
+        "aa5491904f24",
         "6414ed7141e9",
-        "0f17aa7e8bea"
+        "64711d7fb821"
       ],
       "## Story: Read the documentation": [
         "857732ca033e"
@@ -907,27 +948,27 @@
       "Story: Read the documentation / Every guide is listed once": [
         "1deed32c5101",
         "07cdc09c1c1a",
-        "09fa448239bf"
+        "4ccb2b5eb613"
       ],
       "Story: Read the documentation / The sidebar leads with the overview": [
-        "e3b0c44298fc",
-        "641d2b553d05",
-        "09fa448239bf"
+        "cf68d9a5bde6",
+        "b774c2bf3a71",
+        "4ccb2b5eb613"
       ],
       "Story: Read the documentation / Every guide sits in a named section": [
         "0baaf63e6497",
         "068e26040bf6",
-        "09fa448239bf"
+        "4ccb2b5eb613"
       ],
       "Story: Read the documentation / Each section lists its guides": [
-        "bd9579bf4101",
+        "da640dd0906a",
         "2164593c4d2c",
-        "09fa448239bf"
+        "4ccb2b5eb613"
       ],
       "Story: Read the documentation / A guide is found by its slug": [
         "e3b0c44298fc",
         "1fc12c476627",
-        "09fa448239bf"
+        "4ccb2b5eb613"
       ],
       "## Story: Move between guides": [
         "7e59cb118b33"
@@ -935,17 +976,17 @@
       "Story: Move between guides / Previous and next follow the catalog order": [
         "dd17af011d87",
         "70aa77234e30",
-        "09fa448239bf"
+        "4ccb2b5eb613"
       ],
       "Story: Move between guides / The ends of the catalog have no neighbour": [
         "e3b0c44298fc",
         "9f64180365d3",
-        "0f17aa7e8bea"
+        "64711d7fb821"
       ],
       "Story: Move between guides / A guide's neighbours are guides": [
         "e3b0c44298fc",
         "db17aa7f1252",
-        "09fa448239bf"
+        "4ccb2b5eb613"
       ],
       "## Story: Serve the documentation as markdown": [
         "ecd86e492de8"
@@ -953,17 +994,17 @@
       "Story: Serve the documentation as markdown / The catalog holds the guides the product ships": [
         "8533fbbc85bc",
         "76873d6b2826",
-        "0f17aa7e8bea"
+        "64711d7fb821"
       ],
       "Story: Serve the documentation as markdown / Every doc a feed serves is readable": [
         "9b5bc8b27cbd",
         "75575e7bfa1c",
-        "09fa448239bf"
+        "4ccb2b5eb613"
       ],
       "Story: Serve the documentation as markdown / Every endpoint the reference lists is documented": [
         "9315137d3e66",
         "da9dc41d0c1b",
-        "09fa448239bf"
+        "4ccb2b5eb613"
       ]
     },
     "spec/app/gateway/batch.md": {
@@ -1580,7 +1621,7 @@
       ],
       "Domain / Challenges and sessions are found by nonce and credential digest": [
         "e3b0c44298fc",
-        "e3b2741a7c29",
+        "f38bdb653405",
         "a08cb38c574e"
       ],
       "## Story: Sign in with a wallet": [
@@ -1589,21 +1630,26 @@
       "Story: Sign in with a wallet / A challenge binds one wallet, site and expiry": [
         "50c0800afa80",
         "27f22e73e599",
-        "3d0cecf4a2b2"
+        "4294562fd7b5"
       ],
       "Story: Sign in with a wallet / Only a verified signature consumes its challenge once": [
         "2c5cdc3148e3",
         "b6095f0fac01",
-        "3d0cecf4a2b2"
+        "4294562fd7b5"
       ],
       "Story: Sign in with a wallet / Only an active session can sign out": [
-        "fadc0505465b",
+        "ef1ee0b8e9a3",
         "f0a43d1ea579",
-        "3d0cecf4a2b2"
+        "4294562fd7b5"
       ],
       "Story: Sign in with a wallet / Expiry closes open challenges and active sessions": [
         "7993a66106db",
         "858a7790b8ce",
+        "a08cb38c574e"
+      ],
+      "Story: Sign in with a wallet / A reset ends the target wallet's sessions present at approval": [
+        "1e5be7c72ef9",
+        "476ec54100f5",
         "a08cb38c574e"
       ],
       "Story: Sign in with a wallet / Every challenge and session is well formed": [
@@ -1614,7 +1660,7 @@
       "Story: Sign in with a wallet / Signing out is idempotent in effect": [
         "e3b0c44298fc",
         "ecdaa53dd4fb",
-        "367ce8fb86f6"
+        "c603c311142c"
       ],
       "Story: Sign in with a wallet / A session can be established": [
         "e3b0c44298fc",
@@ -1916,7 +1962,7 @@
     },
     "spec/app/usage.md": {
       "@document": [
-        "8a2c9fde9899"
+        "4216aea8b4b4"
       ],
       "## Domain": [
         "e3b0c44298fc"
@@ -1927,7 +1973,7 @@
       ],
       "Domain / The meter starts empty": [
         "e3b0c44298fc",
-        "127b6c001037",
+        "32ede04b7c4b",
         "847b7c273122"
       ],
       "## Story: Meter a request": [
@@ -1941,17 +1987,17 @@
       "Story: Meter a request / A pending request settles with its real usage": [
         "6af655189832",
         "c1ae06909d91",
-        "5e7738f06a91"
+        "67c9dc5e6a0b"
       ],
       "Story: Meter a request / A pending request can fail or go under review": [
-        "4ecb6fd6dfc8",
-        "a06f2f9c53f0",
-        "5e7738f06a91"
+        "50fd05eea35d",
+        "fc6fa58ead71",
+        "67c9dc5e6a0b"
       ],
       "Story: Meter a request / Every usage row belongs to the wallet that metered it": [
         "7a79a840dfe3",
         "9d7689962ed0",
-        "5e7738f06a91"
+        "67c9dc5e6a0b"
       ],
       "Story: Meter a request / A pending row carries no measurements yet": [
         "e3b0c44298fc",
@@ -1964,19 +2010,27 @@
         "847b7c273122"
       ],
       "Story: Meter a request / Rows are never removed and settled rows never change": [
-        "e3b0c44298fc",
-        "687f40409ae9",
-        "5e7738f06a91"
+        "d3e6630e10a6",
+        "5f8ec7c73187",
+        "67c9dc5e6a0b"
       ],
       "Story: Meter a request / A pending row can only settle, fail or go under review": [
         "e3b0c44298fc",
         "918fb580ca6b",
-        "5e7738f06a91"
+        "67c9dc5e6a0b"
       ],
       "Story: Meter a request / A request can complete and one can be held": [
         "e3b0c44298fc",
         "edd4d073fda1",
         "847b7c273122"
+      ],
+      "## Story: Resolve held credit": [
+        "3c5aa9c88995"
+      ],
+      "Story: Resolve held credit / A held amount can only be resolved within the amount under review": [
+        "994a768c841f",
+        "94ea1f362853",
+        "67c9dc5e6a0b"
       ],
       "## Story: Roll usage up": [
         "35b27cced6e2"

@@ -1,7 +1,6 @@
 packages:
   - apps/*
   - packages/*
-  - "!packages/studio"
 
 linkWorkspacePackages: true
 
@@ -10,15 +9,9 @@ catalog:
   "@eslint/js": ^10.0.1
   "@radix-ui/react-checkbox": ^1.4.1
   "@radix-ui/react-dialog": ^1.3.1
-  "@radix-ui/react-dropdown-menu": ^2.2.1
   "@radix-ui/react-label": ^2.1.17
-  "@radix-ui/react-popover": ^1.3.1
   "@radix-ui/react-progress": ^1.2.1
-  "@radix-ui/react-radio-group": ^1.4.1
   "@radix-ui/react-slot": ^1.5.0
-  "@radix-ui/react-switch": ^1.4.1
-  "@radix-ui/react-tabs": ^1.2.1
-  cmdk: ^1.1.1
   "@storybook/addon-a11y": 10.6.7
   "@storybook/addon-vitest": 10.6.7
   "@storybook/react-vite": 10.6.7
@@ -35,8 +28,6 @@ catalog:
   eslint-plugin-better-tailwindcss: ^4.11.0
   eslint-plugin-boundaries: ^7.4.3
   eslint-plugin-react-hooks: ^7.1.1
-  espree: ^11.2.0
-  globals: ^16.2.0
   happy-dom: ^21.0.4
   playwright: 1.65.0
   react: ^19.3.1
@@ -49,16 +40,14 @@ catalog:
   turbo: ^2.11.11
   typescript: ^6.0.3
   typescript-eslint: ^8.72.2
-  vibestack: ^0.2.1
+  vibestack: https://github.com/lalalune/vibestack/releases/download/v0.2.1/vibestack-0.2.1.tgz
+  vibestack-studio: https://github.com/lalalune/vibestack/releases/download/v0.2.1/vibestack-studio-0.2.1.tgz
   vite: 8.3.5
   vitest: 5.1.0
 
 overrides:
   "@effect/platform-node-shared": 4.1.1
 
-onlyBuiltDependencies:
-  - esbuild
-
-ignoredBuiltDependencies:
-  - dprint
-  - protobufjs
+allowBuilds:
+  esbuild: true
+  protobufjs: false

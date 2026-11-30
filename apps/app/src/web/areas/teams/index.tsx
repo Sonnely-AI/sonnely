@@ -1,15 +1,16 @@
-// spec/app/teams.md, "Story: Form a team"
+// spec/app/teams.md, "Story: Form a team"; spec/app/keys.md, "Story: Issue a key"
 import { Activity, KeyRound, UsersRound } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
+import { Alert, Button, Card, Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger, EmptyState, Input } from "@repo/ui";
 import type { Page } from "../../../../gen/app__nav.ts";
 import { useSession } from "../../session.ts";
-import type { Project, Role, Team, Teams } from "../../../../gen/app__teams.ts";
-import type { Key, Keys } from "../../../../gen/app__keys.ts";
-import type { Row, Status, Usage } from "../../../../gen/app__usage.ts";
+import type { Project, Role, Team } from "../../../../gen/app__teams.ts";
+import type { Key } from "../../../../gen/app__keys.ts";
+import type { Row, Status } from "../../../../gen/app__usage.ts";
 import { reconnectMachine, useRemote } from "../../remote.ts";
-import { Button, DataTable, Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger, Input, Label, Select } from "@repo/ui";
 import { ConsoleFrame } from "../console/frame.tsx";
-import { CopyButton, Empty, WorkspaceHeading, creditBalance, creditDecimal, date, dateTime, day, parseCreditAmount, shorten } from "../console/bits.tsx";
+import { CopyButton, WorkspaceHeading, creditBalance, creditDecimal, date, dateTime, day, parseCreditAmount, shorten } from "../console/bits.tsx";
+import "./teams.css";
 
 const roles: Record<Role, string> = { Owner: "Owner", Admin: "Admin", Member: "Member" };
 const usageStatuses: Record<Status, string> = {
@@ -20,7 +21,6 @@ const usageStatuses: Record<Status, string> = {
 };
 const sevenDays = 7 * 86_400_000;
 const budgetWarningRatio = 0.8;
-const summaryClass = "cursor-pointer px-4 py-3 text-ui font-medium outline-none focus-visible:outline-2 focus-visible:outline-ring";
 
 type SendEvent = (input: unknown) => Promise<boolean>;
 type RunAction = (send: SendEvent, event: object, success?: () => void, message?: string) => void;
@@ -60,15 +60,27 @@ async function sha256(text: string) {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-function Section({ title, aside, className = "", children }: { title: string; aside?: ReactNode; className?: string; children: ReactNode }) {
+function Section({
+  title,
+  aside,
+  layout,
+  children,
+}: {
+  title: string;
+  aside?: ReactNode;
+  layout?: "overview" | "overview-empty";
+  children: ReactNode;
+}) {
   return (
-    <section className={`flex flex-col gap-3 rounded-lg border border-border bg-card p-4 text-card-foreground shadow-sm ${className}`} aria-label={title}>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-        <h2>{title}</h2>
-        {aside}
-      </div>
-      {children}
-    </section>
+    <Card asChild data-teams-part="panel" data-layout={layout}>
+      <section aria-label={title}>
+        <div data-teams-part="panel-head">
+          <h2>{title}</h2>
+          {aside}
+        </div>
+        {children}
+      </section>
+    </Card>
   );
 }
 
@@ -88,11 +100,11 @@ function FieldForm({
     submit(new FormData(event.currentTarget));
   }
   return (
-    <form className="grid gap-3" onSubmit={handle}>
+    <form data-teams-part="form" onSubmit={handle}>
       <fieldset disabled={pending}>
         <legend className="sr-only">{label}</legend>
         {children}
-        <Button type="submit">
+        <Button type="submit" size="sm">
           {label}
         </Button>
       </fieldset>
@@ -116,16 +128,18 @@ function ConfirmAction({
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button variant="outline" disabled={pending}>
+        <Button variant="outline" size="sm" disabled={pending}>
           {label}
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogTitle>{label}</DialogTitle>
-        <p className="text-ui text-muted-foreground">{message}</p>
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <p className="text-sm text-muted-foreground">{message}</p>
+        <div className="flex justify-end gap-2">
           <DialogClose asChild>
-            <Button variant="outline">Cancel</Button>
+            <Button variant="outline" autoFocus>
+              Cancel
+            </Button>
           </DialogClose>
           <DialogClose asChild>
             <Button variant={danger ? "destructive" : "primary"} disabled={pending} onClick={action}>
@@ -150,7 +164,7 @@ function MoneyInput({
   required?: boolean;
 }) {
   return (
-    <Label className="grid gap-2 text-ui font-medium text-foreground">
+    <label>
       {label}
       <Input
         type="number"
@@ -162,63 +176,19 @@ function MoneyInput({
         defaultValue={initial === undefined || initial === 0 ? "" : creditDecimal(initial)}
         required={required}
       />
-    </Label>
+    </label>
   );
 }
 
 function ProjectBudgetFields({ project }: { project?: Project }) {
   return (
     <>
-      <Label className="grid gap-2 text-ui font-medium text-foreground">
+      <label>
         Project name
         <Input name="name" defaultValue={project?.name} maxLength={60} required />
-      </Label>
+      </label>
       <MoneyInput label="Lifetime budget in USD" name="budget" initial={project?.budget} required />
     </>
-  );
-}
-
-function ProjectRequests({ requests }: { requests: Row[] }) {
-  return (
-    <Section title="Recent project requests">
-      <p className="text-meta text-muted-foreground">Teammates can review every request made with this project's keys.</p>
-      {requests.length === 0 ? (
-        <Empty title="No requests yet" icon={<Activity size={22} />}>
-          <p>Requests will appear here.</p>
-        </Empty>
-      ) : (
-        <DataTable
-          rows={requests}
-          rowKey={(row) => row.id}
-          ariaLabel="Project request table"
-          columns={[
-            {
-              label: "Request", header: true,
-              value: (row) => (
-                <span className="grid min-w-0 gap-1">
-                  <span>{row.model}</span>
-                  <span className="text-meta text-muted-foreground">{dateTime(row.time)}</span>
-                  <code className="font-mono text-micro text-muted-foreground max-md:wrap-anywhere">{row.id}</code>
-                </span>
-              ),
-            },
-            { label: "Key", value: (row) => row.keyName },
-            {
-              label: "Billing", span: true,
-              value: (row) => (
-                <span className="flex flex-wrap items-center gap-2 md:justify-end">
-                  <span className="inline-flex items-center rounded-xl border border-info/40 bg-info/10 px-2 py-0.5 text-micro font-medium text-info" data-status={row.status}>
-                    {usageStatuses[row.status]}
-                  </span>
-                  {row.status !== "Failed" && <span className="font-medium tabular-nums md:text-right">{creditBalance(row.cost)}</span>}
-                </span>
-              ),
-            },
-          ]}
-        />
-
-      )}
-    </Section>
   );
 }
 
@@ -231,6 +201,7 @@ function ProjectWorkspace({
   keysSend,
   teamsSend,
   pending,
+  now,
   run,
 }: {
   project: Project;
@@ -241,10 +212,10 @@ function ProjectWorkspace({
   keysSend: SendEvent;
   teamsSend: SendEvent;
   pending: boolean;
+  now: number;
   run: RunAction;
 }) {
   const [newKey, setNewKey] = useState<string>();
-  const [now] = useState(() => Date.now());
   const canManage = role !== "Member" && !project.archived;
   const projectKeys = keys.filter((key) => key.project === project.id && key.status === "Active");
   const requests = entries.filter((entry) => entry.project === project.id).slice(0, 30);
@@ -282,33 +253,22 @@ function ProjectWorkspace({
   }
 
   return (
-    <div className="grid gap-3">
+    <div data-teams-part="stack">
       <Section
         title={project.name}
         aside={
           project.archived && (
-            <span className="inline-flex items-center rounded-xl border border-info/40 bg-info/10 px-2 py-0.5 text-micro font-medium text-info" data-status="Archived">
-              Archived
-            </span>
+            <span data-teams-part="status" data-status="Archived">Archived</span>
           )
         }
       >
-        <dl className="grid gap-2 sm:grid-cols-2">
-          <div>
-            <dt>Budget</dt>
-            <dd>{creditBalance(project.budget)}</dd>
-          </div>
-          <div>
-            <dt>Used and held</dt>
-            <dd>{creditBalance(project.spent)}</dd>
-          </div>
-          <div>
-            <dt>Budget remaining</dt>
-            <dd>{creditBalance(Math.max(project.budget - project.spent, 0))}</dd>
-          </div>
+        <dl data-teams-part="metrics">
+          <div><dt>Budget</dt><dd>{creditBalance(project.budget)}</dd></div>
+          <div><dt>Used and held</dt><dd>{creditBalance(project.spent)}</dd></div>
+          <div><dt>Budget remaining</dt><dd>{creditBalance(Math.max(project.budget - project.spent, 0))}</dd></div>
         </dl>
         <div
-          className="h-2 overflow-hidden rounded-xl bg-background"
+          data-teams-part="budget-meter"
           data-state={budgetState}
           role="meter"
           aria-label="Project budget used and held"
@@ -319,9 +279,9 @@ function ProjectWorkspace({
           <span style={{ width: `${budgetPercent}%` }} />
         </div>
         {canManage && (
-          <details className="rounded-lg border border-border bg-background open:bg-card">
-            <summary className={summaryClass}>Project settings</summary>
-            <div className="grid gap-3 border-t border-border px-4 py-4">
+          <details data-teams-part="disclosure">
+            <summary>Project settings</summary>
+            <div data-teams-part="disclosure-body">
               <FieldForm
                 label="Save project"
                 pending={pending}
@@ -361,84 +321,123 @@ function ProjectWorkspace({
       {role !== "Member" && (
         <Section title="Project API keys">
           {canManage && (
-            <details className="rounded-lg border border-border bg-background open:bg-card">
-              <summary className={summaryClass}>New project key</summary>
-              <div className="grid gap-3 border-t border-border px-4 py-4">
+            <details data-teams-part="disclosure">
+              <summary>New project key</summary>
+              <div data-teams-part="disclosure-body">
                 <FieldForm label="Create project key" pending={pending} submit={(fields) => void createKey(fields)}>
-                  <Label className="grid gap-2 text-ui font-medium text-foreground">
+                  <label>
                     Key name
                     <Input name="name" maxLength={60} required />
-                  </Label>
+                  </label>
                   <MoneyInput label="Lifetime key cap in USD" name="cap" />
                   <MoneyInput label="Daily key cap in USD" name="dailyCap" />
-                  <Label className="grid gap-2 text-ui font-medium text-foreground">
+                  <label>
                     Expires at end of day UTC
                     <Input name="expiresOn" type="date" min={day(now)} />
-                  </Label>
+                  </label>
                 </FieldForm>
               </div>
             </details>
           )}
           {newKey && canManage && (
-            <div className="grid gap-2 rounded-lg border border-info/40 bg-info/10 p-3">
+            <div data-teams-part="new-key">
               <p role="status">Copy the new key now. This is its only display.</p>
               <code>{newKey}</code>
-              <div className="flex flex-wrap items-center justify-end gap-2">
+              <div data-teams-part="row">
                 <CopyButton value={newKey} label="Copy project API key" />
-                <Button variant="outline" type="button" onClick={() => setNewKey(undefined)}>
-                  Done
-                </Button>
+                <Button variant="outline" size="sm" onClick={() => setNewKey(undefined)}>Done</Button>
               </div>
             </div>
           )}
           {projectKeys.length === 0 ? (
-            <Empty title="No keys yet" icon={<KeyRound size={22} />}>
+            <EmptyState title="No keys yet" icon={<KeyRound size={22} />}>
               <p>Create a key to start project inference.</p>
-            </Empty>
+            </EmptyState>
           ) : (
-            <DataTable
-              rows={projectKeys}
-              rowKey={(key) => key.id}
-              ariaLabel="Project key table"
-              columns={[
-                {
-                  label: "Key", header: true,
-                  value: (key) => (
-                    <span className="grid min-w-0 gap-1">
-                      <strong>{key.label}</strong>
-                      <code className="max-md:wrap-anywhere">{key.prefix}…</code>
-                    </span>
-                  ),
-                },
-                { label: "Usage", className: "md:text-right font-medium tabular-nums", value: (key) => creditBalance(key.spent) },
-                {
-                  label: "Limits",
-                  value: (key) => (
-                    <span className="grid gap-1 text-meta text-muted-foreground">
-                      <span>{key.cap === 0 ? "No lifetime cap" : creditBalance(key.cap) + " lifetime"}</span>
-                      {key.dailyCap !== 0 && <span>{creditBalance(key.dailyCap)} daily</span>}
-                      {key.expiresAt !== 0 && <span>Expires {date(key.expiresAt)}</span>}
-                    </span>
-                  ),
-                },
-                ...(canManage ? [{
-                  label: "Actions", span: true, className: "md:text-right",
-                  value: (key: Key) => (
-                    <ConfirmAction
-                      label="Revoke key"
-                      message={`Revoke ${key.label} immediately?`}
-                      pending={pending}
-                      danger
-                      action={() => run(keysSend, { type: "revoke", id: key.id }, undefined, "Could not revoke the key.")}
-                    />
-                  ),
-                }] : []),
-              ]}
-            />
+            <div data-teams-part="table-wrap" tabIndex={0} aria-label="Project key table" role="region">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Key</th>
+                    <th scope="col">Usage</th>
+                    <th scope="col">Limits</th>
+                    {canManage && <th scope="col" data-teams-part="actions-head">Actions</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {projectKeys.map((key) => (
+                    <tr key={key.id}>
+                      <th scope="row">
+                        <div data-teams-part="key-title">
+                          <strong>{key.label}</strong>
+                          <code>{key.prefix}…</code>
+                        </div>
+                      </th>
+                      <td data-label="Used and held" data-teams-part="number">{creditBalance(key.spent)}</td>
+                      <td data-label="Limits">
+                        <div data-teams-part="key-limits">
+                          <div>{key.cap === 0 ? "No lifetime cap" : creditBalance(key.cap) + " lifetime"}</div>
+                          {key.dailyCap !== 0 && <div>{creditBalance(key.dailyCap)} daily</div>}
+                          {key.expiresAt !== 0 && <div>Expires {date(key.expiresAt)}</div>}
+                        </div>
+                      </td>
+                      {canManage && (
+                        <td data-label="Actions" data-span data-teams-part="table-actions">
+                          <ConfirmAction
+                            label="Revoke key"
+                            message={`Revoke ${key.label} immediately?`}
+                            pending={pending}
+                            danger
+                            action={() => run(keysSend, { type: "revoke", id: key.id }, undefined, "Could not revoke the key.")}
+                          />
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </Section>
       )}
-      <ProjectRequests requests={requests} />
+      <Section title="Recent project requests">
+        <p data-teams-part="caption">Teammates can review every request made with this project's keys.</p>
+        {requests.length === 0 ? (
+          <EmptyState title="No requests yet" icon={<Activity size={22} />}>
+            <p>Requests will appear here.</p>
+          </EmptyState>
+        ) : (
+          <div data-teams-part="table-wrap" tabIndex={0} aria-label="Project request table" role="region">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Request</th>
+                  <th scope="col">Key</th>
+                  <th scope="col">Billing</th>
+                </tr>
+              </thead>
+              <tbody>
+                {requests.map((row) => (
+                  <tr key={row.id}>
+                    <th scope="row" data-teams-part="request">
+                      <div>{row.model}</div>
+                      <p data-teams-part="caption">{dateTime(row.time)}</p>
+                      <code data-teams-part="reference">{row.id}</code>
+                    </th>
+                    <td data-label="Key">{row.keyName}</td>
+                    <td data-label="Billing" data-span>
+                      <div data-teams-part="billing">
+                        <span data-teams-part="status" data-status={row.status}>{usageStatuses[row.status]}</span>
+                        {row.status !== "Failed" && <span data-teams-part="number">{creditBalance(row.cost)}</span>}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Section>
     </div>
   );
 }
@@ -451,6 +450,7 @@ function TeamWorkspace({
   keysSend,
   teamsSend,
   pending,
+  now,
   run,
 }: {
   team: Team;
@@ -460,6 +460,7 @@ function TeamWorkspace({
   keysSend: SendEvent;
   teamsSend: SendEvent;
   pending: boolean;
+  now: number;
   run: RunAction;
 }) {
   const [selectedProject, setSelectedProject] = useState("");
@@ -467,32 +468,31 @@ function TeamWorkspace({
   const canManage = role !== "Member";
   const projects = team.projects;
   const project = projects.find((entry) => entry.id === selectedProject) ?? projects[0];
-  const [now] = useState(() => Date.now());
   const invites = team.invites.filter((invite) => invite.expiresAt > now);
 
   return (
     <>
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div data-teams-part="columns">
         <Section title="Projects">
-          <p className="text-meta text-muted-foreground">Project requests spend the credits of the wallet that created the key.</p>
+          <p data-teams-part="caption">Project requests spend the credits of the wallet that created the key.</p>
           {projects.length > 0 && (
-            <Label className="grid gap-2 text-ui font-medium text-foreground">
+            <label>
               Project
-              <Select value={project?.id ?? ""} onChange={(event) => setSelectedProject(event.target.value)}>
+              <select value={project?.id ?? ""} onChange={(event) => setSelectedProject(event.target.value)}>
                 {projects.map((entry) => (
                   <option key={entry.id} value={entry.id}>
                     {entry.name}
                     {entry.archived ? " (archived)" : ""}
                   </option>
                 ))}
-              </Select>
-            </Label>
+              </select>
+            </label>
           )}
-          {!projects.length && <p className="text-meta text-muted-foreground">No projects yet.</p>}
+          {!projects.length && <p data-teams-part="caption">No projects yet.</p>}
           {canManage && (
-            <details className="rounded-lg border border-border bg-background open:bg-card" open={projects.length === 0}>
-              <summary className={summaryClass}>New project</summary>
-              <div className="grid gap-3 border-t border-border px-4 py-4">
+            <details data-teams-part="disclosure" open={projects.length === 0}>
+              <summary>New project</summary>
+              <div data-teams-part="disclosure-body">
                 <FieldForm
                   label="Create project"
                   pending={pending}
@@ -522,7 +522,7 @@ function TeamWorkspace({
           )}
         </Section>
         <Section title="Members">
-          <ul className="grid gap-3">
+          <ul data-teams-part="list">
             {team.members.map((member) => {
               const self = member.wallet === wallet;
               const removable =
@@ -530,15 +530,16 @@ function TeamWorkspace({
                 (self || role === "Owner" || (role === "Admin" && member.role === "Member"));
               return (
                 <li key={member.wallet}>
-                  <div className="grid min-w-0 gap-1">
-                    <span className="font-mono text-ui font-medium text-foreground" title={member.wallet}>{shorten(member.wallet)}</span>
-                    <span className="text-meta text-muted-foreground">{roles[member.role]}</span>
-                    {self && <span className="inline-flex items-center rounded-xl border border-info/40 bg-info/10 px-2 py-0.5 text-micro font-medium text-info">You</span>}
+                  <div data-teams-part="member-identity">
+                    <span data-teams-part="wallet" title={member.wallet}>{shorten(member.wallet)}</span>
+                    <span data-teams-part="caption">{roles[member.role]}</span>
+                    {self && <span data-teams-part="self">You</span>}
                   </div>
-                  <div className="flex flex-wrap items-center justify-end gap-2">
+                  <div data-teams-part="row">
                     {role === "Owner" && member.role !== "Owner" && (
-                      <Button variant="outline"
-                        type="button"
+                      <Button
+                        variant="outline"
+                        size="sm"
                         disabled={pending}
                         onClick={() =>
                           run(
@@ -584,9 +585,9 @@ function TeamWorkspace({
             })}
           </ul>
           {canManage && (
-            <details className="rounded-lg border border-border bg-background open:bg-card">
-              <summary className={summaryClass}>Invite a wallet</summary>
-              <div className="grid gap-3 border-t border-border px-4 py-4">
+            <details data-teams-part="disclosure">
+              <summary>Invite a wallet</summary>
+              <div data-teams-part="disclosure-body">
                 <FieldForm
                   label="Send invitation"
                   pending={pending}
@@ -608,17 +609,17 @@ function TeamWorkspace({
                     );
                   }}
                 >
-                  <Label className="grid gap-2 text-ui font-medium text-foreground">
+                  <label>
                     Solana wallet address
                     <Input name="wallet" maxLength={44} required autoComplete="off" />
-                  </Label>
-                  <Label className="grid gap-2 text-ui font-medium text-foreground">
+                  </label>
+                  <label>
                     Team role
-                    <Select name="role">
+                    <select name="role">
                       <option value="member">Member</option>
                       {role === "Owner" && <option value="admin">Admin</option>}
-                    </Select>
-                  </Label>
+                    </select>
+                  </label>
                 </FieldForm>
               </div>
             </details>
@@ -626,17 +627,18 @@ function TeamWorkspace({
           {invites.length > 0 && (
             <>
               <h3>Pending invitations</h3>
-              <ul className="grid gap-3">
+              <ul data-teams-part="list">
                 {invites.map((invite) => (
                   <li key={invite.wallet}>
-                    <div className="grid min-w-0 gap-1">
-                      <span className="font-mono text-ui font-medium text-foreground" title={invite.wallet}>{shorten(invite.wallet)}</span>
-                      <span className="text-meta text-muted-foreground">{roles[invite.role]}</span>
-                      <span className="text-meta text-muted-foreground">Expires {date(invite.expiresAt)}</span>
+                    <div data-teams-part="member-identity">
+                      <span data-teams-part="wallet" title={invite.wallet}>{shorten(invite.wallet)}</span>
+                      <span data-teams-part="caption">{roles[invite.role]}</span>
+                      <span data-teams-part="caption">Expires {date(invite.expiresAt)}</span>
                     </div>
                     {(role === "Owner" || invite.role === "Member") && canManage && (
-                      <Button variant="outline"
-                        type="button"
+                      <Button
+                        variant="outline"
+                        size="sm"
                         disabled={pending}
                         onClick={() =>
                           run(
@@ -668,6 +670,7 @@ function TeamWorkspace({
           keysSend={keysSend}
           teamsSend={teamsSend}
           pending={pending}
+          now={now}
           run={run}
         />
       )}
@@ -676,23 +679,23 @@ function TeamWorkspace({
 }
 
 function SignedInTeams({ wallet, retry }: { wallet: string; retry: () => void }) {
-  const teams = useRemote<Teams>("teams");
-  const keys = useRemote<Keys>("workspace-keys");
-  const usage = useRemote<Usage>("usage");
+  const teams = useRemote("teams");
+  const keys = useRemote("workspace-keys");
+  const usage = useRemote("usage");
   const [selectedTeam, setSelectedTeam] = useState("");
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState("");
   const [notice, setNotice] = useState("");
-  const sendTeamEvent: SendEvent = (input) => teams.send(input);
-  const sendKeyEvent: SendEvent = (input) => keys.send(input);
   const all = teams.state?.teams ?? [];
   const team = all.find(({ id }) => id === selectedTeam) ?? all[0];
-  const [now] = useState(() => Date.now());
+  const now = teams.receivedAt ?? 0;
   const invitations = all.flatMap((entry) =>
     entry.invites
       .filter((invite) => invite.wallet === wallet && invite.expiresAt > now)
       .map((invite) => ({ ...invite, teamName: entry.name, teamId: entry.id })),
   );
+  const sendTeams: SendEvent = (input) => teams.send(input);
+  const sendKeys: SendEvent = (input) => keys.send(input);
 
   const run: RunAction = (send, event, success, message = "The change was not allowed.") => {
     if (pending) return;
@@ -714,7 +717,7 @@ function SignedInTeams({ wallet, retry }: { wallet: string; retry: () => void })
   function createTeam(fields: FormData) {
     const id = crypto.randomUUID();
     run(
-      sendTeamEvent,
+      sendTeams,
       { type: "createTeam", id, name: field(fields, "name").trim(), actor: wallet, now: Date.now() },
       () => setSelectedTeam(id),
       "Could not create the team.",
@@ -722,68 +725,66 @@ function SignedInTeams({ wallet, retry }: { wallet: string; retry: () => void })
   }
 
   return (
-    <div className="grid gap-3">
+    <div data-teams-part="stack">
       {teams.error && (
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div data-teams-part="row">
           <p role="alert">{teams.error}</p>
-          <Button variant="outline" type="button" onClick={retry}>
+          <Button variant="outline" size="sm" onClick={retry}>
             Retry
           </Button>
         </div>
       )}
       {!teams.state && !teams.error && <p role="status">Loading teams…</p>}
-      <p role="status" aria-live="polite" className={notice ? "rounded-md border border-ok/40 bg-ok/10 px-3 py-2 text-ui text-ok" : "sr-only"}>
+      <p role="status" aria-live="polite" data-teams-part={notice ? "caption" : undefined}
+        className={notice ? undefined : "sr-only"}>
         {notice}
       </p>
-      {failure && (
-        <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-ui text-destructive">
-          {failure}
-        </p>
-      )}
+      {failure && <Alert variant="destructive">{failure}</Alert>}
       {teams.state && (
         <>
-          <Section title="Your teams">
+          <Section title="Your teams" layout={team ? "overview" : "overview-empty"}>
             {team && (
-              <Label className="grid gap-2 text-ui font-medium text-foreground">
+              <label>
                 Team
-                <Select value={team.id} onChange={(event) => setSelectedTeam(event.target.value)}>
+                <select value={team.id} onChange={(event) => setSelectedTeam(event.target.value)}>
                   {all.map((entry) => (
                     <option key={entry.id} value={entry.id}>
                       {entry.name} · {roles[entry.members.find((member) => member.wallet === wallet)?.role ?? "Member"]}
                     </option>
                   ))}
-                </Select>
-              </Label>
+                </select>
+              </label>
             )}
-            <details className="rounded-lg border border-border bg-background open:bg-card" open={!team}>
-              <summary className={summaryClass}>New team</summary>
-              <div className="grid gap-3 border-t border-border px-4 py-4">
+            <details data-teams-part="disclosure" open={!team}>
+              <summary>New team</summary>
+              <div data-teams-part="disclosure-body">
                 <FieldForm label="Create team" pending={pending} submit={createTeam}>
-                  <Label className="grid gap-2 text-ui font-medium text-foreground">
+                  <label>
                     Team name
                     <Input name="name" maxLength={60} required />
-                  </Label>
+                  </label>
                 </FieldForm>
               </div>
             </details>
           </Section>
           {invitations.length > 0 && (
             <Section title="Team invitations">
-              <ul className="grid gap-3">
+              <ul data-teams-part="list">
                 {invitations.map((invite) => (
                   <li key={invite.teamId}>
-                    <div className="grid min-w-0 gap-1">
+                    <div data-teams-part="member-identity">
                       <strong>{invite.teamName}</strong>
-                      <span className="text-meta text-muted-foreground">{roles[invite.role]}</span>
-                      <span className="text-meta text-muted-foreground">Expires {date(invite.expiresAt)}</span>
+                      <span data-teams-part="caption">{roles[invite.role]}</span>
+                      <span data-teams-part="caption">Expires {date(invite.expiresAt)}</span>
                     </div>
-                    <div className="flex flex-wrap items-center justify-end gap-2">
+                    <div data-teams-part="row">
                       <Button
-                        type="button"
+                        variant="primary"
+                        size="sm"
                         disabled={pending}
                         onClick={() =>
                           run(
-                            sendTeamEvent,
+                            sendTeams,
                             { type: "respond", teamId: invite.teamId, actor: wallet, accept: true, now: Date.now() },
                             () => setSelectedTeam(invite.teamId),
                             "Could not accept the invitation.",
@@ -792,12 +793,13 @@ function SignedInTeams({ wallet, retry }: { wallet: string; retry: () => void })
                       >
                         Accept
                       </Button>
-                      <Button variant="outline"
-                        type="button"
+                      <Button
+                        variant="outline"
+                        size="sm"
                         disabled={pending}
                         onClick={() =>
                           run(
-                            sendTeamEvent,
+                            sendTeams,
                             { type: "respond", teamId: invite.teamId, actor: wallet, accept: false, now: Date.now() },
                             undefined,
                             "Could not decline the invitation.",
@@ -819,9 +821,10 @@ function SignedInTeams({ wallet, retry }: { wallet: string; retry: () => void })
               wallet={wallet}
               keys={keys.state?.keys ?? []}
               entries={usage.state?.rows ?? []}
-              keysSend={sendKeyEvent}
-              teamsSend={sendTeamEvent}
+              keysSend={sendKeys}
+              teamsSend={sendTeams}
               pending={pending}
+              now={now}
               run={run}
             />
           )}
@@ -855,7 +858,7 @@ function TeamsSession() {
 
 export function TeamsWorkspace() {
   return (
-    <div className="grid min-w-0 gap-3 text-foreground">
+    <div data-teams-root>
       <TeamsSession />
     </div>
   );

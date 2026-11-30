@@ -60,6 +60,11 @@ pure def challengeWallet(challenge: List[Challenge]): str =
 pure def activeWallet(s: Sessions, digest: str, now: int): str =
   loginWithDigest(s, digest).foldl("", (wallet, login) =>
     if (login.state == LoginActive and login.expiresAt > now) login.wallet else wallet)
+
+pure def recentWallet(s: Sessions, digest: str, now: int): str =
+  loginWithDigest(s, digest).foldl("", (wallet, login) =>
+    if (login.state == LoginActive and login.createdAt <= now and login.expiresAt > now
+        and now - login.createdAt <= 600000) login.wallet else wallet)
 ```
 
 ```quint
@@ -130,13 +135,12 @@ pure def establish(s: Sessions, nonce: str, digest: str, wallet: str, now: int, 
 
 ### Only an active session can sign out
 
-A stream the shell opened for a session is bound to it for life: each frame is
-revalidated against the live signing state before it crosses, and the
-connection closes when the session machine reports the credential ended. A
-quiet server publishes nothing, so an idle connection can stay open past its
-session's expiry — but no frame crosses it either way. The console keys its
-machine state and streams by the same wallet: a different wallet, sign-out
-included, never reuses what the last one had.
+Every frame on a protected stream is checked against the live session before
+it is sent. The connection closes when the session machine reports that the
+credential ended or when the next frame, including an SSE heartbeat, detects
+expiry. The session status stream can report sign-out to the browser. The
+console keys machine state and streams by wallet and drops them on sign-out
+or a wallet change.
 
 ```quint
 pure def canSignOut(s: Sessions, digest: str): bool =
@@ -166,6 +170,26 @@ pure def expire(s: Sessions, now: int): Sessions =
     logins: s.logins.listMap(l =>
       if (l.state == LoginActive and l.expiresAt <= now) { ...l, state: LoginExpired } else l),
   }
+```
+
+### A reset ends the target wallet's sessions present at approval
+
+An approved operator reset ends the target wallet's active sessions created
+at or before approval. Other wallets and later sign-ins keep their sessions.
+The usual session stream notices each ended credential.
+
+```quint
+pure def canResetWallet(s: Sessions, wallet: str, now: int): bool =
+  wallet != "" and now >= 0
+
+pure def resetWallet(s: Sessions, wallet: str, now: int): Sessions =
+  { ...s, logins: s.logins.listMap(l =>
+      if (l.wallet == wallet and l.createdAt <= now and l.state == LoginActive)
+      { ...l, state: LoginEnded } else l) }
+```
+
+```quint
+pure val eval_refuse_canResetWallet = { wallet: "", now: 0 }
 ```
 
 ### Every challenge and session is well formed

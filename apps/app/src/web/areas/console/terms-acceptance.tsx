@@ -1,6 +1,6 @@
+import { Button, Checkbox } from "@repo/ui";
 import { ArrowRight, FileCheck2 } from "lucide-react";
 import { useState } from "react";
-import { Button, Checkbox } from "@repo/ui";
 
 export const termsVersion = "2026-11-21";
 
@@ -9,8 +9,7 @@ export function TermsAcceptance({ accept, inSetup = false }: { accept: () => Pro
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  async function submit() {
-    if (!accepted || busy) return;
+  async function save() {
     setBusy(true);
     setError("");
     try {
@@ -23,11 +22,11 @@ export function TermsAcceptance({ accept, inSetup = false }: { accept: () => Pro
   }
 
   return (
-    <section data-terms-banner="" data-setup-terms={inSetup ? "" : undefined} aria-label="Review the Sonnely terms">
-      <div data-terms-banner-layout="">
+    <section data-terms="banner" data-terms-setup={inSetup || undefined} aria-label="Review the Sonnely terms">
+      <div data-terms="layout">
         {!inSetup && (
-          <div data-terms-banner-intro="">
-            <span data-terms-banner-icon="" aria-hidden="true">
+          <div data-terms="intro">
+            <span data-terms="icon" aria-hidden="true">
               <FileCheck2 size={20} />
             </span>
             <div>
@@ -37,19 +36,20 @@ export function TermsAcceptance({ accept, inSetup = false }: { accept: () => Pro
           </div>
         )}
         <form
-          data-terms-banner-form=""
+          data-terms="form"
           aria-busy={busy}
           onSubmit={(event) => {
             event.preventDefault();
-            void submit();
+            if (accepted && !busy) void save();
           }}
         >
-          <div data-terms-consent="">
-            <label data-terms-checkbox="">
+          <div data-terms="consent">
+            <label data-terms="checkbox">
               <Checkbox
+                data-terms="check-control"
                 aria-labelledby="workspace-terms-consent"
                 checked={accepted}
-                onCheckedChange={(next) => setAccepted(next === true)}
+                onCheckedChange={(checked) => setAccepted(checked === true)}
                 disabled={busy}
                 required
               />
@@ -58,12 +58,12 @@ export function TermsAcceptance({ accept, inSetup = false }: { accept: () => Pro
               I agree to the <a href="/terms">Terms of Service</a> and have read the <a href="/privacy">Privacy Notice</a>.
             </p>
           </div>
-          <Button data-terms-accept="" type="submit" disabled={!accepted || busy}>
+          <Button type="submit" data-terms="submit" disabled={!accepted || busy}>
             {busy ? "Saving…" : "Accept terms"}
             <ArrowRight size={16} aria-hidden="true" />
           </Button>
           {error && (
-            <p data-error="" data-terms-banner-error="" role="alert">
+            <p role="alert" data-terms="error">
               {error}
             </p>
           )}

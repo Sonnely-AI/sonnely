@@ -1,50 +1,35 @@
+import { ManagedRuntime } from "effect";
 import { useSyncExternalStore } from "react";
-import { bindSessionWallet, type Remote } from "./remote.ts";
+import { machine as chatMachine, type Machine as ChatMachine } from "../../gen/app__console__chat.effect.vibe";
+import { bindSessionWallet, suspendSessionWallet, type Remote } from "./remote.ts";
 
 export type WorkspaceSession =
   | { tag: "SignedOut" }
   | {
       tag: "SignedIn";
       wallet: string;
-      operatorRole?: "member" | "admin" | "support" | "finance";
       sessions?: Array<{ digest: string; createdAt: number; expiresAt: number; state: string; current: boolean }>;
     };
 
-export type SessionSnapshot = Remote<WorkspaceSession> & { refresh: () => Promise<WorkspaceSession | undefined> };
-
-const referralCookie = "sonnely_referral";
-
-function readReferralCookie() {
-  const prefix = referralCookie + "=";
-  const entry = document.cookie.split("; ").find((cookie) => cookie.startsWith(prefix));
-  if (!entry) return "";
-  const value = entry.slice(prefix.length);
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return "";
-  }
+export interface PrivateChatSession {
+  readonly key: string;
+  readonly digest: string | undefined;
+  readonly runtime: ManagedRuntime.ManagedRuntime<ChatMachine, never>;
+  readonly signal: AbortSignal;
 }
 
-// spec/app/admin/referrals.md, "Story: Invite a wallet"
-export function captureReferralInvite() {
-  const params = new URLSearchParams(window.location.search);
-  let code = params.get("ref") ?? "";
-  if (code) {
-    params.delete("ref");
-    const search = params.toString();
-    window.history.replaceState(null, "", window.location.pathname + (search ? "?" + search : "") + window.location.hash);
-    const secure = window.location.protocol === "https:" ? "; secure" : "";
-    document.cookie = referralCookie + "=" + encodeURIComponent(code) + "; path=/; samesite=lax" + secure;
-  }
-  if (!code) code = readReferralCookie();
-  if (!code) return;
-  void fetch("/api/session/referral", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ code }),
-    cache: "no-store",
-  }).catch(() => {});
+type HeldChat = PrivateChatSession & { readonly controller: AbortController };
+
+export type SessionSnapshot = Remote<WorkspaceSession> & {
+  refresh: () => Promise<WorkspaceSession | undefined>;
+  privateChat?: PrivateChatSession;
+  revalidating?: boolean;
+};
+
+// spec/app/session.md, "Only an active session can sign out"; spec/app/console/index.md, "The chat-history choice toggles"
+function holdChat(key: string, digest: string | undefined, runtime = ManagedRuntime.make(chatMachine())): HeldChat {
+  const controller = new AbortController();
+  return { key, digest, runtime, controller, signal: controller.signal };
 }
 
 async function readSession(): Promise<WorkspaceSession> {
@@ -53,57 +38,72 @@ async function readSession(): Promise<WorkspaceSession> {
   return (await response.json()) as WorkspaceSession;
 }
 
-let current: SessionSnapshot;
+let current: SessionSnapshot & { privateChat?: HeldChat };
 const listeners = new Set<() => void>();
 let source: EventSource | undefined;
-let sessionEpoch = 0;
-let refreshSequence = 0;
+let refreshGeneration = 0;
+let channel: BroadcastChannel | undefined;
+const sessionChanged = "changed";
 
 // spec/app/session.md, "Only an active session can sign out"
-let streamWallet: string | undefined;
+let streamLogin: string | undefined;
 let streamBound = false;
 
-function closeStream() {
-  const closing = source;
-  source = undefined;
-  closing?.close();
-}
-
-function rekeyStream(wallet: string | undefined) {
-  const changed = !streamBound || streamWallet !== wallet;
-  streamWallet = wallet;
+function rekeyStream(login: string | undefined) {
+  const changed = streamBound && streamLogin !== login;
+  streamLogin = login;
   streamBound = true;
-  if (!changed) return;
-  closeStream();
+  if (!changed || !source) return;
+  source.close();
+  source = undefined;
   if (listeners.size > 0) openStream();
 }
 
-function bindWallet(wallet: string | undefined) {
-  bindSessionWallet(wallet);
-  rekeyStream(wallet);
+function publish(state?: WorkspaceSession, error?: string) {
+  const signedIn = state?.tag === "SignedIn" ? state : undefined;
+  const digest = signedIn?.sessions?.find((session) => session.current)?.digest;
+  const login = signedIn && JSON.stringify([signedIn.wallet, digest]);
+  const previous = current.privateChat;
+  let privateChat: HeldChat | undefined;
+  if (login) {
+    privateChat = previous?.key === login
+      ? previous.signal.aborted ? holdChat(login, digest, previous.runtime) : previous
+      : holdChat(login, digest);
+  }
+  current = { ...current, state, error, privateChat, revalidating: false };
+  if (previous && previous.runtime !== privateChat?.runtime) {
+    previous.controller.abort();
+    void previous.runtime.dispose();
+  }
+  if (state !== undefined) {
+    bindSessionWallet(signedIn?.wallet);
+    rekeyStream(login);
+  }
+  listeners.forEach((listener) => listener());
 }
 
-function publish(state?: WorkspaceSession, error?: string) {
-  if (state !== undefined) sessionEpoch += 1;
-  current = { ...current, state: state ?? current.state, error };
-  if (state !== undefined) bindWallet(state.tag === "SignedIn" ? state.wallet : undefined);
+function reportSessionError(error: string) {
+  if (!current.revalidating) {
+    publish(current.state, error);
+    return;
+  }
+  current = { ...current, error };
   listeners.forEach((listener) => listener());
 }
 
 async function refresh(): Promise<WorkspaceSession | undefined> {
-  const request = ++refreshSequence;
-  const epoch = sessionEpoch;
-  const currentRefresh = () => request === refreshSequence && epoch === sessionEpoch;
+  const generation = ++refreshGeneration;
   try {
     const state = await readSession();
-    if (!currentRefresh()) return undefined;
-    publish(state, undefined);
+    if (generation === refreshGeneration) publish(state, undefined);
     return state;
   } catch (cause) {
-    if (currentRefresh()) {
-      publish(undefined, cause instanceof Error ? cause.message : "session request failed");
+    if (generation === refreshGeneration) {
+      reportSessionError(cause instanceof Error ? cause.message : "session request failed");
     }
     return undefined;
+  } finally {
+    if (generation === refreshGeneration && !source && listeners.size > 0) connectStream();
   }
 }
 
@@ -112,39 +112,73 @@ async function send(input: unknown) {
   try {
     const response = await fetch("/api/session/signout", { method: "POST" });
     if (!response.ok) throw new Error(`sign out failed (HTTP ${response.status})`);
-    publish({ tag: "SignedOut" }, undefined);
+    refreshGeneration += 1;
+    publish({ tag: "SignedOut" });
+    notifySessionChange();
     await refresh();
     return true;
   } catch (cause) {
-    publish(undefined, cause instanceof Error ? cause.message : "sign out failed");
+    reportSessionError(cause instanceof Error ? cause.message : "sign out failed");
     return false;
   }
 }
 
 function openStream() {
-  captureReferralInvite();
   void refresh();
-  const next = new EventSource("/api/session/stream");
-  source = next;
-  next.onmessage = (message) => {
-    if (source !== next) return;
+  connectStream();
+}
+
+function connectStream() {
+  const opened = new EventSource("/api/session/stream");
+  source = opened;
+  opened.onmessage = (message) => {
+    if (source !== opened) return;
     try {
       publish(JSON.parse(String(message.data)) as WorkspaceSession, undefined);
     } catch {
-      publish(undefined, "stream snapshot malformed");
+      reportSessionError("stream snapshot malformed");
     }
   };
-  next.onerror = () => {
-    if (source === next) publish(undefined, "stream disconnected");
+  opened.onerror = () => {
+    if (source === opened) reportSessionError("stream disconnected");
   };
+}
+
+function revalidateSession() {
+  source?.close();
+  source = undefined;
+  current = { ...current, state: undefined, error: undefined, revalidating: true };
+  current.privateChat?.controller.abort();
+  suspendSessionWallet();
+  listeners.forEach((listener) => listener());
+  void refresh();
+}
+
+function openSessionChannel() {
+  if (channel || typeof window === "undefined" || typeof window.BroadcastChannel !== "function") return;
+  channel = new window.BroadcastChannel("sonnely-session");
+  channel.onmessage = (event) => {
+    if (event.data === sessionChanged) revalidateSession();
+  };
+}
+
+export function notifySessionChange() {
+  channel?.postMessage(sessionChanged);
 }
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  if (!source) openStream();
+  openSessionChannel();
+  if (!source && listeners.size === 1) {
+    if (current.revalidating) revalidateSession();
+    else openStream();
+  }
   return () => {
     listeners.delete(listener);
-    if (listeners.size === 0) closeStream();
+    if (listeners.size === 0) {
+      source?.close();
+      source = undefined;
+    }
   };
 }
 

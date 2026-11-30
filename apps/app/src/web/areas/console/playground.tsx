@@ -1,7 +1,5 @@
-/* eslint-disable @eslint-react/naming-convention-ref-name, @eslint-react/naming-convention-context-name -- the endpoint picker ref and controls context use the playground's established names */
 import { createContext, useRef, useState, type ReactNode } from "react";
 import { Terminal } from "lucide-react";
-import { Select } from "@repo/ui";
 import { PlaygroundInference, workloadOptions, type Workload } from "./playground-inference.tsx";
 
 const groups = {
@@ -11,7 +9,7 @@ const groups = {
   Images: ["images/generations", "images/edits"],
 } satisfies Record<string, Workload[]>;
 
-export const PlaygroundControls = createContext<{
+const PlaygroundControlsContext = createContext<{
   mount: HTMLDivElement | null;
   chat: boolean;
   select: (endpoint: Workload) => void;
@@ -21,11 +19,13 @@ export const PlaygroundControls = createContext<{
   select: () => {},
 });
 
+export const PlaygroundControls = PlaygroundControlsContext;
+
 export function Playground({ children, signedIn }: { children: ReactNode; signedIn: boolean }) {
   const [endpoint, setEndpoint] = useState<Workload | "chat">("chat");
   const [visited, setVisited] = useState<Workload[]>([]);
   const [controls, setControls] = useState<HTMLDivElement | null>(null);
-  const endpointPicker = useRef<HTMLSelectElement>(null);
+  const endpointPickerRef = useRef<HTMLSelectElement>(null);
   const [running, setRunning] = useState(false);
 
   function choose(next: Workload | "chat") {
@@ -39,13 +39,11 @@ export function Playground({ children, signedIn }: { children: ReactNode; signed
   return (
     <div data-playground-canvas>
       <div data-playground-request-toolbar>
-        <label data-playground-endpoint-picker className="relative flex min-w-0 max-w-full flex-none items-center">
-          <Terminal size={17} className="pointer-events-none absolute left-3 z-10 text-ring" aria-hidden="true" />
+        <label data-playground-endpoint-picker>
+          <Terminal size={17} aria-hidden="true" />
           <span className="sr-only">Endpoint</span>
-          <Select
-            ref={endpointPicker}
-            wrapperClassName="w-full min-w-0 sm:max-w-[19.5rem]"
-            className="h-11 pl-9!"
+          <select
+            ref={endpointPickerRef}
             value={endpoint}
             disabled={running}
             onChange={(event) => {
@@ -62,18 +60,18 @@ export function Playground({ children, signedIn }: { children: ReactNode; signed
                 ))}
               </optgroup>
             ))}
-          </Select>
+          </select>
         </label>
         <div data-playground-toolbar-controls ref={setControls} />
         <code data-playground-route-path>{route}</code>
       </div>
-      <PlaygroundControls.Provider
+      <PlaygroundControlsContext
         value={{
           mount: controls,
           chat: endpoint === "chat",
           select: (next) => {
             choose(next);
-            endpointPicker.current?.focus();
+            endpointPickerRef.current?.focus();
           },
         }}
       >
@@ -83,11 +81,16 @@ export function Playground({ children, signedIn }: { children: ReactNode; signed
           </div>
           {visited.map((id) => (
             <div data-playground-mode key={id} hidden={endpoint !== id}>
-              <PlaygroundInference endpoint={id} signedIn={signedIn} onRunningChange={setRunning} controls={endpoint === id ? controls : null} />
+              <PlaygroundInference
+                endpoint={id}
+                signedIn={signedIn}
+                onRunningChange={setRunning}
+                controls={endpoint === id ? controls : null}
+              />
             </div>
           ))}
         </div>
-      </PlaygroundControls.Provider>
+      </PlaygroundControlsContext>
     </div>
   );
 }

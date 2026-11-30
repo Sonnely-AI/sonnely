@@ -6,8 +6,6 @@ dist/
 *.tgz
 .lemmascript/
 _apalache-out/
-!/packages/vibestack/src/gen/
-!/packages/vibestack/dist/gen/
 /.claude/
 /CLAUDE.md
 /.codex/skills
@@ -28,13 +26,9 @@ build/
 **/test/__traces__/bombadil/
 test/__traces__/
 .DS_Store
-.next/
 .env*
 !.env.example
 *.tsbuildinfo
 .vercel/
 /test-results/
 /playwright-report/
-!packages/vibestack/dist/
-!packages/studio/
-!packages/studio/dist/

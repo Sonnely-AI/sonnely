@@ -18,6 +18,18 @@ const sections: Record<string, Section> = {
 
 const sectionPaths = Object.fromEntries(Object.entries(sections).map(([path, section]) => [section, path]));
 
+function decodeParts(parts: readonly string[]): string[] | undefined {
+  const decoded: string[] = [];
+  for (const part of parts) {
+    try {
+      decoded.push(decodeURIComponent(part));
+    } catch {
+      return undefined;
+    }
+  }
+  return decoded;
+}
+
 export function pathOf(page: Page): string {
   switch (page.tag) {
     case "Home": return "/";
@@ -52,18 +64,29 @@ export function pageOf(path: string): Page {
   switch (parts[0]) {
     case "inference": return { tag: "Inference" };
     case "observability": return { tag: "Inference" };
-    case "models":
-      return parts.length > 2
-        ? { tag: "Model", provider: decodeURIComponent(parts[1]), model: parts.slice(2).map(decodeURIComponent).join("/") }
-        : { tag: "Models" };
+    case "models": {
+      if (parts.length <= 2) return { tag: "Models" };
+      const dynamic = decodeParts(parts.slice(1));
+      return dynamic
+        ? { tag: "Model", provider: dynamic[0], model: dynamic.slice(1).join("/") }
+        : { tag: "Unknown" };
+    }
     case "status": return { tag: "Status" };
-    case "blog": return parts[1] ? { tag: "Post", slug: parts.slice(1).map(decodeURIComponent).join("/") } : { tag: "Journal" };
+    case "blog": {
+      if (!parts[1]) return { tag: "Journal" };
+      const slug = decodeParts(parts.slice(1));
+      return slug ? { tag: "Post", slug: slug.join("/") } : { tag: "Unknown" };
+    }
     case "privacy": return { tag: "Privacy" };
     case "terms": return { tag: "Terms" };
     case "verify": return { tag: "Verify" };
     case "contact": return { tag: "Contact" };
     case "pricing": return { tag: "Pricing" };
-    case "docs": return parts[1] ? { tag: "Doc", slug: parts.slice(1).map(decodeURIComponent).join("/") } : { tag: "Docs" };
+    case "docs": {
+      if (!parts[1]) return { tag: "Docs" };
+      const slug = decodeParts(parts.slice(1));
+      return slug ? { tag: "Doc", slug: slug.join("/") } : { tag: "Unknown" };
+    }
     case "console": {
       const section = sections[parts[1] ?? "chat"] ?? "Chat";
       return { tag: "Console", section, area: section === "Admin" ? (parts[2] ?? "") : "" };

@@ -4,6 +4,7 @@ on:
   push:
     branches: [main, vibestack]
   pull_request:
+    branches: [main, vibestack]
 
 permissions:
   contents: read
@@ -30,5 +31,5 @@ jobs:
         run: pnpm -C packages/design-system check
       - name: Check generated UI stories
         run: pnpm -C packages/ui gen
-      - name: Design lint ratchet (eslint and stylelint)
-        run: pnpm lint:design
+      - name: Lint JavaScript and CSS
+        run: pnpm lint

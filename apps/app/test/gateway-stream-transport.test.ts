@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as Admin from "../gen/app__admin.effect.vibe";
 import * as Ledger from "../gen/app__billing__ledger.effect.vibe";
 import * as WorkspaceKeys from "../gen/app__keys.effect.vibe";
+import * as Reconciliation from "../gen/app__billing.effect.vibe";
 import * as Requests from "../gen/app__gateway__requests.effect.vibe";
 import * as Referrals from "../gen/app__admin__referrals.effect.vibe";
 import * as Teams from "../gen/app__teams.effect.vibe";
@@ -23,6 +24,7 @@ const stateLayer = () =>
       Teams.stored("stream-transport-teams"),
       Ledger.stored("stream-transport-ledger"),
       Usage.stored("stream-transport-usage"),
+      Reconciliation.stored("billing-provider-reconciliation"),
       Requests.stored("stream-transport-requests"),
       Admin.stored("stream-transport-admin"),
       Referrals.stored("stream-transport-referrals"),
@@ -233,29 +235,22 @@ describe("gateway stream transport", () => {
     }
   });
 
-  // spec/app/billing/ledger.md, "A failed reservation releases its whole hold": a continuously generating
-  // stream dies at the total deadline, far below the reconciliation sweep's orphan threshold of 15 minutes.
+  // spec/app/billing/ledger.md, "A failed reservation releases its whole hold"
   it("kills a continuously generating stream at the total deadline", async () => {
     expect(upstreamTimeouts.streamTotalMs).toBeLessThan(15 * 60 * 1000);
     vi.useFakeTimers();
     try {
       const encoder = new TextEncoder();
-      let interval: ReturnType<typeof setInterval> | undefined;
+      let cancelled = false;
       let upstreamCancels = 0;
       const upstream = new ReadableStream<Uint8Array>({
-        start(controller) {
-          interval = setInterval(() => {
-            try {
-              controller.enqueue(encoder.encode('data: {"id":"endless-stream","object":"chat.completion.chunk","created":1,"choices":[{"index":0,"delta":{"content":"tick"},"finish_reason":null}]}\n\n'));
-            } catch {
-              if (interval) clearInterval(interval);
-            }
-          }, 1_000);
-          interval.unref?.();
+        async pull(controller) {
+          await Effect.runPromise(Effect.sleep("1 second"));
+          if (!cancelled) controller.enqueue(encoder.encode('data: {"id":"endless-stream","object":"chat.completion.chunk","created":1,"choices":[{"index":0,"delta":{"content":"tick"},"finish_reason":null}]}\n\n'));
         },
         cancel() {
+          cancelled = true;
           upstreamCancels += 1;
-          if (interval) clearInterval(interval);
         },
       });
       const settlements: Array<StreamFinal | undefined> = [];
@@ -282,9 +277,7 @@ describe("gateway stream transport", () => {
     }
   });
 
-  // spec/app/billing/ledger.md, "A failed reservation releases its whole hold": when the money step is
-  // refused because the sweep already settled the hold, the stream saga closes nothing — the rows stay
-  // Pending and Serving for the sweep instead of recording a charge the ledger never captured.
+  // spec/app/billing/ledger.md, "A failed reservation releases its whole hold"
   it("leaves the metering rows open when the final settleHold is rejected", async () => {
     process.env.NEAR_AI_API_KEY = "test-provider-key";
     const encoder = new TextEncoder();
@@ -353,11 +346,13 @@ describe("gateway stream transport", () => {
     expect(state.entries.some((entry) => entry.kind === "Charge" && entry.detail === "rejected-ref" && entry.amount > 0)).toBe(false);
   });
 
-  // spec/app/usage.md, "A pending request can fail or go under review": an interrupted stream records
-  // tokens estimated at four characters per byte of request input, never the raw byte count.
-  it("records estimated tokens rather than byte counts for an interrupted stream", async () => {
+  // spec/app/usage.md, "A pending request can fail or go under review"
+  it.each([
+    { delta: { content: "réponse partielle 🌿" }, outputCharacters: 19 },
+    { delta: { tool_calls: [{ index: 0, id: "call_1", type: "function", function: { name: "lookup", arguments: '{"city":"東京"}' } }] }, outputCharacters: 25 },
+  ])("records estimated tokens for an interrupted stream with $delta", async ({ delta, outputCharacters }) => {
     process.env.NEAR_AI_API_KEY = "test-provider-key";
-    const messages = [{ role: "user", content: "hello" }];
+    const messages = [{ role: "user", content: "こんにちは 🌿" }];
     const realFetch = globalThis.fetch;
     vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
@@ -365,7 +360,8 @@ describe("gateway stream transport", () => {
         const encoder = new TextEncoder();
         return Promise.resolve(new Response(new ReadableStream<Uint8Array>({
           start(controller) {
-            controller.enqueue(encoder.encode('data: {"id":"interrupted-stream","object":"chat.completion.chunk","created":1,"choices":[{"index":0,"delta":{"content":"partial answer"},"finish_reason":null}]}\n\n'));
+            const chunk = { id: "interrupted-stream", object: "chat.completion.chunk", created: 1, choices: [{ index: 0, delta, finish_reason: null }] };
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify(chunk)}\n\n`));
           },
           pull(controller) {
             controller.error(new Error("upstream reset"));
@@ -399,11 +395,11 @@ describe("gateway stream transport", () => {
     const rows = await Effect.runPromise(Effect.gen(function* () {
       return (yield* result.usage.get()).rows;
     }));
-    const bytes = new TextEncoder().encode(JSON.stringify(messages)).length;
-    expect(rows[0]).toMatchObject({ id: "estimate-ref", status: "Unreported", input: Math.ceil((bytes + 256) / 4), output: Math.ceil("partial answer".length / 4) });
+    const inputCharacters = Array.from(JSON.stringify(messages)).length;
+    expect(rows[0]).toMatchObject({ id: "estimate-ref", status: "Unreported", input: Math.ceil((inputCharacters + 256) / 4), output: Math.ceil(outputCharacters / 4) });
   });
 
-  // spec/app/gateway/requests.md, "Every request reference is unique": a repeat answers 409 without reserving again.
+  // spec/app/gateway/requests.md, "Every request reference is unique"
   it("deduplicates specialized endpoint retries by Idempotency-Key", async () => {
     process.env.NEAR_AI_API_KEY = "test-provider-key";
     const realFetch = globalThis.fetch;
@@ -463,7 +459,7 @@ describe("gateway stream transport", () => {
     expect(result.secondError).toMatchObject({ param: null, code: null });
   });
 
-  // spec/app/gateway/requests.md, "Story: Serve a metered completion": metered endpoints accept max_cost_microusd.
+  // spec/app/gateway/requests.md, "Story: Serve a metered completion"
   it("enforces max_cost_microusd on multipart endpoints", async () => {
     process.env.NEAR_AI_API_KEY = "test-provider-key";
     let upstreamCalls = 0;
@@ -516,7 +512,7 @@ describe("gateway stream transport", () => {
     expect(upstreamCalls).toBe(1);
   });
 
-  // spec/app/gateway/requests.md, "Story: Serve a metered completion": multipart endpoints validate files before proxying.
+  // spec/app/gateway/requests.md, "Story: Serve a metered completion"
   it("rejects wrong types, extra files and oversize files before any upstream call", async () => {
     process.env.NEAR_AI_API_KEY = "test-provider-key";
     let upstreamCalls = 0;
@@ -588,7 +584,7 @@ describe("gateway stream transport", () => {
     expect(upstreamCalls).toBe(1);
   });
 
-  // spec/app/gateway/requests.md, "Story: Serve a metered completion": reranking optionally accepts top_n.
+  // spec/app/gateway/requests.md, "Story: Serve a metered completion"
   it("serves rerank requests with top_n and slices the results", async () => {
     process.env.NEAR_AI_API_KEY = "test-provider-key";
     const realFetch = globalThis.fetch;
@@ -630,7 +626,7 @@ describe("gateway stream transport", () => {
     expect(result).toEqual({ status: 200, results: 1 });
   });
 
-  // spec/app/usage.md, "A pending request settles with its real usage": embeddings usage often carries no completion_tokens field at all.
+  // spec/app/usage.md, "A pending request settles with its real usage"
   it("settles embeddings completion at the metered input when the provider omits completion_tokens", async () => {
     process.env.NEAR_AI_API_KEY = "test-provider-key";
     const realFetch = globalThis.fetch;
@@ -681,7 +677,7 @@ describe("gateway stream transport", () => {
     expect(state.requests[0]).toMatchObject({ ref: "embed-ref", status: "Complete", charged: 6 });
   });
 
-  // spec/app/usage.md, "A pending request can fail or go under review": a token-priced route whose provider never reports usage goes under review at the reserve, never zero-cost Complete.
+  // spec/app/usage.md, "A pending request can fail or go under review"
   it("captures the reserve under review when a token-priced provider omits usage entirely", async () => {
     process.env.NEAR_AI_API_KEY = "test-provider-key";
     const realFetch = globalThis.fetch;
@@ -740,7 +736,7 @@ describe("gateway stream transport", () => {
     expect(state.ledgerRows.some((entry) => entry.kind === "Charge" && entry.amount === 11)).toBe(true);
   });
 
-  // spec/app/usage.md, "A pending request settles with its real usage": provider usage shapes per endpoint.
+  // spec/app/usage.md, "A pending request settles with its real usage"
   it("extracts usage from the embeddings, rerank and responses provider shapes", () => {
     expect(extractUsage("embeddings", { usage: { prompt_tokens: 8, total_tokens: 8 } })).toEqual({ input: 8, output: undefined });
     expect(extractUsage("rerank", { usage: { prompt_tokens: 9, completion_tokens: 0, total_tokens: 9 } })).toEqual({ input: 9, output: 0 });
@@ -749,7 +745,7 @@ describe("gateway stream transport", () => {
     expect(extractUsage("embeddings", { usage: { prompt_tokens: -3 } })).toBeUndefined();
   });
 
-  // spec/app/usage.md, "A pending request can fail or go under review": token-priced routes fail closed when a priced field is unmeasured.
+  // spec/app/usage.md, "A pending request can fail or go under review"
   it("settles token-priced routes at metered usage and fails closed on unmeasured priced fields", () => {
     const embeddingsRoute: ModelRoute = { endpoint: "embeddings", modelId: "Qwen/Qwen3-Embedding-0.6B", input: 11_000, cache: -1, output: -1, request: -1, session: -1 };
     const responsesRoute: ModelRoute = { endpoint: "responses", modelId: "tinfoil/gpt-oss-120b", input: 165_000, cache: -1, output: 660_000, request: -1, session: -1 };
@@ -775,7 +771,7 @@ describe("gateway stream transport", () => {
       };
     }));
 
-  // spec/app/gateway/requests.md, "A request that cannot be served fails without a charge": a transport failure before any response is definite non-service.
+  // spec/app/gateway/requests.md, "A request that cannot be served fails without a charge"
   it("releases the whole reservation when the provider transport fails before any response", async () => {
     const program = embeddingsHarness(() => Promise.reject(new Error("connection reset")), "transport-fail-key", "transport-fail-ref");
     const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer())));
@@ -788,7 +784,7 @@ describe("gateway stream transport", () => {
     expect(state.ledgerRows.some((entry) => entry.kind === "Release" && entry.amount === 11)).toBe(true);
   });
 
-  // spec/app/gateway/requests.md, "A request that cannot be served fails without a charge": a 5xx before serving is definite non-service, not an ambiguity.
+  // spec/app/gateway/requests.md, "A request that cannot be served fails without a charge"
   it("releases the whole reservation when the provider fails the request with a 5xx", async () => {
     const program = embeddingsHarness(() => Promise.resolve(new Response("upstream broken", { status: 500 })), "fivexx-key", "fivexx-ref");
     const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer())));
@@ -799,7 +795,7 @@ describe("gateway stream transport", () => {
     expect(state.ledgerRows.some((entry) => entry.kind === "Charge")).toBe(false);
   });
 
-  // spec/app/usage.md, "A pending request can fail or go under review": a 200 whose body cannot be read is genuinely ambiguous and stays under review.
+  // spec/app/usage.md, "A pending request can fail or go under review"
   it("keeps an unparseable 200 body under review at the reserve", async () => {
     const program = embeddingsHarness(() => Promise.resolve(new Response("not json at all", { status: 200, headers: { "content-type": "application/json" } })), "badjson-key", "badjson-ref");
     const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer())));

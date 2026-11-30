@@ -1,9 +1,8 @@
-/* eslint-disable max-lines-per-function, @eslint-react/naming-convention-ref-name, @eslint-react/naming-convention-id-name -- the workload runner keeps its endpoint matrix and established ref names together */
 import { createPortal } from "react-dom";
 import { ArrowRight, FileUp, History } from "lucide-react";
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent, type Ref } from "react";
 import { z } from "zod";
-import { Alert, Button, Input, Popover, PopoverContent, PopoverTrigger, Select, Textarea } from "@repo/ui";
+import { Alert, Button, Input, Textarea } from "@repo/ui";
 import { providerIds, providerNames, specializedRoutes } from "./playground-data.ts";
 import { PlaygroundCopyButton } from "./playground-copy.tsx";
 import { PlaygroundResultContent } from "./playground-result-content.tsx";
@@ -63,8 +62,9 @@ type Result = {
   documents?: string[];
 };
 type Run = { id: string; model: string; provider: string; at: number; title: string; result: Result };
+type WorkloadOption = (typeof workloadOptions)[Workload];
 
-const requestTextareaClass = "min-h-24! rounded-[.625rem] font-normal";
+const requestTextareaClass = "min-h-24 rounded-md font-normal";
 
 const responseSchema = z.looseObject({
   error: z.looseObject({ message: z.string().optional() }).optional(),
@@ -167,6 +167,296 @@ function blobDataUrl(blob: Blob) {
   });
 }
 
+async function performPlaygroundRequest({
+  endpoint,
+  workload,
+  fields,
+  signal,
+  progress,
+}: {
+  endpoint: Workload;
+  workload: WorkloadOption;
+  fields: FormData;
+  signal: AbortSignal;
+  progress: (text: string) => void;
+}): Promise<Result> {
+  if (endpoint === "realtime") {
+    const file = fields.get("file");
+    if (!(file instanceof File)) throw new Error("Choose a WAV file.");
+    return realtime(file, signal, progress);
+  }
+
+  const field = "field" in workload ? workload.field : undefined;
+  const value = field ? formText(fields.get(field)) : "";
+  const multipart = isMultipart(endpoint);
+  const body: Record<string, unknown> = field ? { [field]: value } : {};
+  let documents: string[] | undefined;
+  if (endpoint === "rerank") {
+    documents = formText(fields.get("documents"))
+      .split(/\r?\n/)
+      .map((item) => item.trim())
+      .filter(Boolean);
+    if (!documents.length || documents.length > 16) throw new Error("Enter 1 to 16 documents, one per line.");
+    body.documents = documents;
+  }
+  if (endpoint === "systemone") body.questions = { decision: { type: "noul", instructions: fields.get("question") } };
+  if ("upload" in workload) {
+    const file = fields.get(workload.upload);
+    if (file instanceof File && file.size > 2_000_000) throw new Error("Upload a file under 2 MB.");
+  }
+
+  const response = await fetch("/api/console/playground/" + endpoint, {
+    method: "POST",
+    headers: multipart ? undefined : { "Content-Type": "application/json" },
+    body: multipart ? fields : JSON.stringify({ ...body, model: fields.get("model") }),
+    signal,
+  });
+  const requestId = response.headers.get("X-Sonnely-Request-Id");
+  if (response.ok && endpoint === "audio/speech") return { audioUrl: await blobDataUrl(await response.blob()), requestId };
+
+  const parsed = responseSchema.safeParse(await response.json());
+  if (!parsed.success) throw new SyntaxError("Unreadable response");
+  const data = parsed.data;
+  if (!response.ok) throw new Error(data.error?.message ?? "The request failed.");
+  const image = endpoint.startsWith("images/") ? data.data?.[0]?.b64_json : undefined;
+  const outputText =
+    endpoint === "responses"
+      ? data.output
+          ?.filter((item) => item.type === "message")
+          .flatMap((item) => item.content ?? [])
+          .filter((part) => part.type === "output_text")
+          .map((part) => part.text ?? "")
+          .join("\n")
+      : undefined;
+  return {
+    image,
+    data: endpoint === "rerank" ? data.results : endpoint === "embeddings" ? data.data : endpoint === "systemone" ? data.answers : undefined,
+    documents,
+    requestId,
+    text: image ? undefined : outputText || data.redacted_text || data.document?.md_content || data.text || JSON.stringify(data, null, 2),
+  };
+}
+
+function RunHistory({
+  runs,
+  busy,
+  selectedRun,
+  onOpen,
+}: {
+  runs: Run[];
+  busy: boolean;
+  selectedRun?: Run;
+  onOpen: (run: Run) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  function choose(run: Run) {
+    onOpen(run);
+    setOpen(false);
+    triggerRef.current?.focus({ preventScroll: true });
+  }
+
+  return (
+    <div data-playground-run-history>
+      <Button ref={triggerRef} type="button" variant="outline" size="sm" aria-expanded={open} onClick={() => setOpen((current) => !current)}>
+        <History size={16} aria-hidden="true" /> Recent runs
+      </Button>
+      {open && (
+        <div data-playground-run-list>
+          <p>Available in this session</p>
+          {runs.map((run) => (
+            <button type="button" key={run.id} disabled={busy} aria-pressed={selectedRun?.id === run.id} onClick={() => choose(run)}>
+              <strong>{run.title}</strong>
+              <time dateTime={new Date(run.at).toISOString()}>{new Date(run.at).toLocaleTimeString()}</time>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function RequestFields({
+  endpoint,
+  workload,
+  busy,
+  fileHintId,
+  fileName,
+  onFileName,
+}: {
+  endpoint: Workload;
+  workload: WorkloadOption;
+  busy: boolean;
+  fileHintId: string;
+  fileName: string;
+  onFileName: (name: string) => void;
+}) {
+  return (
+    <>
+      {"field" in workload && (
+        <label>
+          {workload.field === "query" ? "Search query" : workload.field === "state" ? "State" : workload.field === "prompt" ? "Image prompt" : "Input text"}
+          <Textarea name={workload.field} rows={endpoint === "rerank" || endpoint === "systemone" ? 2 : 6} required disabled={busy} defaultValue={workload.example} className={requestTextareaClass} />
+        </label>
+      )}
+      {endpoint === "rerank" && (
+        <label>
+          Documents, one per line
+          <Textarea name="documents" rows={4} required disabled={busy} defaultValue={"A guide to transaction fees\nHow to resize an image"} className={requestTextareaClass} />
+        </label>
+      )}
+      {endpoint === "systemone" && (
+        <label>
+          Decision question
+          <Textarea name="question" rows={3} required disabled={busy} defaultValue="Does this request concern billing?" className={requestTextareaClass} />
+        </label>
+      )}
+      {"upload" in workload && (
+        <div data-playground-file>
+          <label>
+            <span>
+              <FileUp size={18} aria-hidden="true" /> Upload file
+            </span>
+            <Input
+              className="sr-only"
+              type="file"
+              name={workload.upload}
+              accept={workload.accept}
+              required
+              disabled={busy}
+              aria-describedby={fileHintId}
+              onChange={(event) => onFileName(event.currentTarget.files?.[0]?.name ?? "")}
+            />
+          </label>
+          <p id={fileHintId}>{"hint" in workload ? workload.hint : "Maximum file size 2 MB."}</p>
+          {fileName && <p data-playground-file-name>{fileName}</p>}
+        </div>
+      )}
+    </>
+  );
+}
+
+function RequestForm({
+  formId,
+  endpoint,
+  workload,
+  busy,
+  blocked,
+  provider,
+  requestPrice,
+  fileHintId,
+  fileName,
+  runButtonRef,
+  onFileName,
+  onStop,
+  onSubmit,
+}: {
+  formId: string;
+  endpoint: Workload;
+  workload: WorkloadOption;
+  busy: boolean;
+  blocked: string;
+  provider: string;
+  requestPrice: number | null;
+  fileHintId: string;
+  fileName: string;
+  runButtonRef: Ref<HTMLButtonElement>;
+  onFileName: (name: string) => void;
+  onStop: () => void;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+}) {
+  return (
+    <form id={formId} data-playground-request data-playground-entry onSubmit={onSubmit}>
+      <RequestFields endpoint={endpoint} workload={workload} busy={busy} fileHintId={fileHintId} fileName={fileName} onFileName={onFileName} />
+      <div data-playground-run-actions>
+        <div data-playground-route-summary>
+          <strong>{provider}</strong>
+          <span>
+            {requestPrice === null ? (
+              <a href="/docs/providers">Usage-based pricing</a>
+            ) : (
+              new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 6 }).format(requestPrice) + " per completed request"
+            )}
+          </span>
+        </div>
+        <Button ref={runButtonRef} type="submit" disabled={Boolean(blocked)} aria-disabled={busy}>
+          {busy ? "Running…" : "Run request"} <ArrowRight size={17} aria-hidden="true" />
+        </Button>
+        {busy && (
+          <Button type="button" variant="outline" onClick={onStop}>
+            Stop waiting
+          </Button>
+        )}
+        {blocked && <p>{blocked}</p>}
+      </div>
+    </form>
+  );
+}
+
+function ResultPane({
+  endpoint,
+  busy,
+  result,
+  selectedRun,
+  partial,
+  error,
+  notice,
+  imageUrl,
+}: {
+  endpoint: Workload;
+  busy: boolean;
+  result?: Result;
+  selectedRun?: Run;
+  partial: string;
+  error: string;
+  notice: string;
+  imageUrl?: string;
+}) {
+  return (
+    <section data-playground-output aria-label="Result" data-idle={(!busy && !result && !error && !notice) || undefined}>
+      {(busy || result || error || notice) && (
+        <header data-playground-pane-header>
+          <div>
+            <h2>Result</h2>
+            {selectedRun && (
+              <p data-playground-result-meta>
+                {selectedRun.provider} · {selectedRun.model}
+              </p>
+            )}
+          </div>
+          {result?.text && <PlaygroundCopyButton value={result.text} label="Copy result" />}
+        </header>
+      )}
+      <div data-playground-result>
+        <p className={result ? "sr-only" : undefined} data-playground-result-status={result ? undefined : ""} role="status">
+          {busy ? "Running request…" : result ? "Request completed." : notice}
+        </p>
+        {error && (
+          <Alert variant="destructive" data-playground-request-error>
+            {error}
+          </Alert>
+        )}
+        {partial && (
+          <pre tabIndex={0} aria-label="Partial transcript">
+            {partial}
+          </pre>
+        )}
+        {result && <PlaygroundResultContent endpoint={endpoint} {...result} imageUrl={imageUrl} audioUrl={result.audioUrl} />}
+      </div>
+      {result?.requestId && (
+        <footer data-playground-result-footer>
+          <div>
+            <span>Request reference</span>
+            <code>{result.requestId}</code>
+          </div>
+          <a href="/console/usage#recent-request-references">View usage</a>
+        </footer>
+      )}
+    </section>
+  );
+}
+
 export function PlaygroundInference({
   endpoint,
   signedIn,
@@ -178,13 +468,12 @@ export function PlaygroundInference({
   onRunningChange: (value: boolean) => void;
   controls: HTMLDivElement | null;
 }) {
-  const uid = useId();
-  const formId = uid + "-request";
-  const fileHintId = uid + "-file-hint";
-  const pending = useRef<AbortController | null>(null);
+  const id = useId();
+  const formId = id + "-request";
+  const fileHintId = id + "-file-hint";
+  const pendingRef = useRef<AbortController | null>(null);
   const [selectedModel, setSelectedModel] = useState("");
-  const runButton = useRef<HTMLButtonElement>(null);
-  const [runsOpen, setRunsOpen] = useState(false);
+  const runButtonRef = useRef<HTMLButtonElement>(null);
   const [runs, setRuns] = useState<Run[]>([]);
   const [selectedRun, setSelectedRun] = useState<Run>();
   const result = selectedRun?.result;
@@ -214,14 +503,13 @@ export function PlaygroundInference({
   function openRun(run: Run) {
     setSelectedRun(run);
     setPartial("");
-    setRunsOpen(false);
     setError("");
     setNotice("");
   }
 
   async function run(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (blocked || pending.current) return;
+    if (blocked || pendingRef.current) return;
     const fields = new FormData(event.currentTarget);
     const input = "field" in workload ? fields.get(workload.field) : null;
     const upload = "upload" in workload ? fields.get(workload.upload) : null;
@@ -233,7 +521,7 @@ export function PlaygroundInference({
           : workload.label
     ).slice(0, 100);
     const controller = new AbortController();
-    pending.current = controller;
+    pendingRef.current = controller;
     setBusy(true);
     onRunningChange(true);
     setNotice("");
@@ -241,73 +529,15 @@ export function PlaygroundInference({
     setPartial("");
     setSelectedRun(undefined);
     try {
-      const signal = controller.signal;
-      if (endpoint === "realtime") {
-        const file = fields.get("file");
-        if (!(file instanceof File)) throw new Error("Choose a WAV file.");
-        showResult(await realtime(file, signal, setPartial), title);
-        return;
-      }
-      const field = "field" in workload ? workload.field : undefined;
-      const value = field ? formText(fields.get(field)) : "";
-      const multipart = isMultipart(endpoint);
-      const body: Record<string, unknown> = field ? { [field]: value } : {};
-      if (endpoint === "rerank") {
-        const documents = formText(fields.get("documents"))
-          .split(/\r?\n/)
-          .map((item) => item.trim())
-          .filter(Boolean);
-        if (!documents.length || documents.length > 16) throw new Error("Enter 1 to 16 documents, one per line.");
-        body.documents = documents;
-      }
-      if (endpoint === "systemone") body.questions = { decision: { type: "noul", instructions: fields.get("question") } };
-      if ("upload" in workload) {
-        const file = fields.get(workload.upload);
-        if (file instanceof File && file.size > 2_000_000) throw new Error("Upload a file under 2 MB.");
-      }
-      const response = await fetch("/api/console/playground/" + endpoint, {
-        method: "POST",
-        headers: multipart ? undefined : { "Content-Type": "application/json" },
-        body: multipart ? fields : JSON.stringify({ ...body, model: fields.get("model") }),
-        signal,
-      });
-      const requestId = response.headers.get("X-Sonnely-Request-Id");
-      if (response.ok && endpoint === "audio/speech") {
-        showResult({ audioUrl: await blobDataUrl(await response.blob()), requestId }, title);
-        return;
-      }
-      const parsed = responseSchema.safeParse(await response.json());
-      if (!parsed.success) throw new SyntaxError("Unreadable response");
-      const data = parsed.data;
-      if (!response.ok) throw new Error(data.error?.message ?? "The request failed.");
-      const image = endpoint.startsWith("images/") ? data.data?.[0]?.b64_json : undefined;
-      const outputText =
-        endpoint === "responses"
-          ? data.output
-              ?.filter((item) => item.type === "message")
-              .flatMap((item) => item.content ?? [])
-              .filter((part) => part.type === "output_text")
-              .map((part) => part.text ?? "")
-              .join("\n")
-          : undefined;
-      showResult(
-        {
-          image,
-          data: endpoint === "rerank" ? data.results : endpoint === "embeddings" ? data.data : endpoint === "systemone" ? data.answers : undefined,
-          documents: endpoint === "rerank" ? (body.documents as string[]) : undefined,
-          requestId,
-          text: image ? undefined : outputText || data.redacted_text || data.document?.md_content || data.text || JSON.stringify(data, null, 2),
-        },
-        title,
-      );
+      showResult(await performPlaygroundRequest({ endpoint, workload, fields, signal: controller.signal, progress: setPartial }), title);
     } catch (cause) {
       if (controller.signal.aborted) setNotice("Stopped waiting. Check Usage for settlement.");
       else setError(cause instanceof SyntaxError ? "The gateway returned an unreadable response." : cause instanceof Error ? cause.message : "The request failed.");
     } finally {
-      pending.current = null;
+      pendingRef.current = null;
       setBusy(false);
       onRunningChange(false);
-      if (document.activeElement === document.body && !controller.signal.aborted) runButton.current?.focus();
+      if (document.activeElement === document.body && !controller.signal.aborted) runButtonRef.current?.focus();
     }
   }
 
@@ -315,24 +545,7 @@ export function PlaygroundInference({
     <div data-playground-editor>
       <div data-playground-editor-title data-playground-run-title>
         <h2>{workload.label}</h2>
-        {runs.length > 0 && (
-          <Popover open={runsOpen} onOpenChange={setRunsOpen}>
-            <PopoverTrigger asChild>
-              <Button type="button" variant="outline" size="sm">
-                <History size={16} aria-hidden="true" /> Recent runs
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent align="end" collisionPadding={10} sideOffset={8} className="w-64 rounded-xl p-2">
-              <p className="px-2 pb-1 text-meta text-muted-foreground">Available in this session</p>
-              {runs.map((run) => (
-                <Button type="button" variant="ghost" key={run.id} disabled={busy} aria-pressed={selectedRun?.id === run.id} onClick={() => openRun(run)} className="h-auto w-full flex-col items-start gap-0.5 px-2 py-1.5 text-left">
-                  <strong className="max-w-full text-ui wrap-anywhere">{run.title}</strong>
-                  <time className="text-meta text-muted-foreground" dateTime={new Date(run.at).toISOString()}>{new Date(run.at).toLocaleTimeString()}</time>
-                </Button>
-              ))}
-            </PopoverContent>
-          </Popover>
-        )}
+        {runs.length > 0 && <RunHistory runs={runs} busy={busy} selectedRun={selectedRun} onOpen={openRun} />}
       </div>
       <section data-playground-pane aria-label="Request">
         {controls &&
@@ -340,118 +553,32 @@ export function PlaygroundInference({
             <div data-playground-model-select>
               <label>
                 <span className="sr-only">Model</span>
-                <Select name="model" form={formId} value={model} disabled={busy} wrapperClassName="w-full min-w-0 sm:max-w-64" className="h-11" onChange={(event) => setSelectedModel(event.currentTarget.value)}>
+                <select name="model" form={formId} value={model} disabled={busy} onChange={(event) => setSelectedModel(event.currentTarget.value)}>
                   {modelIds.map((id) => (
                     <option key={id}>{id}</option>
                   ))}
-                </Select>
+                </select>
               </label>
             </div>,
             controls,
           )}
-        <form id={formId} data-playground-request data-playground-entry onSubmit={(event) => void run(event)}>
-          {"field" in workload && (
-            <label>
-              {workload.field === "query" ? "Search query" : workload.field === "state" ? "State" : workload.field === "prompt" ? "Image prompt" : "Input text"}
-              <Textarea name={workload.field} rows={endpoint === "rerank" || endpoint === "systemone" ? 2 : 6} required disabled={busy} defaultValue={workload.example} className={requestTextareaClass} />
-            </label>
-          )}
-          {endpoint === "rerank" && (
-            <label>
-              Documents, one per line
-              <Textarea name="documents" rows={4} required disabled={busy} defaultValue={"A guide to transaction fees\nHow to resize an image"} className={requestTextareaClass} />
-            </label>
-          )}
-          {endpoint === "systemone" && (
-            <label>
-              Decision question
-              <Textarea name="question" rows={3} required disabled={busy} defaultValue="Does this request concern billing?" className={requestTextareaClass} />
-            </label>
-          )}
-          {"upload" in workload && (
-            <div data-playground-file>
-              <label>
-                <span>
-                  <FileUp size={18} aria-hidden="true" /> Upload file
-                </span>
-                <Input
-                  className="sr-only"
-                  type="file"
-                  name={workload.upload}
-                  accept={workload.accept}
-                  required
-                  disabled={busy}
-                  aria-describedby={fileHintId}
-                  onChange={(event) => setFileName(event.currentTarget.files?.[0]?.name ?? "")}
-                />
-              </label>
-              <p id={fileHintId}>{"hint" in workload ? workload.hint : "Maximum file size 2 MB."}</p>
-              {fileName && <p data-playground-file-name>{fileName}</p>}
-            </div>
-          )}
-          <div data-playground-run-actions>
-            <div data-playground-route-summary>
-              <strong>{provider}</strong>
-              <span>
-                {requestPrice === null ? (
-                  <a href="/docs/providers">Usage-based pricing</a>
-                ) : (
-                  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 6 }).format(requestPrice) + " per completed request"
-                )}
-              </span>
-            </div>
-            <Button ref={runButton} type="submit" disabled={Boolean(blocked)} aria-disabled={busy}>
-              {busy ? "Running…" : "Run request"} <ArrowRight size={17} aria-hidden="true" />
-            </Button>
-            {busy && (
-              <Button type="button" variant="outline" onClick={() => pending.current?.abort()}>
-                Stop waiting
-              </Button>
-            )}
-            {blocked && <p>{blocked}</p>}
-          </div>
-        </form>
+        <RequestForm
+          formId={formId}
+          endpoint={endpoint}
+          workload={workload}
+          busy={busy}
+          blocked={blocked}
+          provider={provider}
+          requestPrice={requestPrice}
+          fileHintId={fileHintId}
+          fileName={fileName}
+          runButtonRef={runButtonRef}
+          onFileName={setFileName}
+          onStop={() => pendingRef.current?.abort()}
+          onSubmit={(event) => void run(event)}
+        />
       </section>
-      <section data-playground-output aria-label="Result" data-idle={(!busy && !result && !error && !notice) || undefined}>
-        {(busy || result || error || notice) && (
-          <header data-playground-pane-header>
-            <div>
-              <h2>Result</h2>
-              {selectedRun && (
-                <p data-playground-result-meta>
-                  {selectedRun.provider} · {selectedRun.model}
-                </p>
-              )}
-            </div>
-            {result?.text && <PlaygroundCopyButton value={result.text} label="Copy result" />}
-          </header>
-        )}
-        <div data-playground-result>
-          <p className={result ? "sr-only" : undefined} data-playground-result-status={result ? undefined : ""} role="status">
-            {busy ? "Running request…" : result ? "Request completed." : notice}
-          </p>
-          {error && (
-            <Alert variant="destructive" data-playground-request-error>
-              {error}
-            </Alert>
-          )}
-          {partial && (
-            <pre tabIndex={0} aria-label="Partial transcript">
-              {partial}
-            </pre>
-          )}
-          {result && <PlaygroundResultContent endpoint={endpoint} {...result} imageUrl={imageUrl} audioUrl={result.audioUrl} />}
-        </div>
-        {result?.requestId && (
-          <footer data-playground-result-footer>
-            <div>
-              <span>Request reference</span>
-              <code>{result.requestId}</code>
-            </div>
-            <a href="/console/usage#recent-request-references">View usage</a>
-          </footer>
-        )}
-      </section>
+      <ResultPane endpoint={endpoint} busy={busy} result={result} selectedRun={selectedRun} partial={partial} error={error} notice={notice} imageUrl={imageUrl} />
     </div>
   );
 }

@@ -3,8 +3,8 @@
 Every inference request is metered as a row the Usage console rolls up: the
 request's model, provider, key, tokens, cost and status. A request is
 `Pending` while its cost is reserved, then `Complete` when charged,
-`Failed` when released, or `Unreported` when it went under review. Statuses
-match the request log: `pending`, `complete`, `failed`, `unreported`.
+`Failed` when released, or `Unreported` when it goes under review. Request
+logs reflect the status once the request leaves `Pending`.
 
 ## Domain
 
@@ -55,6 +55,7 @@ pure def ownedRowWithId(u: Usage, id: str, wallet: str): List[Row] =
 pure val byValues = Set("w1", "w2")
 pure val idValues = Set("r1", "r2", "r3")
 pure val timeValues = Set(0, 86400000, 172800000)
+pure val nowValues = Set(0, 900000, 87300000, 173700000)
 pure val keyNameValues = Set("CI key", "Console")
 pure val keyIdValues = Set("", "k1")
 pure val projectValues = Set("", "p1")
@@ -116,16 +117,17 @@ pure def charge(u: Usage, by: str, id: str, input: int, output: int, cached: int
 
 A stream that dies after serving part of its answer never reports its usage:
 the row goes under review with what the shell estimated it served — tokens
-and the charge actually captured, never more than the reserve. Bytes are not
-tokens: the shell estimates both input and output at four characters per
-token, the conservative factor it uses everywhere it must estimate, so the
-row never presents a byte count as measured tokens.
+and the charge actually captured, never more than the reserve. The shell
+estimates one token per four Unicode characters in the serialized input
+with framing allowance and in the served text, reasoning and tool calls.
+The size used to cap or reserve a request can be more conservative. A
+failed and released request records zero charge.
 
 ```quint
 pure def canRelease(u: Usage, by: str, id: str): bool = ownedRowWithId(u, id, by).some(r => r.status == Pending)
 
 pure def release(u: Usage, by: str, id: str): Usage =
-  { rows: u.rows.listMap(r => if (r.id == id and r.wallet == by) { ...r, status: Failed } else r) }
+  { rows: u.rows.listMap(r => if (r.id == id and r.wallet == by) { ...r, cost: 0, status: Failed } else r) }
 
 pure def canUnreported(u: Usage, by: str, id: str, input: int, output: int, cost: int): bool =
   ownedRowWithId(u, id, by).some(r => r.status == Pending and input >= 0 and output >= 0 and cost >= 0 and cost <= r.cost)
@@ -173,13 +175,16 @@ pure def alwaysRowsAreWellFormed(u: Usage): bool =
 
 ### Rows are never removed and settled rows never change
 
+Complete and failed rows stay fixed. An unreported row remains open for a
+review of the provider evidence.
+
 ```quint
 pure def stepRowsOnlyGrow(before: Usage, after: Usage): bool =
   before.rows.every(r => rowWithId(after, r.id).length() == 1)
 
 pure def stepSettledRowsAreFixed(before: Usage, after: Usage): bool =
   before.rows.every(r =>
-    r.status == Pending or rowWithId(after, r.id).every(a => a == r))
+    r.status == Pending or r.status == Unreported or rowWithId(after, r.id).every(a => a == r))
 ```
 
 ### A pending row can only settle, fail or go under review
@@ -199,6 +204,37 @@ pure def stepPendingSettles(before: Usage, after: Usage): bool =
 pure def sometimesCompleted(u: Usage): bool = u.rows.some(r => r.status == Complete)
 
 pure def sometimesHeld(u: Usage): bool = u.rows.some(r => r.status == Pending or r.status == Unreported)
+```
+
+## Story: Resolve held credit
+
+> As an administrator, I want to record a verified charge or return the
+> customer's held credit, with an audit note that explains the decision.
+
+### A held amount can only be resolved within the amount under review
+
+An unreported request can be reviewed immediately. A pending request
+becomes eligible after 15 minutes, past the maximum lifetime of a live
+stream, while it remains pending. The background sweep also reconciles stale
+pending requests against the ledger. It releases any remaining hold when
+no charge was captured, and it preserves a charge already in the ledger.
+A zero final charge marks the usage failed. A positive charge marks it
+complete. Other measurements and the request's identity remain.
+
+```quint
+pure val pendingReviewMs = 900000
+
+pure def heldCreditMayBeReviewed(row: Row, now: int): bool =
+  row.cost > 0 and (row.status == Unreported or (row.status == Pending and now - row.time >= pendingReviewMs))
+
+pure def canResolveHeld(u: Usage, by: str, id: str, cost: int, now: int): bool =
+  ownedRowWithId(u, id, by).some(r => heldCreditMayBeReviewed(r, now) and cost >= 0 and cost <= r.cost)
+
+pure def resolveHeld(u: Usage, by: str, id: str, cost: int, now: int): Usage =
+  { rows: u.rows.listMap(r =>
+      if (r.id == id and r.wallet == by and heldCreditMayBeReviewed(r, now)) {
+        ...r, cost: cost, status: (if (cost == 0) Failed else Complete)
+      } else r) }
 ```
 
 ## Story: Roll usage up

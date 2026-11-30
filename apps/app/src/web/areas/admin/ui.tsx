@@ -1,100 +1,109 @@
-import type { ReactNode } from "react";
+import { SearchX } from "lucide-react";
 import {
-  Alert,
-  Badge,
-  Button,
-  Card,
-  CardTitle,
-  EmptyState,
-  ErrorState,
-  LoadingState,
-  SegmentedControl,
-  SegmentedControlItem,
-  Table,
-  TableContainer,
+  EmptyState as UiEmptyState,
+  Skeleton as UiSkeleton,
+  Spinner as UiSpinner,
   cn,
 } from "@repo/ui";
+import { useCallback, useState, useSyncExternalStore, type ReactNode } from "react";
+import { scheduleAfter } from "../../schedule.vibe";
 
-export function AdminLoading() {
-  return <LoadingState label="Loading admin data" />;
-}
+const pillTones = {
+  ok: "border-ok/40 text-ok",
+  warn: "border-warn/40 text-warn",
+  error: "border-destructive/40 text-destructive",
+  info: "border-info/40 text-info",
+  muted: "border-border text-muted-foreground",
+};
 
-export function AdminError({ message, retry }: { message: string; retry: () => void }) {
-  return (
-    <ErrorState title="Admin data unavailable" message={message}>
-      <Button type="button" variant="outline" size="sm" onClick={retry}>Retry</Button>
-    </ErrorState>
-  );
-}
-
-export function Panel({ title, aside, children, className }: { title?: string; aside?: ReactNode; children: ReactNode; className?: string }) {
-  return (
-    <Card className={cn("min-w-0 gap-0 overflow-hidden p-0", className)}>
-      {Boolean(title || aside) && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
-          {title && <CardTitle className="text-ui font-medium">{title}</CardTitle>}
-          {aside}
-        </div>
-      )}
-      <div className="min-w-0">{children}</div>
-    </Card>
-  );
-}
-
-export function Empty({ title, children }: { title: string; children?: ReactNode }) {
-  return <EmptyState title={title} className="py-10">{children}</EmptyState>;
-}
-
-export function ChoiceGroup<T extends string>({ label, value, choices, onChange }: {
-  label: string;
-  value: T;
-  choices: readonly { value: T; label: string }[];
-  onChange: (value: T) => void;
+export function Pill({
+  tone = "muted",
+  children,
+}: {
+  tone?: keyof typeof pillTones;
+  children: ReactNode;
 }) {
   return (
-    <SegmentedControl value={value} aria-label={label} className="max-w-full flex-wrap" onValueChange={(next) => onChange(next as T)}>
-      {choices.map((choice) => <SegmentedControlItem key={choice.value} value={choice.value}>{choice.label}</SegmentedControlItem>)}
-    </SegmentedControl>
+    <span className={cn("inline-flex items-center rounded-full border px-2.5 py-1 font-mono text-xs", pillTones[tone])}>
+      {children}
+    </span>
   );
 }
 
-export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
+export function EmptyState({
+  title,
+  hint,
+  action,
+}: {
+  title: string;
+  hint?: string;
+  action?: ReactNode;
+}) {
   return (
-    <Card className="gap-1 px-4 py-3">
-      <p className="text-micro font-medium uppercase tracking-micro text-muted-foreground">{label}</p>
-      <div className="flex items-end justify-between gap-3">
-        <p className="text-heading font-medium tracking-heading text-foreground">{value}</p>
-        {hint === undefined ? null : <p className="text-right text-meta text-muted-foreground">{hint}</p>}
-      </div>
-    </Card>
+    <UiEmptyState
+      title={title}
+      icon={<SearchX size={20} />}
+      className="gap-1.5 px-4 py-[34px]"
+    >
+      {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
+      {action}
+    </UiEmptyState>
   );
 }
 
-export function StatusMark({ tone, children }: { tone: "ok" | "warn" | "error" | "info" | "muted"; children: ReactNode }) {
-  return <Badge variant={tone === "error" ? "destructive" : tone}>{children}</Badge>;
-}
-
-export function stateLabel(state: string) {
-  return state === "InProgress" ? "In progress" : state;
-}
-
-export function stateTone(state: string): "ok" | "warn" | "error" | "info" | "muted" {
-  if (["Active", "Complete", "Resolved", "Finalized", "done"].includes(state)) return "ok";
-  if (["Pending", "Open", "Unreported"].includes(state)) return "warn";
-  if (["Failed", "Suspended", "Revoked", "Expired"].includes(state)) return "error";
-  if (["InProgress"].includes(state)) return "info";
-  return "muted";
-}
-
-export function TableFrame({ children }: { children: ReactNode }) {
+export function Skeleton({ rows = 4 }: { rows?: number }) {
+  const slots = Array.from({ length: rows }, (_, number) => "placeholder-" + number);
   return (
-    <TableContainer className="rounded-none border-0" label="Admin data">
-      <Table responsive>{children}</Table>
-    </TableContainer>
+    <div className="grid gap-2 py-2.5" aria-hidden="true">
+      {slots.map((slot) => <UiSkeleton key={slot} className="h-[34px]" />)}
+    </div>
   );
 }
 
-export function FormError({ message }: { message: string }) {
-  if (!message) return null;
-  return <Alert variant="destructive" className="mt-3">{message}</Alert>;
+export function Spinner({ label = "Loading…" }: { label?: string }) {
+  return (
+    <p className="flex items-center gap-2 py-2.5 text-muted-foreground" role="status">
+      <UiSpinner aria-hidden="true" /> {label}
+    </p>
+  );
+}
+
+export function Toolbar({ children }: { children: ReactNode }) {
+  return (
+    <div data-admin-toolbar className="flex min-w-0 flex-wrap items-center gap-x-[9px] gap-y-2 *:min-w-0 [&>input]:w-auto [&>input]:max-w-full [&>select]:w-auto [&>select]:max-w-full">
+      {children}
+    </div>
+  );
+}
+
+function pollingSnapshot() {
+  let clock = { revision: 0, at: 0 };
+
+  return {
+    read: () => clock,
+    subscribe(ms: number, notify: () => void) {
+      let cancel = scheduleAfter(ms, tick);
+
+      function tick() {
+        cancel = scheduleAfter(ms, tick);
+        clock = { revision: clock.revision + 1, at: Date.now() };
+        notify();
+      }
+
+      return () => cancel();
+    },
+  };
+}
+
+export function usePollingSnapshot(ms: number, enabled = true) {
+  const [snapshot] = useState(pollingSnapshot);
+  const subscribe = useCallback(
+    (notify: () => void) => enabled ? snapshot.subscribe(ms, notify) : () => {},
+    [enabled, ms, snapshot],
+  );
+  return useSyncExternalStore(subscribe, snapshot.read, snapshot.read);
+}
+
+export function usePolling(ms: number, enabled = true) {
+  return usePollingSnapshot(ms, enabled).revision;
 }

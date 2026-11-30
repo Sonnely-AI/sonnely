@@ -1,14 +1,16 @@
 // spec/app/console/logs.md, "Story: Review request activity"
 import { Activity, ArrowUpRight, Download, List, RefreshCw, Search } from "lucide-react";
-import { useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
-import { Button, DataTable, FilterPanel, Input, SearchField, Select } from "@repo/ui";
+import { useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { Alert, Button, Card, Dialog, DialogContent, DialogTitle, Input, Label, cn } from "@repo/ui";
 import type { LogEntry, Logs, LogStatus, Window } from "../../../../gen/app__console__logs.ts";
 import { catalog } from "../../../../gen/app__console__catalog.ts";
 import { visible } from "../../../../gen/app__console__logs.ts";
 import { useRemote, type Remote } from "../../remote.ts";
+import { SearchField } from "../../search.tsx";
 import { useWorkspaceSession } from "./frame.tsx";
 import {
   CopyButton,
+  FilterPanel,
   WorkspaceHeading,
   amount,
   creditBalance,
@@ -16,7 +18,7 @@ import {
   milliseconds,
 } from "./bits.tsx";
 import { providerIds, providerNames } from "./logs-shared.tsx";
-import { DetailRows, FieldLabel, SideDrawer, StatusPill, panelClass } from "./ops.tsx";
+import "./logs.css";
 
 const defaults = { days: "7", provider: "", model: "", keyName: "", status: "" };
 const statusLabels: Record<LogStatus, string> = {
@@ -36,6 +38,12 @@ const machineStatus: Record<LogStatus, string> = {
   Complete: "complete",
   Failed: "failed",
   Unreported: "unreported",
+};
+const statusTones: Record<LogStatus, string> = {
+  Pending: "border-info/40 bg-info/10 text-info",
+  Complete: "border-ok/40 bg-ok/10 text-ok",
+  Failed: "border-destructive/40 bg-destructive/10 text-destructive",
+  Unreported: "border-warn/50 bg-warn/10 text-warn",
 };
 const formatTime = new Intl.DateTimeFormat("en", {
   month: "short",
@@ -72,15 +80,16 @@ type LogRow = LogEntry & {
   stream?: boolean;
 };
 
+const captionClass = "text-sm text-muted-foreground";
+const linkClass = "inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline";
+const controlLabelClass = "grid min-w-0 gap-1 text-sm text-muted-foreground";
+const selectClass = "h-9 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm text-foreground";
+const tableWrapClass = "overflow-x-auto rounded-md border border-border";
+const tableClass = "w-full border-collapse text-left text-sm";
+const tableHeadClass = "border-b border-border px-3 py-2 font-mono text-xs font-medium uppercase tracking-wide text-muted-foreground";
+const tableCellClass = "border-b border-border px-3 py-3 align-top whitespace-nowrap";
+
 const locationEvent = "sonnely:locationchange";
-
-function interceptLogsPopstate(event: Event) {
-  if (window.location.pathname !== logPath) return;
-  event.stopImmediatePropagation();
-  window.dispatchEvent(new Event(locationEvent));
-}
-
-if (typeof window !== "undefined") window.addEventListener("popstate", interceptLogsPopstate);
 
 function subscribeLocation(callback: () => void) {
   window.addEventListener("popstate", callback);
@@ -166,96 +175,133 @@ function requestLogCsv(rows: readonly LogRow[]) {
   );
 }
 
-function RequestDetail({ id, row, loaded, close }: { id: string; row: LogRow | undefined; loaded: boolean; close: () => void }) {
-  const [error, setError] = useState("");
-  const linkClass = "inline-flex w-max items-center gap-1 text-ui text-primary hover:underline";
-
+function DetailList({ fields }: { fields: [string, string | number | undefined][] }) {
   return (
-    <SideDrawer
-      open
-      onOpenChange={(next) => { if (!next) close(); }}
-      title={(
-        <>
-          <h2 id="request-detail-heading" className="text-heading leading-heading font-medium">Request details</h2>
-          {row && <p className="mt-1 text-meta text-muted-foreground">{statusLabels[row.status]} · {time(rowTime(row))}</p>}
-        </>
+    <dl className="grid">
+      {fields.map(([name, value]) =>
+        value === undefined ? null : (
+          <div key={name} className="grid gap-1 border-b border-border py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] sm:gap-3">
+            <dt className="text-sm text-muted-foreground">{name}</dt>
+            <dd className="min-w-0 break-words text-sm">{value}</dd>
+          </div>
+        ),
       )}
-    >
-      <div className="grid gap-5">
-        {error ? (
-          <>
-            <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-ui text-destructive" role="alert">{error}</p>
-            <Button type="button" variant="ghost" size="sm" className="w-max" onClick={() => setError("")}>Retry</Button>
-          </>
-        ) : !row && loaded ? (
-          <p role="status" className="text-ui text-muted-foreground">Request {id} is not in this workspace’s history. Check the reference, or sign in with the wallet that ran it.</p>
-        ) : !row ? (
-          <p role="status" className="text-ui text-muted-foreground">Loading request details…</p>
-        ) : (
-          <>
-            {sampleHistoryIds.has(row.id) && (
-              <p className="rounded-md border border-border bg-secondary px-3 py-2 text-meta text-muted-foreground" role="note">Sample row: part of the seeded example history every workspace opens with, not a real request you ran.</p>
-            )}
-            <div className="flex flex-wrap gap-2">
-              <CopyButton value={row.id} label="Copy request reference" quiet={false} />
-              <CopyButton value={location.origin + detailPath(row.id)} label="Copy link to request" quiet={false} />
-            </div>
-            <h3 className="text-body font-strong">Route and status</h3>
-            {!!row.providerRejections?.length && (
-              <ol className="grid gap-1.5 rounded-md border border-border bg-secondary/50 p-3 text-ui text-muted-foreground" aria-label="Provider attempts">
-                {row.providerRejections.map((attempt) => (
-                  <li key={attempt.provider}>
-                    {providerNames[attempt.provider] ?? attempt.provider} · Rate limited (HTTP 429) · {milliseconds(attempt.endedAt - attempt.startedAt)}
-                  </li>
-                ))}
-                <li>{providerNames[row.provider] ?? row.provider} · {statusLabels[row.status]}</li>
-              </ol>
-            )}
-            <DetailRows
-              fields={[
-                ["Request reference", row.id],
-                ["Model ID", row.model],
-                ["Provider", providerNames[row.provider] ?? row.provider],
-                ["Endpoint", row.endpoint ? "/" + row.endpoint : undefined],
-                ["Key", row.keyName],
-                ["Provider status", row.providerStatus],
-                ["Provider request", row.providerRequest],
-                ["Outcome", row.outcome],
-                ["Streaming", row.stream === undefined ? undefined : row.stream ? "Yes" : "No"],
-              ]}
-            />
-            <h3 className="text-body font-strong">Usage and billing</h3>
-            <DetailRows
-              fields={[
-                ["Billing", billing(row)],
-                ["Input tokens", amount(row.input)],
-                ["Output tokens", amount(row.output)],
-                ["Cached input tokens", amount(row.cachedTokens)],
-                ["Reasoning output tokens", amount(row.reasoningTokens)],
-              ]}
-            />
-            <h3 className="text-body font-strong">Timing</h3>
-            <DetailRows
-              fields={[
-                ["Started", time(rowTime(row))],
-                ["Settled", row.settledAt === undefined ? undefined : time(row.settledAt)],
-                ["Total duration", milliseconds(row.durationMs)],
-                ["Provider duration", milliseconds(row.providerDurationMs)],
-                ["Time to first token", milliseconds(row.timeToFirstTokenMs)],
-              ]}
-            />
-            {(row.endpoint === "chat/completions" || !row.endpoint) && (
-              <a className={linkClass} href="/verify">Inspect a completion receipt <ArrowUpRight size={15} aria-hidden="true" /></a>
-            )}
-            <a className={linkClass} href="/console/support">Get help with a request <ArrowUpRight size={15} aria-hidden="true" /></a>
-          </>
-        )}
-      </div>
-    </SideDrawer>
+    </dl>
   );
 }
 
-function LogResults({ rows, error, open }: { rows: LogRow[]; error: string | undefined; open: (id: string) => void }) {
+function RequestDetail({ id, row, loaded, close, restoreFocus }: {
+  id: string;
+  row: LogRow | undefined;
+  loaded: boolean;
+  close: () => void;
+  restoreFocus: (event: Event) => void;
+}) {
+  return (
+    <Dialog open onOpenChange={(open) => {
+      if (!open) close();
+    }}>
+      <DialogContent data-log-part="drawer" closeLabel="Close request details" onCloseAutoFocus={restoreFocus} className="gap-0 overflow-y-auto p-0">
+        <div className="sticky top-0 border-b border-border bg-popover px-5 py-4 pr-14">
+          <DialogTitle className="text-lg font-semibold">Request details</DialogTitle>
+          {row && (
+            <p className={captionClass}>
+              {statusLabels[row.status]} · {time(rowTime(row))}
+            </p>
+          )}
+        </div>
+        <div className="grid gap-4 px-5 py-5">
+          {!row && loaded ? (
+            <p role="status" className={captionClass}>
+              Request {id} is not in this workspace’s history. Check the reference, or sign in with the wallet that ran it.
+            </p>
+          ) : !row ? (
+            <p role="status" className={captionClass}>
+              Loading request details…
+            </p>
+          ) : (
+            <>
+              {sampleHistoryIds.has(row.id) && (
+                <Alert variant="info">
+                  Sample row: part of the seeded example history every workspace opens with, not a real request you ran.
+                </Alert>
+              )}
+              <div className="flex flex-wrap items-center gap-2">
+                <CopyButton value={row.id} label="Copy request reference" />
+                <CopyButton value={location.origin + detailPath(row.id)} label="Copy link to request" />
+              </div>
+              <section aria-labelledby="request-route-heading">
+                <h3 id="request-route-heading" className="mb-2 text-sm font-semibold">Route and status</h3>
+                {!!row.providerRejections?.length && (
+                  <ol className="mb-3 grid gap-1 pl-5 text-sm text-muted-foreground" aria-label="Provider attempts">
+                    {row.providerRejections.map((attempt) => (
+                      <li key={attempt.provider}>
+                        {providerNames[attempt.provider] ?? attempt.provider} · Rate limited (HTTP 429) ·{" "}
+                        {milliseconds(attempt.endedAt - attempt.startedAt)}
+                      </li>
+                    ))}
+                    <li>
+                      {providerNames[row.provider] ?? row.provider} · {statusLabels[row.status]}
+                    </li>
+                  </ol>
+                )}
+                <DetailList
+                  fields={[
+                    ["Request reference", row.id],
+                    ["Model ID", row.model],
+                    ["Provider", providerNames[row.provider] ?? row.provider],
+                    ["Endpoint", row.endpoint ? "/" + row.endpoint : undefined],
+                    ["Key", row.keyName],
+                    ["Provider status", row.providerStatus],
+                    ["Provider request", row.providerRequest],
+                    ["Outcome", row.outcome],
+                    ["Streaming", row.stream === undefined ? undefined : row.stream ? "Yes" : "No"],
+                  ]}
+                />
+              </section>
+              <section aria-labelledby="request-usage-heading">
+                <h3 id="request-usage-heading" className="mb-2 text-sm font-semibold">Usage and billing</h3>
+                <DetailList
+                  fields={[
+                    ["Billing", billing(row)],
+                    ["Input tokens", amount(row.input)],
+                    ["Output tokens", amount(row.output)],
+                    ["Cached input tokens", amount(row.cachedTokens)],
+                    ["Reasoning output tokens", amount(row.reasoningTokens)],
+                  ]}
+                />
+              </section>
+              <section aria-labelledby="request-timing-heading">
+                <h3 id="request-timing-heading" className="mb-2 text-sm font-semibold">Timing</h3>
+                <DetailList
+                  fields={[
+                    ["Started", time(rowTime(row))],
+                    ["Settled", row.settledAt === undefined ? undefined : time(row.settledAt)],
+                    ["Total duration", milliseconds(row.durationMs)],
+                    ["Provider duration", milliseconds(row.providerDurationMs)],
+                    ["Time to first token", milliseconds(row.timeToFirstTokenMs)],
+                  ]}
+                />
+              </section>
+              <div className="grid gap-2">
+                {(row.endpoint === "chat/completions" || !row.endpoint) && (
+                  <a className={linkClass} href="/verify">
+                    Inspect a completion receipt <ArrowUpRight size={15} aria-hidden="true" />
+                  </a>
+                )}
+                <a className={linkClass} href="/console/support">
+                  Get help with a request <ArrowUpRight size={15} aria-hidden="true" />
+                </a>
+              </div>
+            </>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function LogResults({ rows, error, open }: { rows: LogRow[]; error: string | undefined; open: (id: string, trigger: HTMLElement) => void }) {
   const [limit, setLimit] = useState(pageSize);
   const shown = rows.slice(0, limit);
   const nextCursor = rows.length > limit;
@@ -272,57 +318,80 @@ function LogResults({ rows, error, open }: { rows: LogRow[]; error: string | und
   }
 
   return (
-    <section className={`${panelClass} grid gap-4`} aria-labelledby="request-log-table-heading">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="request-log-table-heading" className="text-heading leading-heading font-medium">Request history</h2>
-        <Button type="button" variant="ghost" size="sm" disabled={!rows.length} onClick={exportRows}>
-          <Download size={16} aria-hidden="true" /> Export loaded CSV
-        </Button>
-      </div>
-      <p role="status" className="text-ui text-muted-foreground">
-        {!rows.length ? error ? "Request history unavailable." : "No matching requests." : `${rows.length} ${rows.length === 1 ? "request" : "requests"} loaded`}
-      </p>
-      {error && <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-ui text-destructive" role="alert">{error}</p>}
-      {!!shown.length && (
-        <DataTable
-          rows={shown}
-          rowKey={(row) => row.id}
-          labelledBy="request-log-table-heading"
-          columns={[
-            {
-              label: "Request", header: true, value: (row) => (
-                <span className="grid gap-1 whitespace-normal">
-                  <a
-                    className="inline-flex w-max text-ui font-medium text-primary hover:underline"
-                    href={detailPath(row.id)}
-                    aria-label={`View ${modelNames.get(row.model) ?? row.model} request ${row.id}`}
-                    onClick={(event) => { event.preventDefault(); open(row.id); }}
-                  >
-                    {modelNames.get(row.model) ?? row.model}
-                  </a>
-                  <span className="text-meta text-muted-foreground">{time(rowTime(row))}</span>
-                  {row.endpoint && <code className="font-mono text-meta text-muted-foreground">/{row.endpoint}</code>}
-                  {sampleHistoryIds.has(row.id) && <span className="text-meta text-muted-foreground">Sample</span>}
-                </span>
-              ),
-            },
-            { label: "Provider", value: (row) => providerNames[row.provider] ?? row.provider },
-            {
-              label: "Status",
-              value: (row) => <StatusPill tone={row.status === "Complete" ? "ok" : row.status === "Failed" ? "destructive" : row.status === "Pending" ? "info" : "warn"}>{statusLabels[row.status]}</StatusPill>,
-            },
-            { label: "Duration", value: (row) => milliseconds(row.durationMs) ?? "—" },
-            { label: "Tokens", value: (row) => amount(row.input + row.output) },
-            { label: "Billing", span: true, value: (row) => billing(row) },
-          ]}
-        />
-      )}
-      {nextCursor && (
-        <div className="flex justify-center border-t border-border pt-3">
-          <Button type="button" variant="ghost" size="sm" onClick={() => setLimit((value) => value + pageSize)}>Load older requests</Button>
+    <Card asChild>
+      <section aria-labelledby="request-log-table-heading">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="request-log-table-heading" className="text-base font-semibold">Request history</h2>
+          <Button variant="outline" size="sm" disabled={!rows.length} onClick={exportRows}>
+            <Download size={16} aria-hidden="true" /> Export loaded CSV
+          </Button>
         </div>
-      )}
-    </section>
+        <p role="status" className={captionClass}>
+          {!rows.length
+            ? error
+              ? "Request history unavailable."
+              : "No matching requests."
+            : `${rows.length} ${rows.length === 1 ? "request" : "requests"} loaded`}
+        </p>
+        {error && <Alert variant="destructive">{error}</Alert>}
+        {!!shown.length && (
+          <div data-log-part="card-table" className={tableWrapClass} role="region" aria-labelledby="request-log-table-heading" tabIndex={0}>
+            <table className={tableClass} aria-label="Request logs">
+              <thead>
+                <tr>
+                  <th scope="col" className={tableHeadClass}>Request</th>
+                  <th scope="col" className={tableHeadClass}>Provider</th>
+                  <th scope="col" className={tableHeadClass}>Status</th>
+                  <th scope="col" className={tableHeadClass}>Duration</th>
+                  <th scope="col" className={tableHeadClass}>Tokens</th>
+                  <th scope="col" className={tableHeadClass}>Billing</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((row) => (
+                  <tr key={row.id}>
+                    <th scope="row" className={cn(tableCellClass, "font-medium whitespace-normal")}>
+                      <div className="grid min-w-52 gap-1 font-normal">
+                        <a
+                          className={linkClass}
+                          href={detailPath(row.id)}
+                          aria-label={`View ${modelNames.get(row.model) ?? row.model} request ${row.id}`}
+                          onClick={(event) => {
+                            event.preventDefault();
+                            open(row.id, event.currentTarget);
+                          }}
+                        >
+                          {modelNames.get(row.model) ?? row.model}
+                        </a>
+                        <span className={captionClass}>{time(rowTime(row))}</span>
+                        {row.endpoint && <code className={cn(captionClass, "font-mono")}>/{row.endpoint}</code>}
+                        {sampleHistoryIds.has(row.id) && <span className={captionClass}>Sample</span>}
+                      </div>
+                    </th>
+                    <td data-label="Provider" className={tableCellClass}>{providerNames[row.provider] ?? row.provider}</td>
+                    <td data-label="Status" className={tableCellClass}>
+                      <span className={cn("inline-flex w-max items-center whitespace-nowrap rounded-full border px-2.5 py-1 font-mono text-xs", statusTones[row.status])}>
+                        {statusLabels[row.status]}
+                      </span>
+                    </td>
+                    <td data-label="Duration" className={tableCellClass}>{milliseconds(row.durationMs) ?? "—"}</td>
+                    <td data-label="Tokens" className={tableCellClass}>{amount(row.input + row.output)}</td>
+                    <td data-label="Billing" data-span className={tableCellClass}>{billing(row)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {nextCursor && (
+          <div className="flex pt-2">
+            <Button variant="outline" onClick={() => setLimit((value) => value + pageSize)}>
+              Load older requests
+            </Button>
+          </div>
+        )}
+      </section>
+    </Card>
   );
 }
 
@@ -362,18 +431,66 @@ function FiltersForm({ initial, logs }: { initial: typeof defaults; logs: Remote
   }
 
   return (
-    <form className="grid w-full gap-3" onSubmit={(event) => void applyFilters(event)}>
+    <form className="grid gap-3" onSubmit={(event) => void applyFilters(event)}>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        <FieldLabel>Date range<Select value={draft.days} onChange={(event) => setDraft({ ...draft, days: event.target.value })}><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="all">All time</option></Select></FieldLabel>
-        <FieldLabel>Provider<Select value={draft.provider} onChange={(event) => setDraft({ ...draft, provider: event.target.value })}><option value="">All providers</option>{providerIds.map((id) => <option key={id} value={id}>{providerNames[id]}</option>)}</Select></FieldLabel>
-        <FieldLabel>Status<Select value={draft.status} onChange={(event) => setDraft({ ...draft, status: event.target.value })}><option value="">All statuses</option>{Object.keys(lowerStatus).map((id) => <option key={id} value={id}>{statusLabels[lowerStatus[id]]}</option>)}</Select></FieldLabel>
-        <FieldLabel>Model ID<Input value={draft.model} maxLength={100} placeholder="Any model" onChange={(event) => setDraft({ ...draft, model: event.target.value })} /></FieldLabel>
-        <FieldLabel>Key name<Input value={draft.keyName} maxLength={60} placeholder="Any key" onChange={(event) => setDraft({ ...draft, keyName: event.target.value })} /></FieldLabel>
+        <Label className={controlLabelClass}>
+          Date range
+          <select className={selectClass} value={draft.days} onChange={(event) => setDraft({ ...draft, days: event.target.value })}>
+            <option value="7">Last 7 days</option>
+            <option value="30">Last 30 days</option>
+            <option value="90">Last 90 days</option>
+            <option value="all">All time</option>
+          </select>
+        </Label>
+        <Label className={controlLabelClass}>
+          Provider
+          <select className={selectClass} value={draft.provider} onChange={(event) => setDraft({ ...draft, provider: event.target.value })}>
+            <option value="">All providers</option>
+            {providerIds.map((id) => (
+              <option key={id} value={id}>
+                {providerNames[id]}
+              </option>
+            ))}
+          </select>
+        </Label>
+        <Label className={controlLabelClass}>
+          Status
+          <select className={selectClass} value={draft.status} onChange={(event) => setDraft({ ...draft, status: event.target.value })}>
+            <option value="">All statuses</option>
+            {Object.keys(lowerStatus).map((id) => (
+              <option key={id} value={id}>
+                {statusLabels[lowerStatus[id]]}
+              </option>
+            ))}
+          </select>
+        </Label>
+        <Label className={controlLabelClass}>
+          Model ID
+          <Input
+            value={draft.model}
+            maxLength={100}
+            placeholder="Any model"
+            onChange={(event) => setDraft({ ...draft, model: event.target.value })}
+          />
+        </Label>
+        <Label className={controlLabelClass}>
+          Key name
+          <Input
+            value={draft.keyName}
+            maxLength={60}
+            placeholder="Any key"
+            onChange={(event) => setDraft({ ...draft, keyName: event.target.value })}
+          />
+        </Label>
       </div>
-      <div className="flex flex-wrap justify-end gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button type="submit">Apply filters</Button>
-        <Button variant="ghost" type="button" disabled={filtersAreDefault(logs.state)} onClick={() => void logs.send({ type: "resetFilters" })}>Reset</Button>
-        <Button variant="ghost" type="button" onClick={() => void sendFilters(initial)}><RefreshCw size={15} aria-hidden="true" /> Refresh</Button>
+        <Button variant="outline" disabled={filtersAreDefault(logs.state)} onClick={() => void logs.send({ type: "resetFilters" })}>
+          Reset
+        </Button>
+        <Button variant="outline" onClick={() => void sendFilters(initial)}>
+          <RefreshCw size={15} aria-hidden="true" /> Refresh
+        </Button>
       </div>
     </form>
   );
@@ -381,8 +498,10 @@ function FiltersForm({ initial, logs }: { initial: typeof defaults; logs: Remote
 
 export function LogsSection() {
   const session = useWorkspaceSession();
-  const logs = useRemote<Logs>("console__logs");
+  const logs = useRemote("console__logs");
   const [lookup, setLookup] = useState("");
+  const lookupRef = useRef<HTMLInputElement>(null);
+  const detailTriggerRef = useRef<HTMLElement>(null);
   const requestId = new URLSearchParams(useSyncExternalStore(subscribeLocation, locationSearch)).get("request");
   const state = logs.state;
 
@@ -409,54 +528,90 @@ export function LogsSection() {
     navigateLogs(logPath, true);
   }
 
-  function openDetail(id: string) {
+  function openDetail(id: string, trigger: HTMLElement | null) {
+    detailTriggerRef.current = trigger;
     navigateLogs(detailPath(id));
   }
 
+  function restoreDetailFocus(event: Event) {
+    event.preventDefault();
+    const trigger = detailTriggerRef.current;
+    detailTriggerRef.current = null;
+    (trigger?.isConnected ? trigger : lookupRef.current)?.focus();
+  }
+
   return (
-    <div className="grid gap-4">
-      <WorkspaceHeading icon={List} title="Request logs" description="Inspect routing, timing, tokens, and charges.">
-        <Button asChild variant="ghost" size="sm"><a href="/console/usage"><Activity size={16} aria-hidden="true" /> View usage</a></Button>
+    <div data-log-part="root" className="grid min-w-0 gap-4 pb-7">
+      <WorkspaceHeading
+        icon={List}
+        title="Request logs"
+        description="Find inference requests and review routing, timing, token usage, and charges."
+      >
+        <Button asChild variant="outline">
+          <a href="/console/usage">
+            <Activity size={16} aria-hidden="true" /> View usage
+          </a>
+        </Button>
       </WorkspaceHeading>
       {!signedIn ? (
-        <p className={`${panelClass} text-ui text-muted-foreground`}>Connect a Solana wallet to view your request logs.</p>
+        <Card>
+          <p className={captionClass}>Connect a Solana wallet to view your request logs.</p>
+        </Card>
       ) : (
         <>
-          <section className="grid gap-3" aria-label="Request log controls">
-            <form
-              className={`${panelClass} flex flex-wrap items-end gap-3`}
-              onSubmit={(event) => {
-                event.preventDefault();
-                const id = lookup.trim().toLowerCase();
-                if (id) openDetail(id);
-              }}
-            >
-              <FieldLabel className="min-w-64 flex-1 max-md:min-w-0 max-md:basis-full">
-                Find a request by reference
-                <SearchField
-                  id="log-lookup-input"
-                  placeholder="Paste a request reference"
-                  minLength={20}
-                  maxLength={80}
-                  pattern="[a-zA-Z0-9-]{20,80}"
-                  spellCheck={false}
-                  autoComplete="off"
-                  required
-                  value={lookup}
-                  onChange={(event) => setLookup(event.target.value)}
-                />
-              </FieldLabel>
-              <Button type="submit" variant="ghost"><Search size={16} aria-hidden="true" /> Find request</Button>
-            </form>
-            <FilterPanel
-              label="Filter requests"
-              active={state ? [state.window !== "Week", !!state.provider, !!state.model, !!state.keyName, state.showing.tag !== "AnyStatus"].filter(Boolean).length : 0}
-            >
-              <FiltersForm key={filterSignature} initial={state ? machineDraft(state) : defaults} logs={logs} />
-            </FilterPanel>
-          </section>
+          <Card asChild>
+            <section aria-label="Request log controls">
+              <form
+                className="flex flex-wrap items-end gap-3"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const id = lookup.trim().toLowerCase();
+                  const trigger = document.activeElement;
+                  if (id) openDetail(id, trigger instanceof HTMLElement && event.currentTarget.contains(trigger) ? trigger : lookupRef.current);
+                }}
+              >
+                <div className="grid min-w-0 flex-1 basis-60 gap-1">
+                  <span className="text-sm font-medium text-muted-foreground">Find a request by reference</span>
+                  <SearchField
+                    ref={lookupRef}
+                    id="log-lookup-input"
+                    aria-label="Find a request by reference"
+                    placeholder="Paste a request reference"
+                    minLength={20}
+                    maxLength={80}
+                    pattern="[a-zA-Z0-9\-]{20,80}"
+                    spellCheck={false}
+                    autoComplete="off"
+                    required
+                    value={lookup}
+                    onChange={(event) => setLookup(event.target.value)}
+                  />
+                </div>
+                <Button type="submit" variant="outline">
+                  <Search size={16} aria-hidden="true" /> Find request
+                </Button>
+              </form>
+              <FilterPanel
+                label="Filter requests"
+                active={
+                  state
+                    ? [
+                        state.window !== "Week",
+                        !!state.provider,
+                        !!state.model,
+                        !!state.keyName,
+                        state.showing.tag !== "AnyStatus",
+                      ].filter(Boolean).length
+                    : 0
+                }
+                className="grid min-w-0 gap-3"
+              >
+                <FiltersForm key={filterSignature} initial={state ? machineDraft(state) : defaults} logs={logs} />
+              </FilterPanel>
+            </section>
+          </Card>
           <LogResults key={state ? windowDays[state.window] + state.provider + state.model + state.keyName + state.showing.tag : "loading"} rows={rows} error={logs.error} open={openDetail} />
-          {requestId && <RequestDetail key={requestId} id={requestId} row={detailRow} loaded={state !== undefined} close={closeDetail} />}
+          {requestId && <RequestDetail key={requestId} id={requestId} row={detailRow} loaded={state !== undefined} close={closeDetail} restoreFocus={restoreDetailFocus} />}
         </>
       )}
     </div>

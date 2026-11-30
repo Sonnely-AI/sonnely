@@ -1,12 +1,11 @@
 // spec/app/nav.md, "Story: Move around"
-import { Exit, type ManagedRuntime } from "effect";
-import { useCallback } from "react";
-import type { Machine } from "../../gen/app__nav.effect.vibe";
+import { Effect, Exit, type ManagedRuntime } from "effect";
+import { useCallback, useRef } from "react";
+import { Machine } from "../../gen/app__nav.effect.vibe";
 import { useMachine } from "../../gen/app__nav.react.ts";
 import type { Page } from "../../gen/app__nav.ts";
-import { back, current, open } from "./nav.vibe";
+import { back, open } from "./nav.vibe";
 import { pageOf, pathOf, redirectOf } from "./routes.ts";
-import { NavigationContext } from "./shell/navigation.tsx";
 import { titleOf } from "./titles.ts";
 
 export interface AreaModule {
@@ -15,163 +14,167 @@ export interface AreaModule {
 
 const areas = import.meta.glob<AreaModule>("./areas/*/index.tsx", { eager: true });
 
+type NavRuntime = ManagedRuntime.ManagedRuntime<Machine, unknown>;
+
 export interface AppProps {
-  runtime: ManagedRuntime.ManagedRuntime<Machine, unknown>;
+  runtime: NavRuntime;
+  path: string;
 }
 
-function scrollToHash(hash: string): boolean {
-  const target = document.getElementById(hash.slice(1));
-  if (!target) return false;
-  if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
-  target.focus({ preventScroll: true });
-  target.scrollIntoView();
-  return true;
-}
+type ScrollTarget = { path: string; hash: string; position?: number };
 
-function jumpToHash(path: string, hash: string) {
-  history.replaceState(history.state, "", path + hash);
-  scrollToHash(hash);
-}
+type BrowserScroll = {
+  cancel(): void;
+  reveal(target: ScrollTarget): void;
+};
 
-let hashObserver: MutationObserver | undefined;
-
-function scrollWhenPresent(hash: string) {
-  if (!hash || scrollToHash(hash)) return;
-  hashObserver?.disconnect();
-  hashObserver = new MutationObserver(() => {
-    if (scrollToHash(hash)) {
-      hashObserver?.disconnect();
-      hashObserver = undefined;
-    }
-  });
-  hashObserver.observe(document.body, { childList: true, subtree: true });
-}
-
-
-let positionObserver: MutationObserver | undefined;
-
-function historyScrollY() {
-  const state = history.state as { sonnelyScrollY?: unknown } | null;
-  return typeof state?.sonnelyScrollY === "number" && state.sonnelyScrollY > 0 ? state.sonnelyScrollY : undefined;
-}
+const browserScroll = new WeakMap<NavRuntime, BrowserScroll>();
 
 function rememberScrollPosition() {
-  const state = (history.state ?? {}) as Record<string, unknown>;
-  history.replaceState({ ...state, sonnelyScrollY: scrollY }, "");
+  const state: unknown = history.state;
+  history.replaceState({ ...(state !== null && typeof state === "object" ? state : {}), sonnelyScrollY: scrollY }, "");
 }
 
-function scrollPositionWhenPresent(y: number) {
-  positionObserver?.disconnect();
-  positionObserver = new MutationObserver(() => {
-    scrollTo(0, y);
-    positionObserver?.disconnect();
-    positionObserver = undefined;
-  });
-  positionObserver.observe(document.body, { childList: true, subtree: true });
-  scrollTo(0, y);
+function savedScrollPosition(state: unknown) {
+  if (state === null || typeof state !== "object" || !("sonnelyScrollY" in state)) return;
+  const position = state.sonnelyScrollY;
+  if (typeof position === "number" && Number.isFinite(position) && position >= 0) return position;
 }
 
-function openApplicationPath(runtime: ManagedRuntime.ManagedRuntime<Machine, unknown>, path: string) {
-  const url = new URL(path, location.href);
-  if (url.origin !== location.origin || url.search) {
-    window.location.assign(url.href);
-    return;
+function attachBrowserNavigation(root: HTMLDivElement, runtime: NavRuntime, path: string, initialize: boolean) {
+  const mounted = new AbortController();
+  let pending: ScrollTarget | undefined;
+  const observer = new MutationObserver(revealWhenRendered);
+
+  function cancel() {
+    pending = undefined;
+    observer.disconnect();
   }
-  void navigate(runtime, pageOf(url.pathname), url.hash);
-}
 
-export function App({ runtime }: AppProps) {
-  const { state } = useMachine(runtime);
-  const openPath = useCallback((path: string) => openApplicationPath(runtime, path), [runtime]);
-
-  if (!state) return null;
-  let shown: React.ReactNode;
-  for (const key of Object.keys(areas)) {
-    const rendered = areas[key].render(state.page);
-    if (rendered !== null && rendered !== undefined) {
-      shown = rendered;
-      break;
+  function revealWhenRendered() {
+    if (!pending || root.dataset.navigationPath !== pending.path || location.hash !== pending.hash) return;
+    const { hash, position } = pending;
+    if (position !== undefined || !hash) {
+      cancel();
+      scrollTo({ top: position ?? 0, behavior: "instant" });
+      return;
     }
+    const target = document.getElementById(hash.slice(1));
+    if (!target) return;
+    cancel();
+    if (target instanceof HTMLElement) {
+      if (!target.hasAttribute("tabindex")) target.tabIndex = -1;
+      target.focus({ preventScroll: true });
+    }
+    target.scrollIntoView();
   }
-  return (
-    <NavigationContext value={openPath}>
-      <title>{titleOf(state.page)}</title>
-      {shown ?? (
-        <main className="mx-auto flex max-w-2xl flex-col gap-4 p-6">
-          <h1 className="text-heading font-strong">Page not found</h1>
-          <p className="text-muted-foreground">Nothing is at this address.</p>
-        </main>
-      )}
-    </NavigationContext>
-  );
-}
 
-export function installNavigation(runtime: ManagedRuntime.ManagedRuntime<Machine, unknown>, path: string) {
-  const redirect = redirectOf(path);
-  if (redirect !== null) history.replaceState(null, "", redirect + location.hash);
-  void runtime.runPromiseExit(open(pageOf(location.pathname))).then((exit) => {
-    if (Exit.isSuccess(exit) && location.hash) scrollWhenPresent(location.hash);
-  });
-
-  function onPopState() {
-    void runtime.runPromiseExit(current()).then((exit) => {
-      const state = Exit.isSuccess(exit) ? exit.value : undefined;
-      if (state && pathOf(state.page) === pathOf(pageOf(location.pathname))) {
-        if (location.hash) scrollWhenPresent(location.hash);
-        else scrollTo(0, 0);
-        return;
-      }
-      void runtime.runPromiseExit(back()).then((backExit) => {
-        if (!Exit.isSuccess(backExit)) return;
-        const savedScrollY = historyScrollY();
-        if (savedScrollY !== undefined) scrollPositionWhenPresent(savedScrollY);
-        else if (location.hash) scrollWhenPresent(location.hash);
-      });
+  function reveal(target: ScrollTarget) {
+    cancel();
+    pending = target;
+    revealWhenRendered();
+    if (pending) observer.observe(root, {
+      subtree: true, childList: true, attributes: true, attributeFilter: ["data-navigation-path", "id"],
     });
   }
 
-  function onClick(event: MouseEvent) {
+  async function visitHistory(event: PopStateEvent) {
+    const address = location.href;
+    const target = pageOf(location.pathname);
+    const destination = { path: pathOf(target), hash: location.hash, position: savedScrollPosition(event.state) };
+    cancel();
+    const result = await runtime.runPromiseExit(Effect.flatMap(Machine, (machine) => machine.get()));
+    if (mounted.signal.aborted || address !== location.href) return;
+    const state = Exit.isSuccess(result) ? result.value : undefined;
+    if (state && pathOf(state.page) === destination.path) {
+      if (destination.position !== undefined) reveal(destination);
+      return;
+    }
+    const previous = state?.back[0];
+    reveal(destination);
+    const changed = await runtime.runPromiseExit(previous && pathOf(previous) === destination.path ? back() : open(target));
+    if (Exit.isFailure(changed) && pending === destination) cancel();
+  }
+
+  document.addEventListener("click", (event) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const anchor = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
     if (!anchor || anchor.target || anchor.hasAttribute("download")) return;
     const url = new URL(anchor.href, location.href);
     if (url.origin !== location.origin || url.search) return;
+    if (url.pathname === location.pathname && url.hash) return;
     event.preventDefault();
-    openApplicationPath(runtime, anchor.href);
-  }
+    void navigate(runtime, pageOf(url.pathname), url.hash);
+  }, { signal: mounted.signal });
+  addEventListener("popstate", (event) => void visitHistory(event), { signal: mounted.signal });
+  addEventListener("hashchange", () => {
+    if (pending && pending.hash !== location.hash) cancel();
+  }, { signal: mounted.signal });
 
-  addEventListener("popstate", onPopState);
-  document.addEventListener("click", onClick);
+  const scroll = { cancel, reveal };
+  browserScroll.set(runtime, scroll);
+  if (initialize) {
+    const redirect = redirectOf(path);
+    if (redirect !== null) history.replaceState(history.state, "", redirect + location.search + location.hash);
+    void runtime.runPromiseExit(open(pageOf(path)));
+  }
+  if (location.hash) reveal({ path: pathOf(pageOf(location.pathname)), hash: location.hash });
+
   return () => {
-    removeEventListener("popstate", onPopState);
-    document.removeEventListener("click", onClick);
-    hashObserver?.disconnect();
-    hashObserver = undefined;
-    positionObserver?.disconnect();
-    positionObserver = undefined;
+    mounted.abort();
+    cancel();
+    if (browserScroll.get(runtime) === scroll) browserScroll.delete(runtime);
   };
 }
 
-export async function navigate(runtime: ManagedRuntime.ManagedRuntime<Machine, unknown>, page: Page, hash = "") {
-  const path = pathOf(page);
-  if (path === pathOf(pageOf(location.pathname))) {
-    if (hash) {
-      jumpToHash(path, hash);
-    } else {
-      history.replaceState(history.state, "", path);
-      scrollTo(0, 0);
+/** @model spec/app/nav.md */
+export function App({ runtime, path }: AppProps) {
+  const { state } = useMachine(runtime);
+  const openedRef = useRef<{ path: string; runtime: NavRuntime } | null>(null);
+  const attach = useCallback((root: HTMLDivElement | null) => {
+    if (!root) return;
+    const previous = openedRef.current;
+    const initialize = previous?.path !== path || previous.runtime !== runtime;
+    if (initialize) openedRef.current = { path, runtime };
+    return attachBrowserNavigation(root, runtime, path, initialize);
+  }, [path, runtime]);
+
+  let shown: React.ReactNode;
+  if (state) {
+    for (const area of Object.values(areas)) {
+      const rendered = area.render(state.page);
+      if (rendered !== null && rendered !== undefined) {
+        shown = rendered;
+        break;
+      }
     }
-    return Exit.succeed(undefined);
   }
+  return (
+    <div ref={attach} className="contents" data-navigation-path={state && pathOf(state.page)}>
+      {state && <title>{titleOf(state.page)}</title>}
+      {state && (shown ?? (
+        <main className="mx-auto flex max-w-2xl flex-col gap-4 p-6">
+          <h1 className="text-2xl font-semibold">Page not found</h1>
+          <p className="text-muted-foreground">Nothing is at this address.</p>
+        </main>
+      ))}
+    </div>
+  );
+}
+
+export async function navigate(runtime: NavRuntime, page: Page, hash = "") {
+  browserScroll.get(runtime)?.cancel();
+  rememberScrollPosition();
   const exit = await runtime.runPromiseExit(open(page));
   if (Exit.isSuccess(exit)) {
-    rememberScrollPosition();
+    const path = pathOf(page);
     history.pushState(null, "", path + hash);
-    if (hash) scrollWhenPresent(hash);
-    else scrollTo(0, 0);
+    const scroll = browserScroll.get(runtime);
+    if (scroll) scroll.reveal({ path, hash });
+    else if (!hash) scrollTo(0, 0);
   }
   return exit;
 }
-export function navigateWith(runtime: ManagedRuntime.ManagedRuntime<Machine, unknown>) {
+export function navigateWith(runtime: NavRuntime) {
   return (page: Page, hash = "") => navigate(runtime, page, hash);
 }

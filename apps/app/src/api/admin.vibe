@@ -1,23 +1,25 @@
-// spec/app/admin/index.md, "Story: Moderate accounts": the admin machine behind its operator
-// boundary, the referrals machine, and the joined read the admin views make over shared state.
+// spec/app/admin/index.md, "Story: Moderate accounts"
+import * as Result from "effect/Result"
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import * as Admin from "../../gen/app__admin.effect.vibe"
 import * as Crm from "../../gen/app__admin__crm.effect.vibe"
 import * as Ledger from "../../gen/app__billing__ledger.effect.vibe"
 import * as Operators from "../../gen/app__admin__operators.effect.vibe"
 import * as Referrals from "../../gen/app__admin__referrals.effect.vibe"
-import { machineApi, sessionBoundSse } from "../machines.vibe"
-import { stateStore } from "../serve.vibe"
+import * as WorkspaceKeys from "../../gen/app__keys.effect.vibe"
+import * as Session from "../../gen/app__session.effect.vibe"
+import { listedOperator, machineStreamRegistration, sessionBoundSse } from "../machines.vibe"
 import { authenticatedSession, authenticatedWallet } from "./session.vibe"
+import { operatorWallets } from "../serve.vibe"
 
 const noStore = { "cache-control": "no-store" }
 
 export error BadJson { raw: string }
 
-interface SenderMachine {
-  get(): unknown!!
-  receive(input: unknown, by: string): any!any
-  changes: Stream.Stream<unknown>
+interface ScopedMachine<State> {
+  get(): State!!
+  receive(input: unknown): State!(Crm.NotAnEvent | Crm.Rejected | Referrals.NotAnEvent | Referrals.Rejected)
+  changes: Stream.Stream<State>
 }
 
 function projectReferrals(state: { codes?: { owner: string; code: string }[]; signups?: { wallet: string; code: string }[] }, wallet: string) {
@@ -33,28 +35,24 @@ function projectCrm(state: { profiles?: { wallet: string }[] }, wallet: string) 
   }
 }
 
-const operatorEvidence: Partial<Record<string, { actor?: string; timed?: boolean }>> = {
-  addNote: { actor: "actor", timed: true },
-  createTask: { actor: "creator", timed: true },
-  completeTask: { timed: true },
-  setFlag: { actor: "admin", timed: true },
-  removeFlag: { actor: "admin", timed: true },
-  saveSegment: { actor: "admin", timed: true },
-  deleteSegment: { actor: "admin" },
+function operatorChanges(admin: Admin.Machine.Shape, wallet: string): Stream.Stream<Admin.Registry | null> {
+  return admin.changes.pipe(
+    Stream.mapEffect(effect (state) => listedOperator(try admin.get(), wallet) ? state : null),
+    Stream.changes,
+  )
 }
 
-function bindOperatorEvidence(input: unknown, operator: string, now: number) {
-  const bound = { ...((input ?? {}) as Record<string, unknown>) } as Record<string, unknown>
-  const type = bound["type"]
-  if (typeof type != "string") return bound
-  const evidence = operatorEvidence[type]
-  if (evidence == undefined) return bound
-  if (evidence.actor != undefined) bound[evidence.actor] = operator
-  if (evidence.timed == true) bound["now"] = now
-  return bound
+function scopedChanges<State>(admin: Admin.Machine.Shape, machine: ScopedMachine<State>, wallet: string, project: (state: State, wallet: string) => unknown): Stream.Stream<unknown> {
+  const access = admin.changes.pipe(Stream.map((registry) => listedOperator(registry, wallet)), Stream.changes)
+  return Stream.zipLatest(machine.changes, access).pipe(
+    Stream.mapEffect(effect (item) => {
+      const [state] = item
+      return listedOperator(try admin.get(), wallet) ? state : project(state, wallet)
+    }),
+  )
 }
 
-effect function getScopedState(admin: Admin.Machine.Shape, m: SenderMachine, project: (state: any, wallet: string) => unknown) {
+effect function getScopedState<State>(admin: Admin.Machine.Shape, m: ScopedMachine<State>, project: (state: State, wallet: string) => unknown) {
   const wallet = try authenticatedWallet()
   if (wallet == "") return try HttpServerResponse.json({ error: "sign in required" }, { status: 401, headers: noStore })
   const state = try m.get()
@@ -62,30 +60,34 @@ effect function getScopedState(admin: Admin.Machine.Shape, m: SenderMachine, pro
   return try HttpServerResponse.json(operator != "" ? state : project(state, wallet), { headers: noStore })
 }
 
-effect function getScopedStream(admin: Admin.Machine.Shape, m: SenderMachine, project: (state: any, wallet: string) => unknown) {
+effect function getScopedStream<State>(admin: Admin.Machine.Shape, m: ScopedMachine<State>, project: (state: State, wallet: string) => unknown) {
   const session = try authenticatedSession()
   const wallet = session.wallet
   if (wallet == "") return try HttpServerResponse.json({ error: "sign in required" }, { status: 401, headers: noStore })
-  const operator = try operatorRequired(admin)
-  const full = operator != ""
-  const pushes = Stream.map(m.changes, (raw) => `data: ${JSON.stringify(full ? raw : project(raw, wallet))}\n\n`)
-  return try sessionBoundSse(pushes, wallet, session.digest)
+  return try sessionBoundSse(scopedChanges(admin, m, wallet, project), wallet, session.digest)
 }
 
-effect function getState(admin: Admin.Machine.Shape, m: SenderMachine) {
+effect function getState(admin: Admin.Machine.Shape) {
   const operator = try operatorRequired(admin)
   if (operator == "") return try HttpServerResponse.json({ error: "operator access required" }, { status: 403, headers: noStore })
-  return try HttpServerResponse.json(try m.get(), { headers: noStore })
+  return try HttpServerResponse.json(try admin.get(), { headers: noStore })
 }
 
-// The machine's POST derives the trusted sender from the verified session — never from anything
-// the client supplied. Metering events like accrueUsage are internal and never cross HTTP.
 const adminUserEvents = ["grant", "revoke", "suspend", "reinstate", "register"]
 
-/** The session wallet's operator role as the directory holds it: "admin", "support" or "finance",
- * and "" when the wallet is signed out or a customer. The capability matrix every privileged
- * endpoint checks: moderation and roster changes are the Admin role's, treasury and adjustments
- * the Finance role's, the support queue the Support role's. */
+function bindCrmEvidence(input: Readonly<Record<string, unknown>>, operator: string, now: number) {
+  switch (input.type) {
+    case "addNote": return { ...input, actor: operator, now }
+    case "createTask": return { ...input, creator: operator, now }
+    case "completeTask": return { ...input, now }
+    case "setFlag":
+    case "removeFlag":
+    case "saveSegment": return { ...input, admin: operator, now }
+    case "deleteSegment": return { ...input, admin: operator }
+    default: return input
+  }
+}
+
 export effect function operatorRole(admin: Admin.Machine.Shape) {
   const wallet = try authenticatedWallet()
   if (wallet == "") return ""
@@ -94,7 +96,6 @@ export effect function operatorRole(admin: Admin.Machine.Shape) {
   return role == "member" ? "" : role
 }
 
-/** The session wallet when it holds one of the named roles, else the empty string. */
 export effect function operatorWithRoles(admin: Admin.Machine.Shape, roles: readonly string[]) {
   const wallet = try authenticatedWallet()
   if (wallet == "") return ""
@@ -102,20 +103,51 @@ export effect function operatorWithRoles(admin: Admin.Machine.Shape, roles: read
   return roles.includes(Operators.roleOf(registry.ops, wallet)) ? wallet : ""
 }
 
-/** The session wallet is a listed operator, or the empty roster's bootstrap still holds. */
-export effect function operatorRequired(admin: Admin.Machine.Shape) {
-  const operator = try authenticatedWallet()
-  if (operator == "") return ""
+// spec/app/admin/index.md, "An administrator approves account security actions"
+export effect function recentAdministrator(admin: Admin.Machine.Shape, now: number) {
+  const session = try authenticatedSession()
+  if (session.wallet == "") return { tag: "Denied" as const, status: 401, message: "Sign in required." }
   const registry = try admin.get()
-  if (!registry.ops.roster.some((o) => o.wallet == operator)) return ""
-  return operator
+  if (Operators.roleOf(registry.ops, session.wallet) != "admin") {
+    return { tag: "Denied" as const, status: 403, message: "Administrator access required." }
+  }
+  const sessions = try Session.Machine
+  if (Session.recentWallet(try sessions.get(), session.digest, now) != session.wallet) {
+    return { tag: "Denied" as const, status: 403, message: "Sign in again with your wallet before approving this action." }
+  }
+  return { tag: "Allowed" as const, wallet: session.wallet }
 }
 
-// Granting, revoking and moderating are the Admin role's alone: a support or finance operator
-// cannot self-grant admin or suspend an account. The one exception is the machine's own bootstrap:
-// an empty roster appoints the first operator from whoever asks, and only a grant may be sent then.
-// Answers carry the registry only to a listed operator; a refusal never carries state at all.
-effect function postSender(m: SenderMachine) {
+// spec/app/session.md, "A reset ends the target wallet's sessions present at approval"
+effect function postResetSessions(admin: Admin.Machine.Shape) {
+  const request = try HttpServerRequest.HttpServerRequest
+  if (!request.headers["content-type"]?.startsWith("application/json")) {
+    return try HttpServerResponse.json({ ok: false, error: "Send application/json." }, { status: 415, headers: noStore })
+  }
+  const now = try Clock.currentTimeMillis
+  const approval = try recentAdministrator(admin, now)
+  if (approval.tag == "Denied") {
+    return try HttpServerResponse.json({ ok: false, error: approval.message }, { status: approval.status, headers: noStore })
+  }
+  const input = request.json catch () => undefined
+  if (typeof input != "object" || input == null || !("account" in input) || typeof input.account != "string" || input.account == "") {
+    return try HttpServerResponse.json({ ok: false, error: "A customer account is required." }, { status: 400, headers: noStore })
+  }
+  const recorded = admin.send({ type: "recordAccountSecurityAction", id: input.account, at: now, operation: { tag: "ResetSessions" } }, approval.wallet) catch () => undefined
+  if (recorded == undefined) {
+    return try HttpServerResponse.json({ ok: false, error: "The administrator or customer account is unavailable." }, { status: 403, headers: noStore })
+  }
+  const sessions = try Session.Machine
+  try sessions.send({ type: "resetWallet", wallet: input.account, now })
+  return try HttpServerResponse.json({ ok: true }, { headers: noStore })
+}
+
+export effect function operatorRequired(admin: Admin.Machine.Shape) {
+  const operator = try authenticatedWallet()
+  return listedOperator(try admin.get(), operator) ? operator : ""
+}
+
+effect function postSender(m: Admin.Machine.Shape) {
   const request = try HttpServerRequest.HttpServerRequest
   if (!request.headers["content-type"]?.startsWith("application/json")) {
     return try HttpServerResponse.json({ error: "send application/json" }, { status: 415, headers: noStore })
@@ -126,7 +158,7 @@ effect function postSender(m: SenderMachine) {
   if (input == undefined || typeof input.type != "string" || !adminUserEvents.includes(input.type as string)) {
     return try HttpServerResponse.json({ ok: false, error: "This event is not yours to send." }, { status: 403, headers: noStore })
   }
-  const registry = (try m.get()) as Admin.Registry
+  const registry = try m.get()
   const role = Operators.roleOf(registry.ops, operator)
   const bootstrap = registry.ops.roster.length == 0 && input.type == "grant"
   if (role != "admin" && !bootstrap) {
@@ -136,73 +168,61 @@ effect function postSender(m: SenderMachine) {
   if (sender === undefined) {
     return try HttpServerResponse.json({ ok: false, error: "NotASender" }, { status: 400, headers: noStore })
   }
-  const bound = { ...(input as Record<string, unknown>), at: try Clock.currentTimeMillis }
-  const sent = m.receive(bound, sender) catch (error) => error
-  const rejected = sent as { _tag?: string }
-  if (rejected && typeof rejected === "object" && "_tag" in rejected) {
-    const status = rejected._tag === "NotAnEvent" ? 400 : rejected._tag === "Rejected" ? 409 : 500
-    return try HttpServerResponse.json({ ok: false, error: rejected._tag }, { status, headers: noStore })
+  const sent = try Effect.result(m.receive({ ...input, at: try Clock.currentTimeMillis }, sender))
+  if (Result.isFailure(sent)) {
+    const tag = sent.failure._tag
+    const status = tag == "NotAnEvent" ? 400 : 409
+    return try HttpServerResponse.json({ ok: false, error: tag }, { status, headers: noStore })
   }
-  const listed = Operators.roleOf((sent as Admin.Registry).ops, operator) != "member"
-  return try HttpServerResponse.json(listed ? { ok: true, state: sent } : { ok: true }, { headers: noStore })
+  const listed = Operators.roleOf(sent.success.ops, operator) != "member"
+  return try HttpServerResponse.json(listed ? { ok: true, state: sent.success } : { ok: true }, { headers: noStore })
 }
 
-// spec/app/session.md, "Story: Sign in with a wallet"
-// spec/app/admin/referrals.md, "Story: Invite a wallet"
-effect function postOperatorEvent(admin: Admin.Machine.Shape, m: SenderMachine, project: (state: any, wallet: string) => unknown) {
+effect function postOperatorEvent<State>(admin: Admin.Machine.Shape, m: ScopedMachine<State>, project: (state: State, wallet: string) => unknown) {
   const request = try HttpServerRequest.HttpServerRequest
   if (!request.headers["content-type"]?.startsWith("application/json")) {
     return try HttpServerResponse.json({ error: "send application/json" }, { status: 415, headers: noStore })
   }
   const wallet = try authenticatedWallet()
   if (wallet == "") return try HttpServerResponse.json({ ok: false, error: "sign in required" }, { status: 401, headers: noStore })
-  const operator = try operatorRequired(admin)
-  const input = (request.json catch () => undefined) as { type?: unknown; wallet?: unknown } | undefined
-  const answer = (sent: unknown) => {
-    const rejected = sent as { _tag?: string }
-    if (rejected && typeof rejected === "object" && "_tag" in rejected) {
-      const status = rejected._tag === "NotAnEvent" ? 400 : rejected._tag === "Rejected" ? 409 : 500
-      return { body: { ok: false, error: rejected._tag }, status }
-    }
-    return { body: { ok: true, state: operator != "" ? sent : project(sent, wallet) }, status: 200 }
-  }
-  if (input != undefined && input.type == "issueCode") {
-    const own = { ...(input as Record<string, unknown>) } as Record<string, unknown>
+  const raw = request.json catch () => undefined
+  const input = typeof raw == "object" && raw != null && "type" in raw ? raw : undefined
+  const registry = try admin.get()
+  let event: unknown = input
+  if (input?.type == "signup") return try HttpServerResponse.json({ ok: false, error: "Claim invites through your session." }, { status: 403, headers: noStore })
+  if (input?.type == "issueCode") {
+    const own = { ...input }
     if ("owner" in own) own["owner"] = wallet
     if ("wallet" in own) own["wallet"] = wallet
-    const sentUser = m.receive(own, operator != "" ? operator : wallet) catch (error) => error
-    const out = answer(sentUser)
-    return try HttpServerResponse.json(out.body, { status: out.status, headers: noStore })
+    event = own
+  } else if (input?.type == "saveProfile") {
+    event = { ...input, wallet, now: try Clock.currentTimeMillis }
+  } else {
+    const operator = try operatorWithRoles(admin, ["admin"])
+    if (operator == "") {
+      return try HttpServerResponse.json({ ok: false, error: "administrator access required" }, { status: 403, headers: noStore })
+    }
+    if (input?.type == "recordAdjustment") {
+      return try HttpServerResponse.json({ ok: false, error: "Use /api/admin/adjust for balance adjustments." }, { status: 403, headers: noStore })
+    }
+    if (input != undefined) event = bindCrmEvidence(input, operator, try Clock.currentTimeMillis)
   }
-  if (input != undefined && input.type == "saveProfile") {
-    const own = { ...(input as Record<string, unknown>), wallet, now: try Clock.currentTimeMillis }
-    const sentOwn = m.receive(own, operator != "" ? operator : wallet) catch (error) => error
-    const out = answer(sentOwn)
-    return try HttpServerResponse.json(out.body, { status: out.status, headers: noStore })
+  const sent = try Effect.result(m.receive(event))
+  if (Result.isFailure(sent)) {
+    const tag = sent.failure._tag
+    const status = tag == "NotAnEvent" ? 400 : 409
+    return try HttpServerResponse.json({ ok: false, error: tag }, { status, headers: noStore })
   }
-  const adminOperator = try operatorWithRoles(admin, ["admin"])
-  if (adminOperator == "") return try HttpServerResponse.json({ ok: false, error: "administrator access required" }, { status: 403, headers: noStore })
-  if (input != undefined && input.type == "recordAdjustment") {
-    return try HttpServerResponse.json({ ok: false, error: "Use /api/admin/adjust for balance adjustments." }, { status: 403, headers: noStore })
-  }
-  const bound = bindOperatorEvidence(input, adminOperator, try Clock.currentTimeMillis)
-  const sent = m.receive(bound, adminOperator) catch (error) => error
-  const out = answer(sent)
-  return try HttpServerResponse.json(out.body, { status: out.status, headers: noStore })
+  return try HttpServerResponse.json({ ok: true, state: listedOperator(registry, wallet) ? sent.success : project(sent.success, wallet) }, { headers: noStore })
 }
 
-effect function getStream(admin: Admin.Machine.Shape, m: SenderMachine) {
+effect function getStream(admin: Admin.Machine.Shape) {
   const session = try authenticatedSession()
   const operator = try operatorRequired(admin)
   if (operator == "") return try HttpServerResponse.json({ error: "operator access required" }, { status: 403, headers: noStore })
-  const pushes = Stream.map(m.changes, (s) => `data: ${JSON.stringify(s)}\n\n`)
-  return try sessionBoundSse(pushes, operator, session.digest)
+  return try sessionBoundSse(operatorChanges(admin, operator), operator, session.digest)
 }
 
-/** The shared state the admin views join, held only for a listed operator. This is the read the
- * spec's join means: the store itself, not the per-wallet machine endpoints — those project the
- * requesting wallet's rows, so a view built from them would show the operator's own rows as the
- * platform's. The registry the machine owns rides along under its own name. */
 effect function overview(admin: Admin.Machine.Shape) {
   const operator = try operatorRequired(admin)
   if (operator == "") {
@@ -221,10 +241,50 @@ effect function overview(admin: Admin.Machine.Shape) {
   return try HttpServerResponse.json(states, { headers: noStore })
 }
 
-// spec/app/billing/ledger.md, "Story: Adjust a balance": the operator's adjustment moves credit in
-// the ledger itself and is recorded in the CRM, both naming the one adjustment record — so the
-// audited record and the balance never disagree. The operator is the session wallet, checked
-// against the roster; an empty roster is the bootstrap every staging shell starts from.
+// spec/app/keys.md, "Only an active key can be revoked"
+const RevokeCustomerKey = Schema.Struct({
+  account: Schema.NonEmptyString,
+  id: Schema.NonEmptyString,
+})
+
+effect function postRevokeCustomerKey() {
+  const request = try HttpServerRequest.HttpServerRequest
+  if (!request.headers["content-type"]?.startsWith("application/json")) {
+    return try HttpServerResponse.json({ error: "send application/json" }, { status: 415, headers: noStore })
+  }
+  const admin = try Admin.Machine
+  const operator = try operatorWithRoles(admin, ["admin"])
+  if (operator == "") {
+    return try HttpServerResponse.json({ error: "Administrator access required." }, { status: 403, headers: noStore })
+  }
+  const now = try Clock.currentTimeMillis
+  const raw = request.json catch () => undefined
+  const parsed = Schema.decodeUnknownOption(RevokeCustomerKey)(raw)
+  if (Option.isNone(parsed)) {
+    return try HttpServerResponse.json({ error: "An account and key ID are required." }, { status: 400, headers: noStore })
+  }
+  const { account, id } = parsed.value
+  const keys = try WorkspaceKeys.Machine
+  const key = (try keys.get()).keys.find((candidate) => candidate.id == id && candidate.wallet == account)
+  if (key == undefined || !Admin.registered(try admin.get(), account)) {
+    return try HttpServerResponse.json({ error: "Key unavailable." }, { status: 404, headers: noStore })
+  }
+  if (key.status == "Revoked") return try HttpServerResponse.json({ ok: true }, { headers: noStore })
+  const audited = try Effect.exit(admin.send({
+    type: "recordAccountSecurityAction", id: account, at: now, operation: { tag: "RevokeKey", keyId: id },
+  }, operator))
+  if (Exit.isFailure(audited)) {
+    return try HttpServerResponse.json({ error: "The key revocation could not be audited." }, { status: 409, headers: noStore })
+  }
+  const revoked = try Effect.exit(keys.send({ type: "revoke", id }, account))
+  if (Exit.isFailure(revoked) && !(try keys.get()).keys.some((candidate) =>
+    candidate.id == id && candidate.wallet == account && candidate.status == "Revoked")) {
+    return try HttpServerResponse.json({ error: "The key could not be revoked." }, { status: 409, headers: noStore })
+  }
+  return try HttpServerResponse.json({ ok: true }, { headers: noStore })
+}
+
+// spec/app/billing/ledger.md, "Story: Adjust a balance"
 function adjustmentEntry(state: Ledger.Ledger, detail: string) {
   return state.entries.find((entry) => entry.detail == detail && (entry.kind == "AdjustCredit" || entry.kind == "AdjustDebit"))
 }
@@ -327,26 +387,13 @@ effect function postAdjust() {
   return try HttpServerResponse.json({ ok: true, balanceAfter: balanceBefore + delta }, { headers: noStore })
 }
 
-// spec/app/admin/operators.md, "Only an operator can grant access": deployment
-// configuration names the first operators so a fresh or reset store still opens to the people
-// who run the surface. The machine's own rule validates every grant — this only asks.
-// SONNELY_ADMIN_WALLETS, SONNELY_SUPPORT_WALLETS and SONNELY_FINANCE_WALLETS list the
-// comma-separated wallets for each role; SONNELY_OPERATORS names further Admin wallets.
-// The first listed wallet sends every grant: the empty roster appoints it, and its own
-// membership authorises the rest.
-function seededWallets(seed: string) {
-  return seed.split(",").map((w) => w.trim()).filter((w) => w != "")
-}
-
+// spec/app/admin/operators.md, "Only an operator can grant access"
 effect function seededGrants() {
-  const admins = Config.withDefault(Config.String("SONNELY_ADMIN_WALLETS"), "") catch () => ""
-  const legacy = Config.withDefault(Config.String("SONNELY_OPERATORS"), "") catch () => ""
-  const support = Config.withDefault(Config.String("SONNELY_SUPPORT_WALLETS"), "") catch () => ""
-  const finance = Config.withDefault(Config.String("SONNELY_FINANCE_WALLETS"), "") catch () => ""
+  const { admins, support, finance } = try operatorWallets()
   const grants = [
-    ...seededWallets(admins + "," + legacy).map((wallet) => ({ wallet, role: "Admin" })),
-    ...seededWallets(support).map((wallet) => ({ wallet, role: "Support" })),
-    ...seededWallets(finance).map((wallet) => ({ wallet, role: "Finance" })),
+    ...admins.map((wallet) => ({ wallet, role: "Admin" })),
+    ...support.map((wallet) => ({ wallet, role: "Support" })),
+    ...finance.map((wallet) => ({ wallet, role: "Finance" })),
   ]
   const seen: string[] = []
   return grants.filter((grant) => {
@@ -377,11 +424,16 @@ export const adminApi = Layer.unwrap(effect {
   const referrals = try Referrals.Machine
   try bootstrapOperators(admin)
   return Layer.mergeAll(
+    machineStreamRegistration("admin", { visibility: "user", changesFor: (wallet) => operatorChanges(admin, wallet) }),
+    machineStreamRegistration("admin-crm", { visibility: "user", changesFor: (wallet) => scopedChanges(admin, crm, wallet, projectCrm) }),
+    machineStreamRegistration("admin-referrals", { visibility: "user", changesFor: (wallet) => scopedChanges(admin, referrals, wallet, projectReferrals) }),
+    HttpRouter.add("POST", "/api/admin/reset-sessions", provideService(postResetSessions(admin), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(16))),
     HttpRouter.add("POST", "/api/admin/adjust", provideService(postAdjust(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(16))),
-    HttpRouter.add("GET", "/api/machines/admin", getState(admin, admin)),
+    HttpRouter.add("GET", "/api/machines/admin", getState(admin)),
     HttpRouter.add("POST", "/api/machines/admin", provideService(postSender(admin), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
-    HttpRouter.add("GET", "/api/machines/admin/stream", getStream(admin, admin)),
+    HttpRouter.add("GET", "/api/machines/admin/stream", getStream(admin)),
     HttpRouter.add("GET", "/api/admin/overview", overview(admin)),
+    HttpRouter.add("POST", "/api/admin/revoke-key", provideService(postRevokeCustomerKey(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(16))),
     HttpRouter.add("GET", "/api/machines/admin-crm", getScopedState(admin, crm, projectCrm)),
     HttpRouter.add("POST", "/api/machines/admin-crm", provideService(postOperatorEvent(admin, crm, projectCrm), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
     HttpRouter.add("GET", "/api/machines/admin-crm/stream", getScopedStream(admin, crm, projectCrm)),
@@ -391,27 +443,17 @@ export const adminApi = Layer.unwrap(effect {
   )
 })
 
-export function adminState(dir: string) {
-  return Layer.mergeAll(
-    Layer.provide(Admin.stored("admin"), stateStore(dir)),
-    Layer.provide(Crm.stored("admin-crm"), stateStore(dir)),
-    Layer.provide(Referrals.stored("admin-referrals"), stateStore(dir)),
-  )
-}
-
-/** The admin machine kept in the shared store under `admin`. */
 export const admin = Admin.stored("admin")
 
-/** The referrals machine kept in the shared store under `admin-referrals`. */
 export const referrals = Referrals.stored("admin-referrals")
 
-/** An event for the admin machine from anywhere untrusted, decoded before the rules see it. */
+export const adminState = Layer.mergeAll(admin, Crm.stored("admin-crm"), referrals)
+
 export effect function dispatch(input: unknown, by: unknown) {
   const machine = try Admin.Machine
   return try machine.receive(input, try Admin.decodeSender(by))
 }
 
-/** An event for the referrals machine from anywhere untrusted. */
 export effect function dispatchReferral(input: unknown) {
   const machine = try Referrals.Machine
   return try machine.receive(input)

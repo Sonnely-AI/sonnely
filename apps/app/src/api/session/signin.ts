@@ -54,7 +54,6 @@ function offchainFormat(input: unknown): OffchainSignInFormat | undefined {
   return format?.kind === "offchainMessage" && format.messageVersion === 1 ? format : undefined;
 }
 
-/** Verify a Solana wallet signature over exactly the message text this challenge produced. */
 export async function verifyWalletSignIn(
   input: SignInMessageInput,
   signatureInput: unknown,

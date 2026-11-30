@@ -1,3 +1,4 @@
+import type * as Types from "effect/Types"
 import { authenticatedWallet } from "./session.vibe"
 
 const windowMs = 60_000
@@ -12,22 +13,18 @@ interface Bucket {
   walletAware: boolean
 }
 
-/** The abuse-sensitive write endpoints and how many posts a minute one client may make to each.
- * Machine writes carry the console's event traffic, so their budget is generous; the session and
- * deposit endpoints are strict because they cost verification work or money movement. */
 function bucketFor(method: string, path: string): Bucket | undefined {
   if (method != "POST") return undefined
   if (path == "/api/session/challenge") return { name: "session-challenge", attempts: sessionAttempts, walletAware: false }
   if (path == "/api/session/verify") return { name: "session-verify", attempts: sessionAttempts, walletAware: false }
   if (path == "/api/billing/intents/quote") return { name: "billing-intents-quote", attempts: intentQuoteAttempts, walletAware: true }
   if (path.startsWith("/api/billing/deposits")) return { name: "billing-deposits", attempts: sessionAttempts, walletAware: true }
-  if (path.startsWith("/api/machines/")) return { name: "machine-write", attempts: machineWriteAttempts, walletAware: true }
+  if (path.startsWith("/api/machines/") || path == "/api/session/referral") {
+    return { name: "machine-write", attempts: machineWriteAttempts, walletAware: true }
+  }
   return undefined
 }
 
-/** The deployment sits behind one trusted edge proxy that appends the peer it truly connected
- * from to x-forwarded-for, so the LAST hop is the only one the client cannot spoof: anything
- * earlier in the chain is client-controlled bytes. With no header the direct peer answers. */
 function clientIp(headers: Record<string, string | undefined>, remote: Option.Option<string>): string {
   const forwarded = headers["x-forwarded-for"]
   if (forwarded != undefined && forwarded.trim() != "") {
@@ -43,9 +40,6 @@ interface Window {
   count: number
 }
 
-/** Fixed-window counters bounded to maxEntries: expired windows prune first, then the
- * longest-held entries evict, so an attacker rotating source addresses cannot grow the map
- * without bound — at worst they evict honest counters, which simply start a fresh window. */
 function throttle(windows: Map<string, Window>, key: string, now: number) {
   const current = windows.get(key)
   if (current == undefined || now - current.start >= windowMs) {
@@ -68,8 +62,7 @@ function throttle(windows: Map<string, Window>, key: string, now: number) {
 
 export const ratelimitApi = HttpRouter.middleware(effect {
   const windows = new Map<string, Window>()
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the router passes the route effect with its error channel opaque
-  return (next: HttpServerResponse.HttpServerResponse!any!any): HttpServerResponse.HttpServerResponse!any!HttpServerRequest.HttpServerRequest => effect {
+  return (next: HttpServerResponse.HttpServerResponse!Types.unhandled) => effect {
     const request = try HttpServerRequest.HttpServerRequest
     const bucket = bucketFor(request.method, (request.url.split("?")[0] ?? ""))
     if (bucket == undefined) return try next

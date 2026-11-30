@@ -1,8 +1,9 @@
 // spec/app/site/index.md, "Story: Check the service status"
 import { NotFound } from "./notfound.tsx";
 import { ArrowLeft, ArrowUpRight, List } from "lucide-react";
-import { articles, readingMinutes } from "./journal.ts";
-import { JournalEntry } from "./journal-index.tsx";
+import { articles, categoryIcons, readingMinutes } from "./journal.ts";
+import { ProductIcon } from "./icons.tsx";
+import { JournalMeta } from "./journal-index.tsx";
 
 function sectionId(heading: string) {
   return heading
@@ -10,9 +11,6 @@ function sectionId(heading: string) {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 }
-
-const articleWidth = "mx-auto w-full max-w-[34rem]";
-const tocLink = "rounded-md px-2 py-1 text-meta leading-micro text-muted-foreground no-underline hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground focus-visible:outline-none";
 
 export function PostPage({ slug }: { slug: string }) {
   const article = articles.find((item) => item.slug === slug);
@@ -27,69 +25,71 @@ export function PostPage({ slug }: { slug: string }) {
     typeof item === "string" ? [] : ([[sectionId(item.heading), item.heading]] as const),
   );
   return (
-    <article className="mx-auto w-full max-w-[1320px] px-4 pt-6 pb-16 md:px-8 md:pt-12 md:pb-24 xl:px-12">
-      <nav className={`${articleWidth} mb-4`} aria-label="Journal navigation">
-        <a className="inline-flex min-h-11 items-center gap-1.5 text-ui font-medium text-muted-foreground no-underline hover:text-primary focus-visible:text-primary focus-visible:outline-none" href="/blog">
-          <ArrowLeft size={14} aria-hidden="true" /> Journal
-        </a>
+    <article data-container="site" data-journal-part="post">
+      <nav data-journal-part="return" aria-label="Journal navigation">
+        <a data-journal-part="return-link" href="/blog"><ArrowLeft size={14} aria-hidden="true" /> Journal</a>
       </nav>
-      <header className={`${articleWidth} mb-8 grid justify-items-start gap-3.5 md:mb-11`}>
-        <h1 className="max-w-[18ch] text-title font-strong leading-tight tracking-title text-balance">
-          {article.title}
-        </h1>
-        <p className="max-w-[64ch] text-lead leading-lead text-muted-foreground text-pretty">{article.summary}</p>
-        <p className="text-ui text-muted-foreground">
+      <header data-journal-part="post-hero">
+        <span data-journal-part="meta">
+          <span data-journal-part="chip" aria-hidden="true">
+            <ProductIcon name={categoryIcons[article.category] ?? "Box"} size={15} />
+          </span>
           {article.category} · {readingMinutes(article)} min read
-        </p>
+        </span>
+        <h1>{article.title}</h1>
+        <p>{article.summary}</p>
       </header>
-      <div className="grid items-start justify-center gap-x-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)_minmax(0,1fr)]">
-        <div className="min-w-0 max-lg:mx-auto max-lg:w-full max-lg:max-w-[620px] lg:col-start-2">
+      <div data-journal-part="post-layout">
+        <div data-journal-part="prose">
           {sections.length > 1 && (
-            <details className="mb-5 rounded-xl border border-border bg-card/90 lg:hidden">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3.5 py-2 text-ui font-medium text-foreground [&::-webkit-details-marker]:hidden">
-                <List size={15} aria-hidden="true" className="text-primary" /> On this page
+            <details data-journal-part="minitoc">
+              <summary>
+                <List size={15} aria-hidden="true" /> On this page
+                <span data-journal-part="minitoc-count">{sections.length} sections</span>
               </summary>
-              <nav className="grid gap-0.5 border-t border-border px-2 pt-1 pb-2.5" aria-label="On this page">
+              <nav aria-label="On this page">
                 {sections.map(([id, heading]) => (
-                  <a key={id} href={"#" + id} className={tocLink}>{heading}</a>
+                  <a key={id} href={"#" + id}>{heading}</a>
                 ))}
               </nav>
             </details>
           )}
           {article.body.map((item) =>
             typeof item === "string" ? (
-              <p key={item} className="my-3 text-body leading-body text-foreground/85 text-pretty">{item}</p>
+              <p key={item}>{item}</p>
             ) : (
               <section key={item.heading}>
-                <h2 id={sectionId(item.heading)} className="mt-8 mb-3 scroll-mt-28 text-heading font-strong leading-heading tracking-heading text-balance">
-                  {item.heading}
-                </h2>
+                <h2 id={sectionId(item.heading)}>{item.heading}</h2>
                 {item.paragraphs.map((text) => (
-                  <p key={text} className="my-3 text-body leading-body text-foreground/85 text-pretty">{text}</p>
+                  <p key={text}>{text}</p>
                 ))}
               </section>
             ),
           )}
           {article.related && (
-            <a className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-body font-medium text-primary no-underline hover:underline hover:underline-offset-4 focus-visible:underline focus-visible:outline-none" href={article.related[0]}>
+            <a data-journal-part="reflink" href={article.related[0]}>
               {article.related[1]} <ArrowUpRight size={14} aria-hidden="true" />
             </a>
           )}
-          <footer className="mt-12">
-            <h2 className="mb-2 text-heading font-strong leading-heading tracking-heading">Read next</h2>
-            <ul className="grid border-t border-foreground" role="list">
+          <footer data-journal-part="more">
+            <span data-journal-part="more-label">More from the journal</span>
+            <div data-journal-part="more-grid">
               {related.map((entry) => (
-                <JournalEntry key={entry.slug} article={entry} compact />
+                <a data-journal-part="card" href={"/blog/" + entry.slug} key={entry.slug}>
+                  <JournalMeta article={entry} />
+                  <strong>{entry.title}</strong>
+                  <small>{entry.summary}</small>
+                </a>
               ))}
-            </ul>
+            </div>
           </footer>
         </div>
         {sections.length > 0 && (
-          <aside className="sticky top-[calc(var(--site-header-height)+1.5rem)] col-start-3 hidden max-w-[200px] text-meta max-lg:hidden lg:block" aria-label="On this page">
-            <p className="mb-2.5 px-2 font-medium text-foreground">On this page</p>
-            <nav className="grid gap-1">
+          <aside data-journal-part="toc" aria-label="On this page">
+            <p data-journal-part="toc-title">On this page</p>
+            <nav>
               {sections.map(([id, heading]) => (
-                <a key={id} href={"#" + id} className={tocLink}>{heading}</a>
+                <a key={id} href={"#" + id}>{heading}</a>
               ))}
             </nav>
           </aside>

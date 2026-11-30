@@ -1,12 +1,15 @@
 import { createHash } from "node:crypto";
 import { createServer, request as httpRequest, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { Effect, Exit, Layer, Scope } from "effect";
+import { Effect, Exit, Layer, Schema, Scope } from "effect";
+import { HttpRouter } from "effect/http";
+import { generateKeyPairSigner } from "@solana/kit";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import { NodeHttpServer } from "@effect/platform-node";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WebSocket, WebSocketServer } from "ws";
 import * as Admin from "../gen/app__admin.effect.vibe";
+import * as Crm from "../gen/app__admin__crm.effect.vibe";
 import * as Ledger from "../gen/app__billing__ledger.effect.vibe";
 import * as Requests from "../gen/app__gateway__requests.effect.vibe";
 import * as Referrals from "../gen/app__admin__referrals.effect.vibe";
@@ -14,7 +17,8 @@ import * as WorkspaceKeys from "../gen/app__keys.effect.vibe";
 import * as Session from "../gen/app__session.effect.vibe";
 import * as Teams from "../gen/app__teams.effect.vibe";
 import * as Usage from "../gen/app__usage.effect.vibe";
-import { realtime } from "../src/api/realtime.vibe";
+import { realtimeApi } from "../src/api/realtime.vibe";
+import { sessionApi } from "../src/api/session.vibe";
 
 const realtimeUpstream = vi.hoisted(() => ({ open: vi.fn() }));
 
@@ -35,6 +39,7 @@ const stateLayer = () => {
     Layer.mergeAll(
       WorkspaceKeys.stored(`realtime-test-keys-${instance}`),
       Admin.stored(`realtime-test-admin-${instance}`),
+      Crm.stored(`realtime-test-crm-${instance}`),
       Referrals.stored(`realtime-test-referrals-${instance}`),
       Teams.stored(`realtime-test-teams-${instance}`),
       Ledger.stored(`realtime-test-ledger-${instance}`),
@@ -71,7 +76,9 @@ async function startGateway() {
     const requests = yield* Requests.Machine;
     const referrals = yield* Referrals.Machine;
     const scope = yield* Scope.make();
-    const app = realtime();
+    const app = yield* HttpRouter.toHttpEffect(Layer.mergeAll(realtimeApi, sessionApi)).pipe(
+      Effect.provideService(Scope.Scope, scope),
+    );
     const handler = yield* NodeHttpServer.makeHandler(app, { scope });
     const wss = new WebSocketServer({ noServer: true });
     const upgradeHandler = yield* NodeHttpServer.makeUpgradeHandler(Effect.succeed(wss), app, { scope });
@@ -108,6 +115,35 @@ async function createInferenceKey(keys: WorkspaceKeys.Machine.Shape) {
     },
     wallet,
   ));
+}
+
+const decodeChallenge = Schema.decodeUnknownSync(Schema.Struct({ message: Schema.String }));
+
+function responseCookie(response: Response, name: string) {
+  const cookie = response.headers.getSetCookie().find((row) => row.startsWith(`${name}=`))?.split(";")[0];
+  if (!cookie) throw new Error(`Expected ${name} cookie`);
+  return cookie;
+}
+
+async function signIn(origin: string) {
+  const signer = await generateKeyPairSigner();
+  const challenge = await fetch(`${origin}/api/session/challenge`, {
+    method: "POST",
+    headers: { origin, "content-type": "application/json" },
+    body: JSON.stringify({ wallet: signer.address }),
+  });
+  expect(challenge.status).toBe(200);
+  const { message } = decodeChallenge(await challenge.json());
+  const [signed] = await signer.signMessages([{ content: new TextEncoder().encode(message), signatures: {} }]);
+  const signature = signed?.[signer.address];
+  if (!signature) throw new Error("Expected a signed challenge");
+  const verified = await fetch(`${origin}/api/session/verify`, {
+    method: "POST",
+    headers: { origin, "content-type": "application/json", cookie: responseCookie(challenge, "sonnely_challenge") },
+    body: JSON.stringify({ wallet: signer.address, signature: [...signature] }),
+  });
+  expect(verified.status).toBe(200);
+  return { wallet: signer.address, cookie: responseCookie(verified, "sonnely_session") };
 }
 
 function upgradeRequest(port: number, authorization?: string) {
@@ -242,6 +278,64 @@ describe("gateway realtime", () => {
     }
   }, 10_000);
 
+  // spec/app/session.md, "Only an active session can sign out"; spec/app/gateway/realtime.md, "A committed session closes through exactly one proportional settlement"
+  it.each([false, true])("closes a signed console socket on sign-out with committed audio %s", async (committed) => {
+    process.env.TINFOIL_API_KEY = "provider-secret";
+    const upstream = new WebSocketServer({ port: 0, host: "127.0.0.1" });
+    await new Promise<void>((resolve) => upstream.on("listening", resolve));
+    const upstreamPort = (upstream.address() as AddressInfo).port;
+    const commit = Promise.withResolvers<void>();
+    const providerClosed = Promise.withResolvers<void>();
+    upstream.on("connection", (socket) => {
+      socket.send(JSON.stringify({ type: "session.created" }));
+      socket.on("message", (data) => {
+        const event = JSON.parse((data as Buffer).toString("utf8")) as Record<string, unknown>;
+        if (event.type === "input_audio_buffer.commit" && event.final === true) commit.resolve();
+      });
+      socket.once("close", () => providerClosed.resolve());
+    });
+    realtimeUpstream.open.mockImplementation(() => Promise.resolve(new WebSocket(`ws://127.0.0.1:${upstreamPort}`)));
+    const gateway = await startGateway();
+    const origin = `http://127.0.0.1:${gateway.port}`;
+    let client: WebSocket | undefined;
+    try {
+      const { wallet: signedWallet, cookie } = await signIn(origin);
+      await Effect.runPromise(gateway.ledger.send({ type: "credit", wallet: signedWallet, detail: "deposit", amount: 100_000 }));
+      client = new WebSocket(`ws://127.0.0.1:${gateway.port}/api/sonnely/v1/realtime?model=voxtral-mini-4b-realtime`, {
+        headers: { origin, cookie },
+      });
+      const opened = Promise.withResolvers<string>();
+      const closed = Promise.withResolvers<number>();
+      client.once("message", (data) => opened.resolve((data as Buffer).toString("utf8")));
+      client.once("error", opened.reject);
+      client.once("close", closed.resolve);
+      expect(await opened.promise).toContain('"type":"session.created"');
+      if (committed) {
+        client.send(JSON.stringify({ type: "input_audio_buffer.append", audio: Buffer.alloc(6_400).toString("base64") }));
+        client.send(JSON.stringify({ type: "input_audio_buffer.commit" }));
+        await Effect.runPromise(Effect.timeout(Effect.promise(() => commit.promise), "3 seconds"));
+      }
+      const signedOut = await fetch(`${origin}/api/session/signout`, { method: "POST", headers: { origin, cookie } });
+      expect(signedOut.status).toBe(200);
+      expect(await Effect.runPromise(Effect.timeout(Effect.promise(() => closed.promise), "2 seconds"))).toBe(1_008);
+      await Effect.runPromise(Effect.timeout(Effect.promise(() => providerClosed.promise), "2 seconds"));
+      await vi.waitFor(async () => {
+        const [row] = (await Effect.runPromise(gateway.usage.get())).rows;
+        const { entries } = await Effect.runPromise(gateway.ledger.get());
+        const charges = entries.filter((entry) => entry.kind === "Charge").map((entry) => entry.amount);
+        const releases = entries.filter((entry) => entry.kind === "Release").map((entry) => entry.amount);
+        expect({ status: row?.status, charges, releases }).toEqual(
+          committed ? { status: "Complete", charges: [15], releases: [2_200] }
+            : { status: "Failed", charges: [], releases: [2_200] },
+        );
+      }, { timeout: 2_000 });
+    } finally {
+      client?.terminate();
+      await stopGateway(gateway);
+      await new Promise<void>((resolve) => upstream.close(() => resolve()));
+    }
+  }, 10_000);
+
   type RealtimeRun = {
     closeCode: number;
     messages: Record<string, unknown>[];
@@ -297,7 +391,7 @@ describe("gateway realtime", () => {
     }
   }
 
-  // spec/app/gateway/realtime.md, "Story: Run a metered realtime transcription": an upstream reset becomes a controlled error frame and a proportional settlement.
+  // spec/app/gateway/realtime.md, "Story: Run a metered realtime transcription"
   it("answers a protocol error and settles proportionally when the upstream resets after commit", async () => {
     const run = await runCommittedSession((socket) => socket.terminate());
     expect(run.closeCode).toBe(1_011);
@@ -307,7 +401,7 @@ describe("gateway realtime", () => {
     expect(run.ledgerRows.filter((entry) => entry.kind === "Charge")).toHaveLength(1);
   }, 10_000);
 
-  // spec/app/gateway/realtime.md, "Story: Run a metered realtime transcription": an upstream close before transcription.done never completes the transcript but still settles proportionally.
+  // spec/app/gateway/realtime.md, "Story: Run a metered realtime transcription"
   it("answers a protocol error and settles proportionally when the upstream closes before done", async () => {
     const run = await runCommittedSession((socket) => socket.close(1_000));
     expect(run.closeCode).toBe(1_011);
@@ -317,7 +411,7 @@ describe("gateway realtime", () => {
     expect(run.ledgerRows.filter((entry) => entry.kind === "Charge")).toHaveLength(1);
   }, 10_000);
 
-  // spec/app/gateway/realtime.md, "Story: Run a metered realtime transcription": malformed upstream frames are skipped without ending the session.
+  // spec/app/gateway/realtime.md, "Story: Run a metered realtime transcription"
   it("completes the transcription despite malformed upstream frames", async () => {
     const run = await runCommittedSession((socket) => {
       socket.send("this is not json");

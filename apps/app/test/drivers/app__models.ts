@@ -1,4 +1,3 @@
-// SPEC.md, "Conformance": spec/app/models.md against the filter machine the catalog page runs, read through its Machine.
 import { Effect } from "effect";
 import { effectDriver } from "vibestack/testing";
 import type { Options } from "../../gen/app__models.conformance.ts";

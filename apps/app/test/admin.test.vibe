@@ -1,5 +1,4 @@
-// spec/app/admin/index.md: journeys over the stored admin machine — the bootstrap grant,
-// who may and may not act, and the suspend/reinstate cycle over a registered account.
+// spec/app/admin/index.md, "Story: Grant and revoke access"
 import { assert, layer } from "@effect/vitest"
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import { stored } from "../gen/app__admin.effect.vibe"

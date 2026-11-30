@@ -1,8 +1,10 @@
 import * as Realtime from "../../gen/app__gateway__realtime.effect.vibe"
 import type * as Keyring from "../../gen/app__gateway__keyring.effect.vibe"
 import type * as WorkspaceKeys from "../../gen/app__keys.effect.vibe"
+import * as Session from "../../gen/app__session.effect.vibe"
 import * as Socket from "effect/socket/Socket"
-import { authenticatedWallet } from "./session.vibe"
+import { sessionBoundFrames } from "../machines.vibe"
+import { authenticatedSession } from "./session.vibe"
 import { bearerKey, failMeter, newRef, openMeter, servedKey, settleMeter } from "./gateway.vibe"
 import type { MeterOpen } from "./gateway.vibe"
 import { openRealtimeUpstream, realtimeRoute } from "./gateway/providers.ts"
@@ -29,11 +31,25 @@ function sameOrigin(request: { headers: Record<string, string | undefined> }): b
 }
 
 interface BridgeOutcome {
-  status: "complete" | "failed"
+  status: "complete" | "failed" | "session-ended"
   text: string | undefined
   message: string
 }
 
+
+interface ConsoleSession {
+  wallet: string
+  digest: string
+}
+
+const sessionEnded: BridgeOutcome = { status: "session-ended", text: undefined, message: "The console session ended." }
+
+// spec/app/session.md, "Only an active session can sign out"
+effect function canRelay(session: ConsoleSession | undefined) {
+  if (session == undefined) return true
+  const sessions = try Session.Machine
+  return Session.activeWallet(try sessions.get(), session.digest, try Clock.currentTimeMillis) == session.wallet
+}
 
 function providerFailure(): BridgeOutcome {
   return { status: "failed", text: undefined, message: "The realtime provider ended the session before completion." }
@@ -59,6 +75,7 @@ effect function bridgeRealtime(
   upstreamWriter: Socket.Writer,
   ref: string,
   model: string,
+  session: ConsoleSession | undefined,
 ) {
   const machine = try Realtime.Machine
   let state = try machine.get()
@@ -71,16 +88,19 @@ effect function bridgeRealtime(
     if (event?.type == "error") return providerFailure()
   }
   if (!created) return providerFailure()
+  if (!(try canRelay(session))) return sessionEnded
   const wroteUpdate = upstreamWriter.write(realtimeClientMessage({ type: "session.update", model })) catch () => "failed"
   if (wroteUpdate == "failed") return transportFailure()
   const wroteOpen = upstreamWriter.write(realtimeClientMessage({ type: "input_audio_buffer.commit" })) catch () => "failed"
   if (wroteOpen == "failed") return transportFailure()
+  if (!(try canRelay(session))) return sessionEnded
   try clientWriter.write(realtimeClientMessage({ type: "session.created", model, sonnely_request_id: ref }))
 
   while (!state.committed) {
     const frames = clientReader.pull catch () => undefined
     if (frames == undefined) return clientLostFailure()
     for (const frame of frames) {
+      if (!(try canRelay(session))) return sessionEnded
       const event = parseRealtimeClientFrame(frame)
       if (event == undefined) {
         clientWriter.write(realtimeClientMessage({ type: "error", error: { message: invalidFrameFailure().message } })) catch () => undefined
@@ -92,18 +112,24 @@ effect function bridgeRealtime(
           clientWriter.write(realtimeClientMessage({ type: "error", error: { message: invalidFrameFailure().message } })) catch () => undefined
           return invalidFrameFailure()
         }
-        const wroteAudio = upstreamWriter.write(realtimeClientMessage({ type: "input_audio_buffer.append", audio: event.audio })) catch () => "failed"
-        if (wroteAudio == "failed") return transportFailure()
-        state = try machine.send({ type: "appendAudio", bytes: event.bytes })
+        uninterruptible {
+          if (!(try canRelay(session))) return sessionEnded
+          const wroteAudio = upstreamWriter.write(realtimeClientMessage({ type: "input_audio_buffer.append", audio: event.audio })) catch () => "failed"
+          if (wroteAudio == "failed") return transportFailure()
+          state = try machine.send({ type: "appendAudio", bytes: event.bytes })
+        }
         continue
       }
       if (!Realtime.canCommit(state)) {
         clientWriter.write(realtimeClientMessage({ type: "error", error: { message: invalidFrameFailure().message } })) catch () => undefined
         return invalidFrameFailure()
       }
-      const wroteCommit = upstreamWriter.write(realtimeClientMessage({ type: "input_audio_buffer.commit", final: true })) catch () => "failed"
-      if (wroteCommit == "failed") return transportFailure()
-      state = try machine.send({ type: "commit" })
+      uninterruptible {
+        if (!(try canRelay(session))) return sessionEnded
+        const wroteCommit = upstreamWriter.write(realtimeClientMessage({ type: "input_audio_buffer.commit", final: true })) catch () => "failed"
+        if (wroteCommit == "failed") return transportFailure()
+        state = try machine.send({ type: "commit" })
+      }
     }
   }
 
@@ -113,15 +139,16 @@ effect function bridgeRealtime(
       effect { return { source: "client", frames: try clientReader.pull } },
     ) catch () => undefined
     if (winner == undefined) return transportFailure()
+    if (!(try canRelay(session))) return sessionEnded
     if (winner.source == "client") return invalidFrameFailure()
     for (const frame of winner.frames) {
       const event = parseRealtimeProviderFrame(frame)
-      // spec/app/gateway/realtime.md, "Story: Run a metered realtime transcription": malformed upstream
-      // frames are skipped — one garbled frame never ends a metered session the provider is still serving.
+      // spec/app/gateway/realtime.md, "Story: Run a metered realtime transcription"
       if (event == undefined) continue
       if (event.type == "transcription.delta" && event.delta != undefined) {
         if (!Realtime.canDelta(state, event.delta.length)) return providerFailure()
         state = try machine.send({ type: "delta", chars: event.delta.length })
+        if (!(try canRelay(session))) return sessionEnded
         try clientWriter.write(realtimeClientMessage({ type: "transcription.delta", delta: event.delta }))
         continue
       }
@@ -141,6 +168,7 @@ effect function runRealtimeBridge(
   key: Keyring.KeyRecord,
   model: string,
   reserve: number,
+  session: ConsoleSession | undefined,
 ) {
   const machine = try Realtime.Machine
   const opened = machine.send({ type: "open", ref, key, model, reserve }) catch () => undefined
@@ -166,7 +194,10 @@ effect function runRealtimeBridge(
     return { upgraded: false, state: try machine.get(), outcome: undefined, clientWriter: undefined }
   }
   const outcome = try ensuring(effect {
-    return timeout(bridgeRealtime(clientReader, clientWriter, upstreamReader, upstreamWriter, ref, model), "45 seconds") catch () => undefined
+    const bridge = timeout(bridgeRealtime(clientReader, clientWriter, upstreamReader, upstreamWriter, ref, model, session), "45 seconds")
+    if (session == undefined) return bridge catch () => undefined
+    const lifetime = try sessionBoundFrames(Stream.never, session.wallet, session.digest)
+    return raceFirst(bridge, Effect.as(Stream.runDrain(lifetime), sessionEnded)) catch () => undefined
   }, effect {
     let state = try machine.get()
     if (state.phase == "Live") {
@@ -203,12 +234,13 @@ effect function serveRealtime(
   reserve: number,
   meter: MeterOpen,
   providerAt: number,
+  session: ConsoleSession | undefined,
 ) {
   provide Realtime.machine() {
     const realtimeMachine = try Realtime.Machine
     let meterSettled = false
     return try ensuring(effect {
-      const run = try runRealtimeBridge(clientSocket, upstreamSocket, ref, servedKey(key, wallet), model, reserve)
+      const run = try runRealtimeBridge(clientSocket, upstreamSocket, ref, servedKey(key, wallet), model, reserve, session)
       const providerMs = (try Clock.currentTimeMillis) - providerAt
       if (!run.upgraded) {
         try failMeter(meter, false)
@@ -217,9 +249,17 @@ effect function serveRealtime(
       }
 
       const writer = run.clientWriter
+      if (run.outcome?.status == "session-ended") {
+        try closeWriter(writer, 1008)
+        return try emptyResponse()
+      }
       if (!run.state.committed) {
         try failMeter(meter, false)
         meterSettled = true
+        if (!(try canRelay(session))) {
+          try closeWriter(writer, 1008)
+          return try emptyResponse()
+        }
         if (writer != undefined) {
           writer.write(realtimeClientMessage({ type: "error", error: { message: "Realtime transcription ended before audio was committed. Nothing was charged." }, sonnely_request_id: ref })) catch () => undefined
         }
@@ -229,10 +269,12 @@ effect function serveRealtime(
 
       const charge = Realtime.proportionalCost(reserve, run.state.audioBytes)
       const settled = try settleMeter(meter, 0, 0, -1, charge, providerMs)
-      // spec/app/gateway/realtime.md, "A committed session closes through exactly one proportional settlement":
-      // the meter latches only when the settlement was served — a refused settlement is retried once in
-      // the finalizer below, and if that fails the row stays pending for the reconciliation sweep.
+      // spec/app/gateway/realtime.md, "A committed session closes through exactly one proportional settlement"
       if (!("refused" in settled)) meterSettled = true
+      if (!(try canRelay(session))) {
+        try closeWriter(writer, 1008)
+        return try emptyResponse()
+      }
       if ("refused" in settled) {
         if (writer != undefined) {
           writer.write(realtimeClientMessage({ type: "error", error: { message: "Sonnely could not finalize this realtime session. Check Usage before retrying." }, sonnely_request_id: ref })) catch () => undefined
@@ -279,7 +321,7 @@ export effect function realtime() {
   }
 
   let key: WorkspaceKeys.Key | undefined = undefined
-  let wallet = ""
+  let session: ConsoleSession | undefined = undefined
   if ((request.headers["authorization"] ?? "") != "") {
     const auth = try bearerKey("realtime")
     if ("refused" in auth) {
@@ -289,11 +331,11 @@ export effect function realtime() {
     key = auth.key
   } else {
     if (!sameOrigin(request)) return try oops("The realtime origin does not match this site.", 403)
-    wallet = try authenticatedWallet()
-    if (wallet == "") return try oops("A valid bearer key or signed-in console session is required.", 401)
+    session = try authenticatedSession()
+    if (session.wallet == "") return try oops("A valid bearer key or signed-in console session is required.", 401)
   }
 
-  const owner = key?.wallet ?? wallet
+  const owner = key?.wallet ?? session?.wallet ?? ""
   const selectedResult = try Effect.try(() => realtimeRoute(model))
   if (!selectedResult.ok) return try oops(selectedResult.message, selectedResult.status)
   const selection = selectedResult.value
@@ -310,6 +352,11 @@ export effect function realtime() {
     try failMeter(meter, false)
     return try oops("The realtime provider is unavailable. Nothing was served, so nothing was charged.", 502, "sonnely_error")
   }
+  if (!(try canRelay(session))) {
+    try Effect.try(() => upstreamWebSocket.close(1000))
+    try failMeter(meter, false)
+    return try oops("The console session ended.", 401)
+  }
   const clientSocket = request.upgrade catch () => undefined
   if (clientSocket == undefined) {
     try Effect.try(() => upstreamWebSocket.close(1000))
@@ -320,7 +367,7 @@ export effect function realtime() {
     Effect.succeed(upstreamWebSocket),
     (socket) => Effect.sync(() => socket.close(1000)),
   ))
-  return try serveRealtime(clientSocket, upstreamSocket, ref, key, owner, model, selection.reserve, meter, providerAt)
+  return try serveRealtime(clientSocket, upstreamSocket, ref, key, owner, model, selection.reserve, meter, providerAt, session)
 }
 
 export const realtimeApi = Layer.unwrap(effect {

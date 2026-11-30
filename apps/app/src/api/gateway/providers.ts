@@ -5,6 +5,7 @@ import { verifyMessage } from "ethers";
 import { SecureClient } from "tinfoil";
 import { z } from "zod";
 import { catalog, type CatalogModel, type ModelRoute } from "../../../gen/app__console__catalog.ts";
+import { withinDeadline } from "./deadline.vibe";
 
 export type ProviderId = "near-ai" | "phala" | "tinfoil";
 export type ProviderKey = { provider: ProviderId; key: string };
@@ -14,7 +15,6 @@ export type Result<T> = { ok: true; value: T } | ({ ok: false } & GatewayProblem
 const ok = <T>(value: T): Result<T> => ({ ok: true, value });
 const bad = (status: number, message: string, retryAfter = false): Result<never> => ({ ok: false, status, message, retryAfter });
 export const sha256 = (bytes: Uint8Array | string) => createHash("sha256").update(bytes).digest("hex");
-/** spec/app/gateway/requests.md, "Every request reference is unique": one reference per wallet, credential and key. */
 export const validIdempotencyKey = (header: string) => /^[a-zA-Z0-9_.:-]{8,128}$/.test(header);
 export const idempotentRef = (wallet: string, keyId: string, header: string) => "idem" + sha256(wallet + ":" + keyId + ":" + header).slice(0, 32);
 export const providerIds = ["near-ai", "phala", "tinfoil"] as const;
@@ -29,9 +29,8 @@ const providerUrls: Record<ProviderId, string> = {
   tinfoil: "https://inference.tinfoil.sh",
 };
 
-const production = () => process.env.VERCEL_ENV === "production" || process.env.NODE_ENV === "production";
+const production = () => process.env.NODE_ENV === "production";
 export const publicInference = () => !production() || process.env.SONNELY_PUBLIC_INFERENCE === "true";
-/** Deterministic staging answers are a development convenience; serving them for real money in production is not. */
 export const stagingInference = () => !production();
 const pausedProviders = () => new Set((process.env.SONNELY_PAUSED_PROVIDERS ?? "").split(",").map((provider) => provider.trim()).filter(Boolean));
 export function managedProviderKey(provider: string): string | undefined {
@@ -40,6 +39,33 @@ export function managedProviderKey(provider: string): string | undefined {
   return key?.trim() ? key : undefined;
 }
 export const configuredProviders = () => providerIds.filter((provider) => managedProviderKey(provider));
+
+const billingReport = z.object({
+  requests: z.array(z.object({ requestId: z.uuid(), costNanoUsd: z.number().int().nonnegative() })),
+});
+
+export async function nearBillingCosts(key: string, requestIds: readonly string[]) {
+  const response = await fetch(providerUrls["near-ai"] + "/v1/billing/costs", {
+    method: "POST",
+    cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.timeout(12_000),
+    headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+    body: JSON.stringify({ requestIds }),
+  });
+  if (!response.ok) throw new Error("NEAR billing did not return a cost report.");
+  const report = billingReport.parse(await response.json());
+  const requested = new Set(requestIds);
+  const costs = new Map<string, number>();
+  for (const row of report.requests) {
+    const id = row.requestId.toLowerCase();
+    if (!requested.has(id) || row.costNanoUsd === 0) continue;
+    const previous = costs.get(id);
+    if (previous !== undefined && previous !== row.costNanoUsd) throw new Error("NEAR billing returned conflicting costs.");
+    costs.set(id, row.costNanoUsd);
+  }
+  return costs;
+}
 
 const requestLimits = { bodyBytes: 36_000, messages: 32, charactersPerMessage: 12_000, defaultOutputTokens: 512, maxOutputTokens: 2_048 } as const;
 const toolName = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
@@ -78,11 +104,18 @@ export const chatInputSchema = z.strictObject({
 });
 export type ChatInput = z.infer<typeof chatInputSchema>;
 export type ChatRoute = { provider: ProviderId; key: string; upstreamModel: string; privacyRoute: string; rate: ModelRoute; estimate: number };
-export type ChatSelection = { input: ChatInput; candidates: ChatRoute[]; stream: boolean; bytes: number; maxTokens: number };
+export type ChatSelection = { input: ChatInput; candidates: ChatRoute[]; stream: boolean; estimatedInputTokens: number };
 
-const inputBytes = (input: ChatInput) => {
-  const shape = { tools: input.tools, tool_choice: input.tool_choice, response_format: input.response_format };
-  return new TextEncoder().encode(JSON.stringify(input.messages)).length + (input.tools || input.tool_choice || input.response_format ? new TextEncoder().encode(JSON.stringify(shape)).length : 0);
+const chatInputSize = (input: ChatInput) => {
+  const messages = JSON.stringify(input.messages);
+  const options = input.tools || input.tool_choice || input.response_format
+    ? JSON.stringify({ tools: input.tools, tool_choice: input.tool_choice, response_format: input.response_format })
+    : "";
+  const encoder = new TextEncoder();
+  return {
+    bytes: encoder.encode(messages).length + encoder.encode(options).length,
+    estimatedInputTokens: Math.ceil((Array.from(messages).length + Array.from(options).length + 256) / 4),
+  };
 };
 export function tokenCharge(rate: ModelRoute, input: number, cached: number, output: number) {
   const cache = rate.cache >= 0 ? rate.cache : rate.input;
@@ -106,8 +139,8 @@ export function parseChatInput(raw: unknown): Result<ChatInput> {
 export function selectChat(input: ChatInput): Result<ChatSelection> {
   const rows = catalog.filter((model) => model.routes.some((route) => route.endpoint === "chat/completions" && route.modelId === input.model));
   if (!rows.length) return bad(404, "The requested model is unavailable.");
+  const size = chatInputSize(input);
   const requirements = {
-    bytes: inputBytes(input),
     maxTokens: input.max_tokens ?? requestLimits.defaultOutputTokens,
     tools: Boolean(input.tools || input.tool_choice || input.messages.some((message) => message.role === "tool" || (message.role === "assistant" && message.tool_calls))),
     structured: input.response_format !== undefined && input.response_format.type !== "text",
@@ -120,7 +153,7 @@ export function selectChat(input: ChatInput): Result<ChatSelection> {
     const row = rows.find((model) => model.provider === provider);
     const route = row?.routes.find((candidate) => candidate.endpoint === "chat/completions" && candidate.modelId === input.model);
     const key = managedProviderKey(provider);
-    const estimate = route ? tokenCharge(route, requirements.bytes + 256, 0, requirements.maxTokens) : 0;
+    const estimate = route ? tokenCharge(route, size.bytes + 256, 0, requirements.maxTokens) : 0;
     const capable = capabilities(input.model, provider);
     if (!row || !route) last = bad(404, "The requested model is unavailable on this provider.");
     else if (fallback && row.route !== "private-tee") last = bad(400, "Private failover requires a Private TEE route.");
@@ -135,7 +168,7 @@ export function selectChat(input: ChatInput): Result<ChatSelection> {
     if (!fallback && last) return last;
     return bad((last as GatewayProblem | undefined)?.status === 503 ? 503 : 400, "No listed Private TEE provider meets this request's availability, capabilities, and cost limits.");
   }
-  return ok({ input, candidates, stream: input.stream === true, bytes: requirements.bytes, maxTokens: requirements.maxTokens });
+  return ok({ input, candidates, stream: input.stream === true, estimatedInputTokens: size.estimatedInputTokens });
 }
 
 export function upstreamChatBody(input: ChatInput, candidate: ChatRoute, cacheSecret: string) {
@@ -196,19 +229,18 @@ export async function openRealtimeUpstream(selection: RealtimeSelection) {
 export type UpstreamCall = { response: Response; evidence?: { status: "attested_router"; config_repo: string; release_digest: string } };
 export type ChatAttempt = UpstreamCall & { candidate: ChatRoute; body: string };
 
-/**
- * Upstream deadlines: a hung provider must never hold a credit reserve open. A stream's total
- * lifetime stays safely below the reconciliation sweep's orphan threshold (15 minutes), so a live
- * stream's reserve can never be settled out from under it.
- */
 export const upstreamTimeouts = { headersMs: 30_000, totalMs: 120_000, streamIdleMs: 60_000, streamTotalMs: 600_000 } as const;
 
-function deadlineSignal(stream: boolean, signal: AbortSignal | undefined) {
-  const headers = new AbortController();
-  const timer = setTimeout(() => headers.abort(), upstreamTimeouts.headersMs);
-  timer.unref?.();
-  const signals = [headers.signal, ...(stream ? [] : [AbortSignal.timeout(upstreamTimeouts.totalMs)]), ...(signal ? [signal] : [])];
-  return { signal: AbortSignal.any(signals), headersReceived: () => clearTimeout(timer) };
+function untilProviderHeaders<T>(start: (signal: AbortSignal) => Promise<T>, stream: boolean, parent?: AbortSignal) {
+  const signals = [
+    ...(stream ? [] : [AbortSignal.timeout(upstreamTimeouts.totalMs)]),
+    ...(parent ? [parent] : []),
+  ];
+  return withinDeadline(
+    (signal) => start(AbortSignal.any([signal, ...signals])),
+    upstreamTimeouts.headersMs,
+    () => "The provider did not return headers before its deadline.",
+  );
 }
 
 export async function callChatCandidates(input: ChatInput, candidates: ChatRoute[], cacheSecret: string, signal?: AbortSignal): Promise<ChatAttempt> {
@@ -228,19 +260,16 @@ export async function callChatCandidates(input: ChatInput, candidates: ChatRoute
   throw new Error("No chat candidate was available.");
 }
 export async function callChat(candidate: ChatRoute, body: string, stream = false, signal?: AbortSignal): Promise<UpstreamCall> {
-  const deadline = deadlineSignal(stream, signal);
-  const init = {
-    method: "POST",
-    headers: { Authorization: "Bearer " + candidate.key, "Content-Type": "application/json" },
-    body,
-    signal: deadline.signal,
-  } satisfies RequestInit;
-  try {
-    if (candidate.provider === "tinfoil") return await fetchTinfoil(init);
+  return untilProviderHeaders(async (requestSignal) => {
+    const init = {
+      method: "POST",
+      headers: { Authorization: "Bearer " + candidate.key, "Content-Type": "application/json" },
+      body,
+      signal: requestSignal,
+    } satisfies RequestInit;
+    if (candidate.provider === "tinfoil") return fetchTinfoil(init);
     return { response: await fetch(providerUrls[candidate.provider] + "/v1/chat/completions", init) };
-  } finally {
-    deadline.headersReceived();
-  }
+  }, stream, signal);
 }
 
 const usageSchema = z.object({
@@ -270,9 +299,14 @@ export async function parseChatCompletion(response: Response) {
 export function providerRequestReference(provider: ProviderId, response: Response, completionId: string) {
   if (provider === "near-ai") {
     const inference = response.headers.get("inference-id");
-    if (inference && z.uuid().safeParse(inference).success) return inference;
-    const digest = sha256("6ba7b810-9dad-11d1-80b4-00c04fd430c8" + completionId).replace(/-/g, "");
-    return digest.slice(0, 8) + "-" + digest.slice(8, 12) + "-" + digest.slice(12, 16) + "-" + digest.slice(16, 20) + "-" + digest.slice(20, 32);
+    if (inference && z.uuid().safeParse(inference).success) return inference.toLowerCase();
+    if (!completionId) return undefined;
+    const namespace = Buffer.from("6ba7b8109dad11d180b400c04fd430c8", "hex");
+    const digest = createHash("sha1").update(namespace).update(completionId).digest();
+    digest[6] = (digest[6] & 15) | 80;
+    digest[8] = (digest[8] & 63) | 128;
+    const id = digest.subarray(0, 16).toString("hex");
+    return [id.slice(0, 8), id.slice(8, 12), id.slice(12, 16), id.slice(16, 20), id.slice(20)].join("-");
   }
   if (provider === "phala") {
     const receipt = response.headers.get("x-receipt-id");
@@ -373,30 +407,15 @@ function readSse(body: ReadableStream<Uint8Array>, onBytes?: (bytes: Uint8Array)
   let ended = false;
   const events = (async function* () {
     const readWithIdleDeadline = async () => {
-      let idle: ReturnType<typeof setTimeout> | undefined;
       const totalRemaining = upstreamTimeouts.streamTotalMs - (Date.now() - startedAt);
       if (totalRemaining <= 0) throw new Error("The provider stream exceeded its total stream deadline.");
-      try {
-        return await Promise.race([
-          reader.read(),
-          new Promise<never>((_resolve, reject) => {
-            idle = setTimeout(
-              () =>
-                reject(
-                  new Error(
-                    Date.now() - startedAt >= upstreamTimeouts.streamTotalMs
-                      ? "The provider stream exceeded its total stream deadline."
-                      : "The provider stream sent no data for 60 seconds.",
-                  ),
-                ),
-              Math.min(upstreamTimeouts.streamIdleMs, totalRemaining),
-            );
-            idle.unref?.();
-          }),
-        ]);
-      } finally {
-        if (idle) clearTimeout(idle);
-      }
+      return withinDeadline(
+        () => reader.read(),
+        Math.min(upstreamTimeouts.streamIdleMs, totalRemaining),
+        () => Date.now() - startedAt >= upstreamTimeouts.streamTotalMs
+          ? "The provider stream exceeded its total stream deadline."
+          : "The provider stream sent no data for 60 seconds.",
+      );
     };
     try {
       for (;;) {
@@ -524,7 +543,10 @@ function chatSseStream(options: ChatSseOptions) {
               }
               if (firstTokenAt === undefined && chunk.choices.some(({ delta }) => delta.content || delta.reasoning_content || delta.tool_calls?.length)) firstTokenAt = Date.now();
               for (const { delta } of chunk.choices) {
-                servedOutputChars += (delta.content?.length ?? 0) + (delta.reasoning_content?.length ?? 0);
+                servedOutputChars += Array.from(delta.content ?? "").length + Array.from(delta.reasoning_content ?? "").length;
+                for (const call of delta.tool_calls ?? []) {
+                  servedOutputChars += Array.from(call.id ?? "").length + Array.from(call.function?.name ?? "").length + Array.from(call.function?.arguments ?? "").length;
+                }
               }
               send(JSON.stringify({
                 id: chunk.id,
@@ -609,7 +631,6 @@ const keyBudget = (cap: number, used: number) => ({
   remaining_microusd: cap === 0 ? null : Math.max(0, cap - used),
 });
 
-/** spec/app/keys.md, "A key record and its lifetime": name, expiry, and both budgets in micro-USD. */
 export function keyStatusPayload(key: { label: string; prefix: string; status: string; cap: number; dailyCap: number; expiresAt: number; spent: number; dayKey: string; daySpent: number }, now: number) {
   const day = new Date(now).toISOString().slice(0, 10);
   const midnightUtcMs = new Date(day + "T00:00:00.000Z").getTime();
@@ -705,7 +726,6 @@ export function formModel(form: FormData, fallback: string) {
   const model = form.get("model");
   return typeof model === "string" && model ? model : fallback;
 }
-/** Multipart forms carry the same cost ceiling as JSON bodies; an unparsable ceiling rejects the request. */
 export function multipartInput(form: FormData, fallbackModel: string): Result<Record<string, unknown>> {
   const input: Record<string, unknown> = { model: formModel(form, fallbackModel) };
   const raw = form.get("max_cost_microusd");
@@ -717,11 +737,6 @@ export function multipartInput(form: FormData, fallbackModel: string): Result<Re
   return ok(input);
 }
 
-/**
- * Per-endpoint multipart ceilings. Every file stays under 2 MiB — inside the router's 3 MiB body cap —
- * which for audio bounds the duration the upstream can be asked to process to minutes at speech
- * bitrates, and document conversion to one small PDF per request.
- */
 export const multipartLimits = { fileBytes: 2 * 1024 * 1024, textCharacters: 4_096, textFields: 12, editImages: 4 } as const;
 const audioMimeTypes = new Set(["audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav", "audio/wave", "audio/mp4", "audio/x-m4a", "audio/m4a", "audio/webm", "audio/ogg", "audio/flac", "audio/x-flac", "audio/aac", "audio/opus"]);
 const audioExtensions = [".mp3", ".wav", ".m4a", ".mp4", ".webm", ".ogg", ".oga", ".flac", ".aac", ".opus"];
@@ -741,12 +756,6 @@ function fileTypeAccepted(file: File, rule: MultipartRule): boolean {
   return rule.extensions.some((extension) => name.endsWith(extension));
 }
 
-/**
- * The endpoint-specific multipart contract, enforced before anything is proxied upstream: the files
- * the endpoint expects, their types and byte ceilings, and bounded text fields. Anything else the
- * form carries — extra files, wrong types, oversize parts — rejects the request rather than
- * travelling upstream at the customer's reservation.
- */
 export function validateMultipart(endpoint: string, form: FormData): Result<true> {
   const rule = multipartRules[endpoint];
   if (!rule) return ok(true);
@@ -782,20 +791,16 @@ export async function callSpecialized(endpoint: string, selection: SpecializedSe
     headers["content-type"] = "application/json";
     body = JSON.stringify({ ...input, model: selection.upstreamModel, max_cost_microusd: undefined });
   }
-  const deadline = deadlineSignal(false, undefined);
-  try {
-    if (selection.provider === "tinfoil") return await fetchTinfoil({ method: "POST", headers, body, signal: deadline.signal }, providerPath as "/redact" | `/v1/${string}`);
-    return { response: await fetch(providerUrls[selection.provider] + providerPath, { method: "POST", headers, body, signal: deadline.signal }) };
-  } finally {
-    deadline.headersReceived();
-  }
+  return untilProviderHeaders(async (signal) => {
+    const init = { method: "POST", headers, body, signal };
+    if (selection.provider === "tinfoil") return fetchTinfoil(init, providerPath as "/redact" | `/v1/${string}`);
+    return { response: await fetch(providerUrls[selection.provider] + providerPath, init) };
+  }, false);
 }
-/** Reranking honors top_n whether or not the upstream does. */
 export function sliceTopResults(endpoint: string, body: Record<string, unknown>, topN: unknown): Record<string, unknown> {
   if (endpoint !== "rerank" || typeof topN !== "number" || !Array.isArray(body.results)) return body;
   return { ...body, results: body.results.slice(0, topN) };
 }
-/** Input-only usage: embeddings and rerank responses commonly report prompt tokens with no completion field. */
 const inputOnlyUsageSchema = z.object({
   prompt_tokens: z.int().nonnegative(),
   completion_tokens: z.int().nonnegative().nullish(),
@@ -807,11 +812,6 @@ const responsesUsageSchema = z.object({
 
 export type ExtractedUsage = { input: number | undefined; output: number | undefined };
 
-/**
- * The usage a specialized endpoint reported, or undefined when the response carries no recognizable
- * usage at all. A field is undefined when the provider did not meter it: token-priced routes must
- * treat an unmeasured priced field as unreported rather than as zero usage.
- */
 export function extractUsage(endpoint: string, value: unknown): ExtractedUsage | undefined {
   if (typeof value !== "object" || value === null || !("usage" in value)) return undefined;
   const usage = (value as { usage?: unknown }).usage;
@@ -828,7 +828,6 @@ export function extractUsage(endpoint: string, value: unknown): ExtractedUsage |
   return undefined;
 }
 
-/** Whether the extraction meters every field the route prices: an unmeasured priced field can never settle as a zero-cost completion. */
 export function usageIsPriced(route: ModelRoute, usage: ExtractedUsage | undefined): boolean {
   if (usage === undefined) return false;
   if (route.input >= 0 && usage.input === undefined) return false;
@@ -838,13 +837,6 @@ export function usageIsPriced(route: ModelRoute, usage: ExtractedUsage | undefin
 
 export type UsageSettlement = { kind: "measured"; input: number; output: number; cost: number } | { kind: "unmeasured" };
 
-/**
- * What one specialized response settles for. Fixed-price routes cost their reservation regardless of
- * reported tokens; redact adds its request charge to metered input tokens. Other token-priced routes
- * cost their metered usage capped at the reservation; when the
- * provider omits or garbles a priced field the settlement is unmeasured and must go under review at
- * the reservation rather than completing at zero cost.
- */
 export function settleUsageCost(route: ModelRoute, reserve: number, endpoint: string, output: unknown): UsageSettlement {
   const usage = extractUsage(endpoint, output);
   if (route.request >= 0 && endpoint !== "redact") return { kind: "measured", input: usage?.input ?? 0, output: usage?.output ?? 0, cost: reserve };

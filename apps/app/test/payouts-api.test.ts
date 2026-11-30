@@ -1,13 +1,14 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import bs58 from "bs58";
-import { Layer, Scheduler } from "effect";
+import { Effect, Layer, Scheduler } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TOKEN_PROGRAM_ADDRESS, getTransferCheckedInstructionDataEncoder } from "@solana-program/token";
 import * as Admin from "../gen/app__admin.effect.vibe";
 import * as Crm from "../gen/app__admin__crm.effect.vibe";
 import * as Referrals from "../gen/app__admin__referrals.effect.vibe";
+import * as WorkspaceKeys from "../gen/app__keys.effect.vibe";
 import * as Ledger from "../gen/app__billing__ledger.effect.vibe";
 import * as Payouts from "../gen/app__billing__payouts.effect.vibe";
 import * as Session from "../gen/app__session.effect.vibe";
@@ -37,6 +38,7 @@ function stateLayer(dir: string) {
       Crm.stored("admin-crm"),
       Referrals.stored("admin-referrals"),
       Ledger.stored("billing-ledger"),
+      WorkspaceKeys.stored("workspace-keys"),
       Payouts.stored("billing-payouts"),
       Session.stored("session"),
       Usage.stored("usage"),
@@ -157,6 +159,29 @@ afterEach(async () => {
 });
 
 describe("admin payout API", () => {
+  // spec/app/admin/operators.md, "Operator roles"; spec/app/billing/payouts.md, "Story: Record and verify the external execution"
+  it("closes an already-open payout stream when the signer loses payout access", async () => {
+    const { handler } = makeApi();
+    await grantOperator(handler);
+    const backup = await post(handler, "/api/machines/admin", { type: "grant", wallet: treasury, role: "Admin", at: 2 });
+    expect(backup.status).toBe(200);
+    const payouts = () => handler(new Request("http://localhost/api/machines/billing-payouts/stream", {
+      headers: { cookie: "sonnely_session=" + token },
+    }));
+    const stream = await payouts();
+    expect(stream.status).toBe(200);
+    if (!stream.body) throw new Error("Expected a payout stream");
+    const reader = stream.body.getReader();
+    const read = () => Effect.runPromise(Effect.timeout(Effect.promise(() => reader.read()), "2 seconds"));
+    try {
+      expect((await read()).done).toBe(false);
+      const revoked = await post(handler, "/api/machines/admin", { type: "revoke", wallet: operator, at: 3 });
+      expect([revoked.status, (await read()).done, (await payouts()).status]).toEqual([200, true, 403]);
+    } finally {
+      await reader.cancel();
+    }
+  });
+
   // spec/app/billing/payouts.md, "A payout covers only the markup share of the revenue window"
   it("derives margin from ledger-linked inference charges and prepares an unsigned payout", async () => {
     stubRpc({ finalized: false });
@@ -228,9 +253,7 @@ describe("admin payout API", () => {
     });
   });
 
-  // spec/app/billing/payouts.md, "A prepared payout can be cancelled only once its transaction can never land":
-  // the prepared transaction's blockhash is valid through height 123, so cancellation is refused at
-  // height 123 — a signed copy could still land — and allowed once the chain passes it.
+  // spec/app/billing/payouts.md, "A prepared payout can be cancelled only once its transaction can never land"
   it("refuses cancellation before the prepared blockhash expires and allows it after", async () => {
     stubRpc({ finalized: false, blockHeight: 123 });
     const { handler } = makeApi();

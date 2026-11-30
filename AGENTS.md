@@ -401,26 +401,23 @@ How `pnpm check` runs them, in its `tests` stage:
 
 ## Project: Sonnely on Vibestack
 
-This branch (`vibestack`) is a full migration of the Sonnely platform — a
-confidential AI inference gateway on Solana — from Next.js + Convex to
-Vibestack. The legacy code lives on `main` and in git history; port features
-1:1 into `spec/` and `apps/app`, then delete the legacy directories. Nothing
-legacy ships on this branch.
+Sonnely is a confidential AI inference gateway on Solana built on Vibestack.
+`spec/index.md` is the root of the product specification. `apps/app` connects
+its generated machines to the VibeLang HTTP shell and React interface.
 
-### Git workflow on this branch
+### Git workflow
 
-- Agents work in git worktrees on `codex/vibestack-*` branches, then rebase
-  onto `origin/vibestack` and push `HEAD:vibestack` directly. Retry the
-  rebase+push if it is rejected.
-- `vibestack` is the staging line for a Vercel A:B deploy; it is not merged
-  to `main`.
+- Use GitHub's default `main` as the development baseline. Make changes on
+  topic branches in isolated worktrees and submit them for review.
+- Railway deploys pushes to `vibestack` to `sonnely.com`. Treat that branch
+  as a release ref. Verify the exact release from a clean checkout before
+  advancing it through a pull request.
 
-### Vendored tools
+### Upstream tools
 
-`packages/vibestack` is a vendored checkout of the unpublished
-`vibestack@0.2.0` from https://github.com/lalalune/vibestack (npm's
-`vibestack` is a different project). It runs its TypeScript sources through
-Node 26 directly; do not edit it.
+The pnpm catalog pins the Vibestack compiler and Studio to the official
+0.2.1 release archives from [lalalune/vibestack](https://github.com/lalalune/vibestack/releases/tag/v0.2.1).
+Use the locked archive URLs for both tools. Make framework changes upstream.
 
 ### Solana development
 

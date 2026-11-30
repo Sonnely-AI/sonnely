@@ -1,0 +1,69 @@
+@media (width <= 920px) {
+  [data-keys-table] {
+    overflow: visible;
+  }
+
+  [data-keys-table] thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  [data-keys-table] table,
+  [data-keys-table] tbody {
+    display: block;
+    width: 100%;
+  }
+
+  [data-keys-table] tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-block: 10px;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--card);
+  }
+
+  [data-keys-table] tr :is(th, td) {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  [data-keys-table] th[scope="row"],
+  [data-keys-table] td[data-span] {
+    grid-column: 1 / -1;
+  }
+
+  [data-keys-table] td[data-label] {
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    gap: 4px;
+  }
+
+  [data-keys-table] td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+
+  [data-keys-table] td[data-keys-actions] {
+    text-align: left;
+  }
+
+  [data-keys-table] td[data-keys-actions]:empty {
+    display: none;
+  }
+
+  [data-keys-table] td[data-keys-actions] button {
+    min-height: 44px;
+  }
+}

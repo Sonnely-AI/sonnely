@@ -1,6 +1,7 @@
 // spec/app/console/logs.md, "Served requests are recorded newest first"
 import { Effect, Layer } from "effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
+import { TestClock } from "effect/testing";
 import { describe, expect, it } from "vitest";
 import * as Usage from "../gen/app__usage.effect.vibe";
 import * as Requests from "../gen/app__gateway__requests.effect.vibe";
@@ -41,7 +42,7 @@ describe("console logs pipeline", () => {
       const usage = yield* Usage.Machine;
       yield* usage.send({ type: "record", id: "ref-complete", time: now - 500, keyName: "Console", keyId: "", project: "", model, provider: "NearAI", cost: 50 }, wallet);
       yield* usage.send({ type: "charge", id: "ref-complete", input: 10, output: 5, cached: -1, cost: 42, providerMs: 120 }, wallet);
-      yield* scanServed(yield* usage.get(), new Set());
+      yield* scanServed(yield* usage.get(), new Map());
       return yield* readLogs();
     });
     const logs = await providePipe(program);
@@ -71,23 +72,23 @@ describe("console logs pipeline", () => {
       yield* usage.send({ type: "record", id: "ref-failed", time: now - 2 * dayMs, keyName: "ci", keyId: "", project: "", model: "z-ai/glm-5.3", provider: "Phala", cost: 30 }, wallet);
       yield* usage.send({ type: "record", id: "ref-pending", time: now, keyName: "ci", keyId: "", project: "", model: "z-ai/glm-5.3", provider: "Phala", cost: 30 }, wallet);
       yield* usage.send({ type: "release", id: "ref-failed" }, wallet);
-      const seen = new Set<string>();
-      yield* scanServed(yield* usage.get(), seen);
-      yield* scanServed(yield* usage.get(), seen);
+      const projected = new Map<string, Usage.Row["status"]>();
+      yield* scanServed(yield* usage.get(), projected);
+      yield* scanServed(yield* usage.get(), projected);
       return yield* readLogs();
     });
     const logs = await providePipe(program);
     const failed = logs?.entries.find((row) => row.id === "ref-failed");
     const pending = logs?.entries.find((row) => row.id === "ref-pending");
     expect({ failed, pending, count: logs?.entries.filter((row) => row.id === "ref-failed").length }).toMatchObject({
-      failed: { status: "Failed", endpoint: "responses", provider: "phala", ageDays: 2 },
+      failed: { status: "Failed", cost: 0, endpoint: "responses", provider: "phala", ageDays: 2 },
       pending: undefined,
       count: 1,
     });
   });
 
   // spec/app/console/logs.md, "Request ids are never repeated"
-  it("never double-records when the scan replays without its seen set", async () => {
+  it("never double-records when the scan replays with an empty projection cache", async () => {
     const now = Date.now();
     const program = Effect.gen(function* () {
       const requests = yield* Requests.Machine;
@@ -96,16 +97,15 @@ describe("console logs pipeline", () => {
       yield* usage.send({ type: "record", id: "ref-once", time: now, keyName: "Console", keyId: "", project: "", model, provider: "NearAI", cost: 50 }, wallet);
       yield* usage.send({ type: "charge", id: "ref-once", input: 3, output: 2, cached: -1, cost: 5, providerMs: 40 }, wallet);
       const state = yield* usage.get();
-      yield* scanServed(state, new Set());
-      yield* scanServed(state, new Set());
+      yield* scanServed(state, new Map());
+      yield* scanServed(state, new Map());
       return yield* readLogs();
     });
     const logs = await providePipe(program);
     expect(logs?.entries.filter((row) => row.id === "ref-once")).toHaveLength(1);
   });
 
-  // spec/app/console/logs.md, "Served requests are recorded newest first": a write that dies is
-  // retried on the next scan rather than skipped until restart, and one dead row never blocks the rest.
+  // spec/app/console/logs.md, "Served requests are recorded newest first"
   it("retries a row whose write died and keeps scanning past it", async () => {
     const now = Date.now();
     const other = "logs-pipeline-other-wallet";
@@ -120,16 +120,16 @@ describe("console logs pipeline", () => {
       yield* usage.send({ type: "charge", id: "ref-after", input: 3, output: 2, cached: -1, cost: 5, providerMs: 40 }, other);
       const kv = yield* KeyValueStore.KeyValueStore;
       yield* kv.set("console__logs:" + wallet, "corrupt state that cannot decode");
-      const seen = new Set<string>();
+      const projected = new Map<string, Usage.Row["status"]>();
       const state = yield* usage.get();
-      yield* scanServed(state, seen);
+      yield* scanServed(state, projected);
       const blockedYetScanning = {
         retried: (yield* kv.get("console__logs:" + wallet)) === "corrupt state that cannot decode",
         afterRecorded: (yield* kv.get("console__logs:" + other))?.includes("ref-after") ?? false,
-        retrySeen: seen.has("ref-retry"),
+        retrySeen: projected.has("ref-retry"),
       };
       yield* kv.remove("console__logs:" + wallet);
-      yield* scanServed(yield* usage.get(), seen);
+      yield* scanServed(yield* usage.get(), projected);
       return {
         blockedYetScanning,
         recovered: (yield* kv.get("console__logs:" + wallet))?.includes("ref-retry") ?? false,
@@ -141,8 +141,41 @@ describe("console logs pipeline", () => {
     });
   });
 
-  // spec/app/console/logs.md, "Served requests are recorded newest first": the scan window keeps
-  // the rescan bounded — rows older than seven days are dropped rather than retried forever.
+  // spec/app/console/logs.md, "A held request can settle on its existing row"
+  it("projects current and replayed held-credit decisions without replacing older log entries", async () => {
+    const now = 1_764_000_000_000;
+    const program = Effect.gen(function* () {
+      yield* TestClock.setTime(now);
+      const usage = yield* Usage.Machine;
+      for (const id of ["ref-release", "ref-collect"]) {
+        yield* usage.send({ type: "record", id, time: now, keyName: "ci", keyId: "", project: "", model, provider: "NearAI", cost: 50 }, wallet);
+        yield* usage.send({ type: "unreported", id, input: 3, output: 2, cost: 40 }, wallet);
+      }
+      const projected = new Map<string, Usage.Row["status"]>();
+      yield* scanServed(yield* usage.get(), projected);
+      const before = (yield* readLogs())?.entries.filter((row) => row.id === "ref-release" || row.id === "ref-collect") ?? [];
+
+      yield* usage.send({ type: "resolveHeld", id: "ref-release", cost: 0, now }, wallet);
+      yield* scanServed(yield* usage.get(), projected);
+      const released = (yield* readLogs())?.entries.find((row) => row.id === "ref-release");
+      yield* TestClock.setTime(now + 8 * dayMs);
+      yield* usage.send({ type: "resolveHeld", id: "ref-collect", cost: 25, now: now + 8 * dayMs }, wallet);
+      yield* scanServed(yield* usage.get(), new Map());
+      yield* scanServed(yield* usage.get(), new Map());
+      const after = (yield* readLogs())?.entries.filter((row) => row.id === "ref-release" || row.id === "ref-collect");
+      return { before, released, after };
+    });
+    const { before, released, after } = await providePipe(program.pipe(Effect.provide(TestClock.layer())));
+    expect(before.map(({ id, status, input, output, cost }) => ({ id, status, input, output, cost }))).toEqual([
+      { id: "ref-collect", status: "Unreported", input: 3, output: 2, cost: 40 },
+      { id: "ref-release", status: "Unreported", input: 3, output: 2, cost: 40 },
+    ]);
+    const expectedRelease = { ...before[1], status: "Failed", cost: 0 };
+    expect(released).toEqual(expectedRelease);
+    expect(after).toEqual([{ ...before[0], status: "Complete", cost: 25 }, expectedRelease]);
+  });
+
+  // spec/app/console/logs.md, "Served requests are recorded newest first"
   it("leaves terminal rows older than the seven-day scan window out", async () => {
     const now = Date.now();
     const program = Effect.gen(function* () {
@@ -151,7 +184,7 @@ describe("console logs pipeline", () => {
       const usage = yield* Usage.Machine;
       yield* usage.send({ type: "record", id: "ref-ancient", time: now - 8 * dayMs, keyName: "ci", keyId: "", project: "", model, provider: "NearAI", cost: 50 }, wallet);
       yield* usage.send({ type: "charge", id: "ref-ancient", input: 3, output: 2, cached: -1, cost: 5, providerMs: 40 }, wallet);
-      yield* scanServed(yield* usage.get(), new Set());
+      yield* scanServed(yield* usage.get(), new Map());
       return yield* readLogs();
     });
     const logs = await providePipe(program);

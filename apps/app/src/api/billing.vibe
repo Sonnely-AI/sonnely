@@ -1,7 +1,4 @@
-// spec/app/billing/index.md — the billing shell: the credit ledger and the deposit intents, stored
-// under "billing-ledger" and "billing-deposits", read-only over HTTP. The deposit endpoints quote,
-// bind and credit a transfer only after the configured cluster finalized it; the machines' own
-// guards decide what each event may do.
+// spec/app/billing/deposits.md, "Story: Open a payment intent"; spec/app/billing/ledger.md, "Story: Move credit"
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import * as Ledger from "../../gen/app__billing__ledger.effect.vibe"
 import * as Deposits from "../../gen/app__billing__deposits.effect.vibe"
@@ -13,15 +10,12 @@ import * as Referrals from "../../gen/app__admin__referrals.effect.vibe"
 import type { PaymentOrder } from "./billing/solana.ts"
 import * as intents from "./billing/intents.ts"
 import * as solana from "./billing/solana.ts"
-import { machineRegistration, sseResponse } from "../machines.vibe"
-import { stateStore } from "../serve.vibe"
-import { authenticatedWallet } from "./session.vibe"
+import { ReviewLock, billingOperations, resumeHeldReviews, reviewLock } from "./billing/reviews.vibe"
+import { machineRegistration, sessionBoundSse } from "../machines.vibe"
+import { authenticatedSession, authenticatedWallet } from "./session.vibe"
 
-/** Solana checkout is not configured (treasury, RPC or cluster missing). */
 export error CheckoutUnavailable { reason: string }
-/** The finalized transfer exists but does not bind this intent's terms. */
 export error PaymentMismatch { reason: string }
-/** The cluster could not be asked whether the transfer finalized. */
 export error VerificationUnavailable { reason: string }
 
 export interface BillingConfig {
@@ -36,10 +30,9 @@ export interface FinalizedPayment {
   blockTime: number
 }
 
-/** The on-chain verification the confirm endpoint trusts. */
+// spec/app/billing/deposits.md, "A finalized transfer is bound to wallet, asset, exact amounts and reference"
 export service PaymentVerifier {
   static readonly key = "@repo/app/billing/PaymentVerifier"
-  /** The transfer that finalized `order` from `wallet` and its chain time in unix seconds, or null while none did. */
   findFinalized(order: PaymentOrder, wallet: string, signature?: string): (FinalizedPayment | null)!(PaymentMismatch | VerificationUnavailable)
 }
 
@@ -80,9 +73,9 @@ effect function reply(value: unknown, status: number = 200) {
   return try HttpServerResponse.json(value, { status, headers: noStore })
 }
 
-interface ReadMachine {
-  get(): unknown!!
-  changes: Stream.Stream<unknown>
+interface ReadMachine<State> {
+  get(): State!!
+  changes: Stream.Stream<State>
 }
 
 function projectLedger(state: Ledger.Ledger, wallet: string): Ledger.Ledger {
@@ -94,21 +87,21 @@ function projectDeposits(state: Deposits.Deposits, wallet: string): Deposits.Dep
   return { intents: state.intents.filter((intent) => intent.wallet == wallet) }
 }
 
-effect function getState(m: ReadMachine, project: (state: any, wallet: string) => unknown) {
+effect function getState<State>(m: ReadMachine<State>, project: (state: State, wallet: string) => unknown) {
   const wallet = try authenticatedWallet()
   if (wallet == "") return try reply({ error: "sign in required" }, 401)
   return try reply(project(try m.get(), wallet))
 }
 
-effect function getStream(m: ReadMachine, project: (state: any, wallet: string) => unknown) {
-  const wallet = try authenticatedWallet()
+// spec/app/session.md, "Only an active session can sign out"
+effect function getStream<State>(m: ReadMachine<State>, project: (state: State, wallet: string) => unknown) {
+  const { wallet, digest } = try authenticatedSession()
   if (wallet == "") return try reply({ error: "sign in required" }, 401)
-  const pushes = Stream.map(m.changes, (s) => `data: ${JSON.stringify(project(s, wallet))}\n\n`)
-  return sseResponse(pushes)
+  const states = Stream.map(m.changes, (state) => project(state, wallet))
+  return try sessionBoundSse(states, wallet, digest)
 }
 
-// spec/app/billing/deposits.md, "Story: Open a payment intent": a fresh reference binds the wallet,
-// asset and exact on-chain amount of one intent; a SOL intent quotes its lamports at the live price.
+// spec/app/billing/deposits.md, "Story: Open a payment intent"
 effect function openDeposit() {
   const request = try HttpServerRequest.HttpServerRequest
   if (!request.headers["content-type"]?.startsWith("application/json")) {
@@ -154,8 +147,7 @@ effect function openDeposit() {
 }
 
 
-// spec/app/billing/deposits.md, "Story: Open a payment intent": the server prepares the exact transfer
-// once per live blockhash; the wallet signs and submits it, then finalization remains machine truth.
+// spec/app/billing/deposits.md, "Story: Open a payment intent"
 effect function prepareDeposit() {
   const request = try HttpServerRequest.HttpServerRequest
   if (!request.headers["content-type"]?.startsWith("application/json")) {
@@ -224,7 +216,6 @@ effect function prepareDeposit() {
   return try reply({ transaction: (prepared as solana.PaymentDraft).transaction })
 }
 
-/** A finalized or expired intent never needs its prepared transaction again. */
 effect function dropDraft(reference: string) {
   const kv = try KeyValueStore.KeyValueStore
   kv.remove("billing-deposit-draft:" + reference) catch () => undefined
@@ -238,9 +229,7 @@ effect function creditDeposit(wallet: string, detail: string, amount: number) {
   referrals.send({ type: "markFunded", wallet }) catch () => undefined
 }
 
-// spec/app/billing/deposits.md, "Story: Finalize a paid intent": only a transfer the cluster finalized,
-// bound to the intent's wallet, asset, exact amount and reference, marks the intent Finalized; then the
-// ledger credits its wallet once per reference.
+// spec/app/billing/deposits.md, "Story: Finalize a paid intent"
 effect function confirmDeposit() {
   const request = try HttpServerRequest.HttpServerRequest
   if (!request.headers["content-type"]?.startsWith("application/json")) {
@@ -272,9 +261,7 @@ effect function confirmDeposit() {
     asset: intent.asset,
     atomic: intent.atomic,
   }
-  // spec/app/billing/deposits.md, "An expired intent is closed to new payments, not to timely ones":
-  // the chain is asked before expiry is ever concluded — a transfer whose chain time beat the
-  // deadline finalizes the intent however late it is discovered.
+  // spec/app/billing/deposits.md, "An expired intent is closed to new payments, not to timely ones"
   const verifier = try PaymentVerifier
   const verified = verifier.findFinalized(order, intent.wallet, signature) catch (e) => e
   if (verified instanceof PaymentMismatch) return try reply({ ok: false, error: verified.reason }, 400)
@@ -319,8 +306,7 @@ effect function confirmDeposit() {
 
 
 
-// spec/app/billing/deposits.md, "Story: Open a payment intent": cross-chain funding is only a quote for USDC
-// that later settles through the same deposit machine; prepared quotes stay server-side and mainnet-only.
+// spec/app/billing/deposits.md, "Story: Open a payment intent"
 effect function quoteIntent() {
   const request = try HttpServerRequest.HttpServerRequest
   if (!request.headers["content-type"]?.startsWith("application/json")) {
@@ -353,8 +339,7 @@ effect function quoteIntent() {
   return try reply(quoted)
 }
 
-// spec/app/billing/deposits.md, "Story: Finalize a paid intent": recovery asks the finalized chain
-// history for the same bound transfer, so a payment whose client never returned is still credited once.
+// spec/app/billing/deposits.md, "Story: Finalize a paid intent"
 effect function recoverOne(config: BillingConfig, intent: Deposits.Intent, now: number, nextChecks: Map<string, number>) {
   const age = now - intent.createdAt
   const pastDeadline = now > intent.expiresAt
@@ -391,7 +376,7 @@ effect function recoverOne(config: BillingConfig, intent: Deposits.Intent, now: 
   return true
 }
 
-/** A transfer the chain timed at or before an intent's deadline is visible in finalized history within minutes; scanning continues this long past the deadline before the intent lapses. */
+// spec/app/billing/deposits.md, "An expired intent is closed to new payments, not to timely ones"
 const depositScanGraceMs = 15 * 60 * 1000
 
 effect function sweepDeposits(nextChecks: Map<string, number>) {
@@ -412,18 +397,12 @@ effect function sweepDeposits(nextChecks: Map<string, number>) {
       continue
     }
     if (intent.expiresAt + depositScanGraceMs <= now) {
-      // spec/app/billing/deposits.md, "An expired intent is closed to new payments, not to timely
-      // ones": scanning ends a grace period after the deadline — a transfer the chain timed at or
-      // before it is visible in finalized history within minutes, and one that somehow surfaces
-      // later still finalizes through the confirm endpoint, which asks the chain first.
+      // spec/app/billing/deposits.md, "An expired intent is closed to new payments, not to timely ones"
       deposits.send({ type: "expire", reference: intent.reference, now }) catch () => undefined
       try dropDraft(intent.reference)
       continue
     }
     const nextCheckAt = nextChecks.get(intent.reference) ?? 0
-    // Backoff spacing grows to an hour for old intents, but an intent whose next scheduled check
-    // falls past its deadline is in its final window: skip the backoff so a transfer finalizing
-    // just before the deadline is still found while the machine accepts the finalize.
     const inFinalWindow = now <= intent.expiresAt && nextCheckAt >= intent.expiresAt
     if (candidates.length < 48 && (nextCheckAt <= now || inFinalWindow)) candidates.push(intent)
   }
@@ -439,8 +418,6 @@ effect function sweepDeposits(nextChecks: Map<string, number>) {
   return { checked: candidates.length, credited }
 }
 
-/** A reserve whose metering row has been pending this long is orphaned: the serving process is gone. */
-const orphanAfterMs = 15 * 60 * 1000
 
 type CompensationStep = "key" | "project"
 
@@ -505,14 +482,12 @@ effect function requestCloseComplete(row: Usage.Row, charge: number) {
   return closedRequestMatches(after, charge)
 }
 
-// spec/app/billing/ledger.md, "A failed reservation releases its whole hold": a reservation whose
-// request died unsettled stays Pending until every compensation is durably confirmed, then closes
-// at the charge the ledger already reached.
-export effect function sweepOrphanedReservations() {
+// spec/app/billing/ledger.md, "A failed reservation releases its whole hold"
+export effect function sweepOrphanedReservations(reviewed: ReadonlySet<string> = new Set()) {
   const usage = try Usage.Machine
   const rows = (try usage.get()).rows
   const now = try Clock.currentTimeMillis
-  const orphans = rows.filter((row) => row.status == "Pending" && now - row.time > orphanAfterMs)
+  const orphans = rows.filter((row) => row.status == "Pending" && now - row.time > Usage.pendingReviewMs && !reviewed.has(row.id))
   let released = 0
   for (const row of orphans) {
     const wallet = row.wallet
@@ -535,7 +510,9 @@ export effect function sweepOrphanedReservations() {
     if (!(try keyRefundComplete(row, refund, day))) continue
     if (!(try projectRefundComplete(row, refund))) continue
     if (!(try requestCloseComplete(row, charge))) continue
-    const closed = usage.send({ type: "charge", id: row.id, input: 0, output: 0, cached: -1, cost: charge, providerMs: -1 }, wallet) catch (e) => e
+    const closed = row.cost == 0
+      ? usage.send({ type: "release", id: row.id }, wallet) catch (e) => e
+      : usage.send({ type: "resolveHeld", id: row.id, cost: charge, now }, wallet) catch (e) => e
     if (!(closed instanceof Usage.Rejected)) {
       released += 1
       continue
@@ -547,16 +524,15 @@ export effect function sweepOrphanedReservations() {
 }
 
 effect function reconciliationLoop() {
+  const lock = try ReviewLock
   for (;;) {
-    sweepOrphanedReservations() catch () => undefined
+    try lock.withPermit(effect {
+      const reviewed = try resumeHeldReviews()
+      try sweepOrphanedReservations(reviewed)
+    })
     try sleep("60 seconds")
   }
 }
-
-/** Orphaned reserves block real money without any operator action, so this worker is always on. */
-export const reconciliationWorker = Layer.effectDiscard(effect {
-  fork.detached reconciliationLoop()
-})
 
 effect function recoveryLoop() {
   const nextChecks = new Map<string, number>()
@@ -566,41 +542,36 @@ effect function recoveryLoop() {
   }
 }
 
-export const depositRecoveryWorker = Layer.effectDiscard(effect {
-  fork.detached recoveryLoop()
+export const billingWorkers = Layer.effectDiscard(effect {
+  fork.scoped reconciliationLoop()
+  fork.scoped recoveryLoop()
 })
 
-/** What the console needs to build payment links: the treasury and cluster, or nothing when checkout is off. */
 effect function configRoute() {
   const config = billingConfig() catch (e) => e
   if (config instanceof CheckoutUnavailable) return try reply({ enabled: false }, 200)
   return try reply({ enabled: true, cluster: config.cluster, recipient: config.recipient, mint: config.mint })
 }
 
-/** The ledger machine, stored under "billing-ledger". */
 export function ledgerMachine() {
   return Ledger.stored("billing-ledger")
 }
 
-/** The deposit machine, stored under "billing-deposits". */
 export function depositsMachine() {
   return Deposits.stored("billing-deposits")
 }
 
-/** An event from anywhere untrusted, decoded before the ledger's rules see it. */
 export effect function dispatchLedger(input: unknown) {
   const machine = try Ledger.Machine
   return try machine.receive(input)
 }
 
-/** An event from anywhere untrusted, decoded before the deposit rules see it. */
 export effect function dispatchDeposits(input: unknown) {
   const machine = try Deposits.Machine
   return try machine.receive(input)
 }
 
-// spec/app/billing/index.md — the API the console talks to: machine state and streams are read-only;
-// deposit opens and confirmations go through the guards above.
+// spec/app/billing/deposits.md, "Story: Finalize a paid intent"; spec/app/billing/ledger.md, "Story: Move credit"
 export const billingApi = Layer.unwrap(effect {
   const ledger = try Ledger.Machine
   const deposits = try Deposits.Machine
@@ -615,18 +586,9 @@ export const billingApi = Layer.unwrap(effect {
     HttpRouter.add("POST", "/api/billing/deposits", provideService(openDeposit(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
     HttpRouter.add("POST", "/api/billing/deposits/prepare", provideService(prepareDeposit(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
     HttpRouter.add("POST", "/api/billing/intents/quote", provideService(quoteIntent(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
-    HttpRouter.add("POST", "/api/billing/deposits/confirm", provideService(confirmDeposit(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
-    paymentVerifier,
+    HttpRouter.add("POST", "/api/billing/deposits/confirm", provideService(confirmDeposit(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256)))
+      .pipe(HttpRouter.provideRequest(paymentVerifier)),
   )
 })
 
-/** The billing machines' state, kept under `dir`. */
-export function billingState(dir: string) {
-  const storage = stateStore(dir)
-  const machines = Layer.mergeAll(
-    Layer.provide(Ledger.stored("billing-ledger"), storage),
-    Layer.provide(Deposits.stored("billing-deposits"), storage),
-    storage,
-  )
-  return Layer.provideMerge(depositRecoveryWorker, Layer.mergeAll(machines, reconciliationWorker))
-}
+export const billingState = Layer.mergeAll(ledgerMachine(), depositsMachine(), billingOperations, reviewLock)

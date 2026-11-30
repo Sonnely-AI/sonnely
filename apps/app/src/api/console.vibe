@@ -1,9 +1,7 @@
-// spec/app/console/index.md: the settings machine, the workspace sub-machines and the catalog endpoint.
+// spec/app/console/index.md, "Story: Set up the workspace profile"
 import { Machine, stored, initial } from "../../gen/app__console.effect.vibe"
 import { catalog } from "../../gen/app__console__catalog.ts"
 import { fleetMachineApi } from "../machines.vibe"
-import { fleetLive } from "../fleet.vibe"
-import { stateStore } from "../serve.vibe"
 import { batchApi } from "./console/batch.vibe"
 import { chatApi } from "./console/chat.vibe"
 import { logsApi } from "./console/logs.vibe"
@@ -22,17 +20,10 @@ export const consoleApi = Layer.unwrap(effect {
   )
 })
 
-export function consoleState(dir: string) {
-  return Layer.provide(fleetLive, stateStore(dir))
-}
-
-/** The settings machine's store, for tests and drivers. */
 export const consoleStore = stored("console")
 
-/** The factory settings, for tests and drivers. */
 export { initial }
 
-/** An untrusted input, decoded and applied to the settings machine. */
 export effect function dispatch(input: unknown) {
   const machine = try Machine
   return try machine.receive(input)

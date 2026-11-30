@@ -1,25 +1,13 @@
-// spec/app/docs/index.md — the catalog the pages, the search endpoint and the
-// markdown feeds all read.
+// spec/app/docs/index.md, "Story: Read the documentation"; spec/app/docs/index.md, "Story: Serve the documentation as markdown"
+import { Option, Schema } from "effect";
 import { apiEndpoints, bodyAt, docAt, docs, docsIn, isDoc, sections } from "../gen/app__docs.ts";
 
 export const apiOrigin = "https://sonnely.com";
 export const apiBasePath = "/api/sonnely/v1";
 
-/** Quint strings hold no escapes: a body writes `§` for a backslash and `‖` for a double quote. */
 export const decode = (line: string): string => line.replaceAll("§", "\\").replaceAll("‖", '"');
 
-/** A doc's markdown lines, decoded. */
 export const bodyLines = (slug: string): string[] => bodyAt(slug).map(decode);
-
-export function docBefore(slug: string): string {
-  const index = docs.findIndex((doc) => doc.slug === slug);
-  return index > 0 ? docs[index - 1].slug : "";
-}
-
-export function docAfter(slug: string): string {
-  const index = docs.findIndex((doc) => doc.slug === slug);
-  return index >= 0 && index + 1 < docs.length ? docs[index + 1].slug : "";
-}
 
 export type Block =
   | { kind: "md"; lines: string[] }
@@ -34,72 +22,78 @@ export type Block =
   | { kind: "apiref" };
 
 const DIRECTIVE = /^@([a-z]+)(?:\s+(\{.*\}))?\s*$/;
-const PUSH: Record<string, true> = { box: true, group: true, steps: true, step: true, tabs: true, tab: true };
+const decodeFields = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({
+  icon: Schema.optional(Schema.String),
+  id: Schema.optional(Schema.String),
+  title: Schema.optional(Schema.String),
+  href: Schema.optional(Schema.String),
+  description: Schema.optional(Schema.String),
+  primary: Schema.optional(Schema.Boolean),
+  kind: Schema.optional(Schema.String),
+  label: Schema.optional(Schema.String),
+})));
 
-/** A body as nested blocks: `@`-directives become structure, the rest markdown. */
 export function parseBlocks(lines: string[]): Block[] {
   const root: Block[] = [];
-  const stack: { children: Block[] }[] = [{ children: root }];
-  const top = () => stack[stack.length - 1];
-  const emit = (line: string) => {
-    const last = top().children[top().children.length - 1];
-    if (last && last.kind === "md") last.lines.push(line);
-    else top().children.push({ kind: "md", lines: [line] });
-  };
+  const stack: Block[][] = [root];
   for (const line of lines) {
-    const m = DIRECTIVE.exec(line);
-    if (!m) {
-      emit(line);
+    const blocks = stack[stack.length - 1];
+    const emit = () => {
+      const last = blocks.at(-1);
+      if (last?.kind === "md") last.lines.push(line);
+      else blocks.push({ kind: "md", lines: [line] });
+    };
+    const directive = DIRECTIVE.exec(line);
+    if (!directive) {
+      emit();
       continue;
     }
-    const data = m[2] ? (JSON.parse(m[2]) as Record<string, unknown>) : {};
-    switch (m[1]) {
-      case "end":
-        stack.pop();
-        break;
-      case "card":
-        top().children.push({
-          kind: "card",
-          icon: String(data.icon ?? ""),
-          title: String(data.title ?? ""),
-          href: String(data.href ?? ""),
-          description: String(data.description ?? ""),
-          primary: data.primary === true,
-        });
-        break;
-      case "link":
-        top().children.push({
-          kind: "link",
-          id: String(data.id ?? ""),
-          href: String(data.href ?? ""),
-          title: String(data.title ?? ""),
-        });
-        break;
-      case "apiref":
-        top().children.push({ kind: "apiref" });
-        break;
-      default: {
-        if (!PUSH[m[1]]) {
-          emit(line);
-          break;
-        }
-        const block: Block =
-          m[1] === "box"
-            ? { kind: "box", box: String(data.kind ?? ""), label: data.label === undefined ? undefined : String(data.label), children: [] }
-            : m[1] === "group"
-              ? { kind: "group", icon: String(data.icon ?? ""), id: String(data.id ?? ""), title: String(data.title ?? ""), children: [] }
-              : m[1] === "tab"
-                ? { kind: "tab", label: String(data.label ?? ""), children: [] }
-                : ({ kind: m[1], children: [] } as Block);
-        top().children.push(block);
-        stack.push(block as { children: Block[] });
-      }
+    const kind = directive[1];
+    const data = Option.getOrUndefined(decodeFields(directive[2] ?? "{}"));
+    if (!data) {
+      emit();
+      continue;
     }
+    const children: Block[] = [];
+    switch (kind) {
+      case "end":
+        if (stack.length > 1) stack.pop();
+        else emit();
+        continue;
+      case "card":
+        blocks.push({
+          kind, icon: data.icon ?? "", title: data.title ?? "", href: data.href ?? "",
+          description: data.description ?? "", primary: data.primary === true,
+        });
+        continue;
+      case "link":
+        blocks.push({ kind, id: data.id ?? "", href: data.href ?? "", title: data.title ?? "" });
+        continue;
+      case "apiref":
+        blocks.push({ kind });
+        continue;
+      case "box":
+        blocks.push({ kind, box: data.kind ?? "", label: data.label, children });
+        break;
+      case "group":
+        blocks.push({ kind, icon: data.icon ?? "", id: data.id ?? "", title: data.title ?? "", children });
+        break;
+      case "tab":
+        blocks.push({ kind, label: data.label ?? "", children });
+        break;
+      case "steps":
+      case "step":
+      case "tabs":
+        blocks.push({ kind, children });
+        break;
+      default:
+        emit();
+        continue;
+    }
+    stack.push(children);
   }
   return root;
 }
-
-// ---- The same body as plain markdown, for the feeds ----
 
 function* markdownOfBlocks(blocks: Block[]): Generator<string> {
   for (const block of blocks) {
@@ -140,7 +134,6 @@ function* markdownOfBlocks(blocks: Block[]): Generator<string> {
   }
 }
 
-/** The body's markdown, with the directives written out as markdown. */
 export function markdownOf(slug: string): string[] {
   const out = [...markdownOfBlocks(parseBlocks(bodyLines(slug)))];
   while (out.length > 0 && out[0] === "") out.shift();
@@ -148,24 +141,20 @@ export function markdownOf(slug: string): string[] {
   return out;
 }
 
-/** A doc's page as one markdown document, as `/llms.mdx/docs/<slug>/content.md` serves it. */
 export function pageMarkdown(slug: string): string {
   const doc = docAt(slug);
   return `# ${doc.title}\n\n${markdownOf(slug).join("\n")}`;
 }
 
-/** A doc's canonical markdown link. */
 export function markdownUrl(slug: string): string {
   return slug === "index" ? "/llms.mdx/docs/content.md" : `/llms.mdx/docs/${slug}/content.md`;
 }
 
-/** `/llms.txt`: one line per guide. */
 export function llmsIndex(origin = apiOrigin): string {
   const lines = docs.map((d) => `- [${d.title}](${origin}${markdownUrl(d.slug)}): ${d.description}`);
   return ["# Sonnely documentation", "", ...lines, ""].join("\n");
 }
 
-/** `/llms-full.txt`: the whole catalog as one document. */
 export function llmsFull(): string {
   return docs.map((d) => `# ${d.title}\n\n${markdownOf(d.slug).join("\n")}`).join("\n\n---\n\n");
 }
@@ -177,7 +166,6 @@ export interface SearchResult {
   content: string;
 }
 
-/** The guides whose title, description or markdown mentions the query, pages first. */
 export function searchDocs(query: string): { success: boolean; results: SearchResult[] } {
   const needle = query.trim().toLowerCase();
   if (needle === "") return { success: true, results: [] };
@@ -203,7 +191,6 @@ export function slugify(text: string): string {
     .replace(/[\s-]+/g, "-");
 }
 
-/** Heading lines a table of contents lists: the id slugify gives `h2`/`h3`. */
 export function tocOf(lines: string[]): { id: string; title: string; depth: 2 | 3 }[] {
   const out: { id: string; title: string; depth: 2 | 3 }[] = [];
   let fence = "";

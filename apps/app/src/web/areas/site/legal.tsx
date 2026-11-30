@@ -1,7 +1,13 @@
-// spec/app/site/index.md, "Story: Check the service status"
+// spec/app/nav.md, "Story: Move around"
+import { cn, focusRing } from "@repo/ui";
 import type { ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
+import { CorrespondenceHero } from "./chrome.tsx";
 import { termsVersion } from "./data.ts";
+
+const documentLabel = "font-mono text-xs font-semibold uppercase tracking-widest text-primary";
+const sectionHeading = "scroll-mt-[calc(var(--site-header-height)+1rem)] font-serif text-3xl leading-tight font-normal";
+const contentsLink = cn(focusRing, "block rounded-sm text-sm leading-snug underline-offset-4 hover:underline");
 
 function LegalPage({
   eyebrow,
@@ -21,48 +27,41 @@ function LegalPage({
   children: ReactNode;
 }) {
   return (
-    <div className="mx-auto w-full max-w-[1080px] px-4 py-8 text-foreground md:px-8 md:py-12">
-      <header className="mb-10 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="grid justify-items-start gap-4">
-          <p className="font-mono text-micro font-medium uppercase tracking-micro text-primary">{eyebrow}</p>
-          <h1 className="max-w-[13ch] [font-family:var(--font-serif)] text-title font-regular leading-title tracking-title text-balance">{title}</h1>
-          <p className="max-w-[620px] text-lead leading-lead text-muted-foreground text-pretty">{description}</p>
-          <nav aria-label="Legal documents">
-            <a href={other[0]} className="inline-flex min-h-11 items-center gap-1.5 text-ui font-strong text-primary no-underline hover:underline hover:underline-offset-4 focus-visible:underline focus-visible:outline-none">
-              {other[1]} <ArrowUpRight size={15} aria-hidden="true" />
-            </a>
-          </nav>
-        </div>
-        <aside aria-label="Document" className="rounded-lg border border-border bg-card p-4 shadow-md">
-          <h2 className="font-mono text-micro font-medium uppercase tracking-micro text-primary">Document</h2>
-          <dl className="mt-3 grid gap-3">
-            {rows.map(([label, value]) => (
-              <div key={label} className="grid gap-1 border-t border-border pt-3 first:border-t-0 first:pt-0">
-                <dt className="text-meta text-muted-foreground">{label}</dt>
-                <dd className="text-ui font-medium text-foreground">{value}</dd>
-              </div>
-            ))}
-          </dl>
-        </aside>
-      </header>
-      <div className="grid items-start justify-center gap-8 lg:grid-cols-[210px_minmax(0,740px)]">
-        <aside className="grid gap-3 rounded-lg border border-dashed border-border bg-card/90 p-4 max-lg:order-2 lg:sticky lg:top-[calc(var(--site-header-height)+1.75rem)] lg:-rotate-1" aria-label="Contents">
-          <span className="font-mono text-micro font-medium uppercase tracking-micro text-primary">Contents</span>
-          <ol className="grid gap-2.5">
-            {sections.map(([id, heading], index) => (
-              <li key={id} className="grid grid-cols-[1.375rem_minmax(0,1fr)] gap-1.5">
-                <span className="[font-family:var(--font-serif)] text-body leading-heading text-primary">{String(index + 1).padStart(2, "0")}</span>
-                <a href={"#" + id} className="text-micro leading-micro text-muted-foreground no-underline hover:text-primary focus-visible:text-primary focus-visible:outline-none">{heading}</a>
-              </li>
+    <div data-container="site" data-cor-page="">
+      <CorrespondenceHero
+        eyebrow={eyebrow}
+        title={title}
+        description={description}
+        brief={{ title: "Document", rows }}
+        actionsLabel="Legal documents"
+        asideLabel="Document"
+      >
+        <a href={other[0]}>
+          {other[1]} <ArrowUpRight size={15} aria-hidden="true" />
+        </a>
+      </CorrespondenceHero>
+      <div className="mx-auto grid max-w-5xl items-start gap-6 lg:grid-cols-5 lg:gap-10">
+        <nav
+          aria-label="Contents"
+          className="order-2 grid gap-3 rounded-lg border border-dashed border-border bg-card/90 p-4 lg:sticky lg:top-[calc(var(--site-header-height)+1.75rem)] lg:order-1 lg:-rotate-1"
+          data-legal-contents=""
+        >
+          <span className={documentLabel}>Contents</span>
+          <ol className="grid list-none gap-2">
+            {sections.map(([id, heading]) => (
+              <li key={id}><a className={contentsLink} href={"#" + id}>{heading}</a></li>
             ))}
           </ol>
-        </aside>
-        <article className="overflow-hidden rounded-lg border border-border bg-card shadow-lg max-lg:order-1">
-          <div className="flex justify-between gap-3.5 border-b border-border bg-accent/40 px-5 py-3.5 font-mono text-micro font-medium uppercase tracking-micro text-primary md:px-8">
+        </nav>
+        <article className="order-1 overflow-hidden rounded-lg border border-border bg-card lg:order-2 lg:col-span-4" data-legal-letter="">
+          <header className={cn(documentLabel, "grid justify-between gap-3 border-b border-border bg-linear-to-r from-primary/10 to-muted/50 px-5 py-3 sm:flex sm:px-8")}>
             <span>Sonnely legal</span>
             <span>{"Version " + termsVersion}</span>
-          </div>
-          <div className="p-6 md:p-10 [&_a]:text-primary [&_a]:underline-offset-4 [&_h2]:mt-8 [&_h2]:mb-3 [&_h2]:[font-family:var(--font-serif)] [&_h2]:text-heading [&_h2]:font-regular [&_h2]:leading-heading [&_h2]:tracking-heading [&_h2]:text-balance [&_p]:my-4 [&_p]:text-body [&_p]:leading-body [&_p]:text-foreground/85 [&_p]:text-pretty [&_section+section]:mt-8">
+          </header>
+          <div
+            className="grid gap-5 p-6 text-pretty leading-relaxed sm:p-8 lg:p-12 [&_section]:grid [&_section]:gap-3"
+            data-legal-content=""
+          >
             {children}
           </div>
         </article>
@@ -94,7 +93,7 @@ export function PrivacyPage() {
       sections={privacySections}
     >
       <section>
-        <h2 id={privacySections[0][0]}>{privacySections[0][1]}</h2>
+        <h2 className={sectionHeading} id={privacySections[0][0]}>{privacySections[0][1]}</h2>
         <p>
           Sonnely’s HTTPS gateway receives your prompt and forwards it to a confidential inference
           provider for execution. The gateway does not provide end-to-end encryption from your
@@ -110,7 +109,7 @@ export function PrivacyPage() {
         </p>
       </section>
       <section>
-        <h2 id={privacySections[1][0]}>{privacySections[1][1]}</h2>
+        <h2 className={sectionHeading} id={privacySections[1][0]}>{privacySections[1][1]}</h2>
         <p>
           We store your public wallet address, display name, terms acceptance, credit balance, API
           key metadata and hashes, and billing records. Solana transactions, wallet addresses, and
@@ -120,7 +119,7 @@ export function PrivacyPage() {
         </p>
       </section>
       <section>
-        <h2 id={privacySections[2][0]}>{privacySections[2][1]}</h2>
+        <h2 className={sectionHeading} id={privacySections[2][0]}>{privacySections[2][1]}</h2>
         <p>
           Support stores the email address and message you submit with your workspace. We use
           hosting and delivery infrastructure on Railway, where account and billing records are
@@ -130,7 +129,7 @@ export function PrivacyPage() {
         </p>
       </section>
       <section>
-        <h2 id={privacySections[3][0]}>{privacySections[3][1]}</h2>
+        <h2 className={sectionHeading} id={privacySections[3][0]}>{privacySections[3][1]}</h2>
         <p>
           For service operations, Sonnely sends settled inference receipts to a private UsageMax
           project. Receipts contain opaque request and trace identifiers, model and route names,
@@ -144,7 +143,7 @@ export function PrivacyPage() {
         </p>
       </section>
       <section>
-        <h2 id={privacySections[4][0]}>{privacySections[4][1]}</h2>
+        <h2 className={sectionHeading} id={privacySections[4][0]}>{privacySections[4][1]}</h2>
         <p>
           Billing and security records may be kept to resolve disputes, prevent abuse, and meet
           legal obligations. You can turn off or clear the chat history the server keeps for your
@@ -181,7 +180,7 @@ export function TermsPage() {
       sections={termsSections}
     >
       <section>
-        <h2 id={termsSections[0][0]}>{termsSections[0][1]}</h2>
+        <h2 className={sectionHeading} id={termsSections[0][0]}>{termsSections[0][1]}</h2>
         <p>
           These terms govern your use of the Sonnely console and API at sonnely.com. You must be
           able to enter into this agreement. If you act for an organization, you must have
@@ -190,7 +189,7 @@ export function TermsPage() {
         </p>
       </section>
       <section>
-        <h2 id={termsSections[1][0]}>{termsSections[1][1]}</h2>
+        <h2 className={sectionHeading} id={termsSections[1][0]}>{termsSections[1][1]}</h2>
         <p>
           Send Solana mainnet USDC or SOL using the payment details in Billing. Credits are posted after
           a matching transfer finalizes. Credits buy inference usage in Sonnely and cannot be
@@ -205,7 +204,7 @@ export function TermsPage() {
         </p>
       </section>
       <section>
-        <h2 id={termsSections[2][0]}>{termsSections[2][1]}</h2>
+        <h2 className={sectionHeading} id={termsSections[2][0]}>{termsSections[2][1]}</h2>
         <p>
           Use Sonnely lawfully and only with inputs you have permission to submit. Respect
           privacy, intellectual-property rights, trade restrictions, and applicable model
@@ -216,7 +215,7 @@ export function TermsPage() {
         </p>
       </section>
       <section>
-        <h2 id={termsSections[3][0]}>{termsSections[3][1]}</h2>
+        <h2 className={sectionHeading} id={termsSections[3][0]}>{termsSections[3][1]}</h2>
         <p>
           Model output may be inaccurate or unsafe. Verify it before relying on it. Models, rates,
           and supported features may change. The service is provided as available, without
@@ -225,7 +224,7 @@ export function TermsPage() {
         </p>
       </section>
       <section>
-        <h2 id={termsSections[4][0]}>{termsSections[4][1]}</h2>
+        <h2 className={sectionHeading} id={termsSections[4][0]}>{termsSections[4][1]}</h2>
         <p>
           Use <a href="/contact">Sonnely Support</a> for questions about these terms, your
           credits, or your account.

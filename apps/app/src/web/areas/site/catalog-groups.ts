@@ -1,4 +1,4 @@
-// spec/app/models.md, "Story: Filter the catalog"
+// spec/app/models.md, "Story: Filter the catalog"; spec/app/console/catalog.md, "Story: Browse the catalog"
 export interface CatalogIdentity {
   readonly provider: string;
   readonly upstreamId: string;

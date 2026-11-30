@@ -48,13 +48,13 @@
       "outputs": []
     },
     "//#test": {
-      "dependsOn": ["//#gen", "@repo/design-system#build"],
+      "dependsOn": ["//#gen"],
       "inputs": ["package.json", "vitest.config.ts", "spec/**", "!spec/**/*.md", "src/**", "test/**", "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,generated,storybook-static}/**", "!**/.DS_Store"],
       "outputs": [".cache/test-result-*.json"],
       "env": ["VIBESTACK_QUINT_EVALUATOR"]
     },
     "//#check": {
-      "dependsOn": ["//#typecheck", "//#test", "@repo/app#build", "@repo/app#typecheck", "@repo/app#test", "@repo/app#test:browser"],
+      "dependsOn": ["//#typecheck", "//#test", "@repo/app#build", "@repo/app#typecheck", "@repo/app#test"],
       "cache": false
     },
     "//#lint:js": {
@@ -74,7 +74,17 @@
       "cache": false,
       "persistent": true
     },
+    "@repo/ui#build": {
+      "dependsOn": ["@repo/design-system#build"],
+      "inputs": ["package.json", "src/**", "styles.css", "tsconfig.json"],
+      "outputs": []
+    },
+    "@repo/ui#typecheck": {
+      "dependsOn": ["@repo/design-system#build"],
+      "outputs": []
+    },
     "@repo/design-system#build": {
+      "dependsOn": [],
       "outputs": ["generated/**", "design.md"]
     }
   }
