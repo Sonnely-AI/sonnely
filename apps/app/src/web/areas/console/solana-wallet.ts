@@ -40,7 +40,7 @@ export function isMobileAdapter(name: string) {
 
 let mobileRegistration: Promise<void> | undefined;
 
-export function registerMobileWallet(preferredChain: () => "solana:mainnet" | "solana:devnet") {
+export function registerMobileWallet(preferredChain: () => Promise<"solana:mainnet" | "solana:devnet">) {
   if (typeof window === "undefined" || !window.isSecureContext || !/Android/i.test(navigator.userAgent)) return;
   mobileRegistration ??= import("@solana-mobile/wallet-standard-mobile")
     .then(({ registerMwa, createDefaultAuthorizationCache }) => {
@@ -49,9 +49,9 @@ export function registerMobileWallet(preferredChain: () => "solana:mainnet" | "s
         chains: ["solana:mainnet", "solana:devnet"],
         authorizationCache: createDefaultAuthorizationCache(),
         chainSelector: {
-          select(chains) {
-            const preferred = preferredChain();
-            return Promise.resolve(chains.includes(preferred) ? preferred : chains[0]);
+          async select(chains) {
+            const preferred = await preferredChain();
+            return chains.includes(preferred) ? preferred : chains[0];
           },
         },
       });

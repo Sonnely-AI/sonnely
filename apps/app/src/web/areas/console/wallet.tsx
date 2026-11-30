@@ -40,10 +40,13 @@ type BillingCluster = "mainnet" | "devnet";
 
 type BillingClusterRead =
   | { status: "idle"; cluster: BillingCluster }
-  | { status: "reading"; cluster: BillingCluster; controller: AbortController }
+  | { status: "reading"; cluster: BillingCluster; controller: AbortController; result: Promise<BillingCluster | undefined> }
   | { status: "settled"; cluster: BillingCluster };
 
-const billingConfigSchema = z.object({ cluster: z.enum(["mainnet", "devnet"]) });
+const billingConfigSchema = z.union([
+  z.object({ cluster: z.enum(["mainnet", "devnet"]) }),
+  z.object({ enabled: z.literal(false) }),
+]);
 const billingClusterListeners = new Set<() => void>();
 let billingClusterRead: BillingClusterRead = { status: "idle", cluster: "mainnet" };
 
@@ -51,14 +54,15 @@ async function loadBillingCluster(signal: AbortSignal): Promise<BillingCluster |
   const response = await fetch("/api/billing/config", { cache: "no-store", signal });
   if (!response.ok) return undefined;
   const config = billingConfigSchema.safeParse(await response.json());
-  return config.success ? config.data.cluster : undefined;
+  if (!config.success) return undefined;
+  return "cluster" in config.data ? config.data.cluster : "mainnet";
 }
 
 function startBillingClusterRead() {
-  if (billingClusterRead.status !== "idle") return;
+  if (billingClusterRead.status === "settled") return Promise.resolve(billingClusterRead.cluster);
+  if (billingClusterRead.status === "reading") return billingClusterRead.result;
   const controller = new AbortController();
-  billingClusterRead = { status: "reading", cluster: billingClusterRead.cluster, controller };
-  void loadBillingCluster(controller.signal)
+  const result = loadBillingCluster(controller.signal)
     .catch(() => undefined)
     .then((cluster) => {
       const current = billingClusterRead;
@@ -69,12 +73,15 @@ function startBillingClusterRead() {
       }
       billingClusterRead = { status: "settled", cluster };
       for (const listener of billingClusterListeners) listener();
+      return cluster;
     });
+  billingClusterRead = { status: "reading", cluster: billingClusterRead.cluster, controller, result };
+  return result;
 }
 
 function subscribeBillingCluster(listener: () => void) {
   billingClusterListeners.add(listener);
-  startBillingClusterRead();
+  void startBillingClusterRead();
   return () => {
     billingClusterListeners.delete(listener);
     if (billingClusterListeners.size === 0 && billingClusterRead.status === "reading") {
@@ -88,7 +95,13 @@ function readBillingCluster() {
   return billingClusterRead.cluster;
 }
 
-registerMobileWallet(() => `solana:${billingClusterRead.cluster}`);
+async function mobileBillingCluster() {
+  const cluster = await startBillingClusterRead();
+  if (cluster === undefined) throw new Error("Could not read the Solana network. Try again.");
+  return cluster;
+}
+
+registerMobileWallet(async () => `solana:${await mobileBillingCluster()}`);
 
 export function useBillingCluster() {
   return useSyncExternalStore(subscribeBillingCluster, readBillingCluster, readBillingCluster);
@@ -96,7 +109,7 @@ export function useBillingCluster() {
 
 export function WalletControl({
   wallet: signedInWallet,
-  cluster,
+  cluster: displayedCluster,
   checkingAccount = false,
   onSignIn,
   onSignOut,
@@ -110,7 +123,7 @@ export function WalletControl({
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const client = solanaWalletClients[cluster];
+  const client = solanaWalletClients[displayedCluster];
   const ready = useIsWalletReady(client);
   const connected = useConnectedWallet(client);
   const wallets = useWallets(client).filter((wallet) =>
@@ -126,20 +139,23 @@ export function WalletControl({
   }
 
   const connect = useAction(async (abortSignal, wallet: (typeof wallets)[number]) => {
+    const cluster = isMobileAdapter(wallet.name) ? await mobileBillingCluster() : displayedCluster;
+    abortSignal.throwIfAborted();
+    const walletClient = solanaWalletClients[cluster];
     const options = { abortSignal };
-    const accounts = await client.wallet.connect(wallet, options);
+    const accounts = await walletClient.wallet.connect(wallet, options);
     abortSignal.throwIfAborted();
     const chainAccounts = accounts.filter((account) => account.chains.includes(`solana:${cluster}`));
     if (signedInWallet) {
       const account = chainAccounts.find((item) => item.address === signedInWallet);
       if (!account) throw new Error("Select the same account and network you used to sign in.");
-      client.wallet.selectAccount(account);
+      walletClient.wallet.selectAccount(account);
       closeWallet();
       return;
     }
     const account = chainAccounts[0];
     if (!account) throw new Error(`Select an account that supports Solana ${cluster}.`);
-    client.wallet.selectAccount(account);
+    walletClient.wallet.selectAccount(account);
     const { input, message } = await sessionRequest<{ input: SolanaSignInInput; message: string }>("challenge", {
       wallet: account.address,
     });
@@ -150,7 +166,7 @@ export function WalletControl({
     const offchainSignIn = nativeSignIn && supportsSignInWithOffchainMessage(wallet);
     const canSignOffchain = account.features.includes(SolanaSignOffchainMessage);
     if (nativeSignIn && (offchainSignIn || !canSignOffchain)) {
-      const output = await client.wallet.signIn(
+      const output = await walletClient.wallet.signIn(
         wallet,
         offchainSignIn ? { ...input, useOffchainMessage: { messageVersion: 1 } } : input,
         options,
@@ -160,18 +176,18 @@ export function WalletControl({
       signedMessage = [...output.signedMessage];
       if (output.signedMessageFormat?.kind === "offchainMessage") signedMessageFormat = output.signedMessageFormat;
     } else {
-      if (client.wallet.getState().connected?.account.address !== account.address) {
+      if (walletClient.wallet.getState().connected?.account.address !== account.address) {
         throw new Error("The wallet changed while preparing this sign-in. Try again.");
       }
       if (canSignOffchain) {
-        const envelope = await client.wallet.signOffchainMessage({ message, version: 1 }, options);
+        const envelope = await walletClient.wallet.signOffchainMessage({ message, version: 1 }, options);
         const detachedSignature = envelope.signatures[address(account.address)];
         if (!detachedSignature) throw new Error("The wallet did not return an off-chain signature.");
         signature = [...detachedSignature];
         signedMessage = [...envelope.content];
         signedMessageFormat = { kind: "offchainMessage", messageVersion: 1 };
       } else if (account.features.includes(SolanaSignMessage)) {
-        signature = [...(await client.wallet.signMessage(new TextEncoder().encode(message), options))];
+        signature = [...(await walletClient.wallet.signMessage(new TextEncoder().encode(message), options))];
       } else {
         throw new Error("This account does not support signing in.");
       }

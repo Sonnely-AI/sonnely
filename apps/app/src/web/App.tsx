@@ -21,18 +21,29 @@ export interface AppProps {
   path: string;
 }
 
-type FragmentTarget = { path: string; hash: string };
+type ScrollTarget = { path: string; hash: string; position?: number };
 
 type BrowserScroll = {
   cancel(): void;
-  reveal(target: FragmentTarget): void;
+  reveal(target: ScrollTarget): void;
 };
 
 const browserScroll = new WeakMap<NavRuntime, BrowserScroll>();
 
+function rememberScrollPosition() {
+  const state: unknown = history.state;
+  history.replaceState({ ...(state !== null && typeof state === "object" ? state : {}), sonnelyScrollY: scrollY }, "");
+}
+
+function savedScrollPosition(state: unknown) {
+  if (state === null || typeof state !== "object" || !("sonnelyScrollY" in state)) return;
+  const position = state.sonnelyScrollY;
+  if (typeof position === "number" && Number.isFinite(position) && position >= 0) return position;
+}
+
 function attachBrowserNavigation(root: HTMLDivElement, runtime: NavRuntime, path: string, initialize: boolean) {
   const mounted = new AbortController();
-  let pending: FragmentTarget | undefined;
+  let pending: ScrollTarget | undefined;
   const observer = new MutationObserver(revealWhenRendered);
 
   function cancel() {
@@ -42,15 +53,24 @@ function attachBrowserNavigation(root: HTMLDivElement, runtime: NavRuntime, path
 
   function revealWhenRendered() {
     if (!pending || root.dataset.navigationPath !== pending.path || location.hash !== pending.hash) return;
-    const target = document.getElementById(pending.hash.slice(1));
+    const { hash, position } = pending;
+    if (position !== undefined || !hash) {
+      cancel();
+      scrollTo({ top: position ?? 0, behavior: "instant" });
+      return;
+    }
+    const target = document.getElementById(hash.slice(1));
     if (!target) return;
     cancel();
+    if (target instanceof HTMLElement) {
+      if (!target.hasAttribute("tabindex")) target.tabIndex = -1;
+      target.focus({ preventScroll: true });
+    }
     target.scrollIntoView();
   }
 
-  function reveal(target: FragmentTarget) {
+  function reveal(target: ScrollTarget) {
     cancel();
-    if (!target.hash) return scrollTo(0, 0);
     pending = target;
     revealWhenRendered();
     if (pending) observer.observe(root, {
@@ -58,15 +78,18 @@ function attachBrowserNavigation(root: HTMLDivElement, runtime: NavRuntime, path
     });
   }
 
-  async function visitHistory() {
+  async function visitHistory(event: PopStateEvent) {
     const address = location.href;
     const target = pageOf(location.pathname);
-    const destination = { path: pathOf(target), hash: location.hash };
+    const destination = { path: pathOf(target), hash: location.hash, position: savedScrollPosition(event.state) };
     cancel();
     const result = await runtime.runPromiseExit(Effect.flatMap(Machine, (machine) => machine.get()));
     if (mounted.signal.aborted || address !== location.href) return;
     const state = Exit.isSuccess(result) ? result.value : undefined;
-    if (state && pathOf(state.page) === destination.path) return;
+    if (state && pathOf(state.page) === destination.path) {
+      if (destination.position !== undefined) reveal(destination);
+      return;
+    }
     const previous = state?.back[0];
     reveal(destination);
     const changed = await runtime.runPromiseExit(previous && pathOf(previous) === destination.path ? back() : open(target));
@@ -83,7 +106,7 @@ function attachBrowserNavigation(root: HTMLDivElement, runtime: NavRuntime, path
     event.preventDefault();
     void navigate(runtime, pageOf(url.pathname), url.hash);
   }, { signal: mounted.signal });
-  addEventListener("popstate", () => void visitHistory(), { signal: mounted.signal });
+  addEventListener("popstate", (event) => void visitHistory(event), { signal: mounted.signal });
   addEventListener("hashchange", () => {
     if (pending && pending.hash !== location.hash) cancel();
   }, { signal: mounted.signal });
@@ -92,7 +115,7 @@ function attachBrowserNavigation(root: HTMLDivElement, runtime: NavRuntime, path
   browserScroll.set(runtime, scroll);
   if (initialize) {
     const redirect = redirectOf(path);
-    if (redirect !== null) history.replaceState(null, "", redirect + location.hash);
+    if (redirect !== null) history.replaceState(history.state, "", redirect + location.search + location.hash);
     void runtime.runPromiseExit(open(pageOf(path)));
   }
   if (location.hash) reveal({ path: pathOf(pageOf(location.pathname)), hash: location.hash });
@@ -141,6 +164,7 @@ export function App({ runtime, path }: AppProps) {
 
 export async function navigate(runtime: NavRuntime, page: Page, hash = "") {
   browserScroll.get(runtime)?.cancel();
+  rememberScrollPosition();
   const exit = await runtime.runPromiseExit(open(page));
   if (Exit.isSuccess(exit)) {
     const path = pathOf(page);
