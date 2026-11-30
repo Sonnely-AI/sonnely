@@ -5,7 +5,6 @@ import type { SelectProps } from "./Select.tsx";
 export const meta: ComponentMeta<SelectProps> = {
   args: {
     "aria-label": "Gateway route",
-    defaultValue: "auto",
     children: <><option value="auto">Automatic</option><option value="private">Private inference</option></>,
   },
   play: {
@@ -13,6 +12,11 @@ export const meta: ComponentMeta<SelectProps> = {
       const field = within(canvasElement).getByRole("combobox", { name: "Gateway route" });
       await userEvent.selectOptions(field, "private");
       await expect(field).toHaveValue("private");
+    },
+    Multiple: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+      const field = within(canvasElement).getByRole("listbox", { name: "Gateway route" });
+      await userEvent.selectOptions(field, ["auto", "private"]);
+      await expect(field).toHaveValue(["auto", "private"]);
     },
   },
 };
