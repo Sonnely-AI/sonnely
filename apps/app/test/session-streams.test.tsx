@@ -57,10 +57,12 @@ async function renderProbe() {
   const sessionModule = await import("../src/web/session.ts");
   let session: SessionSnapshot | undefined;
   let teams: Remote<{ teams?: unknown[] }> | undefined;
+  let settings: Remote<{ name: string }> | undefined;
   let usage: Remote<{ rows?: unknown[] }> | undefined;
   function Probe() {
     session = sessionModule.useSession();
     teams = remote.useRemote("teams");
+    settings = remote.useRemote("console");
     usage = remote.useRemote("usage");
     return null;
   }
@@ -75,6 +77,7 @@ async function renderProbe() {
   return {
     session: () => session!,
     teams: () => teams!,
+    settings: () => settings!,
     usage: () => usage!,
   };
 }
@@ -90,7 +93,7 @@ describe("session-bound streams (spec/app/session.md, \"Only an active session c
     document.body.innerHTML = "";
   });
 
-  function stubTransport() {
+  function stubTransport(replyToMachine = () => Promise.resolve(Response.json({ ok: true }))) {
     sessionState = signedIn(walletA);
     vi.stubGlobal("EventSource", FakeEventSource);
     vi.stubGlobal("fetch", (input: unknown, init?: RequestInit) => {
@@ -100,7 +103,7 @@ describe("session-bound streams (spec/app/session.md, \"Only an active session c
         return Promise.resolve(Response.json({ ok: true }));
       }
       if (url === "/api/session") return Promise.resolve(Response.json(sessionState));
-      if (init?.method === "POST") return Promise.resolve(Response.json({ ok: true }));
+      if (init?.method === "POST") return replyToMachine();
       return Promise.resolve(new Response("not found", { status: 404 }));
     });
   }
@@ -129,9 +132,14 @@ describe("session-bound streams (spec/app/session.md, \"Only an active session c
   });
 
   // spec/app/session.md, "Only an active session can sign out"
-  it("never reuses a prior wallet's stream when a different wallet signs in", async () => {
-    stubTransport();
+  it("discards a prior wallet's streams and pending replies when a different wallet signs in", async () => {
+    const delayedOk = Promise.withResolvers<Response>();
+    const delayedFailure = Promise.withResolvers<Response>();
+    const delayedReplies = [delayedOk.promise, delayedFailure.promise];
+    stubTransport(() => delayedReplies.shift() ?? Promise.resolve(Response.json({ ok: true, state: { name: "Current wallet" } })));
     const probe = await renderProbe();
+    const oldSaved = probe.settings().send({ type: "saveProfile", name: "Prior wallet" });
+    const oldFailed = probe.settings().send({ type: "saveProfile", name: "Prior retry" });
     const multiplexed = machineSources("/api/machines/stream")[0];
     const sessionStream = machineSources("/api/session/stream")[0];
     const oldUsageStream = machineSources("/api/machines/usage/stream")[0];
@@ -168,6 +176,18 @@ describe("session-bound streams (spec/app/session.md, \"Only an active session c
       sessionReopenedIsNew: true,
       stateDropped: undefined,
       wallet: walletB,
+    });
+
+    await act(async () => {
+      expect(await probe.settings().send({ type: "saveProfile", name: "Current wallet" })).toBe(true);
+    });
+    await act(async () => {
+      delayedOk.resolve(Response.json({ ok: true, state: { name: "Prior wallet" } }));
+      delayedFailure.reject(new Error("Prior wallet request failed"));
+      expect(await Promise.all([oldSaved, oldFailed])).toEqual([false, false]);
+    });
+    expect({ state: probe.settings().state, error: probe.settings().error }).toEqual({
+      state: { name: "Current wallet" }, error: undefined,
     });
 
     const newUsageStream = machineSources("/api/machines/usage/stream").at(-1);

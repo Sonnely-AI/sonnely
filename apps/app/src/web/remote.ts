@@ -156,9 +156,11 @@ function openStreams() {
 // spec/app/session.md, "Only an active session can sign out": machine state and streams are bound
 let boundWallet: string | undefined;
 let walletBound = false;
+let walletGeneration = 0;
 
 export function bindSessionWallet(wallet: string | undefined) {
   if (walletBound && boundWallet !== wallet) {
+    walletGeneration += 1;
     closeStreams();
     machineSnapshots.clear();
     for (const listeners of machineListeners.values()) {
@@ -204,6 +206,7 @@ export function useRemote<T>(name: string): Remote<T> {
 
   const send = useCallback(
     async (input: unknown) => {
+      const generation = walletGeneration;
       try {
         const response = await fetch(base(name), {
           method: "POST",
@@ -211,6 +214,7 @@ export function useRemote<T>(name: string): Remote<T> {
           body: JSON.stringify(input),
         });
         const parsed = postAnswerSchema.safeParse(await response.json().catch(() => undefined));
+        if (generation !== walletGeneration) return false;
         const answer = parsed.success ? parsed.data : undefined;
         if (!answer?.ok) {
           updateMachine(name, { error: answer?.error ?? `request failed (HTTP ${response.status})` });
@@ -219,6 +223,7 @@ export function useRemote<T>(name: string): Remote<T> {
         updateMachine(name, writeAnswerStateVisible.has(name) && answer.state !== undefined ? { state: answer.state, error: undefined } : { error: undefined });
         return true;
       } catch (cause) {
+        if (generation !== walletGeneration) return false;
         updateMachine(name, { error: cause instanceof Error ? cause.message : "request failed" });
         return false;
       }
