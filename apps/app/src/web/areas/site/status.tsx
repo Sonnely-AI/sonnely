@@ -29,6 +29,13 @@ const stateExplanations: Record<ProbeState, [string, string]> = {
   ],
 };
 
+const recoveryLabels = {
+  Pending: "Check pending",
+  Ok: "Running",
+  Down: "Unavailable",
+  Disabled: "Disabled",
+} satisfies Record<ProbeState, string>;
+
 function services(report: Report) {
   const probes = report.probes.map((probe) => probe.state);
   const up = routingUp(report);
@@ -46,7 +53,7 @@ function services(report: Report) {
     ["Account service", report.accountUp, "Connected", "Unavailable"],
     ["Inference routing", up, routingLabel, routingLabel],
     ["Mainnet USDC", report.mainnetUp, "Configured", "Unavailable"],
-    ["Deposit recovery", report.recoveryUp, "Running", "Check pending"],
+    ["Deposit recovery", report.recovery === "Ok", "Running", recoveryLabels[report.recovery]],
   ] as const;
 }
 

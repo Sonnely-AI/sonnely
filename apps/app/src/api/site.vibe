@@ -2,8 +2,8 @@
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import { FetchHttpClient, HttpClient } from "effect/http"
 import * as Admin from "../../gen/app__admin.effect.vibe"
-import { Machine, stored } from "../../gen/app__site.effect.vibe"
-import type { Probe, Report } from "../../gen/app__site.ts"
+import { Machine, machine } from "../../gen/app__site.effect.vibe"
+import type { Checks, Probe } from "../../gen/app__site.ts"
 import { machineRegistration, sseResponse } from "../machines.vibe"
 import { authenticatedWallet } from "./session.vibe"
 
@@ -46,7 +46,7 @@ effect function probe(client: HttpClient.HttpClient, entry: ProviderProbe, pause
 effect function check(client: HttpClient.HttpClient) {
   const kv = try KeyValueStore.KeyValueStore
   const accountUp = effect {
-    try kv.get("site")
+    try kv.get("session")
     return true
   } catch () => false
   const cluster = try setting("SOLANA_BILLING_CLUSTER")
@@ -60,7 +60,7 @@ effect function check(client: HttpClient.HttpClient) {
   const probes = try Effect.forEach(providerProbes, (entry) => probe(client, entry, paused), {
     concurrency: "unbounded",
   })
-  const found: Report = { accountUp, mainnetUp, recoveryUp: true, probes }
+  const found: Checks = { accountUp, mainnetUp, probes }
   return found
 }
 
@@ -113,7 +113,7 @@ export const siteApi = Layer.unwrap(effect {
 }).pipe(Layer.provide(FetchHttpClient.layer))
 
 // spec/app/site/index.md, "The board waits for its first report, then shows the latest"
-export const site = stored("site")
+export const site = machine()
 
 // spec/app/site/index.md, "A report counts only when every probe names what it watches"
 export effect function dispatch(input: unknown) {
