@@ -141,20 +141,28 @@ it("uses browser history between public and console pages", async () => {
 });
 
 // spec/app/nav.md, "Story: Move around"
-it("returns to Request logs with the browser Back button", async () => {
-  const { el, runtime } = renderApp("/console/logs");
+it("returns to the request and reading position with the browser Back button", async () => {
+  const originalEntry = { selected: "logs" };
+  const requestedLog = "?request=req-navigation";
+  const { el, runtime } = renderApp(`/console/logs${requestedLog}`, originalEntry);
   await eventually(() => {
     expect(el.querySelector("nav[aria-label='Workspace navigation'] a[aria-current='page']")?.getAttribute("href")).toBe("/console/logs");
   });
+  scrollTo(0, 242);
   await act(async () => {
     await navigate(runtime, { tag: "Pricing" });
   });
   await eventually(() => {
     expect(el.querySelector("nav[aria-label='Main navigation'] a[aria-current='page']")?.getAttribute("href")).toBe("/pricing");
   });
+  expect(scrollY).toBe(0);
   act(() => history.back());
   await eventually(() => {
-    expect([location.pathname, el.querySelector("nav[aria-label='Workspace navigation'] a[aria-current='page']")?.getAttribute("href")]).toEqual(["/console/logs", "/console/logs"]);
+    expect([
+      location.pathname, location.search, scrollY,
+      el.querySelector("nav[aria-label='Workspace navigation'] a[aria-current='page']")?.getAttribute("href"),
+    ]).toEqual(["/console/logs", requestedLog, 242, "/console/logs"]);
+    expect(history.state).toMatchObject(originalEntry);
   });
 });
 
@@ -201,7 +209,8 @@ it("keeps the hash of a cross-page link and scrolls to its element", async () =>
       anchor.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
     });
     await eventually(() => {
-      expect([location.pathname, location.hash, scrolled]).toEqual(["/inference", "#evidence", "evidence"]);
+      expect([location.pathname, location.hash, scrolled, document.activeElement?.id])
+        .toEqual(["/inference", "#evidence", "evidence", "evidence"]);
     });
   } finally {
     scrollIntoView.mockRestore();
