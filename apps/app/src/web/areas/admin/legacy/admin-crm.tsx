@@ -1,7 +1,8 @@
-// @ts-nocheck — legacy Convex return types are reconstructed by the admin migration adapter.
+// spec/app/admin/crm.md, "Story: Keep customer relationship state"
+import { Alert, Button, Card } from "@repo/ui";
 import { useState, type FormEvent } from "react";
 import { Search } from "lucide-react";
-import { request } from "./wallet";
+import { request } from "./wallet.tsx";
 import { SearchField } from "../../../search.tsx";
 import {
   BulkFlagBar,
@@ -19,6 +20,11 @@ import { Skeleton } from "./admin/ui.tsx";
 
 export { useCrm };
 export type { CrmView };
+
+function formText(fields: FormData, name: string) {
+  const value = fields.get(name);
+  return typeof value === "string" ? value : "";
+}
 
 export function AdminCrm({ view, canOpenCustomer = true }: { view: CrmView; canOpenCustomer?: boolean }) {
   const [search, setSearch] = useState("");
@@ -43,7 +49,7 @@ export function AdminCrm({ view, canOpenCustomer = true }: { view: CrmView; canO
     if (activeOnly) params.set("active", "true");
     if (sort !== "recent") params.set("sort", sort);
   }
-  const state = useCrm<CrmPage>(view === "customers" ? "admin-crm?" + params : "", revision);
+  const state = useCrm<Omit<CrmPage, "page"> & { page: Customer[] }>(view === "customers" ? "admin-crm?" + params.toString() : "", revision);
   const segments = useCrm<Segment[]>(view === "customers" ? "admin-crm?view=segments" : "", revision);
   const flagOptions = useCrm<string[]>(view === "customers" ? "admin-crm?view=flags" : "", revision);
   const refresh = () => setRevision((value) => value + 1);
@@ -70,7 +76,7 @@ export function AdminCrm({ view, canOpenCustomer = true }: { view: CrmView; canO
   async function saveView(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const name = String(new FormData(form).get("view-name") ?? "").trim();
+    const name = formText(new FormData(form), "view-name").trim();
     if (!name) return;
     setSegmentError("");
     try {
@@ -121,121 +127,123 @@ export function AdminCrm({ view, canOpenCustomer = true }: { view: CrmView; canO
 
   const title = { customers: "Customers", support: "Support inbox", traces: "Request traces" };
   return (
-    <section className="panel stack-panel" aria-labelledby="crm-heading">
-      <div className="between">
-        <div>
-          <h2 id="crm-heading">{title[view]}</h2>
+    <Card asChild>
+      <section aria-labelledby="crm-heading">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 id="crm-heading">{title[view]}</h2>
+          </div>
+          {view === "customers" && (
+            <Button type="button" variant="outline" size="sm" onClick={refresh}>
+              Refresh {view}
+            </Button>
+          )}
         </div>
         {view === "customers" && (
-          <button type="button" className="button quiet small" onClick={refresh}>
-            Refresh {view}
-          </button>
-        )}
-      </div>
-      {view === "customers" && (
-        <div className="crm-controls">
-          <form
-            className="crm-search"
-            onSubmit={(event) => {
-              event.preventDefault();
-              setSearch(String(new FormData(event.currentTarget).get("search") ?? "").trim());
-              setTrail([]);
-            }}
-          >
-            <SearchField
-              name="search"
-              maxLength={80}
-              aria-label="Search customers"
-              placeholder="@username or wallet address"
+          <div data-crm-directory="controls">
+            <form
+              data-crm-directory="search"
+              onSubmit={(event) => {
+                event.preventDefault();
+                setSearch(formText(new FormData(event.currentTarget), "search").trim());
+                setTrail([]);
+              }}
+            >
+              <SearchField
+                name="search"
+                maxLength={80}
+                aria-label="Search customers"
+                placeholder="@username or wallet address"
+              />
+              <Button type="submit" variant="outline">
+                <Search size={16} aria-hidden="true" /> Search
+              </Button>
+            </form>
+            <CustomerFilters
+              flag={flag}
+              setFlag={setFlag}
+              funded={funded}
+              setFunded={setFunded}
+              activeOnly={activeOnly}
+              setActiveOnly={setActiveOnly}
+              sort={sort}
+              setSort={setSort}
+              segmentId={segmentId}
+              setSegmentId={setSegmentId}
+              segments={segments}
+              flagOptions={flagOptions}
+              applySegment={applySegment}
+              deleteView={deleteView}
+              saveView={saveView}
+              segmentError={segmentError}
+              setTrail={setTrail}
             />
-            <button className="button quiet">
-              <Search size={16} /> Search
-            </button>
-          </form>
-          <CustomerFilters
-            flag={flag}
-            setFlag={setFlag}
-            funded={funded}
-            setFunded={setFunded}
-            activeOnly={activeOnly}
-            setActiveOnly={setActiveOnly}
-            sort={sort}
-            setSort={setSort}
+            <ExportCustomers rows={state?.data?.page ?? []} />
+          </div>
+        )}
+        {view === "customers" && (
+          <SegmentChips
+            segments={segments}
             segmentId={segmentId}
             setSegmentId={setSegmentId}
-            segments={segments}
-            flagOptions={flagOptions}
             applySegment={applySegment}
-            deleteView={deleteView}
-            saveView={saveView}
-            segmentError={segmentError}
-            setTrail={setTrail}
           />
-          <ExportCustomers rows={(state?.data?.page ?? []) as Customer[]} />
-        </div>
-      )}
-      {view === "customers" && (
-        <SegmentChips
-          segments={segments}
-          segmentId={segmentId}
-          setSegmentId={setSegmentId}
-          applySegment={applySegment}
-        />
-      )}
-      {view === "customers" && selected.length > 0 && (
-        <BulkFlagBar
-          selected={selected}
-          setSelected={setSelected}
-          bulkFlag={bulkFlag}
-          setBulkFlag={setBulkFlag}
-          flagOptions={flagOptions}
-          bulkBusy={bulkBusy}
-          bulkError={bulkError}
-          flagSelected={flagSelected}
-        />
-      )}
-      {view === "traces" ? (
-        <TracesPanel open={setAccount} />
-      ) : state?.error ? (
-        <p className="error" role="alert">
-          {state.error}
-        </p>
-      ) : !state?.data ? (
-        <Skeleton rows={6} />
-      ) : (
-        <>
-          {view === "customers" && (
-            <CustomersTable
-              rows={state.data.page as Customer[]}
-              selected={selected}
-              setSelected={setSelected}
-              open={setAccount}
-            />
-          )}
-          {(trail.length > 0 || !state.data.isDone) && (
-            <div className="actions">
-              <button
-                type="button"
-                className="button quiet small"
-                disabled={!trail.length}
-                onClick={() => setTrail(trail.slice(0, -1))}
-              >
-                Previous page
-              </button>
-              <button
-                type="button"
-                className="button quiet small"
-                disabled={state.data.isDone}
-                onClick={() => {
-                  if (state.data) setTrail([...trail, state.data.continueCursor]);
-                }}
-              >
-                Next page
-              </button>
-            </div>
-          )}
-        </>
-      )}
-    </section>
+        )}
+        {view === "customers" && selected.length > 0 && (
+          <BulkFlagBar
+            selected={selected}
+            setSelected={setSelected}
+            bulkFlag={bulkFlag}
+            setBulkFlag={setBulkFlag}
+            flagOptions={flagOptions}
+            bulkBusy={bulkBusy}
+            bulkError={bulkError}
+            flagSelected={flagSelected}
+          />
+        )}
+        {view === "traces" ? (
+          <TracesPanel open={setAccount} />
+        ) : state?.error ? (
+          <Alert variant="destructive">{state.error}</Alert>
+        ) : !state?.data ? (
+          <Skeleton rows={6} />
+        ) : (
+          <>
+            {view === "customers" && (
+              <CustomersTable
+                rows={state.data.page}
+                selected={selected}
+                setSelected={setSelected}
+                open={setAccount}
+              />
+            )}
+            {(trail.length > 0 || !state.data.isDone) && (
+              <div data-site-actions="">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={!trail.length}
+                  onClick={() => setTrail(trail.slice(0, -1))}
+                >
+                  Previous page
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={state.data.isDone}
+                  onClick={() => {
+                    if (state.data) setTrail([...trail, state.data.continueCursor]);
+                  }}
+                >
+                  Next page
+                </Button>
+              </div>
+            )}
+          </>
+        )}
+      </section>
+    </Card>
   );
 }

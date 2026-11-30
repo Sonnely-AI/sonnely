@@ -745,22 +745,22 @@ html[data-initial-theme="light"]:not(.dark) [data-docs-part="shell"]{
   justify-self: start;
 }
 
-.site .crm-controls,.site .crm-search{
+.site :is(.crm-controls, [data-crm-directory="controls"]),.site :is(.crm-search, [data-crm-directory="search"]){
   display: flex;
   flex-wrap: wrap;
   align-items: end;
   gap: 9px;
 }
 
-.site .crm-search{
+.site :is(.crm-search, [data-crm-directory="search"]){
   flex: 1 1 18rem;
 }
 
-.site .crm-search .search-field{
+.site :is(.crm-search, [data-crm-directory="search"]) .search-field{
   flex: 1 1 10rem;
 }
 
-.site .crm-controls > select{
+.site :is(.crm-controls, [data-crm-directory="controls"]) > select{
   width: auto;
   max-width: 100%;
 }
@@ -903,8 +903,8 @@ html[data-initial-theme="light"]:not(.dark) [data-docs-part="shell"]{
   min-height: 0;
 }
 
-.site .crm-controls > input[type="text"],
-.site .crm-controls > input[type="checkbox"],
+.site :is(.crm-controls, [data-crm-directory="controls"]) > input[type="text"],
+.site :is(.crm-controls, [data-crm-directory="controls"]) > input[type="checkbox"],
 .site :is(.table-wrap, [data-admin-overview-style~="table-wrap"]) input[type="checkbox"]{
   width: auto;
   min-height: 0;
