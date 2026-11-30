@@ -4,7 +4,8 @@ import { CopyButton } from "../../../components/CopyButton.tsx";
 import { useCallback, useRef, useState } from "react";
 import { Users } from "lucide-react";
 import { cn, Table, Button, Card } from "@repo/ui";
-import { useConsoleShell } from "./frame.tsx";
+import { useRemote } from "../../remote.ts";
+import { useSession } from "../../session.ts";
 import { WorkspaceHeading, dateTime, shorten } from "./bits.tsx";
 
 const codeChars = "abcdefghijklmnopqrstuvwxyz0123456789";
@@ -34,9 +35,11 @@ function ReferralStage({ complete, children }: { complete: boolean; children: st
  * @design packages/design-system/design.md#layout-and-effects
  */
 export function Referrals() {
-  const shell = useConsoleShell();
-  const wallet = shell.session.state?.tag === "SignedIn" ? shell.session.state.wallet : "";
-  const referrals = shell.referrals;
+  const { state: session } = useSession();
+  const { state: settings } = useRemote("console");
+  const wallet = session?.tag === "SignedIn" ? session.wallet : "";
+  const referrals = useRemote("admin-referrals");
+  const username = settings?.username;
   const loaded = referrals.state !== undefined;
   const code = wallet ? referrals.state?.codes.find(invite => invite.owner === wallet)?.code ?? "" : "";
   const attemptedWalletRef = useRef("");
@@ -62,12 +65,12 @@ export function Referrals() {
     if (element && wallet && loaded && !code && attemptedWalletRef.current !== wallet) void issueInvite();
   }, [wallet, loaded, code, issueInvite]);
   const url = code ? `${window.location.origin}/console?ref=${code}` : "";
-  const rows = code ? shell.referrals.state?.signups.filter((signup) => signup.code === code) ?? [] : [];
+  const rows = code ? referrals.state?.signups.filter((signup) => signup.code === code) ?? [] : [];
 
   return (
     <div className="grid min-w-0 gap-4 pb-7">
       <WorkspaceHeading icon={Users} title="Referrals" description="Track invitations from wallet sign-up through funding and first paid request." />
-      <FailureNotice className="break-words" message={shell.referrals.error ?? ""} />
+      <FailureNotice className="break-words" message={referrals.error ?? ""} />
       <Card asChild>
         <section className="gap-5" ref={prepareInvite}>
           <div className="flex flex-wrap items-start justify-between gap-4">
@@ -79,7 +82,7 @@ export function Referrals() {
               {wallet && code ? (
                 <>
                   <p className={captionClass}>
-                    {shell.profile?.username ? "@" + shell.profile.username : "Add a username in Settings so referrals can recognize you."}
+                    {username ? "@" + username : "Add a username in Settings so referrals can recognize you."}
                   </p>
                   <code className="block overflow-x-auto rounded-md border border-border bg-muted px-3 py-2 font-mono text-sm break-all whitespace-normal">
                     {url}
@@ -97,7 +100,7 @@ export function Referrals() {
                   <>
                     <CopyButton variant="ghost" value={url} label="Copy invite link" />
                     <Button asChild variant="outline">
-                      <a href="/console/settings">{shell.profile?.username ? "Edit username" : "Set username"}</a>
+                      <a href="/console/settings">{username ? "Edit username" : "Set username"}</a>
                     </Button>
                   </>
                 ) : failed && (

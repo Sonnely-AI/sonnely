@@ -8,7 +8,7 @@ import { catalog } from "../../../../gen/app__console__catalog.ts";
 import { visible } from "../../../../gen/app__console__logs.ts";
 import { useRemote, type Remote } from "../../remote.ts";
 import { SearchField } from "../../search.tsx";
-import { useWorkspaceSession } from "./frame.tsx";
+import { useSession } from "../../session.ts";
 import {
   FilterPanel,
   WorkspaceHeading,
@@ -500,7 +500,7 @@ function FiltersForm({ initial, logs }: { initial: typeof defaults; logs: Remote
  * @design packages/design-system/design.md#layout-and-effects
  */
 export function LogsSection() {
-  const session = useWorkspaceSession();
+  const session = useSession();
   const logs = useRemote("console__logs");
   const [lookup, setLookup] = useState("");
   const lookupRef = useRef<HTMLInputElement>(null);

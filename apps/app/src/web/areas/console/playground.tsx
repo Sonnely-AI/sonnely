@@ -1,6 +1,5 @@
 import { cn, Select } from "@repo/ui";
 import { createContext, use, useRef, useState, type ReactNode } from "react";
-import { useConsoleShell } from "./frame.tsx";
 import { PlaygroundInference, workloadOptions, type Workload } from "./playground-inference.tsx";
 
 const requestToolbarClass = "flex shrink-0 flex-wrap items-center gap-2.5 border-b border-border [padding:.625rem_clamp(.75rem,_2vw,_1.25rem)]";
@@ -33,6 +32,7 @@ const groups = {
 const PlaygroundControlsContext = createContext<{
   mount: HTMLDivElement | null;
   chat: boolean;
+  notices?: ReactNode;
   select: (endpoint: Workload) => void;
 }>({
   mount: null,
@@ -44,8 +44,7 @@ export function usePlaygroundControls() {
   return use(PlaygroundControlsContext);
 }
 
-export function Playground({ children, signedIn }: { children: ReactNode; signedIn: boolean }) {
-  const { playgroundNotices } = useConsoleShell();
+export function Playground({ children, signedIn, notices }: { children: ReactNode; signedIn: boolean; notices?: ReactNode }) {
   const [endpoint, setEndpoint] = useState<Workload | "chat">("chat");
   const [visited, setVisited] = useState<Workload[]>([]);
   const [controls, setControls] = useState<HTMLDivElement | null>(null);
@@ -94,6 +93,7 @@ export function Playground({ children, signedIn }: { children: ReactNode; signed
         value={{
           mount: controls,
           chat,
+          notices,
           select: (next) => {
             choose(next);
             endpointPickerRef.current?.focus();
@@ -101,7 +101,7 @@ export function Playground({ children, signedIn }: { children: ReactNode; signed
         }}
       >
         <div data-playground-stage className={chat ? "flex min-h-0 min-w-0 flex-1 flex-col" : "min-w-0 [min-block-size:clamp(30rem,_calc(100dvh_-_9rem),_49rem)]"}>
-          {!chat && playgroundNotices}
+          {!chat && notices}
           <div data-playground-mode className={cn(playgroundModeClass, chat && "flex min-h-0 flex-1 flex-col")} hidden={!chat}>
             {children}
           </div>

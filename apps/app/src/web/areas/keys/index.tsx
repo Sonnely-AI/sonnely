@@ -6,7 +6,8 @@ import { Table, Alert, Button, EmptyState, Input, Label, cn } from "@repo/ui";
 import type { Page } from "../../../../gen/app__nav.ts";
 import type { Key } from "../../../../gen/app__keys.ts";
 import { reconnectMachine, useRemote } from "../../remote.ts";
-import { ConsoleFrame, useWorkspaceSession } from "../console/frame.tsx";
+import { ConsoleFrame } from "../console/frame.tsx";
+import { useSession } from "../../session.ts";
 import { WorkspaceHeading, creditBalance, date, day, parseCreditAmount } from "../console/bits.tsx";
 
 const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-";
@@ -154,7 +155,7 @@ function KeysTable({
 }
 
 function KeysConsole() {
-  const session = useWorkspaceSession();
+  const session = useSession();
   const remote = useRemote("workspace-keys");
   const { state, error } = remote;
   const [open, setOpen] = useState(false);

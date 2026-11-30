@@ -136,15 +136,17 @@ from the official `vibestack-studio` archive pinned alongside the compiler in
 In **States**, open **Deposits** and select the `open` transition to read
 its rule and Quint guard alongside the [payments spec](spec/app/billing/deposits.md).
 
-Application examples use the same React components as the live app. Open
-**App / App** for route previews and the individual component stories for
-curated props and variations. The Billing, Keys, and Usage route entries mount
-their normal console shell and show the wallet gate without a session.
-Component details link to the corresponding machine and design guidance.
-Disable the element inspector to interact with the Studio preview. Vibestack Studio 0.2.1 renders component exports directly.
-Use an App route to exercise its normal providers and navigation. For a
-component that needs a story decorator, such as a section that lives under
-`ConsoleFrame`, open its generated Storybook story.
+Application examples use the same React components as the live app. In
+**Layout**, open **ChatSection** and disable the element inspector to try the
+**Private inference** sample transcript. Open **BatchSection** to see its
+signed-out wallet gate. Logs, Settings, Referrals, and Playground also have
+independent previews. Component details link to the corresponding machine and
+design guidance.
+
+Open **App / App** to see the same sections inside the console navigation and
+account shell. Use the running app for wallet sign-in and API-backed workflows.
+The generated Storybook stories also cover component variations and semantic
+examples such as a caption inside a figure.
 
 ```sh
 pnpm -C apps/app exec storybook dev --port 6006 --no-open
