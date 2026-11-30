@@ -360,10 +360,12 @@
   background: var(--card);
   color: var(--foreground);
   border-radius: var(--radius-xl);
-  padding: 36px;
   display: flex;
   gap: 22px;
   justify-content: space-between;
+}
+
+[data-site-shell] :is(.closing,[data-home-closing]){
   align-items: center;
 }
 
@@ -1475,9 +1477,12 @@
   isolation: isolate;
   position: relative;
   overflow: hidden;
-  padding: clamp(22px, 4.5vw, 60px);
   border-radius: var(--radius-panel);
   border: 1px solid var(--border);
+}
+
+[data-site-shell] :is(.page-lead,.closing,[data-home-closing]){
+  padding: clamp(22px, 4.5vw, 60px);
 }
 
 [data-site-shell] .page-lead{
