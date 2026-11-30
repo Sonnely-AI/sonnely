@@ -1,8 +1,10 @@
 // spec/app/console/index.md, "Story: Set up the workspace profile"
+import { Input } from "@repo/ui";
 import { Activity, ArrowLeft, ArrowRight, Check, KeyRound, MessageSquare, Wallet, X } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import type { Console } from "../../../../gen/app__console.ts";
 import { ThemeSwitch, type Theme } from "../site/chrome.tsx";
+import { buttonAccent, buttonQuiet, caption } from "../site/ui.ts";
 import { TermsAcceptance } from "./terms-acceptance.tsx";
 import { WalletControl } from "./wallet.tsx";
 
@@ -96,26 +98,26 @@ export function Onboarding({
       ref={(element) => {
         if (element && !element.open) element.showModal();
       }}
-      className="onboarding-dialog"
+      data-onboarding-part="dialog"
       aria-labelledby="onboarding-title"
       onCancel={(event) => {
         event.preventDefault();
         if (!busy) close();
       }}
     >
-      <div className="onboarding-shell">
-        <aside className="onboarding-scene" aria-hidden="true">
-          <div className="onboarding-brand">
-            <span className="brand-icon" />
-            <span className="brand-wordmark" />
+      <div data-onboarding-part="shell">
+        <aside data-onboarding-part="scene" aria-hidden="true">
+          <div data-onboarding-part="brand">
+            <span data-onboarding-part="brand-icon" />
+            <span data-onboarding-part="brand-wordmark" />
           </div>
-          <div className="onboarding-stage">
-            <div className="onboarding-orbit">
-              <div className="onboarding-orbit-core">
+          <div data-onboarding-part="stage">
+            <div data-onboarding-part="orbit">
+              <div data-onboarding-part="orbit-core">
                 <ActiveIcon size={36} strokeWidth={1.4} />
               </div>
             </div>
-            <div className="onboarding-nodes">
+            <div data-onboarding-part="nodes">
               {tour.map(({ name, Icon }, index) => (
                 <div key={name} data-current={index === page}>
                   <Icon size={15} />
@@ -125,9 +127,9 @@ export function Onboarding({
             </div>
           </div>
         </aside>
-        <div className="onboarding-content">
-          <header className="onboarding-toolbar">
-            <ol aria-label="Setup progress" className="onboarding-progress">
+        <div data-onboarding-part="content">
+          <header data-onboarding-part="toolbar">
+            <ol aria-label="Setup progress" data-onboarding-part="progress">
               {["Connect", "Profile", "Get started"].map((label, index) => (
                 <li key={label} aria-current={index === progress ? "step" : undefined} data-done={index < progress}>
                   {index < progress && <Check size={12} aria-hidden />}
@@ -135,14 +137,14 @@ export function Onboarding({
                 </li>
               ))}
             </ol>
-            <div className="onboarding-toolbar-controls">
+            <div data-onboarding-part="toolbar-controls">
               <ThemeSwitch choose={(next) => void onChooseTheme(next)} />
-              <button className="onboarding-close" type="button" onClick={close} disabled={busy} aria-label="Close setup">
+              <button data-onboarding-part="close" type="button" onClick={close} disabled={busy} aria-label="Close setup">
                 <X size={19} />
               </button>
             </div>
           </header>
-          <div className="onboarding-step" key={step}>
+          <div data-onboarding-part="step" key={step}>
             <h2
               id="onboarding-title"
               tabIndex={-1}
@@ -163,13 +165,13 @@ export function Onboarding({
               </>
             )}
             {step === "profile" && (
-              <form className="onboarding-form" onSubmit={saveProfile}>
+              <form data-onboarding-part="form" onSubmit={(event) => void saveProfile(event)}>
                 <p>Give your console a personal touch. You can change this anytime in Settings.</p>
                 <label>
-                  Display name <span className="caption">Optional</span>
-                  <input value={name} onChange={(event) => setName(event.target.value)} maxLength={60} autoComplete="nickname" placeholder="Your name" />
+                  Display name <span className={caption}>Optional</span>
+                  <Input className="h-auto" value={name} onChange={(event) => setName(event.target.value)} maxLength={60} autoComplete="nickname" placeholder="Your name" />
                 </label>
-                <button className="button accent" disabled={busy}>
+                <button className={buttonAccent} disabled={busy}>
                   {busy ? "Saving…" : "Continue"} <ArrowRight size={16} aria-hidden />
                 </button>
               </form>
@@ -181,13 +183,13 @@ export function Onboarding({
                     ? "Choose a credit amount in Billing. You’ll review the asset, amount, and network before signing in your wallet."
                     : "Open the Playground to try a model, then create a budgeted key when you’re ready to build."}
                 </p>
-                <div className="onboarding-actions">
+                <div data-onboarding-part="actions">
                   {canFund && (
-                    <button className="button accent" type="button" disabled={busy} onClick={() => void finish("fund", "/console/billing#buy-credits")}>
+                    <button className={buttonAccent} type="button" disabled={busy} onClick={() => void finish("fund", "/console/billing#buy-credits")}>
                       <Wallet size={16} aria-hidden /> Add credits
                     </button>
                   )}
-                  <button className={`button ${canFund ? "quiet" : "accent"}`} type="button" disabled={busy} onClick={() => setScreen("tour")}>
+                  <button className={canFund ? buttonQuiet : buttonAccent} type="button" disabled={busy} onClick={() => setScreen("tour")}>
                     {canFund ? "Explore first" : "Take the tour"} <ArrowRight size={16} aria-hidden />
                   </button>
                 </div>
@@ -195,22 +197,22 @@ export function Onboarding({
             )}
             {step === "tour" && (
               <>
-                <p key={page} className="onboarding-tour-note">
+                <p key={page} data-onboarding-part="tour-note">
                   {active.detail}
                 </p>
-                <div className="onboarding-tour-nav" aria-label="Tour stops">
+                <div data-onboarding-part="tour-nav" aria-label="Tour stops">
                   {tour.map(({ name, Icon }, index) => (
                     <button key={name} type="button" aria-pressed={index === page} onClick={() => setPage(index)}>
                       <Icon size={16} aria-hidden /> {name}
                     </button>
                   ))}
                 </div>
-                <div className="onboarding-actions">
-                  <button className="button accent" type="button" disabled={busy} onClick={() => void finish("later", active.href)}>
+                <div data-onboarding-part="actions">
+                  <button className={buttonAccent} type="button" disabled={busy} onClick={() => void finish("later", active.href)}>
                     Open {active.name} <ArrowRight size={16} aria-hidden />
                   </button>
                   {canFund && (
-                    <button className="button quiet" type="button" onClick={() => setScreen("funding")}>
+                    <button className={buttonQuiet} type="button" onClick={() => setScreen("funding")}>
                       <ArrowLeft size={16} aria-hidden /> Back
                     </button>
                   )}
@@ -218,7 +220,7 @@ export function Onboarding({
               </>
             )}
             {error && (
-              <p className="error" role="alert">
+              <p data-onboarding-part="error" role="alert">
                 {error}
               </p>
             )}

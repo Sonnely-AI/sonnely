@@ -39,7 +39,7 @@ function type(input: HTMLInputElement, value: string) {
 // spec/app/console/index.md, "Story: Set up the workspace profile"
 it("keeps the profile input focused while typing", () => {
   const el = renderOnboarding();
-  const input = el.querySelector<HTMLInputElement>("form.onboarding-form input");
+  const input = el.querySelector<HTMLInputElement>('form[data-onboarding-part="form"] input');
   if (!input) throw new Error("profile input did not render");
   input.focus();
   expect(document.activeElement).toBe(input);
@@ -51,7 +51,7 @@ it("keeps the profile input focused while typing", () => {
 // spec/app/console/index.md, "Story: Set up the workspace profile"
 it("moves focus to the step heading when the step changes", async () => {
   const el = renderOnboarding();
-  const form = el.querySelector("form.onboarding-form");
+  const form = el.querySelector('form[data-onboarding-part="form"]');
   if (!form) throw new Error("profile form did not render");
   await act(async () => {
     form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
@@ -114,7 +114,7 @@ function renderOnboardingWithFinish(onFinish: () => Promise<boolean>, close: () 
 it("stays open and surfaces the failure when finishing the setup fails", async () => {
   let closed = false;
   const el = renderOnboardingWithFinish(() => Promise.resolve(false), () => { closed = true; });
-  const form = el.querySelector("form.onboarding-form");
+  const form = el.querySelector('form[data-onboarding-part="form"]');
   if (!form) throw new Error("profile form did not render");
   await act(async () => {
     form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
@@ -127,7 +127,7 @@ it("stays open and surfaces the failure when finishing the setup fails", async (
     await Promise.resolve();
     await Promise.resolve();
   });
-  expect({ closed, errorShown: el.querySelector("p.error")?.textContent ?? "" }).toEqual({
+  expect({ closed, errorShown: el.querySelector('p[data-onboarding-part="error"]')?.textContent ?? "" }).toEqual({
     closed: false,
     errorShown: "Could not save your setup choice. Check your connection and try again.",
   });

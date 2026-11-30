@@ -211,7 +211,7 @@ html[data-initial-theme="light"] .theme-root{
   white-space: nowrap;
 }
 
-.site .brand-icon{
+.site :is(.brand-icon, [data-onboarding-part="brand-icon"]){
   display: grid;
   place-items: center;
   width: 38px;
@@ -1151,14 +1151,14 @@ html[data-initial-theme="light"] .theme-root{
   margin-bottom: 8px;
 }
 
-.site .error,.site .status,.site [data-terms="error"]{
+.site :is(.error, [data-onboarding-part="error"]),.site .status,.site [data-terms="error"]{
   border: 1px solid;
   padding: 11px 14px;
   border-radius: 8px;
   overflow-wrap: anywhere;
 }
 
-.site :is(.error, [data-terms="error"]){
+.site :is(.error, [data-terms="error"], [data-onboarding-part="error"]){
   color: light-dark(#782135, #ffbbbf);
   background: light-dark(#fff0f2, #391e28);
   border-color: light-dark(#d694a2, #7e3b4d);

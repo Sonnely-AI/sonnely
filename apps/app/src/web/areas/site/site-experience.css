@@ -249,7 +249,7 @@ html[data-initial-theme="light"]:not(.dark) [data-docs-part="shell"]{
   margin-inline-start: 8px;
 }
 
-.site .brand-wordmark{
+.site :is(.brand-wordmark, [data-onboarding-part="brand-wordmark"]){
   --wordmark-color: var(--wordmark-ink, var(--ink));
 
   display: block;
@@ -264,7 +264,7 @@ html[data-initial-theme="light"]:not(.dark) [data-docs-part="shell"]{
   mask: url("/brand/sonnely-wordmark.svg?v=2") center / contain no-repeat;
 }
 
-.site .brand-icon{
+.site :is(.brand-icon, [data-onboarding-part="brand-icon"]){
   background: var(--brand-art, url("/brand/sonnely-crimson.svg")) center / contain no-repeat;
 }
 

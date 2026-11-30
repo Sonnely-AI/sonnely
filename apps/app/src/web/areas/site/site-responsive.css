@@ -107,7 +107,7 @@ html:has(.mobile-dock) { scroll-padding-block-end: calc(80px + env(safe-area-ins
 }
 
 @media (forced-colors: active) {
-.site .brand-wordmark { background: LinkText;forced-color-adjust: none }
+.site :is(.brand-wordmark, [data-onboarding-part="brand-wordmark"]) { background: LinkText;forced-color-adjust: none }
 }
 
 @media (prefers-reduced-motion: no-preference) {
