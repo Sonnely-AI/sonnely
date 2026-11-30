@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { createSignableMessage, generateKeyPairSigner } from "@solana/kit";
 import { ConfigProvider, Effect, Layer, Scheduler, Schema } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -250,6 +251,50 @@ function makeApp() {
 
 function get(handler: (request: Request) => Promise<Response>, path: string, token?: string) {
   return handler(new Request("http://localhost" + path, token ? { headers: { cookie: "sonnely_session=" + token } } : {}));
+}
+
+type RequestHandler = (request: Request) => Promise<Response>;
+
+function issuedCookie(response: Response, name: string) {
+  const cookie = response.headers.getSetCookie().find((value) => value.startsWith(name + "="));
+  if (!cookie) throw new Error("Missing cookie " + name);
+  return cookie.split(";")[0] ?? "";
+}
+
+function expiredReferral(response: Response) {
+  return response.headers.getSetCookie().some((cookie) => /^sonnely_referral= *;/.test(cookie));
+}
+
+function postReferral(handler: RequestHandler, body: unknown, cookie: string, origin = "http://localhost") {
+  return handler(new Request("http://localhost/api/session/referral", {
+    method: "POST",
+    headers: { origin, "content-type": "application/json", cookie },
+    body: JSON.stringify(body),
+  }));
+}
+
+async function verifyNewSession(handler: RequestHandler, signer: Awaited<ReturnType<typeof generateKeyPairSigner>>, ...cookies: string[]) {
+  const headers = { origin: "http://localhost", "content-type": "application/json" };
+  const challenge = await handler(new Request("http://localhost/api/session/challenge", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ wallet: signer.address }),
+  }));
+  const { message } = Schema.decodeUnknownSync(Schema.Struct({ message: Schema.String }))(await challenge.json());
+  const [signed] = await signer.signMessages([createSignableMessage(new TextEncoder().encode(message))]);
+  const signature = signed[signer.address];
+  if (!signature) throw new Error("Test signer did not sign the challenge");
+  return handler(new Request("http://localhost/api/session/verify", {
+    method: "POST",
+    headers: { ...headers, cookie: [issuedCookie(challenge, "sonnely_challenge"), ...cookies].join("; ") },
+    body: JSON.stringify({ wallet: signer.address, signature: Array.from(signature) }),
+  }));
+}
+
+function storedReferrals(dir: string) {
+  const state = Referrals.parseState(JSON.parse(readFileSync(join(dir, "admin-referrals"), "utf8")));
+  if (!state) throw new Error("Stored referrals are not a machine state");
+  return state.signups;
 }
 
 const jobA = "123e4567-e89b-42d3-a456-426614174000";
@@ -792,6 +837,84 @@ describe("row-level access", () => {
       savedLeak: savedBody.includes(walletA),
       refusedLeak: refusedBody.includes("code-b") || refusedBody.includes('"state"'),
     }).toEqual({ issuedStatus: 200, issuedLeak: false, issuedOwn: true, savedStatus: 200, savedLeak: false, refusedLeak: false });
+  });
+
+  // spec/app/admin/referrals.md, "Story: Invite a wallet"; spec/app/session.md, "Story: Sign in with a wallet"
+  it("credits a parked referral to the verified wallet and recovers a failed write on retry", async () => {
+    const { handler, dir } = makeAppWithDir();
+    const signer = await generateKeyPairSigner();
+    const retrySigner = await generateKeyPairSigner();
+    const code = "parked%20invite";
+    const invite = "sonnely_referral=" + encodeURIComponent(code);
+    const issued = await postMachine(handler, "admin-referrals", { type: "issueCode", code, wallet: walletB }, tokenB);
+    expect(issued.status).toBe(200);
+
+    const verified = await verifyNewSession(handler, signer, invite, "sonnely_session=" + tokenA);
+    expect({ status: verified.status, expired: expiredReferral(verified) }).toEqual({ status: 200, expired: true });
+
+    const file = join(dir, "admin-referrals");
+    const backup = join(dir, "referrals-backup");
+    renameSync(file, backup);
+    mkdirSync(file);
+    const retryCookie = await (async () => {
+      try {
+        const signedIn = await verifyNewSession(handler, retrySigner, invite);
+        const cookie = issuedCookie(signedIn, "sonnely_session");
+        const unavailable = await postReferral(handler, {}, cookie + "; " + invite);
+        expect({
+          verifyStatus: signedIn.status, signInExpired: expiredReferral(signedIn),
+          claimStatus: unavailable.status, claimExpired: expiredReferral(unavailable),
+        }).toEqual({ verifyStatus: 200, signInExpired: false, claimStatus: 503, claimExpired: false });
+        return cookie;
+      } finally {
+        rmSync(file, { recursive: true });
+        renameSync(backup, file);
+      }
+    })();
+
+    const retry = await postReferral(handler, {}, retryCookie + "; " + invite);
+    const duplicate = await postReferral(handler, {}, retryCookie + "; " + invite);
+    expect({
+      statuses: [retry.status, duplicate.status], expired: expiredReferral(retry),
+      credited: storedReferrals(dir).map((signup) => ({ code: signup.code, wallet: signup.wallet, stage: signup.stage })),
+    }).toEqual({
+      statuses: [204, 204], expired: true,
+      credited: [
+        { code, wallet: signer.address, stage: "SignedUp" },
+        { code, wallet: retrySigner.address, stage: "SignedUp" },
+      ],
+    });
+  });
+
+  // spec/app/admin/referrals.md, "Story: Invite a wallet"; spec/app/session.md, "Story: Sign in with a wallet"
+  it("credits existing sessions through the referral endpoint and refuses direct signup", async () => {
+    const { handler, dir } = makeAppWithDir();
+    const code = "active-invite";
+    const invite = "sonnely_referral=" + code;
+    const customer = "sonnely_session=" + tokenA;
+    const issued = await postMachine(handler, "admin-referrals", { type: "issueCode", code, wallet: walletB }, tokenB);
+    expect(issued.status).toBe(200);
+    const event = { type: "signup", code, wallet: walletOp, joined: 1 };
+    const anonymous = await postReferral(handler, {}, invite);
+    const crossOrigin = await postReferral(handler, { code }, customer, "https://other.example");
+    const bypasses = await Promise.all([tokenA, tokenAdm].map((token) => postMachine(handler, "admin-referrals", event, token)));
+    expect({
+      statuses: [anonymous.status, crossOrigin.status, ...bypasses.map((response) => response.status)],
+      expired: expiredReferral(anonymous), credited: storedReferrals(dir),
+    }).toEqual({ statuses: [204, 403, 403, 403], expired: false, credited: [] });
+
+    const before = Date.now();
+    const first = await postReferral(handler, { code, wallet: walletOp, joined: 1 }, customer);
+    const self = await postReferral(handler, {}, "sonnely_session=" + tokenB + "; " + invite);
+    const signups = storedReferrals(dir);
+    expect({
+      statuses: [first.status, self.status], ownCodeExpired: expiredReferral(self),
+      signups: signups.map((signup) => ({ code: signup.code, wallet: signup.wallet, stage: signup.stage })),
+      usedServerTime: signups.every((signup) => signup.joined >= before && signup.joined <= Date.now()),
+    }).toEqual({
+      statuses: [204, 204], ownCodeExpired: true,
+      signups: [{ code, wallet: walletA, stage: "SignedUp" }], usedServerTime: true,
+    });
   });
 
   // spec/app/admin/operators.md, "Operator roles"

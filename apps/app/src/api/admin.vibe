@@ -176,7 +176,8 @@ effect function postOperatorEvent<State>(admin: Admin.Machine.Shape, m: ScopedMa
   const operator = try operatorRequired(admin)
   const input = (request.json catch () => undefined) as { type?: unknown; wallet?: unknown } | undefined
   let event: unknown = input
-  if (input != undefined && (input.type == "issueCode" || input.type == "signup")) {
+  if (input?.type == "signup") return try HttpServerResponse.json({ ok: false, error: "Claim invites through your session." }, { status: 403, headers: noStore })
+  if (input?.type == "issueCode") {
     const own = { ...input } as Record<string, unknown>
     if ("owner" in own) own["owner"] = wallet
     if ("wallet" in own) own["wallet"] = wallet

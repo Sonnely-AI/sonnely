@@ -1,5 +1,6 @@
 // spec/app/session.md, "Story: Sign in with a wallet"
 import * as Crm from "../../gen/app__admin__crm.effect.vibe"
+import * as Referrals from "../../gen/app__admin__referrals.effect.vibe"
 import * as Session from "../../gen/app__session.effect.vibe"
 import { sseResponse } from "../machines.vibe"
 import { stateStore } from "../serve.vibe"
@@ -8,6 +9,8 @@ import * as signin from "./session/signin.ts"
 const noStore = { "cache-control": "no-store" }
 const challengeMs = 300_000
 const sessionMs = 7 * 24 * 60 * 60_000
+const referralCookie = "sonnely_referral"
+const ReferralClaim = Schema.Struct({ code: Schema.optional(Schema.NonEmptyString) })
 const statement = "Sign in to Sonnely. This message does not move any funds."
 
 error VerifyUnavailable {}
@@ -133,6 +136,38 @@ effect function postChallenge() {
   return HttpServerResponse.setCookieUnsafe(response, "sonnely_challenge", nonce, cookieOptions(where.secure, challengeMs))
 }
 
+// spec/app/admin/referrals.md, "A wallet cannot refer itself"
+effect function resolveReferral(code: string, wallet: string, joined: number) {
+  const referrals = try Referrals.Machine
+  const result = try exit(effect {
+    referrals.send({ type: "signup", code, wallet, joined }) catch () => undefined
+  })
+  if (Exit.isSuccess(result)) return true
+  try Effect.logWarning("Referral attribution could not be persisted")
+  return false
+}
+
+// spec/app/admin/referrals.md, "Story: Invite a wallet"
+effect function postReferral() {
+  const request = try HttpServerRequest.HttpServerRequest
+  const where = site(request)
+  if (!sameSite(request, where.uri)) return try reply({ ok: false, error: "The referral origin does not match this site." }, 403)
+  if (!request.headers["content-type"]?.startsWith("application/json")) return try reply({ error: "send application/json" }, 415)
+  const raw = request.json catch () => undefined
+  const parsed = Schema.decodeUnknownOption(ReferralClaim)(raw)
+  if (Option.isNone(parsed)) return try reply({ ok: false, error: "Send a valid invite code." }, 400)
+  const pending = request.cookies[referralCookie]
+  const code = parsed.value.code ?? pending ?? ""
+  const wallet = try authenticatedWallet()
+  const response = HttpServerResponse.empty({ status: 204, headers: noStore })
+  if (wallet == "" || code == "") return response
+  const now = try Clock.currentTimeMillis
+  if (!(try resolveReferral(code, wallet, now))) return try reply({ ok: false, error: "Referral attribution is temporarily unavailable." }, 503)
+  return pending == undefined || pending == code
+    ? HttpServerResponse.expireCookieUnsafe(response, referralCookie, cookieOptions(where.secure))
+    : response
+}
+
 effect function postVerify() {
   const request = try HttpServerRequest.HttpServerRequest
   const where = site(request)
@@ -183,11 +218,15 @@ effect function postVerify() {
     crm.send({ type: "saveProfile", wallet: challenge.wallet, name: "", username: "", joined: now, onboarding: "pending", termsVersion: "", termsAcceptedAt: 0, inviter: "", now }) catch () => undefined
   }
   const response = try reply({ ok: true, wallet })
-  return HttpServerResponse.expireCookieUnsafe(
+  const signedIn = HttpServerResponse.expireCookieUnsafe(
     HttpServerResponse.setCookieUnsafe(response, "sonnely_session", token, cookieOptions(where.secure, sessionMs)),
     "sonnely_challenge",
     cookieOptions(where.secure),
   )
+  const referral = request.cookies[referralCookie]
+  return referral && (try resolveReferral(referral, challenge.wallet, now))
+    ? HttpServerResponse.expireCookieUnsafe(signedIn, referralCookie, cookieOptions(where.secure))
+    : signedIn
 }
 
 effect function postSignOut() {
@@ -209,6 +248,7 @@ export const sessionApi = Layer.unwrap(effect {
     HttpRouter.add("GET", "/api/session/stream", getSessionStream()),
     HttpRouter.add("POST", "/api/session/challenge", provideService(postChallenge(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(16))),
     HttpRouter.add("POST", "/api/session/verify", provideService(postVerify(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(32))),
+    HttpRouter.add("POST", "/api/session/referral", provideService(postReferral(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(16))),
     HttpRouter.add("POST", "/api/session/signout", postSignOut()),
   )
 })

@@ -71,6 +71,17 @@ function walletBalance(ledger: Ledger | undefined, wallet: string) {
 }
 
 const inviteParamKey = "sonnely:invite";
+const referralCookie = "sonnely_referral";
+
+function readReferralCookie() {
+  const prefix = referralCookie + "=";
+  try {
+    const entry = document.cookie.split(";").map((value) => value.trimStart()).find((value) => value.startsWith(prefix));
+    return entry ? decodeURIComponent(entry.slice(prefix.length)) : "";
+  } catch {
+    return "";
+  }
+}
 
 function readInvite() {
   try {
@@ -89,18 +100,27 @@ function forgetInvite() {
 }
 
 // spec/app/admin/referrals.md, "Story: Invite a wallet"
-function stashInviteParam() {
-  const params = new URLSearchParams(window.location.search);
-  const code = params.get("ref");
-  if (!code) return;
-  try {
-    sessionStorage.setItem(inviteParamKey, code);
-  } catch {
-    return;
+function pendingInvite() {
+  const url = new URL(window.location.href);
+  const incoming = url.searchParams.get("ref");
+  const parked = readReferralCookie();
+  const code = incoming || parked || readInvite();
+  if (!code) return "";
+  if (code !== parked) {
+    const secure = url.protocol === "https:" ? "; Secure" : "";
+    try {
+      document.cookie = `${referralCookie}=${encodeURIComponent(code)}; Path=/; SameSite=Lax${secure}`;
+    } catch {
+      return "";
+    }
+    if (readReferralCookie() !== code) return "";
   }
-  params.delete("ref");
-  const search = params.toString();
-  window.history.replaceState(null, "", window.location.pathname + (search ? "?" + search : "") + window.location.hash);
+  if (incoming) {
+    url.searchParams.delete("ref");
+    window.history.replaceState(window.history.state, "", url);
+  }
+  forgetInvite();
+  return code;
 }
 
 function machineTheme(theme: Theme): ConsoleTheme {
@@ -311,34 +331,22 @@ function ConsoleDock({
   );
 }
 
-function useInviteCapture(signedIn: string, referrals: Remote<ReferralState>) {
-  const referralInFlightRef = useRef(new Set<string>());
-  const sendReferral = referrals.send;
-  const referralState = referrals.state;
+function useInviteCapture(signedIn: string) {
+  const inFlightRef = useRef(new Set<string>());
   return useCallback((stage: HTMLDivElement | null) => {
     if (!stage) return;
-    stashInviteParam();
-    if (!signedIn || referralState === undefined) return;
-    const code = readInvite();
-    if (!code) return;
-    const alreadyReferred = referralState.signups.some((signup) => signup.wallet === signedIn);
-    const ownCode = referralState.codes.some((owned) => owned.code === code && owned.owner === signedIn);
-    if (alreadyReferred || ownCode) {
-      forgetInvite();
-      return;
-    }
+    const code = pendingInvite();
+    if (!signedIn || !code) return;
     const request = JSON.stringify([signedIn, code]);
-    if (referralInFlightRef.current.has(request)) return;
-    referralInFlightRef.current.add(request);
-    void sendReferral({ type: "signup", code, wallet: signedIn, joined: Date.now() }).then(
-      (ok) => {
-        if (ok && readInvite() === code) forgetInvite();
-      },
-      () => {},
-    ).finally(() => {
-      referralInFlightRef.current.delete(request);
-    });
-  }, [signedIn, referralState, sendReferral]);
+    if (inFlightRef.current.has(request)) return;
+    inFlightRef.current.add(request);
+    void fetch("/api/session/referral", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{}",
+      cache: "no-store",
+    }).catch(() => undefined).finally(() => inFlightRef.current.delete(request));
+  }, [signedIn]);
 }
 
 export function ConsoleFrame({ section, children }: { section: Section; children: ReactNode }) {
@@ -389,7 +397,7 @@ export function ConsoleFrame({ section, children }: { section: Section; children
     return () => document.removeEventListener("keydown", shortcut);
   }, []);
 
-  const attachStage = useInviteCapture(signedIn, referrals);
+  const attachStage = useInviteCapture(signedIn);
 
   const closeNavigation = useCallback(() => {
     setNavOpen(false);

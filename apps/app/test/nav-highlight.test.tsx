@@ -34,10 +34,12 @@ afterEach(() => {
   for (const unmount of mounted.splice(0)) unmount();
   document.body.replaceChildren();
   history.replaceState(null, "", "/");
+  document.cookie = "sonnely_referral=; Path=/; Max-Age=0";
+  sessionStorage.removeItem("sonnely:invite");
 });
 
-function renderApp(path = location.pathname) {
-  history.replaceState(null, "", path);
+function renderApp(path = location.pathname, entryState: unknown = null) {
+  history.replaceState(entryState, "", path);
   const runtime: ManagedRuntime.ManagedRuntime<Machine, unknown> = ManagedRuntime.make(
     Layer.provide(nav, KeyValueStore.layerMemory),
   );
@@ -45,7 +47,7 @@ function renderApp(path = location.pathname) {
   document.body.appendChild(el);
   const root = createRoot(el);
   act(() => {
-    root.render(<App runtime={runtime} path={path} />);
+    root.render(<App runtime={runtime} path={location.pathname} />);
   });
   mounted.push(() => {
     act(() => root.unmount());
@@ -84,6 +86,39 @@ it("opens a console route at entry", async () => {
   await eventually(() => {
     expect(el.querySelector("nav[aria-label='Workspace navigation'] a[aria-current='page']")?.getAttribute("href")).toBe("/console/keys");
   });
+});
+
+// spec/app/admin/referrals.md, "Story: Invite a wallet"
+it("parks a console invite without losing other URL or history state", async () => {
+  const entry = { selected: "links" };
+  renderApp("/console?ref=parked-invite&view=compact#console-content", entry);
+  await eventually(() => expect([
+    location.search, location.hash, history.state, document.cookie,
+  ]).toEqual(["?view=compact", "#console-content", entry, "sonnely_referral=parked-invite"]));
+});
+
+// spec/app/admin/referrals.md, "Story: Invite a wallet"
+it("keeps a tab's pending invite until the browser stores its cookie", async () => {
+  const cookie = vi.spyOn(document, "cookie", "set").mockImplementation(() => {});
+  sessionStorage.setItem("sonnely:invite", "tab-invite");
+  try {
+    const { runtime } = renderApp("/console/keys");
+    await eventually(() => {
+      expect(document.querySelector("nav[aria-label='Workspace navigation']")).not.toBeNull();
+    });
+    expect([sessionStorage.getItem("sonnely:invite"), document.cookie]).toEqual(["tab-invite", ""]);
+    cookie.mockRestore();
+    await act(async () => {
+      await navigate(runtime, { tag: "Pricing" });
+    });
+    await act(async () => {
+      await navigate(runtime, { tag: "Console", section: "Usage", area: "" });
+    });
+    await eventually(() => expect([sessionStorage.getItem("sonnely:invite"), document.cookie])
+      .toEqual([null, "sonnely_referral=tab-invite"]));
+  } finally {
+    cookie.mockRestore();
+  }
 });
 
 // spec/app/nav.md, "Story: Move around"

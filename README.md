@@ -165,6 +165,12 @@ The integration uses the current endpoint until NEAR publishes the replacement
 base URL. Held-credit review records the decision before settlement and
 resumes an approved decision after a restart.
 
+Invite links park a same-site cookie until [wallet verification](apps/app/src/api/session.vibe)
+or an authenticated session claims the invite. The generated
+[Referrals machine](spec/app/admin/referrals.md) owns the attribution and
+keeps one credited invite per wallet. A failed storage write keeps the invite
+available for retry.
+
 ## Deployment
 
 The [Phala staging workflow](.github/workflows/phala-image.yml) builds the
@@ -173,9 +179,10 @@ published digest on an isolated Linux runner and checks health, writable
 state, a console route, its JavaScript, and the machine event stream before
 updating the staging `latest` tag. Deploy that verified digest to the Sonnely
 staging CVM to check public ingress and runtime credentials when a CVM is
-provisioned. Public [Sonnely](https://sonnely.com) runs on Railway. Verify
-the source branch and Git commit in Railway before comparing the public site
-with a staged image. A push to `vibestack` runs the image workflow.
+provisioned. Public [Sonnely](https://sonnely.com) runs on Railway. Use
+`vibestack` as the service's GitHub trigger branch and confirm the deployed
+commit in Railway before checking the public site. A push to `vibestack`
+also runs the image workflow.
 
 The [Dockerfile](Dockerfile) generates the machine code, builds the app and
 serves the web assets and HTTP API from one Node process. The
