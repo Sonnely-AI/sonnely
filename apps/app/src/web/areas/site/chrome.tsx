@@ -8,7 +8,7 @@ import {
   Sun,
 } from "lucide-react";
 import { Button } from "@repo/ui";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { footerGroups, headerLinks } from "./content.ts";
 import "./appearance.ts";
 import { AmbientVisualizer, MotionSwitch } from "./motion.tsx";
@@ -131,9 +131,9 @@ export function ThemeSwitch({ choose = setTheme }: { choose?: (theme: Theme) => 
   );
 }
 
-export function Brand({ href = "/" }: { href?: string }) {
+export function Brand({ href = "/", onClick }: { href?: string; onClick?: () => void }) {
   return (
-    <a className="inline-flex items-center gap-2" href={href} data-chrome-part="brand" aria-label="Sonnely">
+    <a className="inline-flex items-center gap-2" href={href} data-chrome-part="brand" aria-label="Sonnely" onClick={onClick}>
       <span data-chrome-part="brand-icon" aria-hidden="true" />
       <span data-chrome-part="brand-wordmark" aria-hidden="true" />
     </a>
@@ -143,61 +143,85 @@ export function Brand({ href = "/" }: { href?: string }) {
 export function SiteHeader({ current }: { current: string }) {
   return (
     <header data-chrome-part="site-header" aria-label="Sonnely">
-      <div className={siteContainer} data-chrome-part="site-nav" data-chrome-glass="">
-        <Brand />
-        <SiteNavigation current={current} />
-      </div>
+      <SiteNavigation key={current} current={current} />
     </header>
   );
 }
 
 function SiteNavigation({ current }: { current: string }) {
-  const [openPath, setOpenPath] = useState<string | null>(null);
-  const mobileOpen = openPath !== null;
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const navigationId = useId();
   const consoleAction = (
     <Button asChild data-chrome-action="accent">
-      <a href="/console/chat">
+      <a href="/console/chat" onClick={() => setMobileOpen(false)}>
         Open console <ArrowUpRight size={15} aria-hidden="true" />
       </a>
     </Button>
   );
 
-  const closeMobile = () => setOpenPath(null);
+  function dismissMobile() {
+    setMobileOpen(false);
+    triggerRef.current?.focus();
+  }
 
   return (
     <>
       {mobileOpen && (
-        <button className="fixed p-0" type="button" data-chrome-part="nav-dismiss" aria-label="Close navigation" onClick={closeMobile} />
-      )}
-      <nav aria-label="Main navigation" data-mobile-open={mobileOpen || undefined}>
-        {headerLinks.map(([href, label]) => (
-          <a
-            key={href}
-            href={href}
-            aria-current={current === href || current.startsWith(href + "/") ? "page" : undefined}
-            onClick={closeMobile}
-          >
-            {label}
-          </a>
-        ))}
-        <div className="hidden" data-chrome-part="nav-mobile-console" onClick={closeMobile}>
-          {consoleAction}
-        </div>
-      </nav>
-      <div className="relative" data-chrome-part="site-actions">
-        <ThemeSwitch />
-        {consoleAction}
         <button
-          className="hidden" data-chrome-part="mobile-menu-control"
+          className="pointer-events-auto fixed p-0 min-[821px]:hidden"
+          type="button"
+          data-chrome-part="nav-dismiss"
+          tabIndex={-1}
+          aria-label="Close navigation"
+          onClick={dismissMobile}
+        />
+      )}
+      <div
+        className={`${siteContainer} relative z-1`}
+        data-chrome-part="site-nav"
+        data-chrome-glass=""
+        onKeyDown={(event) => {
+          if (mobileOpen && event.key === "Escape") {
+            event.stopPropagation();
+            dismissMobile();
+          }
+        }}
+      >
+        <Brand onClick={() => setMobileOpen(false)} />
+        <button
+          ref={triggerRef}
+          className="order-last hidden"
+          data-chrome-part="mobile-menu-control"
           type="button"
           aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
           aria-expanded={mobileOpen}
-          onClick={() => setOpenPath(mobileOpen ? null : "/")}
+          aria-controls={navigationId}
+          onClick={() => setMobileOpen(!mobileOpen)}
         >
           <span data-chrome-part="mobile-menu-glyph" aria-hidden="true">
             <span />
           </span>
         </button>
+        <nav id={navigationId} aria-label="Main navigation" data-mobile-open={mobileOpen || undefined}>
+          {headerLinks.map(([href, label]) => (
+            <a
+              key={href}
+              href={href}
+              aria-current={current === href || current.startsWith(href + "/") ? "page" : undefined}
+              onClick={() => setMobileOpen(false)}
+            >
+              {label}
+            </a>
+          ))}
+          <div className="hidden" data-chrome-part="nav-mobile-console">
+            {consoleAction}
+          </div>
+        </nav>
+        <div className="relative max-[821px]:ms-auto" data-chrome-part="site-actions">
+          <ThemeSwitch />
+          {consoleAction}
+        </div>
       </div>
     </>
   );
