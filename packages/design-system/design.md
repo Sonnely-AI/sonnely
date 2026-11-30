@@ -105,6 +105,22 @@ this prose into tokens. To change the design, describe it, and have the change w
 | `onboarding-scene-glow` | oklch(0.627600 0.188991 266.982) | oklch(0.641737 0.210841 16.492) |
 | `onboarding-scene-current` | oklch(0.879450 0.058452 267.044) | oklch(0.400789 0.109410 11.918) |
 | `onboarding-scene-core-ink` | oklch(0.448239 0.201637 266.933) | oklch(0.839507 0.088188 22.527) |
+| `quiet-surface` | oklch(0.9648532 0.0121107 276.9123435) | oklch(0.1678523 0.007834 301.7566171) |
+| `trace-progress` | oklch(0.63565 0.1246 268.79) | oklch(0.5481 0.1034 355.905) |
+| `trace-active` | oklch(0.40786 0.17392 267.692) | oklch(0.76662 0.14012 18.81) |
+| `model-hover` | oklch(0.9624956 0.0177915 273.7906143) | oklch(0.2411543 0.0266996 14.988859) |
+| `workspace-preview-hover` | oklch(0.9700771 0.0108473 276.9042952) | oklch(0.1782136 0.0083793 302.3022465) |
+| `expanded-question` | oklch(0.9697749 0.0144335 274.2707373) | oklch(0.2307761 0.0197411 6.3100688) |
+| `expanded-question-edge` | oklch(0.6758542 0.1031147 272.5753948) | oklch(0.5086478 0.0869514 20.4407496) |
+| `theme-switch-active-glow` | oklch(0.634889 0.127323 272.3146202) | oklch(0.8069523 0.1070903 25.9972081) |
+| `theme-switch-active-metal` | oklch(0.793358 0.0768992 273.4760557) | oklch(0.4206209 0.0925485 27.8623035) |
+| `theme-switch-active-core` | oklch(0.9703348 0.0141752 274.3153259) | oklch(0.2299911 0.019226 5.3849993) |
+| `theme-switch-hover` | oklch(0.7947998 0.068266 346.0869109) | oklch(0.5195866 0.0824914 357.5383562) |
+| `menu-active-edge` | oklch(0.6844649 0.0995894 272.6568737) | oklch(0.5009033 0.0837546 19.8463412) |
+| `footer-proof-surface` | oklch(0.97672 0.00924 277.168) | oklch(0.19076 0.00904 302.704) |
+| `model-mark-smoke` | oklch(0.814 0.067 272.75) | oklch(0.37875 0.0545 331.65) |
+| `control-focus-edge` | oklch(0.50336 0.15112 267.636) | oklch(0.67072 0.1252 5.59601) |
+| `primary-over` | oklch(0.39015 0.1717 281.46) | oklch(0.53465 0.19125 23.715) |
 
 | Token | Value |
 | --- | --- |
@@ -115,16 +131,58 @@ this prose into tokens. To change the design, describe it, and have the change w
 | `shadow.sm` | 0 1px 2px rgb(26 38 94 / 8%) |
 | `shadow.md` | 0 4px 12px rgb(26 38 94 / 12%) |
 | `shadow.lg` | 0 12px 32px rgb(26 38 94 / 18%) |
+| `shadow.request-frame` | inset 0 -25px 29px -27px color-mix(in srgb,var(--art-black) 70%,transparent),inset 0 1px 0 color-mix(in srgb,var(--art-pure) 23%,transparent) |
+| `shadow.request-pulse` | 0 0 4px 2px var(--route),0 0 18px 6px var(--route) |
+| `shadow.station-control` | 0 1px 8px color-mix(in srgb,var(--art-black) 44%,transparent) |
+| `shadow.station-selected` | 0 0 0 4px color-mix(in srgb,var(--effect-rim-tone) 28%,transparent),0 2px 14px color-mix(in srgb,var(--art-black) 44%,transparent) |
+| `shadow.request-caption` | 0 22px 38px -32px var(--effect-shadow),inset 0 1px 0 var(--effect-rim) |
+| `shadow.home-panel` | inset 0 1px 0 var(--effect-rim), var(--shadow-home-elevation) |
+| `shadow.segment-selected` | inset 0 0 0 1px var(--border),0 2px 5px var(--effect-shadow) |
+| `shadow.route-glow` | 0 0 8px color-mix(in oklch,var(--ring) 65%,transparent) |
+| `shadow.edge-highlight` | inset 0 1px 0 var(--effect-rim) |
+| `shadow.platform-inline-divider` | -1px 0 0 var(--border) |
+| `shadow.platform-block-divider` | 0 -1px 0 var(--border) |
+| `shadow.theme-switch` | inset 0 2px 5px var(--effect-shadow),0 1px 0 var(--effect-rim) |
+| `shadow.theme-switch-lamp` | inset 0 1px 0 color-mix(in srgb,var(--switch-glow) 42%,transparent),0 0 12px color-mix(in srgb,var(--switch-glow) 36%,transparent) |
+| `shadow.mobile-navigation` | 0 16px 46px var(--effect-shadow),inset 0 1px var(--effect-rim) |
+| `shadow.menu-control` | inset 0 1px 0 var(--effect-rim),0 1px 2px var(--effect-shadow) |
+| `shadow.home-elevation` | 0 10px 25px light-dark(color-mix(in srgb,var(--effect-shadow-tone) 7%,transparent),color-mix(in srgb,var(--art-black) 21%,transparent)) |
+| `shadow.scene-ember` | 0 0 10px 2px var(--ring) |
+| `shadow.chrome-glass` | inset 0 1px 0 var(--effect-rim),0 10px 36px var(--effect-shadow) |
+| `shadow.panel-depth` | inset 0 1px 0 var(--effect-rim), 0 7px 24px var(--effect-shadow) |
+| `shadow.primary-highlight` | inset 0 1px 0 color-mix(in srgb, var(--art-pure) 22%, transparent), 0 6px 15px var(--effect-shadow) |
+| `shadow.correspondence-paper` | 0 22px 48px color-mix(in oklch,var(--primary) 9%,transparent) |
+| `shadow.correspondence-paper-light` | 0 24px 55px color-mix(in oklch,var(--primary) 11%,transparent) |
+| `shadow.correspondence-sheet-light` | 0 26px 60px color-mix(in oklch,var(--primary) 12%,transparent) |
+| `shadow.correspondence-paper-dark` | 0 26px 60px color-mix(in oklch,var(--primary) 7%,transparent), 0 18px 40px color-mix(in srgb,var(--art-black) 24%,transparent) |
+| `shadow.workspace-preview-depth` | 0 14px 26px -14px var(--effect-shadow) |
 | `breakpoint.sm` | 40rem |
 | `breakpoint.md` | 48rem |
 | `breakpoint.lg` | 64rem |
 | `breakpoint.xl` | 80rem |
+| `dropShadow.request-track` | 0 1px 1px color-mix(in srgb,var(--art-track-shadow) 82%,transparent) |
+| `dropShadow.theme-switch-icon` | 0 0 3px var(--switch-glow) |
 | `rounded.line` | 1px |
 | `rounded.detail` | 3px |
 | `rounded.compact` | 6px |
 | `rounded.control` | 8px |
 | `rounded.panel` | 24px |
 | `rounded.pill` | 9999px |
+| `gradient.request-scrim` | radial-gradient(ellipse 24% 41% at var(--station-x) var(--station-y),color-mix(in srgb,var(--art-scrim) 1%,transparent),color-mix(in srgb,var(--art-scrim) 18%,transparent)),linear-gradient(180deg,transparent 62%,color-mix(in srgb,var(--art-scrim) 24%,transparent) 100%) |
+| `gradient.terminal-edge` | linear-gradient(90deg,transparent,color-mix(in oklch,var(--ring) 62%,var(--border)) 50%,transparent) |
+| `gradient.terminal-scan` | linear-gradient(100deg,transparent 36%,color-mix(in oklch,var(--ring) 7%,transparent) 50%,transparent 64%) |
+| `gradient.terminal-toolbar` | linear-gradient(90deg,color-mix(in oklch,var(--ring) 9%,transparent),transparent 42%) |
+| `gradient.trace-signal` | linear-gradient(90deg,color-mix(in oklch,var(--ring) 68%,var(--border)),var(--ring)) |
+| `gradient.section-divider` | linear-gradient(90deg,transparent,color-mix(in oklch,var(--ring) 56%,var(--border)) 50%,transparent) |
+| `gradient.route-signal` | linear-gradient(90deg,color-mix(in oklch,var(--ring) 72%,var(--border)),var(--ring)) |
+| `gradient.workspace-preview-edge` | linear-gradient(90deg,color-mix(in oklch,var(--ring) 8%,transparent),transparent 46%) |
+| `gradient.feature-banner` | linear-gradient(90deg,var(--background) 3%,light-dark(color-mix(in srgb,var(--art-page-overlay) 93%,transparent),color-mix(in srgb,var(--art-page-overlay) 89%,transparent)) 43%,light-dark(color-mix(in srgb,var(--art-page-fade) 57%,transparent),color-mix(in srgb,var(--art-page-fade) 48%,transparent))) |
+| `gradient.inference-banner` | linear-gradient(90deg,light-dark(color-mix(in srgb,var(--art-inference-overlay) 97%,transparent),color-mix(in srgb,var(--art-inference-overlay) 96%,transparent)),light-dark(color-mix(in srgb,var(--art-inference-overlay) 89%,transparent),color-mix(in srgb,var(--art-inference-overlay) 86%,transparent)) 36%,transparent 76%) |
+| `gradient.inference-banner-mobile` | linear-gradient(180deg,transparent 12%,light-dark(color-mix(in srgb,var(--art-inference-overlay) 78%,transparent),color-mix(in srgb,var(--art-inference-overlay) 65%,transparent)) 53%,light-dark(color-mix(in srgb,var(--art-inference-overlay) 98%,transparent),color-mix(in srgb,var(--art-inference-overlay) 97%,transparent)) 92%) |
+| `gradient.wordmark` | linear-gradient(175deg,var(--wordmark-color) 32%,color-mix(in srgb,var(--wordmark-color) 84%,var(--ring))) |
+| `gradient.footer-divider` | linear-gradient(90deg,var(--border),color-mix(in oklch,var(--ring) 62%,var(--border)) 50%,var(--border)) |
+| `gradient.footer-scan` | linear-gradient(100deg,transparent 34%,color-mix(in oklch,var(--ring) 8%,transparent) 50%,transparent 66%) |
+| `gradient.onboarding-scene` | linear-gradient(175deg,light-dark(color-mix(in srgb,var(--onboarding-scene-high) 86%,transparent),color-mix(in srgb,var(--onboarding-scene-high) 45%,transparent)),light-dark(color-mix(in srgb,var(--onboarding-scene-mid) 49%,transparent),color-mix(in srgb,var(--onboarding-scene-mid) 64%,transparent)) 49%,light-dark(color-mix(in srgb,var(--onboarding-scene-low) 94%,transparent),color-mix(in srgb,var(--onboarding-scene-low) 88%,transparent)) 89%),var(--art) |
 | `keyframes.footer-scan` | to{translate:115% 0} |
 | `keyframes.footer-cursor-blink` | 0%, 54%{opacity:0.8} 55%, 100%{opacity:0} |
 | `keyframes.footer-pulse` | 0%{box-shadow:0 0 0 0 color-mix(in oklch, var(--ring) 45%, transparent)} 70%{box-shadow:0 0 0 6px transparent} 100%{box-shadow:0 0 0 0 transparent} |
