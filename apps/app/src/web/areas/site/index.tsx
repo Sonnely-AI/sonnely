@@ -14,7 +14,6 @@ import { JournalPage } from "./journal-index.tsx";
 import { PrivacyPage, TermsPage } from "./legal.tsx";
 import { VerifyPage } from "./verify.tsx";
 import { ContactPage } from "./contact.tsx";
-import "./site.css";
 
 export function render(page: Page): React.ReactNode {
   let body: React.ReactNode;

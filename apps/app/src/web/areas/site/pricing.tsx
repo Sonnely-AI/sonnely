@@ -5,7 +5,7 @@ import { Button, Input, Label, Select, cn } from "@repo/ui";
 import { creditBalance, formatRate, limits, requestCharge, routeRates } from "./data.ts";
 import { canonicalGroups, chatModels, chatModelRoute, liveStatuses, useLiveAvailability } from "./catalog-data.ts";
 import { CatalogCards } from "./catalog-cards.tsx";
-import { eyebrow, textLink, siteContainer } from "./ui.ts";
+import { eyebrow, gatewayTile, previewBody, previewHero, siteContainer, siteIntro, sitePreview, siteQuestion, siteQuestionAnswer, siteQuestionSummary, siteQuestions, siteReveal, siteSplit, terminal, terminalCaret, terminalChrome, terminalPath, textLink } from "./ui.ts";
 
 const pricingSection = "mt-[clamp(64px,8vw,112px)]";
 const pricingHeading = "mb-[clamp(24px,3.4vw,44px)] flex flex-wrap items-end justify-between gap-x-7.5 gap-y-3";
@@ -48,7 +48,7 @@ function CostExample() {
 
   return (
     <section className={pricingSection} id="estimate" aria-labelledby="pricing-estimate-title">
-      <div className={pricingHeading} data-reveal="rise">
+      <div className={cn(pricingHeading, siteReveal)} data-reveal="rise">
         <div>
           <h2 className={pricingHeadingText} id="pricing-estimate-title">Estimate a request.</h2>
         </div>
@@ -56,11 +56,11 @@ function CostExample() {
           Compare the full rate card <ArrowUpRight size={15} aria-hidden="true" />
         </a>
       </div>
-      <div data-term data-scan data-reveal="fade">
-        <div data-term-chrome="">
-          <span data-term-path="">
+      <div className={cn(terminal, siteReveal)} data-term data-scan data-reveal="fade">
+        <div className={terminalChrome} data-term-chrome="">
+          <span className={terminalPath} data-term-path="">
             <Terminal size={13} aria-hidden="true" /> ~/pricing/estimate
-            <span data-term-caret="" aria-hidden="true" />
+            <span className={terminalCaret} data-term-caret="" aria-hidden="true" />
           </span>
           <span className="ms-auto text-muted-foreground" data-pricing="estimate-note">uncached text request · final token rates</span>
         </div>
@@ -113,12 +113,12 @@ function CostExample() {
               />
             </div>
           </div>
-          <figure className="self-start" data-site-preview data-pricing="invoice" aria-label="Estimated charge">
+          <figure className={cn("self-start", sitePreview)} data-site-preview data-pricing="invoice" aria-label="Estimated charge">
             <figcaption>
               <Calculator size={14} aria-hidden="true" /> <strong>estimated charge</strong>
             </figcaption>
-            <div data-preview-part="body">
-              <div data-preview-part="hero">
+            <div className={previewBody} data-preview-part="body">
+              <div className={previewHero} data-preview-part="hero">
                 <strong>
                   <output className="[font:inherit]" aria-live="polite">
                     {estimate === null ? "Check token counts" : creditBalance(estimate)}
@@ -182,7 +182,7 @@ function PricingEssentials() {
   ] as const;
   return (
     <section className={pricingSection} aria-labelledby="pricing-essentials-title">
-      <div className={pricingHeading} data-reveal="rise">
+      <div className={cn(pricingHeading, siteReveal)} data-reveal="rise">
         <div>
           <p className={cn(eyebrow, "pb-2.5 text-muted-foreground")}>Terms of account</p>
           <h2 className={pricingHeadingText} id="pricing-essentials-title">Before traffic starts.</h2>
@@ -190,7 +190,7 @@ function PricingEssentials() {
       </div>
       <ul className="m-0 grid list-none grid-cols-3 gap-(--home-collection-gap) p-0 [@media(width<=900px)]:grid-cols-1" data-pricing="terms-grid" role="list">
         {terms.map(({ title, Icon, stage, copy, href, link }, index) => (
-          <li key={title} data-gateway-tile data-reveal="rise">
+          <li className={cn(siteReveal, gatewayTile)} key={title} data-gateway-tile data-reveal="rise">
             <div data-gateway-part="copy">
               <span data-gateway-part="icon">
                 <Icon size={19} aria-hidden="true" />
@@ -217,7 +217,7 @@ function InferenceRates() {
   const live = useLiveAvailability();
   return (
     <section className={pricingSection} id="inference-rates" aria-labelledby="inference-rates-title">
-      <div className={pricingHeading} data-reveal="rise">
+      <div className={cn(pricingHeading, siteReveal)} data-reveal="rise">
         <div>
           <h2 className={pricingHeadingText} id="inference-rates-title">Inference rates.</h2>
           <p className="max-w-[62ch] pt-2.5 text-[0.9375rem] text-muted-foreground" data-pricing="rates-copy">
@@ -229,7 +229,7 @@ function InferenceRates() {
           Model catalog <ArrowUpRight size={15} aria-hidden="true" />
         </a>
       </div>
-      <div data-reveal="fade">
+      <div className={siteReveal} data-reveal="fade">
         <CatalogCards groups={pricedGroups} filterSignature="pricing" statuses={liveStatuses(live)} />
       </div>
     </section>
@@ -245,21 +245,21 @@ function PricingQuestions() {
     ["Do devnet payments create credits?", "Devnet payments verify the checkout path. Spendable credits require a verified mainnet payment."],
   ] as const;
   return (
-    <section className={cn(pricingSection, "mb-0")} data-site-split data-site-faq data-pricing="faq" aria-labelledby="pricing-questions-title">
-      <div data-site-intro data-reveal="rise">
+    <section className={cn(pricingSection, "mb-0", siteSplit)} data-site-split data-site-faq data-pricing="faq" aria-labelledby="pricing-questions-title">
+      <div className={cn(siteReveal, siteIntro)} data-site-intro data-reveal="rise">
         <p className={eyebrow}>Notes on settlement</p>
         <h2 className={pricingHeadingText} id="pricing-questions-title">Pricing questions.</h2>
         <a className={textLink} href="/docs/billing">
           Credits and checkout <ArrowUpRight size={16} aria-hidden="true" />
         </a>
       </div>
-      <div data-site-questions>
+      <div className={siteQuestions} data-site-questions>
         {questions.map(([question, answer]) => (
-          <details name="pricing-questions" key={question} data-reveal="fade">
-            <summary>
-              {question} <Plus size={17} aria-hidden="true" />
+          <details className={cn(siteQuestion, siteReveal)} name="pricing-questions" key={question} data-reveal="fade">
+            <summary className={siteQuestionSummary}>
+              {question} <Plus className="shrink-0 text-ring in-open:rotate-45" size={17} aria-hidden="true" />
             </summary>
-            <p>{answer}</p>
+            <p className={siteQuestionAnswer}>{answer}</p>
           </details>
         ))}
       </div>
@@ -296,11 +296,11 @@ export function PricingPage() {
             </Button>
           </div>
         </div>
-        <figure className="self-end [@media(width<=780px)]:w-full" data-site-preview data-pricing="hero-facts" aria-label="Pricing at a glance">
+        <figure className={cn("self-end [@media(width<=780px)]:w-full", sitePreview)} data-site-preview data-pricing="hero-facts" aria-label="Pricing at a glance">
           <figcaption>
             <ReceiptText size={14} aria-hidden="true" /> <strong>account summary</strong>
           </figcaption>
-          <div data-preview-part="body" data-preview-layout="facts">
+          <div className={previewBody} data-preview-part="body" data-preview-layout="facts">
             <dl>
               <div>
                 <dt>routable models</dt>
