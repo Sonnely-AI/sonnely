@@ -42,7 +42,7 @@ const workspaceRailClass = cn(([
   "motion-safe:data-[console-rail-open]:animate-surface-enter",
   "[@media(width<=720px)]:[inset:auto_10px_calc(80px_+_env(safe-area-inset-bottom))] [@media(width<=720px)]:[max-height:calc(100dvh_-_158px_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))] [@media(width<=720px)]:w-auto [@media(width<=720px)]:max-w-115 [@media(width<=720px)]:[margin-inline:auto]",
 ].join(" ")), ([
-  "[&:is([data-console-part='rail'],_[data-console-part='console-bar'],_[data-console-part='mobile-dock'])]:[backdrop-filter:none] [&:is([data-console-part='rail'],_[data-console-part='console-bar'],_[data-console-part='mobile-dock'])]:shadow-none",
+  "[backdrop-filter:none] shadow-none",
   "bg-background rounded-none",
   "[@media(width>720px)]:top-2 [@media(width>720px)]:[height:calc(100dvh_-_16px)] [@media(width>720px)]:[padding:15px_12px_12px] [@media(width>720px)]:border-0 [@media(width>720px)]:bg-transparent",
   "[@media(width<=720px)]:hidden [@media(width<=720px)]:fixed [@media(width<=720px)]:z-10 [@media(width<=720px)]:[inset:auto_10px_calc(80px_+_env(safe-area-inset-bottom))] [@media(width<=720px)]:w-auto [@media(width<=720px)]:max-w-115 [@media(width<=720px)]:h-auto [@media(width<=720px)]:[max-height:calc(100dvh_-_158px_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))] [@media(width<=720px)]:[margin-inline:auto] [@media(width<=720px)]:[overscroll-behavior:contain] [@media(width<=720px)]:bg-popover",
@@ -54,79 +54,43 @@ const railTopClass = cn(cn("px-2.5 pb-[0.9rem]", "[&_[data-chrome-part='brand']]
   "[@media(width<=720px)]:hidden",
 ].join(" ")));
 
-const railIdentityClass = cn("grid grid-cols-[32px_minmax(0,_1fr)] gap-[9px] items-center min-h-13.5 mt-2.5 p-2", ([
-  "border border-border rounded-control bg-card/78",
-  "[&:hover]:bg-secondary",
-  "[&_:is(strong,_small)]:block [&_:is(strong,_small)]:overflow-hidden [&_:is(strong,_small)]:whitespace-nowrap [&_:is(strong,_small)]:[text-overflow:ellipsis]",
-  "[&_small]:text-muted-foreground [&_small]:text-[0.7rem]",
-  "[&_strong]:text-[0.83rem] [&_strong]:font-[630]",
+const railIdentityClass = [
+  "grid grid-cols-[32px_minmax(0,_1fr)] items-center gap-[9px] min-h-13.5 mt-2.5 p-2",
+  "border border-border rounded-control bg-card/78 hover:bg-secondary",
   "[@media(width<=720px)]:mt-0.5",
-].join(" ")));
+].join(" ");
 
-const workspaceLinksClass = cn(cn("mt-[0.3rem]", ([
-  "[&_p]:text-[10px] [&_p]:uppercase [&_p]:tracking-[0.11em] [&_p]:text-muted-foreground [&_p]:[padding:8px_11px] [&_p]:mt-[9px]",
-  "[&_a]:flex [&_a]:items-center [&_a]:gap-2.5 [&_a]:min-h-10 [&_a]:[padding:8px_11px] [&_a]:text-muted-foreground [&_a]:text-[14px] [&_a]:[transition:background-color_0.16s,_border-color_0.16s,_color_0.16s,_transform_0.18s_var(--ease-standard)] [&_a]:border [&_a]:border-transparent [&_a]:rounded-sm",
-  "[&_a[aria-current]]:border-ring/42 [&_a[aria-current]]:bg-accent [&_a[aria-current]]:text-foreground [&_a[aria-current]]:font-[610]",
-  "[&_a:hover]:bg-secondary [&_a:hover]:text-foreground",
-  "[&_a[aria-current]:hover]:bg-accent",
-  "[&_a[aria-current]_svg]:text-ring",
-].join(" "))), ([
-  "[&_a[aria-current='page']]:bg-accent/80 [&_a[aria-current='page']]:border-transparent",
-  "[@media(width<=720px)]:[&_a]:min-h-11",
-  "[&_a]:[margin-block:1px] [&_a]:rounded-compact",
-  "[&_a[aria-current='page']_svg]:text-ring",
-  "[&_p]:mt-[9px] [&_p]:[padding-block:8px_5px]",
-  "[@media(width<=720px)]:grid [@media(width<=720px)]:grid-cols-[repeat(2,_1fr)]",
-  "[@media(width<=720px)]:[&_p]:[grid-column:1_/_-1]",
-].join(" ")));
+const railLinkClass = [
+  "my-px flex items-center gap-2.5 min-h-10 rounded-compact border border-transparent px-[11px] py-2 text-[14px]",
+  "[transition:background-color_0.16s,_border-color_0.16s,_color_0.16s,_transform_0.18s_var(--ease-standard)]",
+  "[@media(width<=720px)]:min-h-11",
+].join(" ");
 
-const railFooterClass = cn(([
-  "mt-auto pt-[25px]",
-  "[&_>_a:not([data-console-part='balance'])]:flex [&_>_a:not([data-console-part='balance'])]:items-center [&_>_a:not([data-console-part='balance'])]:gap-2.5 [&_>_a:not([data-console-part='balance'])]:min-h-10 [&_>_a:not([data-console-part='balance'])]:[padding:8px_11px] [&_>_a:not([data-console-part='balance'])]:text-muted-foreground [&_>_a:not([data-console-part='balance'])]:text-[14px] [&_>_a:not([data-console-part='balance'])]:rounded-control",
-  "[&_>_a:hover]:bg-secondary [&_>_a:hover]:text-foreground",
-  "[&_a_>_svg:last-child:not(:first-child)]:ml-auto",
-].join(" ")), "[@media(width<=720px)]:pt-2");
+const railFooterLinkClass = "flex items-center gap-2.5 min-h-10 rounded-control px-[11px] py-2 text-[14px] text-muted-foreground hover:bg-secondary hover:text-foreground";
 
-const railThemeClass = cn(([
-  "hidden",
-  "[@media(width<=620px)]:inline-flex",
-].join(" ")), "[@media(width<=820px)]:inline-flex");
-
-const balanceClass = cn(([
-  "grid gap-1 bg-card border border-border rounded-sm mt-3 p-3",
-  "[&_span]:text-muted-foreground [&_span]:text-[12px]",
-  "[&_b]:font-mono [&_b]:text-[18px] [&_b]:font-[520]",
-].join(" ")), ([
-  "[[data-console-part='rail-bottom']_&]:bg-card",
-  "[@media(width>720px)]:[[data-console-part='rail-bottom']_&]:hidden",
-  "[@media(width<=930px)]:[[data-console-part='rail-bottom']_&]:grid",
-].join(" ")));
+const balanceClass = [
+  "grid gap-1 bg-card border border-border rounded-sm mt-3 p-3 hover:bg-secondary hover:text-foreground",
+  "[@media(width>720px)]:hidden",
+  "[@media(width<=930px)]:grid",
+].join(" ");
 
 const workspaceHeaderClass = cn(([
   "sticky top-3 z-6 h-[63px] flex items-center justify-between gap-2 [padding:0_15px_0_20px] rounded-xl border border-border",
   "[@media(width<=365px)]:gap-[5px] [@media(width<=365px)]:[padding-inline:7px]",
   "[@media(width<=720px)]:[padding-inline:11px] [@media(width<=720px)]:h-14.5 [@media(width<=720px)]:top-2",
 ].join(" ")), ([
-  "[&:is([data-console-part='rail'],_[data-console-part='console-bar'],_[data-console-part='mobile-dock'])]:[backdrop-filter:none] [&:is([data-console-part='rail'],_[data-console-part='console-bar'],_[data-console-part='mobile-dock'])]:shadow-none",
+  "[backdrop-filter:none] shadow-none",
   "bg-background/78",
-  "[@media(prefers-reduced-transparency:reduce),_(prefers-contrast:more)]:[&:is([data-console-part='console-bar'],_[data-chat-part='layout'])]:bg-background",
+  "[@media(prefers-reduced-transparency:reduce),_(prefers-contrast:more)]:bg-background",
   "[@media(width>720px)]:top-2 [@media(width>720px)]:h-[55px] [@media(width>720px)]:border-0 [@media(width>720px)]:[border-bottom:1px_solid_var(--border)] [@media(width>720px)]:[border-radius:var(--radius-md)_var(--radius-md)_0_0]",
   "[@media(width<=720px)]:gap-2 [@media(width<=720px)]:[padding-inline:9px]",
   "[@media(width<=720px)]:[padding-inline:11px] [@media(width<=720px)]:h-14.5 [@media(width<=720px)]:top-2",
 ].join(" ")));
 
-const crumbClass = cn(cn("min-w-0", ([
-  "flex items-center gap-2.5 text-[13px]",
-  "[&_span:not([data-console-part='slash'])]:text-muted-foreground",
-  "[@media(width<=720px)]:[&_strong]:hidden",
-  "[@media(width<=720px)]:[&_>_span:not([data-console-part='compact-brand'])]:hidden",
-].join(" "))), ([
-  "[@media(width<=720px)]:[&_>_span:not([data-console-part='compact-brand'])]:hidden",
-  "[@media(width<=720px)]:[&_strong]:hidden",
-].join(" ")));
+const desktopCrumb = "[@media(width<=720px)]:hidden";
 
 const compactBrandClass = cn(([
-  "hidden",
+  "hidden text-muted-foreground",
   "[@media(width<=720px)]:[[data-console-part='crumb']_&]:inline-flex",
   "[@media(width<=720px)]:[&_[data-chrome-part='brand-icon']]:grid [@media(width<=720px)]:[&_[data-chrome-part='brand-icon']]:w-[29px] [@media(width<=720px)]:[&_[data-chrome-part='brand-icon']]:h-[29px]",
   "[@media(width<=720px)]:[&_[data-chrome-part='brand']]:gap-1.5 [@media(width<=720px)]:[&_[data-chrome-part='brand']]:text-[17px]",
@@ -139,83 +103,35 @@ const compactBrandClass = cn(([
   "[@media(width<=720px)]:[&_[data-chrome-part='brand']]:gap-1.5 [@media(width<=720px)]:[&_[data-chrome-part='brand']]:text-[17px]",
 ].join(" ")));
 
-const crumbPageClass = cn("min-w-0 inline-flex items-center gap-[7px]", ([
-  "[@media(width<=720px)]:[[data-console-part='console-bar']_&]:hidden",
-  "[&_svg]:text-ring [&_svg]:[flex:none]",
-  "[@media(width<=600px)]:[&_svg]:hidden",
-].join(" ")));
-
-const barControlsClass = cn(([
-  "flex items-center gap-2.5 text-[13px]",
-  "[@media(width<=365px)]:[[data-console-part='console-bar']_&]:gap-[5px]",
-].join(" ")), "[@media(width<=720px)]:[[data-console-part='console-bar']_&]:gap-[5px]");
-
-const consoleCreditClass = cn("inline-flex items-center gap-2 min-h-9.5 px-2.5", ([
-  "border border-border rounded-control text-muted-foreground bg-card",
-  "[&:hover]:bg-secondary",
-  "[&_strong]:text-foreground [&_strong]:[font-variant-numeric:tabular-nums]",
+const consoleCreditClass = [
+  "inline-flex items-center gap-2 min-h-9.5 px-2.5 border border-border rounded-control text-muted-foreground bg-card hover:bg-secondary",
   "[@media(width<=930px)]:hidden",
-].join(" ")));
+].join(" ");
 
-const commandToggleClass = cn(([
-  "[@media(width<=720px)]:[[data-console-part='console-bar']_&]:grid [@media(width<=720px)]:[[data-console-part='console-bar']_&]:w-10.5 [@media(width<=720px)]:[[data-console-part='console-bar']_&]:min-h-11 [@media(width<=720px)]:[[data-console-part='console-bar']_&]:p-0 [@media(width<=720px)]:[[data-console-part='console-bar']_&]:place-items-center",
-  "[@media(width<=720px)]:[[data-console-part='console-bar']_&_>_:not(svg)]:hidden",
-  "[@media(721px<=width<=930px)]:[[data-console-part='console-bar']_&]:[padding-inline:10px]",
-  "[@media(721px<=width<=930px)]:[[data-console-part='console-bar']_&_>_:not(svg)]:hidden",
-  "[@media(width<=720px)]:hidden",
-].join(" ")), ([
-  "[@media(width<=720px)]:[[data-console-part='console-bar']_&:is([data-console-part='console-menu-toggle'],_[data-console-part='command-toggle'])]:grid [@media(width<=720px)]:[[data-console-part='console-bar']_&:is([data-console-part='console-menu-toggle'],_[data-console-part='command-toggle'])]:place-items-center [@media(width<=720px)]:[[data-console-part='console-bar']_&:is([data-console-part='console-menu-toggle'],_[data-console-part='command-toggle'])]:w-11 [@media(width<=720px)]:[[data-console-part='console-bar']_&:is([data-console-part='console-menu-toggle'],_[data-console-part='command-toggle'])]:min-h-11 [@media(width<=720px)]:[[data-console-part='console-bar']_&:is([data-console-part='console-menu-toggle'],_[data-console-part='command-toggle'])]:p-0",
-  "[@media(width<=720px)]:[[data-console-part='console-bar']_&]:grid [@media(width<=720px)]:[[data-console-part='console-bar']_&]:w-10.5 [@media(width<=720px)]:[[data-console-part='console-bar']_&]:min-h-11 [@media(width<=720px)]:[[data-console-part='console-bar']_&]:p-0 [@media(width<=720px)]:[[data-console-part='console-bar']_&]:place-items-center",
-  "[@media(width<=720px)]:[[data-console-part='console-bar']_&_>_:not(svg)]:hidden",
-].join(" ")));
+const commandToggleClass = [
+  "[@media(width<=720px)]:grid [@media(width<=720px)]:place-items-center [@media(width<=720px)]:w-11",
+  "[@media(width<=720px)]:min-h-11 [@media(width<=720px)]:p-0 [@media(721px<=width<=930px)]:[padding-inline:10px]",
+].join(" ");
 
-const consoleThemeClass = cn(([
-  "inline-flex",
-  "[@media(width<=620px)]:hidden",
-].join(" ")), "[@media(width<=820px)]:hidden");
+const commandTextClass = "[@media(width<=720px),_(721px<=width<=930px)]:hidden";
 
-const consoleMenuToggleClass = cn("hidden", ([
-  "[@media(width<=720px)]:[[data-console-part='console-bar']_&:is([data-console-part='console-menu-toggle'],_[data-console-part='command-toggle'])]:grid [@media(width<=720px)]:[[data-console-part='console-bar']_&:is([data-console-part='console-menu-toggle'],_[data-console-part='command-toggle'])]:place-items-center [@media(width<=720px)]:[[data-console-part='console-bar']_&:is([data-console-part='console-menu-toggle'],_[data-console-part='command-toggle'])]:w-11 [@media(width<=720px)]:[[data-console-part='console-bar']_&:is([data-console-part='console-menu-toggle'],_[data-console-part='command-toggle'])]:min-h-11 [@media(width<=720px)]:[[data-console-part='console-bar']_&:is([data-console-part='console-menu-toggle'],_[data-console-part='command-toggle'])]:p-0",
-  "[@media(width<=720px)]:grid [@media(width<=720px)]:place-items-center [@media(width<=720px)]:w-11 [@media(width<=720px)]:h-11 [@media(width<=720px)]:[flex:0_0_auto] [@media(width<=720px)]:p-0 [@media(width<=720px)]:border [@media(width<=720px)]:border-border [@media(width<=720px)]:rounded-md [@media(width<=720px)]:[background:linear-gradient(160deg,_var(--secondary),_var(--card)_70%)] [@media(width<=720px)]:text-foreground [@media(width<=720px)]:shadow-sm",
-  "[@media(width<=720px)]:[&[aria-expanded='true']]:border-ring/42 [@media(width<=720px)]:[&[aria-expanded='true']]:[background:linear-gradient(160deg,_var(--accent),_var(--card)_85%)] [@media(width<=720px)]:[&[aria-expanded='true']]:text-ring",
-  "[@media(width<=720px)]:[&:active]:bg-accent",
-].join(" ")));
+const consoleMenuToggleClass = [
+  "hidden [@media(width<=720px)]:grid place-items-center w-11 h-11 flex-none p-0",
+  "border border-border rounded-md [background:linear-gradient(160deg,_var(--secondary),_var(--card)_70%)] text-foreground shadow-sm",
+  "active:bg-accent",
+].join(" ");
 
-const mobileMenuGlyphClass = ([
-  "[@media(width<=720px)]:relative [@media(width<=720px)]:w-5 [@media(width<=720px)]:h-4",
-  "[@media(width<=720px)]:[&::before]:[content:''] [@media(width<=720px)]:[&::before]:absolute [@media(width<=720px)]:[&::before]:[inset:7px_1px_auto] [@media(width<=720px)]:[&::before]:h-0.5 [@media(width<=720px)]:[&::before]:rounded-pill [@media(width<=720px)]:[&::before]:bg-current [@media(width<=720px)]:[&::before]:[forced-color-adjust:none]",
-  "[@media(width<=720px)]:[&::after]:[content:''] [@media(width<=720px)]:[&::after]:absolute [@media(width<=720px)]:[&::after]:[inset:7px_1px_auto] [@media(width<=720px)]:[&::after]:h-0.5 [@media(width<=720px)]:[&::after]:rounded-pill [@media(width<=720px)]:[&::after]:bg-current [@media(width<=720px)]:[&::after]:[forced-color-adjust:none]",
-  "[@media(width<=720px)]:[&_>_span]:[content:''] [@media(width<=720px)]:[&_>_span]:absolute [@media(width<=720px)]:[&_>_span]:[inset:7px_1px_auto] [@media(width<=720px)]:[&_>_span]:h-0.5 [@media(width<=720px)]:[&_>_span]:rounded-pill [@media(width<=720px)]:[&_>_span]:bg-current [@media(width<=720px)]:[&_>_span]:[forced-color-adjust:none]",
-  "[@media(width<=720px)]:[&::before]:[transform:translateY(-5px)]",
-  "[@media(width<=720px)]:[&::after]:[transform:translateY(5px)]",
-  "[@media(width<=720px)]:[&_>_span]:[inset-inline:3px]",
-  "[@media(width<=720px)]:[[data-console-menu-control][aria-expanded='true']_&::before]:[transform:rotate(45deg)]",
-  "[@media(width<=720px)]:[[data-console-menu-control][aria-expanded='true']_&::after]:[transform:rotate(-45deg)]",
-  "[@media(width<=720px)]:[[data-console-menu-control][aria-expanded='true']_&_>_span]:opacity-0 [@media(width<=720px)]:[[data-console-menu-control][aria-expanded='true']_&_>_span]:[transform:scaleX(0.5)]",
-  "[@media(width<=720px)_and_(prefers-reduced-motion:no-preference)]:[&::before]:[transition:transform_180ms_var(--ease-standard),_opacity_120ms_ease]",
-  "[@media(width<=720px)_and_(prefers-reduced-motion:no-preference)]:[&::after]:[transition:transform_180ms_var(--ease-standard),_opacity_120ms_ease]",
-  "[@media(width<=720px)_and_(prefers-reduced-motion:no-preference)]:[&_>_span]:[transition:transform_180ms_var(--ease-standard),_opacity_120ms_ease]",
-].join(" "));
+const mobileMenuStrokeClass = "absolute top-[7px] h-0.5 rounded-pill bg-current [forced-color-adjust:none] motion-safe:[transition:transform_180ms_var(--ease-standard),_opacity_120ms_ease]";
 
 const workspaceDockClass = cn("hidden border border-border", ([
-  "[&:is([data-console-part='rail'],_[data-console-part='console-bar'],_[data-console-part='mobile-dock'])]:[backdrop-filter:none] [&:is([data-console-part='rail'],_[data-console-part='console-bar'],_[data-console-part='mobile-dock'])]:shadow-none",
+  "[backdrop-filter:none] shadow-none",
   "[@media(width<=720px)]:bg-background",
   "[@media(width<=720px)]:grid [@media(width<=720px)]:grid-cols-[repeat(4,_minmax(0,_1fr))] [@media(width<=720px)]:gap-[3px] [@media(width<=720px)]:fixed [@media(width<=720px)]:z-11 [@media(width<=720px)]:[inset:auto_9px_calc(9px_+_env(safe-area-inset-bottom))] [@media(width<=720px)]:w-auto [@media(width<=720px)]:max-w-115 [@media(width<=720px)]:[margin-inline:auto] [@media(width<=720px)]:p-[5px] [@media(width<=720px)]:rounded-xl",
 ].join(" ")));
 
-const dockItemClass = ([
-  "[&[aria-current='page']]:bg-accent/80 [&[aria-current='page']]:border-transparent",
-  "[@media(width<=720px)]:grid [@media(width<=720px)]:place-items-center [@media(width<=720px)]:[align-content:center] [@media(width<=720px)]:gap-[3px] [@media(width<=720px)]:min-w-0 [@media(width<=720px)]:min-h-13 [@media(width<=720px)]:p-0.5 [@media(width<=720px)]:border [@media(width<=720px)]:border-transparent [@media(width<=720px)]:rounded-md [@media(width<=720px)]:bg-transparent [@media(width<=720px)]:text-[11px] [@media(width<=720px)]:leading-[1.15] [@media(width<=720px)]:text-center [@media(width<=720px)]:text-muted-foreground",
-  "[@media(width<=720px)]:[&[aria-current]]:text-foreground [@media(width<=720px)]:[&[aria-current]]:bg-accent [@media(width<=720px)]:[&[aria-current]]:border-border",
-  "[@media(width<=720px)]:[&[aria-expanded='true']]:text-foreground [@media(width<=720px)]:[&[aria-expanded='true']]:bg-accent [@media(width<=720px)]:[&[aria-expanded='true']]:border-border",
-].join(" "));
-
-const dockItemClass2 = ([
-  "[&[aria-current='page']]:bg-accent/80 [&[aria-current='page']]:border-transparent",
-  "[@media(width<=720px)]:grid [@media(width<=720px)]:place-items-center [@media(width<=720px)]:[align-content:center] [@media(width<=720px)]:gap-[3px] [@media(width<=720px)]:min-w-0 [@media(width<=720px)]:min-h-13 [@media(width<=720px)]:p-0.5 [@media(width<=720px)]:border [@media(width<=720px)]:border-transparent [@media(width<=720px)]:rounded-md [@media(width<=720px)]:bg-transparent [@media(width<=720px)]:text-[11px] [@media(width<=720px)]:leading-[1.15] [@media(width<=720px)]:text-center [@media(width<=720px)]:text-muted-foreground",
-  "[@media(width<=720px)]:[&[aria-current]]:text-foreground [@media(width<=720px)]:[&[aria-current]]:bg-accent [@media(width<=720px)]:[&[aria-current]]:border-border",
-  "[@media(width<=720px)]:[&[aria-expanded='true']]:text-foreground [@media(width<=720px)]:[&[aria-expanded='true']]:bg-accent [@media(width<=720px)]:[&[aria-expanded='true']]:border-border",
-].join(" "));
+const dockItemClass = "grid place-items-center content-center gap-[3px] min-w-0 min-h-13 p-0.5 border rounded-md text-[11px] leading-[1.15] text-center";
+const dockSelectedClass = "text-foreground bg-accent border-border";
+const dockIdleClass = "text-muted-foreground bg-transparent border-transparent";
 
 const workspaceSetupInviteClass = cn("flex flex-wrap items-center [gap:0.4rem_0.65rem] [padding:0.65rem_0.9rem]", ([
   "[&_>_svg]:text-ring",
@@ -381,12 +297,21 @@ function ConsoleRail({
   openSetup: () => void;
 }) {
   const sidebar = (items: typeof all) =>
-    items.map(({ id, title, path, Icon }) => (
-      <a key={id} href={path} onClick={dismissNavigation} aria-current={id === selected.id ? "page" : undefined}>
-        <Icon size={18} aria-hidden="true" />
-        <span>{title}</span>
-      </a>
-    ));
+    items.map(({ id, title, path, Icon }) => {
+      const active = id === selected.id;
+      return (
+        <a
+          key={id}
+          href={path}
+          onClick={dismissNavigation}
+          aria-current={active ? "page" : undefined}
+          className={cn(railLinkClass, active ? "border-ring/42 bg-accent font-[610] text-foreground hover:bg-accent" : "text-muted-foreground hover:bg-secondary hover:text-foreground")}
+        >
+          <Icon size={18} className={active ? "text-ring" : undefined} aria-hidden="true" />
+          <span>{title}</span>
+        </a>
+      );
+    });
   return (
     <aside className={workspaceRailClass} ref={attachNavigation} id="console-navigation" data-console-part="rail" data-console-glass="" data-console-rail-open={navOpen ? "" : undefined}>
       <div data-console-part="rail-top" className={railTopClass}>
@@ -398,20 +323,20 @@ function ConsoleRail({
           <Wallet size={17} aria-hidden="true" />
         </span>
         <span>
-          <strong>{profile ? profile.name || shorten(profile.wallet) : "Your workspace"}</strong>
-          <small>{profile?.role === "admin" ? "Administrator" : profile ? "Solana wallet connected" : "Solana wallet access"}</small>
+          <strong className="block truncate text-[0.83rem] font-[630]">{profile ? profile.name || shorten(profile.wallet) : "Your workspace"}</strong>
+          <small className="block truncate text-[0.7rem] text-muted-foreground">{profile?.role === "admin" ? "Administrator" : profile ? "Solana wallet connected" : "Solana wallet access"}</small>
         </span>
       </a>
-      <nav aria-label="Workspace navigation" data-console-part="rail-nav" className={workspaceLinksClass}>
+      <nav aria-label="Workspace navigation" data-console-part="rail-nav" className="mt-[0.3rem] [@media(width<=720px)]:grid [@media(width<=720px)]:grid-cols-[repeat(2,_1fr)]">
         {visibleGroups.map((group) => (
           <Fragment key={group.label}>
-            <p className="font-mono" data-console-part="rail-group-label">{group.label}</p>
+            <p className="mt-[9px] px-[11px] pt-2 pb-[5px] font-mono text-[10px] uppercase tracking-[0.11em] text-muted-foreground [@media(width<=720px)]:col-span-full" data-console-part="rail-group-label">{group.label}</p>
             {sidebar(group.items)}
           </Fragment>
         ))}
       </nav>
-      <div className={railFooterClass} data-console-part="rail-bottom">
-        <span className={railThemeClass} data-console-part="rail-theme">
+      <div className="mt-auto pt-[25px] [@media(width<=720px)]:pt-2" data-console-part="rail-bottom">
+        <span className="hidden [@media(width<=820px)]:inline-flex" data-console-part="rail-theme">
           <ThemeSwitch choose={(next) => void chooseTheme(next)} />
         </span>
         {serviceEnabled && (
@@ -422,15 +347,15 @@ function ConsoleRail({
             <Sparkles size={16} aria-hidden /> Workspace setup
           </Button>
         )}
-        <a href="/docs" onClick={dismissNavigation}>
-          <BookOpen size={17} /> Documentation <ArrowUpRight size={13} />
+        <a className={railFooterLinkClass} href="/docs" onClick={dismissNavigation}>
+          <BookOpen size={17} /> Documentation <ArrowUpRight className="ml-auto" size={13} />
         </a>
-        <a href="/contact" onClick={dismissNavigation}>
-          <CircleHelp size={17} /> Contact us <ArrowUpRight size={13} />
+        <a className={railFooterLinkClass} href="/contact" onClick={dismissNavigation}>
+          <CircleHelp size={17} /> Contact us <ArrowUpRight className="ml-auto" size={13} />
         </a>
         <a className={balanceClass} data-console-part="balance" href="/console/billing" onClick={dismissNavigation}>
-          <span>Credit balance</span>
-          <b>{profile ? creditBalance(profile.balance) : "—"}</b>
+          <span className="text-muted-foreground text-[12px]">Credit balance</span>
+          <b className="font-mono text-[18px] font-[520]">{profile ? creditBalance(profile.balance) : "—"}</b>
         </a>
       </div>
     </aside>
@@ -455,23 +380,23 @@ function ConsoleHeader({
   const PageIcon = selected.Icon;
   return (
     <header className={cn(workspaceHeaderClass, "[[data-console-part='console-stage']:has([data-console-playground]:not([hidden])_[data-playground-chat])_>_&]:shrink-0")} data-console-part="console-bar" data-console-glass="">
-      <div data-console-part="crumb" className={crumbClass} inert={navOpen}>
+      <div data-console-part="crumb" className="min-w-0 flex items-center gap-2.5 text-[13px]" inert={navOpen}>
         <span className={compactBrandClass} data-console-part="compact-brand">
           <Brand />
         </span>
-        <span>Workspace</span>
-        <span className={"[[data-console-part='crumb']_&]:opacity-50"} data-console-part="slash">/</span>
-        <strong data-console-part="crumb-page" className={crumbPageClass}>
-          <PageIcon size={15} aria-hidden="true" /> {selected.title}
+        <span className={cn(desktopCrumb, "text-muted-foreground")}>Workspace</span>
+        <span className={cn(desktopCrumb, "opacity-50")} data-console-part="slash">/</span>
+        <strong data-console-part="crumb-page" className={cn(desktopCrumb, "min-w-0 inline-flex items-center gap-[7px]")}>
+          <PageIcon className="flex-none text-ring [@media(width<=600px)]:hidden" size={15} aria-hidden="true" /> {selected.title}
         </strong>
       </div>
-      <div className={barControlsClass} data-console-part="bar-controls">
+      <div className="flex items-center gap-2.5 text-[13px] [@media(width<=720px)]:gap-[5px]" data-console-part="bar-controls">
         <div className="contents" inert={navOpen}>
           {profile && (
             <a href="/console/billing" data-console-part="console-credit" className={consoleCreditClass}>
               <Wallet size={16} aria-hidden="true" />
               <span>Credits</span>
-              <strong>{creditBalance(profile.balance)}</strong>
+              <strong className="text-foreground tabular-nums">{creditBalance(profile.balance)}</strong>
             </a>
           )}
           <Button className={commandToggleClass}
@@ -484,24 +409,26 @@ function ConsoleHeader({
             aria-keyshortcuts="Meta+K Control+K"
           >
             <Search size={16} />
-            <span>Jump to</span>
-            <kbd aria-hidden="true">⌘ K</kbd>
+            <span className={commandTextClass}>Jump to</span>
+            <kbd className={commandTextClass} aria-hidden="true">⌘ K</kbd>
           </Button>
-          <span className={consoleThemeClass} data-console-part="console-theme">
+          <span className="inline-flex [@media(width<=820px)]:hidden" data-console-part="console-theme">
             <ThemeSwitch choose={(next) => void chooseTheme(next)} />
           </span>
           <WalletControl wallet={signedIn || undefined} cluster={cluster} checkingAccount={checkingAccount} onSignIn={signIn} onSignOut={signOut} />
         </div>
         <Button variant="ghost" size="auto"
           type="button"
-          data-console-part="console-menu-toggle" className={consoleMenuToggleClass} data-console-menu-control=""
+          data-console-part="console-menu-toggle" className={cn(consoleMenuToggleClass, navOpen && "border-ring/42 [background:linear-gradient(160deg,_var(--accent),_var(--card)_85%)] text-ring")} data-console-menu-control=""
           aria-expanded={navOpen}
           aria-controls="console-navigation"
           aria-label={navOpen ? "Close workspace menu" : "Open workspace menu"}
           onClick={(event) => toggleNavigation(event.currentTarget)}
         >
-          <span className={mobileMenuGlyphClass} data-console-part="mobile-menu-glyph" aria-hidden="true">
-            <span />
+          <span className="relative w-5 h-4" data-console-part="mobile-menu-glyph" aria-hidden="true">
+            <span className={cn(mobileMenuStrokeClass, "inset-x-px", navOpen ? "[transform:rotate(45deg)]" : "[transform:translateY(-5px)]")} />
+            <span className={cn(mobileMenuStrokeClass, "inset-x-[3px]", navOpen && "opacity-0 [transform:scaleX(0.5)]")} />
+            <span className={cn(mobileMenuStrokeClass, "inset-x-px", navOpen ? "[transform:rotate(-45deg)]" : "[transform:translateY(5px)]")} />
           </span>
         </Button>
       </div>
@@ -522,12 +449,12 @@ function ConsoleDock({
       {all
         .filter(({ id }) => ["chat", "models", "usage"].includes(id))
         .map(({ id, path, Icon, title }) => (
-          <a className={dockItemClass} key={id} href={path} data-console-part="dock-item" aria-current={id === selected.id ? "page" : undefined} onClick={dismissNavigation}>
+          <a className={cn(dockItemClass, id === selected.id ? dockSelectedClass : dockIdleClass)} key={id} href={path} data-console-part="dock-item" aria-current={id === selected.id ? "page" : undefined} onClick={dismissNavigation}>
             <Icon size={20} aria-hidden />
             <span>{title}</span>
           </a>
         ))}
-      <Button className={dockItemClass2} variant="ghost" size="auto" data-console-part="dock-item" type="button" aria-expanded={navOpen} aria-controls="console-navigation" onClick={(event) => toggleNavigation(event.currentTarget)}>
+      <Button className={cn(dockItemClass, navOpen ? cn(dockSelectedClass, "hover:text-foreground") : dockIdleClass)} variant="ghost" size="auto" data-console-part="dock-item" type="button" aria-expanded={navOpen} aria-controls="console-navigation" onClick={(event) => toggleNavigation(event.currentTarget)}>
         <Menu size={20} aria-hidden />
         <span>All pages</span>
       </Button>
