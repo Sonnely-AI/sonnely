@@ -83,7 +83,7 @@ export function Onboarding({
   onAcceptTerms,
   onFinish,
   onChooseTheme,
-  close,
+  onClose,
 }: {
   wallet?: string;
   settings: Console | undefined;
@@ -96,7 +96,7 @@ export function Onboarding({
   onAcceptTerms: () => Promise<boolean>;
   onFinish: (funding: "fund" | "later") => Promise<boolean>;
   onChooseTheme: (theme: Theme) => Promise<boolean>;
-  close: () => void;
+  onClose: () => void;
 }) {
   const [screen, setScreen] = useState<"profile" | "funding" | "tour">("profile");
   const [page, setPage] = useState(0);
@@ -134,7 +134,7 @@ export function Onboarding({
       setError("Could not save your setup choice. Check your connection and try again.");
       return;
     }
-    close();
+    onClose();
     window.location.assign(href);
   }
 
@@ -155,7 +155,7 @@ export function Onboarding({
       aria-labelledby="onboarding-title"
       onCancel={(event) => {
         event.preventDefault();
-        if (!busy) close();
+        if (!busy) onClose();
       }}
     >
       <div data-onboarding-part="shell" className={cn("grid grid-cols-[minmax(260px,_0.9fr)_minmax(0,_1.1fr)] min-h-109.5", "[@media(width<=690px)]:grid-cols-[minmax(0,_1fr)] [@media(width<=690px)]:min-h-0")}>
@@ -196,7 +196,7 @@ export function Onboarding({
             </ol>
             <div data-onboarding-part="toolbar-controls" className="flex items-center flex-none gap-[0.45rem]">
               <ThemeSwitch choose={(next) => void onChooseTheme(next)} />
-              <Button variant="ghost" size="auto" data-onboarding-part="close" className="grid min-h-11 min-w-11 place-items-center rounded-sm border border-border [background-color:var(--effect-glass)] text-muted-foreground hover:bg-secondary hover:text-foreground" type="button" onClick={close} disabled={busy} aria-label="Close setup">
+              <Button variant="ghost" size="auto" data-onboarding-part="close" className="grid min-h-11 min-w-11 place-items-center rounded-sm border border-border [background-color:var(--effect-glass)] text-muted-foreground hover:bg-secondary hover:text-foreground" type="button" onClick={() => onClose()} disabled={busy} aria-label="Close setup">
                 <X size={19} />
               </Button>
             </div>
@@ -218,7 +218,7 @@ export function Onboarding({
             {step === "terms" && (
               <>
                 <p>Accept the current terms to fund your balance and run live inference.</p>
-                <TermsAcceptance accept={onAcceptTerms} inSetup />
+                <TermsAcceptance onAccept={onAcceptTerms} inSetup />
               </>
             )}
             {step === "profile" && (

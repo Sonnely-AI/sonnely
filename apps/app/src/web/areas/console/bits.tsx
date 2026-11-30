@@ -1,6 +1,6 @@
 import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { ChevronDown, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, LayoutGrid, SlidersHorizontal } from "lucide-react";
 import { Button, EmptyState, cn } from "@repo/ui";
 
 export const mobileCardTable = cn(
@@ -49,12 +49,12 @@ export const amount = (value: number | undefined) => value?.toLocaleString("en")
 export const milliseconds = (value: number | undefined) => (value === undefined ? undefined : amount(value) + " ms");
 
 export function WorkspaceHeading({
-  icon: Icon,
+  icon: Icon = LayoutGrid,
   title,
   description,
   children,
 }: {
-  icon: LucideIcon;
+  icon?: LucideIcon;
   title: string;
   description: string;
   children?: ReactNode;
@@ -85,10 +85,10 @@ export function Empty({ title, children, icon }: { title: string; children: Reac
 
 export function Detail({ label, children, mono = false }: { label: string; children: ReactNode; mono?: boolean }) {
   return (
-    <div className="grid min-w-0 gap-1">
+    <dl className="m-0 grid min-w-0 gap-1">
       <dt className="font-mono text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</dt>
       <dd className={cn("min-w-0 wrap-anywhere text-sm", mono && "font-mono")}>{children}</dd>
-    </div>
+    </dl>
   );
 }
 

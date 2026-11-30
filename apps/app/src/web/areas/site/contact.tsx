@@ -22,6 +22,8 @@ const guideEmphasisClass = "font-semibold text-foreground";
  */
 export function ContactPage() {
   const request = useSupportRequest();
+  const submitState = request.submission.kind === "sending" ? "sending" : request.sessionState.kind === "ready" ? "ready" : "wallet-required";
+  const emailFallback = mailtoFor(request.destination);
 
   return (
     <div className={cn(siteContainer, "p-[clamp(34px,5vw,60px)_0_clamp(72px,9vw,110px)] [&_:is(h1,h2,h3,p)]:m-0")} data-contact="page">
@@ -61,17 +63,17 @@ export function ContactPage() {
             </div>
           </fieldset>
 
-          <WalletGate request={request} compact />
+          <WalletGate sessionState={request.sessionState} cluster={request.cluster} onSignIn={request.signIn} onSignOut={request.signOut} compact />
 
-          <ContactFields request={request} messageRows={7} />
+          <ContactFields topicId={request.topicId} email={request.email} message={request.message} fieldErrors={request.fieldErrors} onEmailChange={request.updateEmail} onMessageChange={request.updateMessage} messageRows={7} />
 
           <div className={"flex items-center gap-4 [@media(width<=560px)]:flex-col [@media(width<=560px)]:items-stretch [@media(width<=560px)]:gap-2.5"} data-contact="form-actions">
-            <SubmitButton request={request}>Send the note</SubmitButton>
-            <a className={"inline-flex items-center gap-1.5 min-h-[24px] text-ring text-[13px] font-560 no-underline hover:underline hover:underline-offset-4 [@media(width<=560px)]:justify-center [@media(width<=560px)]:min-h-9"} data-contact="email-link" href={mailtoFor(request.destination)}>
+            <SubmitButton state={submitState}>Send the note</SubmitButton>
+            <a className={"inline-flex items-center gap-1.5 min-h-[24px] text-ring text-[13px] font-560 no-underline hover:underline hover:underline-offset-4 [@media(width<=560px)]:justify-center [@media(width<=560px)]:min-h-9"} data-contact="email-link" href={emailFallback}>
               Write by email <ArrowUpRight size={14} aria-hidden="true" />
             </a>
           </div>
-          <SupportFeedback request={request} />
+          <SupportFeedback submission={request.submission} emailFallback={emailFallback} onRetry={request.submit} remoteError={request.remoteError} />
         </form>
 
         <aside className="min-w-0" data-contact="aside" aria-label="Before writing">
@@ -87,7 +89,7 @@ export function ContactPage() {
               <a href="/docs/troubleshooting">API troubleshooting <ArrowUpRight size={13} aria-hidden="true" /></a>
               <a href="/console/billing">Billing history <ArrowUpRight size={13} aria-hidden="true" /></a>
               <a href="/console/support">Track requests <ArrowUpRight size={13} aria-hidden="true" /></a>
-              <a href={mailtoFor(request.destination)}>sonnely@symbaiex.com <ArrowUpRight size={13} aria-hidden="true" /></a>
+              <a href={emailFallback}>sonnely@symbaiex.com <ArrowUpRight size={13} aria-hidden="true" /></a>
             </nav>
           </div>
         </aside>

@@ -83,7 +83,7 @@ export function PostPage({ slug }: { slug: string }) {
             <div className="grid grid-cols-2 gap-3 [@media(width<=640px)]:grid-cols-1" data-journal-part="more-grid">
               {related.map((entry) => (
                 <a className="grid min-h-24 content-start gap-1.75 rounded-lg border border-border bg-card p-4 text-foreground no-underline hover:border-ring/50 hover:bg-secondary focus-visible:border-ring/50 focus-visible:bg-secondary" data-journal-part="card" href={"/blog/" + entry.slug} key={entry.slug}>
-                  <JournalMeta article={entry} />
+                  <JournalMeta category={entry.category} minutes={readingMinutes(entry)} />
                   <strong className="text-[16.5px] leading-[1.25] font-650 tracking-numeric-value">{entry.title}</strong>
                   <small className="line-clamp-2 text-[13px] leading-[1.45] text-muted-foreground">{entry.summary}</small>
                 </a>

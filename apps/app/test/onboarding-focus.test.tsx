@@ -23,7 +23,7 @@ function renderOnboarding({ termsRequired = false, onAcceptTerms = () => Promise
         onAcceptTerms={onAcceptTerms}
         onFinish={() => Promise.resolve(true)}
         onChooseTheme={() => Promise.resolve(true)}
-        close={() => {}}
+        onClose={() => {}}
       />,
     );
   });
@@ -106,7 +106,7 @@ function renderOnboardingWithFinish(onFinish: () => Promise<boolean>, close: () 
         onAcceptTerms={() => Promise.resolve(true)}
         onFinish={onFinish}
         onChooseTheme={() => Promise.resolve(true)}
-        close={close}
+        onClose={close}
       />,
     );
   });

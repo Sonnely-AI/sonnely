@@ -32,7 +32,7 @@ import "../site/appearance.ts";
 import { MotionSwitch, AmbientVisualizer } from "../site/motion.tsx";
 import { SiteHeader, useAmbientMotion, useTheme } from "../site/chrome.tsx";
 import { siteShell, siteSkipLink, workspaceScene } from "../site/ui.ts";
-import { Blocks } from "./blocks.tsx";
+import { Blocks } from "./Blocks.tsx";
 
 const sectionIcons = {
   "Get started": Rocket,

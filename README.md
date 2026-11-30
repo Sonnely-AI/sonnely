@@ -125,9 +125,9 @@ pnpm -C packages/ui exec spec stories gen --check
 pnpm studio --port 0
 ```
 
-Open the localhost URL printed in the terminal. **Stories** lists the generated
-application and component examples. **States** opens the state machines from
-[`spec/`](spec/index.md), and **Layout** opens the layout surface. Studio comes
+Open the localhost URL printed in the terminal. **Stories** opens the product
+specifications in [`spec/`](spec/index.md). **States** shows their state machines,
+and **Layout** opens the generated application and component examples. Studio comes
 from the official `vibestack-studio` archive pinned alongside the compiler in
 [the workspace catalog](pnpm-workspace.yaml).
 
@@ -144,26 +144,25 @@ independent previews. Component details link to the corresponding machine and
 design guidance.
 
 Open **App / App** to see the same sections inside the console navigation and
-account shell. Use the running app for wallet sign-in and API-backed workflows.
-The generated Storybook stories also cover component variations and semantic
-examples such as a caption inside a figure.
+account shell. In **Layout**, select a story to preview its example data or
+interactive state. The app and Studio both serve the workspace’s `public/`
+directory, so examples can use the app’s images and sample media.
+The Playground speech sample is a CC0 recording by Arlo Barnes, resampled to 16 kHz. [Wikimedia Commons source](https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Arlo_Barnes-voicemail.wav).
 
 ```sh
-pnpm -C apps/app exec storybook dev --port 6006 --no-open
 pnpm test:browser
 ```
 
 The Chromium browser task checks generated stories for rendering and
-accessibility. Studio and Storybook show presentation states, including the
-wallet gate at protected routes. Use the running app and the corresponding
-journey tests to exercise wallet signing, metering, payments and operator
-mutations through their application boundaries.
+accessibility. Studio shows presentation states, including the wallet gate
+at protected routes. Use the running app and the corresponding journey tests
+to exercise wallet signing, metering, payments, and operator actions.
 
-| Workflow | Studio and Storybook examples | Application journey |
+| Workflow | Studio examples | Application journey |
 | --- | --- | --- |
 | Landing, catalog and docs | App home and catalog, CatalogCards, DocsPage, Blocks | [Public pages](apps/app/test/site.test.vibe), [model discovery](apps/app/test/models.test.vibe), [OpenAPI](apps/app/test/docs-openapi.test.ts) |
 | Wallet, onboarding, settings and teams | App settings and teams, WalletGate, Onboarding, SettingsSection | [Onboarding](apps/app/test/onboarding-focus.test.tsx), [session streams](apps/app/test/session-streams.test.tsx), [workspace journeys](apps/app/test/app.test.vibe) |
-| Playground and inference | App conversation, ChatSection, Playground | [Playground](apps/app/test/console-chat.test.ts), [gateway inference](apps/app/test/gateway-inference.test.ts) |
+| Playground and inference | App conversation, ChatSection, PlaygroundResultContent | [Playground](apps/app/test/console-chat.test.ts), [gateway inference](apps/app/test/gateway-inference.test.ts) |
 | Keys, activity and usage | App keys, activity and usage, LogsSection, BatchSection | [Gateway requests](apps/app/test/gateway-inference.test.ts), [request logs](apps/app/test/console-logs-pipeline.test.ts), [usage export](apps/app/test/usage-export.test.ts) |
 | Billing and support | App billing and support, CreditRecovery, SupportFeedback | [Billing and recovery](apps/app/test/billing-payments.test.tsx), [admin and support API](apps/app/test/admin-api.test.ts) |
 | Operations | AdminWorkspace, AdminOverview, CustomersTable, TraceList, TicketList | [Admin access and management](apps/app/test/admin-api.test.ts), [payouts](apps/app/test/payouts-api.test.ts) |
@@ -208,7 +207,7 @@ The app and Studio load the same [design tokens](packages/design-system/tokens.j
 and [UI library](packages/ui/src/index.ts). Put layout and state styles in
 the owning React component using Tailwind utilities. Use semantic tokens
 for color and radius, and add reusable motion to the design system’s
-generated animation tokens. The [Docs Markdown renderer](apps/app/src/web/areas/docs/blocks.tsx)
+generated animation tokens. The [Docs Markdown renderer](apps/app/src/web/areas/docs/Markdown.tsx)
 uses local Tailwind variants for the markup that Streamdown renders.
 The app stylesheet loads the shared theme, UI sources, and dependency
 styles. Stylelint enforces this boundary. Command navigation and onboarding

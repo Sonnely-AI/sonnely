@@ -1,6 +1,6 @@
 // spec/app/admin/crm.md, "Story: Keep customer relationship state"
 import { Alert, Button, Card } from "@repo/ui";
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { Search } from "lucide-react";
 import { deleteCustomerSegment, readCustomers, readFlags, readSegments, saveCustomerSegment, setCustomerFlag } from "../api.ts";
 import { useAdminRead } from "../use-admin-read.ts";
@@ -77,22 +77,19 @@ export function AdminCrm({ view, canOpenCustomer = true }: { view: CrmView; canO
     }
   }
 
-  async function saveView(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const name = formText(new FormData(form), "view-name").trim();
-    if (!name) return;
+  async function saveView(name: string) {
     setSegmentError("");
     try {
       const saved = await saveCustomerSegment({
         name,
         definition: JSON.stringify({ search, flag, funded, active: activeOnly }),
       });
-      form.reset();
       setSegmentId(saved.id);
       refresh();
+      return true;
     } catch (error) {
       setSegmentError(error instanceof Error ? error.message : "Could not save the view.");
+      return false;
     }
   }
 
@@ -108,8 +105,7 @@ export function AdminCrm({ view, canOpenCustomer = true }: { view: CrmView; canO
     }
   }
 
-  async function flagSelected(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function flagSelected() {
     const value = bulkFlag.trim();
     if (!value || !selected.length) return;
     setBulkBusy(true);
@@ -126,8 +122,8 @@ export function AdminCrm({ view, canOpenCustomer = true }: { view: CrmView; canO
     }
   }
 
-  if (account) return <CustomerWorkspace id={account} back={() => setAccount("")} open={setAccount} />;
-  if (view === "support") return <SupportInbox open={canOpenCustomer ? setAccount : undefined} />;
+  if (account) return <CustomerWorkspace id={account} onBack={() => setAccount("")} />;
+  if (view === "support") return <SupportInbox onOpenCustomer={canOpenCustomer ? setAccount : undefined} />;
 
   const title = { customers: "Customers", support: "Support inbox", traces: "Request traces" };
   return (
@@ -165,22 +161,22 @@ export function AdminCrm({ view, canOpenCustomer = true }: { view: CrmView; canO
             </form>
             <CustomerFilters
               flag={flag}
-              setFlag={setFlag}
+              onFlagChange={setFlag}
               funded={funded}
-              setFunded={setFunded}
+              onFundingChange={setFunded}
               activeOnly={activeOnly}
-              setActiveOnly={setActiveOnly}
+              onActiveChange={setActiveOnly}
               sort={sort}
-              setSort={setSort}
+              onSortChange={setSort}
               segmentId={segmentId}
-              setSegmentId={setSegmentId}
+              onSegmentChange={setSegmentId}
               segments={segments}
               flagOptions={flagOptions}
-              applySegment={applySegment}
-              deleteView={deleteView}
-              saveView={saveView}
+              onApplySegment={applySegment}
+              onDeleteView={deleteView}
+              onSaveView={saveView}
               segmentError={segmentError}
-              setTrail={setTrail}
+              onResetPage={() => setTrail([])}
             />
             <ExportCustomers rows={state?.data?.page ?? []} />
           </div>
@@ -189,24 +185,24 @@ export function AdminCrm({ view, canOpenCustomer = true }: { view: CrmView; canO
           <SegmentChips
             segments={segments}
             segmentId={segmentId}
-            setSegmentId={setSegmentId}
-            applySegment={applySegment}
+            onSegmentChange={setSegmentId}
+            onApplySegment={applySegment}
           />
         )}
         {view === "customers" && selected.length > 0 && (
           <BulkFlagBar
-            selected={selected}
-            setSelected={setSelected}
+            selectedCount={selected.length}
+            onClear={() => setSelected([])}
             bulkFlag={bulkFlag}
-            setBulkFlag={setBulkFlag}
+            onFlagChange={setBulkFlag}
             flagOptions={flagOptions}
             bulkBusy={bulkBusy}
             bulkError={bulkError}
-            flagSelected={flagSelected}
+            onFlagSelected={flagSelected}
           />
         )}
         {view === "traces" ? (
-          <TracesPanel open={setAccount} />
+          <TracesPanel onOpenCustomer={setAccount} />
         ) : state?.error ? (
           <Alert variant="destructive">{state.error}</Alert>
         ) : !state?.data ? (
@@ -217,8 +213,8 @@ export function AdminCrm({ view, canOpenCustomer = true }: { view: CrmView; canO
               <CustomersTable
                 rows={state.data.page}
                 selected={selected}
-                setSelected={setSelected}
-                open={setAccount}
+                onSelectionChange={setSelected}
+                onOpenCustomer={setAccount}
               />
             )}
             {(trail.length > 0 || !state.data.isDone) && (

@@ -407,7 +407,7 @@ function BulkBar({
  * @model spec/app/support.md
  * @design packages/design-system/design.md#layout-and-effects
  */
-export function SupportInbox({ open }: { open?: (account: string) => void }) {
+export function SupportInbox({ onOpenCustomer }: { onOpenCustomer?: (account: string) => void }) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
   const [trail, setTrail] = useState<string[]>([]);
@@ -579,7 +579,7 @@ export function SupportInbox({ open }: { open?: (account: string) => void }) {
           </div>
           <div className={cn("min-w-0 content-start gap-3 lg:col-span-2", active ? "grid" : "hidden lg:grid")}>
             {active ? (
-              <ThreadPane key={active} id={active} open={open} back={() => setActive("")} refresh={refresh} />
+              <ThreadPane key={active} id={active} open={onOpenCustomer} back={() => setActive("")} refresh={refresh} />
             ) : (
               <EmptyState
                 title="Select a request"
@@ -599,12 +599,12 @@ export function SupportInbox({ open }: { open?: (account: string) => void }) {
  */
 export function TicketList({
   rows,
-  open,
-  refresh,
+  onOpenCustomer,
+  onRefresh,
 }: {
   rows: Ticket[];
-  open?: (id: string) => void;
-  refresh: () => void;
+  onOpenCustomer?: (id: string) => void;
+  onRefresh: () => void;
 }) {
   const [saving, setSaving] = useState("");
   const [notice, setNotice] = useState("");
@@ -621,7 +621,7 @@ export function TicketList({
     try {
       await updateSupportTicket(ticketUpdate(id, fields));
       setNotice("Support request updated.");
-      refresh();
+      onRefresh();
     } catch (error) {
       setFailure(error instanceof Error ? error.message : "Could not update the support request.");
     } finally {
@@ -668,7 +668,7 @@ export function TicketList({
                 </span>
               </summary>
               <p className="my-2 break-words whitespace-pre-wrap text-sm">{row.message}</p>
-              {expanded[row.id] && <TicketThread id={row.id} refresh={refresh} />}
+              {expanded[row.id] && <TicketThread id={row.id} refresh={onRefresh} />}
               <p className="text-sm text-muted-foreground">
                 {row.assignedWallet ? "Assigned to " + shorten(row.assignedWallet) : "Unassigned"}
               </p>
@@ -696,8 +696,8 @@ export function TicketList({
                 <Button type="submit" variant="outline" disabled={Boolean(saving)}>
                   {saving === row.id ? "Saving…" : "Save request"}
                 </Button>
-                {open && (
-                  <Button type="button" variant="outline" onClick={() => open(row.account)}>
+                {onOpenCustomer && (
+                  <Button type="button" variant="outline" onClick={() => onOpenCustomer(row.account)}>
                     Open customer
                   </Button>
                 )}

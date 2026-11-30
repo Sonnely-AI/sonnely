@@ -20,11 +20,11 @@ const articleRow = [
   "[&:is(:hover,:focus-visible)]:bg-accent/55",
 ].join(" ");
 
-export function JournalMeta({ article }: { article: Article }) {
+export function JournalMeta({ category, minutes }: { category: Article["category"]; minutes: number }) {
   return (
     <span className="inline-flex items-center gap-1.75 font-mono text-[11px] font-550 tracking-eyebrow-wide text-muted-foreground uppercase [&_svg]:text-ring" data-journal-part="meta">
-      <ProductIcon name={categoryIcons[article.category] ?? "Box"} size={13} aria-hidden="true" />
-      {article.category} · {readingMinutes(article)} min read
+      <ProductIcon name={categoryIcons[category] ?? "Box"} size={13} aria-hidden="true" />
+      {category} · {minutes} min read
     </span>
   );
 }
@@ -67,7 +67,7 @@ export function JournalIndex() {
       {featured && (
         <a className={cn(featureCard, siteReveal)} data-journal-part="feature" href={"/blog/" + featured.slug} data-reveal="fade">
           <span className="flex items-center justify-between gap-3" data-journal-part="feature-top">
-            <JournalMeta article={featured} />
+            <JournalMeta category={featured.category} minutes={readingMinutes(featured)} />
             <span className={articleNumber} data-journal-part="number" aria-hidden="true">01</span>
           </span>
           <h2 className="max-w-[22ch] text-[clamp(26px,3.4vw,44px)] leading-[1.08] font-660 tracking-page-heading text-balance group-hover:text-ring group-focus-visible:text-ring">{featured.title}</h2>
@@ -86,7 +86,7 @@ export function JournalIndex() {
                   {String(index + (featured ? 2 : 1)).padStart(2, "0")}
                 </span>
                 <span className="grid min-w-0 gap-1.5" data-journal-part="row-main">
-                  <JournalMeta article={item} />
+                  <JournalMeta category={item.category} minutes={readingMinutes(item)} />
                   <h3 className="text-[clamp(18px,2vw,24px)] leading-[1.2] font-660 tracking-card-heading group-hover:text-ring group-focus-visible:text-ring">{item.title}</h3>
                   <p className="max-w-[68ch] text-sm leading-[1.55] text-muted-foreground">{item.summary}</p>
                 </span>

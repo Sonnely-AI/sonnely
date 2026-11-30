@@ -4,9 +4,9 @@ import { useId, useState } from "react";
 import { Button, Input, Label, Select, cn } from "@repo/ui";
 import { creditBalance, formatRate, limits, requestCharge, routeRates } from "./data.ts";
 import { canonicalGroups, chatModels, chatModelRoute, liveStatuses, useLiveAvailability } from "./catalog-data.ts";
-import { CatalogCards } from "./catalog-cards.tsx";
+import { CatalogCards } from "./CatalogCards.tsx";
 import { eyebrow, gatewayTile, siteContainer, siteIntro, siteQuestion, siteQuestionAnswer, siteQuestionSummary, siteQuestions, siteReveal, siteSplit, terminal, terminalCaret, terminalChrome, terminalPath, textLink } from "./ui.ts";
-import { PreviewCaption, PreviewFacts, PreviewMetric, previewBody, sitePreview, splitPreviewBody } from "./preview.tsx";
+import { PreviewFigure, PreviewFacts, PreviewMetric, previewBody, splitPreviewBody } from "./preview.tsx";
 
 const pricingSection = "mt-[clamp(64px,8vw,112px)]";
 const pricingHeading = "mb-[clamp(24px,3.4vw,44px)] flex flex-wrap items-end justify-between gap-x-7.5 gap-y-3";
@@ -114,8 +114,8 @@ function CostExample() {
               />
             </div>
           </div>
-          <figure className={cn("self-start", sitePreview)} data-site-preview data-pricing="invoice" aria-label="Estimated charge">
-            <PreviewCaption icon={<Calculator className="text-ring" size={14} aria-hidden="true" />} title="estimated charge" />
+          <PreviewFigure className="self-start" data-pricing="invoice" aria-label="Estimated charge"
+            icon={<Calculator className="text-ring" size={14} aria-hidden="true" />} title="estimated charge">
             <div className={splitPreviewBody} data-preview-part="body">
               <PreviewMetric
                 value={<output className="[font:inherit]" aria-live="polite">{estimate === null ? "Check token counts" : creditBalance(estimate)}</output>}
@@ -130,7 +130,7 @@ function CostExample() {
                 Actual charges use reported usage and account for cached input.
               </small>
             </div>
-          </figure>
+          </PreviewFigure>
         </div>
       </div>
     </section>
@@ -280,8 +280,8 @@ export function PricingPage() {
             </Button>
           </div>
         </div>
-        <figure className={cn("self-end [@media(width<=780px)]:w-full", sitePreview)} data-site-preview data-pricing="hero-facts" aria-label="Pricing at a glance">
-          <PreviewCaption icon={<ReceiptText className="text-ring" size={14} aria-hidden="true" />} title="account summary" />
+        <PreviewFigure className="self-end [@media(width<=780px)]:w-full" data-pricing="hero-facts" aria-label="Pricing at a glance"
+          icon={<ReceiptText className="text-ring" size={14} aria-hidden="true" />} title="account summary">
           <div className={previewBody} data-preview-part="body" data-preview-layout="facts">
             <PreviewFacts rows={[
               ["routable models", pricedGroups.length],
@@ -290,7 +290,7 @@ export function PricingPage() {
               ["settlement", "reported usage"],
             ]} />
           </div>
-        </figure>
+        </PreviewFigure>
       </header>
       <PricingEssentials />
       <CostExample />

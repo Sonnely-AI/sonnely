@@ -34,7 +34,7 @@ import {
   type CatalogDisplayEntry,
   type CatalogRateKind,
   type CatalogStatus,
-} from "./catalog-cards.tsx";
+} from "./CatalogCards.tsx";
 import { siteContainer } from "./ui.ts";
 
 const link = cn(focusRing, "inline-flex items-center gap-1 rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline");

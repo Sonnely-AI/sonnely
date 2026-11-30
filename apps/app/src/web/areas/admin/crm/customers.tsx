@@ -38,41 +38,49 @@ function sortValue(value: string): CustomerSort {
 
 export function CustomerFilters({
   flag,
-  setFlag,
+  onFlagChange,
   funded,
-  setFunded,
+  onFundingChange,
   activeOnly,
-  setActiveOnly,
+  onActiveChange,
   sort,
-  setSort,
+  onSortChange,
   segmentId,
-  setSegmentId,
+  onSegmentChange,
   segments,
   flagOptions,
-  applySegment,
-  deleteView,
-  saveView,
+  onApplySegment,
+  onDeleteView,
+  onSaveView,
   segmentError,
-  setTrail,
+  onResetPage,
 }: {
   flag: string;
-  setFlag: (flag: string) => void;
+  onFlagChange: (flag: string) => void;
   funded: string;
-  setFunded: (funded: string) => void;
+  onFundingChange: (funded: string) => void;
   activeOnly: boolean;
-  setActiveOnly: (active: boolean) => void;
+  onActiveChange: (active: boolean) => void;
   sort: CustomerSort;
-  setSort: (sort: CustomerSort) => void;
+  onSortChange: (sort: CustomerSort) => void;
   segmentId: string;
-  setSegmentId: (id: string) => void;
+  onSegmentChange: (id: string) => void;
   segments: { data?: Segment[] } | undefined;
   flagOptions: { data?: string[] } | undefined;
-  applySegment: (segment: Segment) => void;
-  deleteView: () => Promise<void>;
-  saveView: (event: FormEvent<HTMLFormElement>) => Promise<void>;
+  onApplySegment: (segment: Segment) => void;
+  onDeleteView: () => Promise<void>;
+  onSaveView: (name: string) => Promise<boolean>;
   segmentError: string;
-  setTrail: (trail: string[]) => void;
+  onResetPage: () => void;
 }) {
+  async function submitSavedView(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const value = new FormData(form).get("view-name");
+    const name = typeof value === "string" ? value.trim() : "";
+    if (name && await onSaveView(name)) form.reset();
+  }
+
   return (
     <>
       <Select
@@ -80,8 +88,8 @@ export function CustomerFilters({
         className="max-w-full px-2"
         value={flag}
         onChange={(event) => {
-          setFlag(event.target.value);
-          setTrail([]);
+          onFlagChange(event.target.value);
+          onResetPage();
         }}
       >
         <option value="">Any flag</option>
@@ -97,8 +105,8 @@ export function CustomerFilters({
         className="max-w-full px-2"
         value={funded}
         onChange={(event) => {
-          setFunded(event.target.value);
-          setTrail([]);
+          onFundingChange(event.target.value);
+          onResetPage();
         }}
       >
         <option value="any">Any funding</option>
@@ -110,8 +118,8 @@ export function CustomerFilters({
           aria-label="Active 30d"
           checked={activeOnly}
           onCheckedChange={(checked) => {
-            setActiveOnly(checked === true);
-            setTrail([]);
+            onActiveChange(checked === true);
+            onResetPage();
           }}
         />
         Active 30d
@@ -121,8 +129,8 @@ export function CustomerFilters({
         className="max-w-full px-2"
         value={sort}
         onChange={(event) => {
-          setSort(sortValue(event.target.value));
-          setTrail([]);
+          onSortChange(sortValue(event.target.value));
+          onResetPage();
         }}
       >
         <option value="recent">Newest</option>
@@ -135,8 +143,8 @@ export function CustomerFilters({
         value={segmentId}
         onChange={(event) => {
           const segment = segments?.data?.find((item) => item.id === event.target.value);
-          if (segment) applySegment(segment);
-          else setSegmentId("");
+          if (segment) onApplySegment(segment);
+          else onSegmentChange("");
         }}
       >
         <option value="">Saved views…</option>
@@ -147,11 +155,11 @@ export function CustomerFilters({
         ))}
       </Select>
       {segmentId && (
-        <Button type="button" variant="outline" size="sm" onClick={() => void deleteView()}>
+        <Button type="button" variant="outline" size="sm" onClick={() => void onDeleteView()}>
           Delete view
         </Button>
       )}
-      <form className={searchRowClass} onSubmit={(event) => void saveView(event)}>
+      <form className={searchRowClass} onSubmit={(event) => void submitSavedView(event)}>
         <div className="w-44 max-w-full">
           <Input
             name="view-name"
@@ -178,13 +186,13 @@ export function CustomerFilters({
 export function SegmentChips({
   segments,
   segmentId,
-  setSegmentId,
-  applySegment,
+  onSegmentChange,
+  onApplySegment,
 }: {
   segments: { data?: Segment[] } | undefined;
   segmentId: string;
-  setSegmentId: (id: string) => void;
-  applySegment: (segment: Segment) => void;
+  onSegmentChange: (id: string) => void;
+  onApplySegment: (segment: Segment) => void;
 }) {
   const items = segments?.data ?? [];
   if (!items.length) return null;
@@ -203,7 +211,7 @@ export function SegmentChips({
                 : "border-border text-muted-foreground hover:border-muted-foreground hover:text-foreground",
             )}
             aria-pressed={selected}
-            onClick={() => (selected ? setSegmentId("") : applySegment(segment))}
+            onClick={() => (selected ? onSegmentChange("") : onApplySegment(segment))}
           >
             {segment.name}
           </Button>
@@ -214,33 +222,39 @@ export function SegmentChips({
 }
 
 export function BulkFlagBar({
-  selected,
-  setSelected,
+  selectedCount,
+  onClear,
   bulkFlag,
-  setBulkFlag,
+  onFlagChange,
   flagOptions,
   bulkBusy,
   bulkError,
-  flagSelected,
+  onFlagSelected,
 }: {
-  selected: Customer["id"][];
-  setSelected: (ids: Customer["id"][]) => void;
+  selectedCount: number;
+  onClear: () => void;
   bulkFlag: string;
-  setBulkFlag: (flag: string) => void;
+  onFlagChange: (flag: string) => void;
   flagOptions: { data?: string[] } | undefined;
   bulkBusy: boolean;
   bulkError: string;
-  flagSelected: (event: FormEvent<HTMLFormElement>) => Promise<void>;
+  onFlagSelected: () => Promise<void>;
 }) {
   return (
-    <form className={controlRowClass} onSubmit={(event) => void flagSelected(event)}>
-      <Pill>{selected.length} selected</Pill>
+    <form
+      className={controlRowClass}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void onFlagSelected();
+      }}
+    >
+      <Pill>{selectedCount} selected</Pill>
       <div className="w-44">
         <Input
           type="text"
           list="crm-flag-list"
           value={bulkFlag}
-          onChange={(event) => setBulkFlag(event.target.value)}
+          onChange={(event) => onFlagChange(event.target.value)}
           maxLength={24}
           required
           placeholder="flag-name"
@@ -255,7 +269,7 @@ export function BulkFlagBar({
       <Button type="submit" variant="outline" size="sm" disabled={bulkBusy}>
         {bulkBusy ? "Flagging…" : "Flag selected"}
       </Button>
-      <Button type="button" variant="outline" size="sm" onClick={() => setSelected([])}>
+      <Button type="button" variant="outline" size="sm" onClick={() => onClear()}>
         Clear
       </Button>
       {bulkError && (
@@ -271,7 +285,9 @@ function csvCell(value: string) {
   return /[",\n]/.test(value) ? '"' + value.replace(/"/g, '""') + '"' : value;
 }
 
-function exportCsv(rows: Customer[]) {
+type CustomerExportRow = Pick<Customer, "wallet" | "username" | "flags" | "balance" | "joined" | "funded" | "active">;
+
+function exportCsv(rows: readonly CustomerExportRow[]) {
   const lines = rows.map((row) =>
     [
       row.wallet,
@@ -297,7 +313,7 @@ function exportCsv(rows: Customer[]) {
   URL.revokeObjectURL(url);
 }
 
-export function ExportCustomers({ rows }: { rows: Customer[] }) {
+export function ExportCustomers({ rows }: { rows: readonly CustomerExportRow[] }) {
   return (
     <Button
       type="button"
@@ -315,13 +331,13 @@ export function ExportCustomers({ rows }: { rows: Customer[] }) {
 export function CustomersTable({
   rows,
   selected,
-  setSelected,
-  open,
+  onSelectionChange,
+  onOpenCustomer,
 }: {
   rows: Customer[];
   selected: Customer["id"][];
-  setSelected: (ids: Customer["id"][]) => void;
-  open: (id: string) => void;
+  onSelectionChange: (ids: Customer["id"][]) => void;
+  onOpenCustomer: (id: string) => void;
 }) {
   if (!rows.length)
     return (
@@ -346,7 +362,7 @@ export function CustomersTable({
                 checked={rows.every((row) => selected.includes(row.id))}
                 onCheckedChange={(checked) => {
                   const ids = rows.map((row) => row.id);
-                  setSelected(
+                  onSelectionChange(
                     checked === true
                       ? [...new Set([...selected, ...ids])]
                       : selected.filter((id) => !ids.includes(id)),
@@ -372,7 +388,7 @@ export function CustomersTable({
                     aria-label="Select customer"
                     checked={selected.includes(row.id)}
                     onCheckedChange={(checked) =>
-                      setSelected(
+                      onSelectionChange(
                         checked === true
                           ? [...selected, row.id]
                           : selected.filter((id) => id !== row.id),
@@ -423,7 +439,7 @@ export function CustomersTable({
                 <td data-label="Actions">
                   <span className="flex items-center justify-end gap-1">
                     <CopyButton value={row.wallet} label="Copy wallet" text="" />
-                    <Button type="button" variant="outline" size="sm" onClick={() => open(row.id)}>
+                    <Button type="button" variant="outline" size="sm" onClick={() => onOpenCustomer(row.id)}>
                       View <ChevronRight size={14} />
                     </Button>
                   </span>

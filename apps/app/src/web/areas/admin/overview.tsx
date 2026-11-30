@@ -13,9 +13,9 @@ import {
 import { creditBalance, shorten } from "../console/bits.tsx";
 import { EmptyState, Skeleton, adminErrorClass, adminGridClass, adminMetricGridClass, adminPanelClass } from "./ui.tsx";
 import { useAdminRead } from "./use-admin-read.ts";
-import { CreditRecovery } from "./credit-recovery.tsx";
+import { CreditRecovery, type HeldCreditReview } from "./credit-recovery.tsx";
 import { models } from "./model-display.ts";
-import { readBadges, readFollowUps, readOverview, reconcileProviderCosts } from "./api.ts";
+import { readBadges, readFollowUps, readOverview, reconcileProviderCosts, resolveHeldCredit } from "./api.ts";
 
 type ModelMetric = {
   requests: number;
@@ -87,7 +87,7 @@ export type AdminOverviewData = {
 
 export type NavBadges = { openTickets: number; overdueTasks: number };
 
-type Act = (action: () => Promise<string>) => Promise<void>;
+type Act = (action: () => Promise<string>) => Promise<boolean>;
 
 export function useNavBadges(authorized: boolean) {
   const state = useAdminRead(authorized ? readBadges : undefined, undefined);
@@ -317,11 +317,20 @@ function StatCards({ data, badges }: { data: AdminOverviewData; badges: NavBadge
 }
 
 function OverviewQueues({ data, busy, act }: { data: AdminOverviewData; busy: boolean; act: Act }) {
+  const reviewCredit = ({ id, resolution, charged, held, evidence }: HeldCreditReview) => act(async () => {
+    if (charged === null || charged > held)
+      throw new Error("Enter a positive USDC amount up to " + creditBalance(held) + ".");
+    await resolveHeldCredit({ id, resolution, charged, evidence });
+    return resolution === "release"
+      ? "Credits returned to the account."
+      : "Final charge recorded and remaining credits returned.";
+  });
+
   return (
     <div className={adminGridClass}>
       <FollowUpsDue />
       <div id="admin-recovery">
-        <CreditRecovery data={data.creditRecovery} busy={busy} act={act} />
+        <CreditRecovery data={data.creditRecovery} busy={busy} onResolve={reviewCredit} />
       </div>
       <section className={adminPanelClass}>
         <h2 id="admin-payouts">Profit payouts</h2>
@@ -572,8 +581,10 @@ export function AdminOverview({ badges }: { wallet: string; badges: NavBadges | 
     try {
       setNotice(await action());
       setRevision((value) => value + 1);
+      return true;
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "The admin action failed.");
+      return false;
     } finally {
       setMutating(false);
     }

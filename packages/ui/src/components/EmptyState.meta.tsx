@@ -4,4 +4,5 @@ import type { EmptyStateProps } from "./EmptyState.tsx";
 
 export const meta: ComponentMeta<EmptyStateProps> = {
   args: { title: "No orders", children: <Button>New order</Button> },
+  states: { Empty: { title: "No orders", children: null } },
 };

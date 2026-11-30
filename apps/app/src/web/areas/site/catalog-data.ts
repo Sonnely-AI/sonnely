@@ -25,7 +25,7 @@ import { useSyncExternalStore } from "react";
 import { browserJson } from "../../browser-transport.vibe";
 import { z } from "zod";
 import { groupCatalog } from "./catalog-groups.ts";
-import type { CatalogDisplayEntry, CatalogRateKind, CatalogStatus } from "./catalog-cards.tsx";
+import type { CatalogDisplayEntry, CatalogRateKind, CatalogStatus } from "./CatalogCards.tsx";
 
 const rateKinds: Record<RateUnit, CatalogRateKind> = {
   Input: "input",

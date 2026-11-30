@@ -11,7 +11,7 @@ import {
   CatalogCards,
   type CatalogDisplayEntry,
   type CatalogRateKind,
-} from "../site/catalog-cards.tsx";
+} from "../site/CatalogCards.tsx";
 
 const providerNames: Record<string, string> = {
   "near-ai": "NEAR AI",

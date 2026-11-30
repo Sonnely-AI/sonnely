@@ -8,7 +8,7 @@ import { entryActions, pages, platformLinks, traceStages } from "./content.ts";
 import { ProductIcon } from "./icons.tsx";
 import { Scene } from "./scene.tsx";
 import { gatewayTraceBar, gatewayTraceDot, gatewayTraceHead, gatewayTraceLabel, gatewayTraceOutcome, gatewayTraceScan, gatewayTraceSegment, sectionHead, siteContainer, siteReveal, terminal, terminalCaret, terminalChrome, terminalPath, textLink } from "./ui.ts";
-import { PreviewCaption, PreviewFacts, sitePreview, splitPreviewBody } from "./preview.tsx";
+import { PreviewFigure, PreviewFacts, splitPreviewBody } from "./preview.tsx";
 
 const gatewayTraceSegmentKey = (name: string) => name.split(" ")[0].toLowerCase();
 
@@ -155,12 +155,12 @@ function FactCard({
   label: string;
 }) {
   return (
-    <figure className={cn("min-w-0", siteReveal, sitePreview)} data-site-preview="" data-inference="factcard" aria-label={label} data-reveal="fade">
-      <PreviewCaption icon={<span className="contents text-ring"><ProductIcon name={icon} size={15} /></span>} title={path} />
+    <PreviewFigure className={cn("min-w-0", siteReveal)} data-inference="factcard" aria-label={label} data-reveal="fade"
+      icon={<span className="contents text-ring"><ProductIcon name={icon} size={15} /></span>} title={path}>
       <div className={splitPreviewBody} data-preview-part="body">
         <PreviewFacts className="col-span-full" rows={rows} />
       </div>
-    </figure>
+    </PreviewFigure>
   );
 }
 

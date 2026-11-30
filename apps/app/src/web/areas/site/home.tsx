@@ -47,7 +47,7 @@ import {
 } from "./content.ts";
 import { articles } from "./journal.ts";
 import { PlatformLinks } from "./products.tsx";
-import { PreviewCaption, PreviewFacts, PreviewMetric, sitePreview, splitPreviewBody } from "./preview.tsx";
+import { PreviewFigure, PreviewFacts, PreviewMetric, splitPreviewBody } from "./preview.tsx";
 import { ProductIcon } from "./icons.tsx";
 import {
   cardLinkArrow,
@@ -1131,12 +1131,11 @@ function WorkspacePreview() {
               {index === active && (
                 <>
                   <div data-workspace-visual="" className="min-w-0">
-                    <figure className={sitePreview} data-site-preview="">
-                      <PreviewCaption icon={<Icon className="text-ring" size={15} aria-hidden="true" />} title={previewTitle} note="example" />
+                    <PreviewFigure icon={<Icon className="text-ring" size={15} aria-hidden="true" />} title={previewTitle} note="example">
                       <div className={splitPreviewBody} data-preview-part="body">
                         <Preview />
                       </div>
-                    </figure>
+                    </PreviewFigure>
                   </div>
                   <div data-workspace-preview-copy="" className="px-0.5 pt-4.5">
                     <h3 className="[margin-bottom:6px] text-[clamp(19px,1.8vw,25px)]">{title}</h3>
