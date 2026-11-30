@@ -15,6 +15,8 @@ them is VibeLang on Effect 4. `pnpm check` simulates every machine, replays
 the generated code against the model, proves every obligation with Dafny,
 drives the HTTP shell against the spec, and explores the page with Bombadil.
 
+![Sonnely homepage with the confidential inference request trace](.github/screenshots/sonnely-home.webp)
+
 ## Getting started
 
 Use Node 26 (see [`.nvmrc`](.nvmrc)) and pnpm 10.24.0 from the repository
@@ -52,6 +54,10 @@ curl -N http://localhost:3010/api/sonnely/v1/chat/completions \
 Set `SONNELY_KEY` to the key you just created and replace `MODEL_ID`. With
 no provider configured, the local server emits a deterministic staging
 response. Open `/console/usage` to find the request and its charge.
+
+![Sonnely Playground with model and endpoint controls, a sample conversation, and a verification receipt option](.github/screenshots/sonnely-playground.webp)
+
+The screenshot shows a disposable local workspace with sample chat history.
 
 For frontend hot reload, keep the app server on port 3010 and run
 `pnpm -C apps/app dev` in a second terminal. Vite prints the UI address and
@@ -124,6 +130,11 @@ application and component examples. **States** opens the state machines from
 [`spec/`](spec/index.md), and **Layout** opens the layout surface. Studio comes
 from the official `vibestack-studio` archive pinned alongside the compiler in
 [the workspace catalog](pnpm-workspace.yaml).
+
+![Vibestack Studio showing the Deposits state machine, the rule for opening a payment intent, and its Quint guard](.github/screenshots/vibestack-studio.webp)
+
+In **States**, open **Deposits** and select the `open` transition to read
+its rule and Quint guard alongside the [payments spec](spec/app/billing/deposits.md).
 
 Application examples use the same React components as the live app. Open
 **App / App** for route previews and the individual component stories for
@@ -242,7 +253,15 @@ The billing shell supplies the on-chain verifier with Effect's
 `HttpRouter.provideRequest`. Both recovery loops use scoped fibers supplied
 by the same application machine layer that serves HTTP requests.
 
-## Reviewing changes
+## Contributing
+
+1. Use [GitHub Issues](https://github.com/Sonnely-AI/sonnely/issues) to report a bug or propose a change. For bugs, include the steps to reproduce and what you expected to happen.
+2. Fork the repository and create a branch from `main`. Read the [contributor instructions](AGENTS.md) and find the affected story from the [root spec](spec/index.md).
+3. Follow the [local setup](#getting-started) and [verification](#verification) instructions. Open a pull request against `main` with the behavior you changed and the checks you ran.
+
+Sonnely is available under the [MIT License](LICENSE).
+
+### Reviewing changes
 
 Run `pnpm verify` before publishing changes. The `review` stage lists
 changed rules and stories whose prose and Quint models need sign-off. The
