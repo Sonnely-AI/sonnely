@@ -82,6 +82,15 @@ function publish(state?: WorkspaceSession, error?: string) {
   listeners.forEach((listener) => listener());
 }
 
+function reportSessionError(error: string) {
+  if (!current.revalidating) {
+    publish(current.state, error);
+    return;
+  }
+  current = { ...current, error };
+  listeners.forEach((listener) => listener());
+}
+
 async function refresh(): Promise<WorkspaceSession | undefined> {
   const generation = ++refreshGeneration;
   try {
@@ -90,9 +99,11 @@ async function refresh(): Promise<WorkspaceSession | undefined> {
     return state;
   } catch (cause) {
     if (generation === refreshGeneration) {
-      publish(current.state, cause instanceof Error ? cause.message : "session request failed");
+      reportSessionError(cause instanceof Error ? cause.message : "session request failed");
     }
     return undefined;
+  } finally {
+    if (generation === refreshGeneration && !source && listeners.size > 0) connectStream();
   }
 }
 
@@ -107,7 +118,7 @@ async function send(input: unknown) {
     await refresh();
     return true;
   } catch (cause) {
-    publish(current.state, cause instanceof Error ? cause.message : "sign out failed");
+    reportSessionError(cause instanceof Error ? cause.message : "sign out failed");
     return false;
   }
 }
@@ -125,11 +136,11 @@ function connectStream() {
     try {
       publish(JSON.parse(String(message.data)) as WorkspaceSession, undefined);
     } catch {
-      publish(current.state, "stream snapshot malformed");
+      reportSessionError("stream snapshot malformed");
     }
   };
   opened.onerror = () => {
-    if (source === opened) publish(current.state, "stream disconnected");
+    if (source === opened) reportSessionError("stream disconnected");
   };
 }
 
@@ -140,9 +151,7 @@ function revalidateSession() {
   current.privateChat?.controller.abort();
   suspendSessionWallet();
   listeners.forEach((listener) => listener());
-  void refresh().then(() => {
-    if (!source && !current.revalidating && listeners.size > 0) connectStream();
-  });
+  void refresh();
 }
 
 function openSessionChannel() {
@@ -160,7 +169,10 @@ export function notifySessionChange() {
 function subscribe(listener: () => void) {
   listeners.add(listener);
   openSessionChannel();
-  if (!source && !current.revalidating) openStream();
+  if (!source && listeners.size === 1) {
+    if (current.revalidating) revalidateSession();
+    else openStream();
+  }
   return () => {
     listeners.delete(listener);
     if (listeners.size === 0) {
