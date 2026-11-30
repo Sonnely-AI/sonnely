@@ -102,9 +102,8 @@ effect function getSessionStream() {
   const request = try HttpServerRequest.HttpServerRequest
   const sessions = try Session.Machine
   const digest = tokenDigest(request.cookies["sonnely_session"])
-  const pushes = Stream.map(sessions.changes, (state) =>
-    `data: ${JSON.stringify(publicSession(state, digest, Date.now()))}\n\n`)
-  return sseResponse(pushes)
+  const states = Stream.map(sessions.changes, (state) => publicSession(state, digest, Date.now()))
+  return sseResponse(states)
 }
 
 effect function postChallenge() {

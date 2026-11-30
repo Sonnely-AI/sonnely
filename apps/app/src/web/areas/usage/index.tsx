@@ -3,9 +3,9 @@ import { ArrowUpRight, BarChart3, Download } from "lucide-react";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Alert, Button, Card, cn } from "@repo/ui";
 import type { Page } from "../../../../gen/app__nav.ts";
-import { totals as rollUsage, within, type Row, type Status, type Totals, type Usage } from "../../../../gen/app__usage.ts";
+import { totals as rollUsage, within, type Row, type Status, type Totals } from "../../../../gen/app__usage.ts";
 import { catalog } from "../../../../gen/app__console__catalog.ts";
-import { balanceOf, type Ledger } from "../../../../gen/app__billing__ledger.ts";
+import { balanceOf } from "../../../../gen/app__billing__ledger.ts";
 import { useRemote } from "../../remote.ts";
 import { ConsoleFrame, useWorkspaceSession } from "../console/frame.tsx";
 import {
@@ -388,8 +388,8 @@ function RecentRequests({ rows }: { rows: Row[] }) {
 
 function UsageConsole() {
   const session = useWorkspaceSession();
-  const { state, error, receivedAt } = useRemote<Usage>("usage");
-  const ledger = useRemote<Ledger>("billing-ledger");
+  const { state, error, receivedAt } = useRemote("usage");
+  const ledger = useRemote("billing-ledger");
   const [range, setRange] = useState<UsageRange>(30);
   const [metric, setMetric] = useState<UsageMetric>("Spend");
   const [group, setGroup] = useState<UsageGroup>("Model");

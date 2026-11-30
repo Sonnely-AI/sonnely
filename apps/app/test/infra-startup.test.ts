@@ -42,9 +42,9 @@ describe("production startup validation", () => {
     expect(Exit.isFailure(exit)).toBe(true);
   });
 
-  it("treats a Vercel production deployment as production", async () => {
-    const exit = await runWith({ ...validProduction, NODE_ENV: "", VERCEL_ENV: "production" });
-    expect(Exit.isSuccess(exit)).toBe(true);
+  it("refuses production when all configured inference providers are paused", async () => {
+    const exit = await runWith({ ...validProduction, SONNELY_PAUSED_PROVIDERS: "near-ai" });
+    expect(Exit.isFailure(exit)).toBe(true);
   });
 
   it("fails fast when an operator seed is not a Solana wallet", async () => {
@@ -52,10 +52,8 @@ describe("production startup validation", () => {
     expect(Exit.isFailure(exit)).toBe(true);
   });
 
-  it("accepts the legacy SONNELY_OPERATORS seed as an admin wallet", async () => {
-    const rest = { ...validProduction } as Record<string, string>;
-    delete rest.SONNELY_ADMIN_WALLETS;
-    const exit = await runWith({ ...rest, SONNELY_OPERATORS: operator });
+  it("accepts multiple configured administrator wallets", async () => {
+    const exit = await runWith({ ...validProduction, SONNELY_ADMIN_WALLETS: `${operator}, ${support}` });
     expect(Exit.isSuccess(exit)).toBe(true);
   });
 

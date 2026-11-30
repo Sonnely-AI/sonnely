@@ -69,8 +69,7 @@ effect function getState(m: Machine.Shape) {
 }
 
 effect function getStream(m: Machine.Shape) {
-  const pushes = Stream.map(m.changes, (s) => `data: ${JSON.stringify(s)}\n\n`)
-  return sseResponse(pushes)
+  return sseResponse(m.changes)
 }
 
 effect function reportOnce(m: Machine.Shape, client: HttpClient.HttpClient) {

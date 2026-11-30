@@ -738,7 +738,6 @@
 }
 
 
-/* base typography from legacy body rule, scoped to the site root */
 
 @media (prefers-color-scheme: light) {
   html[data-initial-theme="system"] [data-site-shell] {

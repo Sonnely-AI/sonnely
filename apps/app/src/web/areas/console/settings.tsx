@@ -3,7 +3,6 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { CircleHelp, Code2, FileText, MonitorSmartphone, Settings, Shield, Trash2 } from "lucide-react";
 import { Button, Card, Checkbox, Input, Label } from "@repo/ui";
 import type { Console } from "../../../../gen/app__console.ts";
-import type { Chat } from "../../../../gen/app__console__chat.ts";
 import { useRemote, type Remote } from "../../remote.ts";
 import { ThemeSwitch } from "../site/chrome.tsx";
 import { MotionSwitch } from "../site/motion.tsx";
@@ -76,7 +75,7 @@ type ClearHistoryView =
 
 function ClearHistoryPanel() {
   const { privateChat } = useWorkspaceSession();
-  const chat = useRemote<Chat>("console__chat", privateChat?.digest);
+  const chat = useRemote("console__chat", privateChat?.digest);
   const [view, setView] = useState<ClearHistoryView>({ kind: "idle", message: "" });
   const threads = chat.state?.threads.length ?? 0;
   const busy = view.kind === "clearing";
@@ -174,7 +173,7 @@ function SessionsPanel({ session }: { session: WorkspaceSessionRemote }) {
 function SettingsContent() {
   const shell = useConsoleShell();
   const session = shell.session;
-  const settings = useRemote<Console>("console");
+  const settings = useRemote("console");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);

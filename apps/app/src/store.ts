@@ -25,7 +25,7 @@ function setAtomically(dir: string, key: string, value: string | Uint8Array) {
 }
 
 function productionEnvironment() {
-  return process.env.VERCEL_ENV === "production" || process.env.NODE_ENV === "production";
+  return process.env.NODE_ENV === "production";
 }
 
 function guardCutover(dir: string) {

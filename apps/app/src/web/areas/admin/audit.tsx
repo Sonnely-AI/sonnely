@@ -2,11 +2,12 @@
 import { Button, Input } from "@repo/ui";
 import { useState, type ComponentProps, type FormEvent } from "react";
 import { Download, Search } from "lucide-react";
-import type { Audit } from "../../../../../gen/app__admin.ts";
-import { shorten } from "./lib/models.ts";
-import { useCrm } from "./admin/shared.tsx";
-import { EmptyState, Pill, Skeleton } from "./admin/ui.tsx";
-import { CopyButton } from "./shared.tsx";
+import type { Audit } from "../../../../gen/app__admin.ts";
+import { shorten } from "../console/bits.tsx";
+import { readAudit } from "./api.ts";
+import { useAdminRead } from "./use-admin-read.ts";
+import { EmptyState, Pill, Skeleton } from "./ui.tsx";
+import { CopyButton } from "./copy-button.tsx";
 
 type AuditRow = Pick<Audit, "actor" | "summary"> & {
   id: string;
@@ -16,7 +17,6 @@ type AuditRow = Pick<Audit, "actor" | "summary"> & {
   targetId: Audit["target"];
   meta?: unknown;
 };
-type AuditPage = { page: AuditRow[]; isDone: boolean; continueCursor: string };
 type AuditFilters = { action: string; actor: string; days: string; since: number };
 type PillTone = NonNullable<ComponentProps<typeof Pill>["tone"]>;
 
@@ -90,12 +90,12 @@ export function AdminLogs() {
   const [trail, setTrail] = useState<string[]>([]);
   const [revision, setRevision] = useState(0);
   const cursor = trail.at(-1);
-  const params = new URLSearchParams({ view: "audit" });
+  const params = new URLSearchParams();
   if (filters.action) params.set("action", filters.action);
   if (filters.actor) params.set("actor", filters.actor);
   if (filters.since) params.set("since", String(filters.since));
   if (cursor) params.set("cursor", cursor);
-  const state = useCrm<AuditPage>("admin-crm?" + params.toString(), revision);
+  const state = useAdminRead(readAudit, params.toString(), revision);
   const page = state?.data;
   const refresh = () => setRevision((value) => value + 1);
 

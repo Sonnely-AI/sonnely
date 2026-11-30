@@ -1,11 +1,12 @@
 // spec/app/admin/operators.md, "Operator roles"
 import { Button } from "@repo/ui";
 import { useState, type ComponentProps } from "react";
-import type { Operator } from "../../../../../gen/app__admin__operators.ts";
-import { shorten } from "./lib/models.ts";
-import { EmptyState, Pill, Skeleton } from "./admin/ui.tsx";
-import { useCrm } from "./admin/shared.tsx";
-import { CopyButton } from "./shared.tsx";
+import type { Operator } from "../../../../gen/app__admin__operators.ts";
+import { shorten } from "../console/bits.tsx";
+import { EmptyState, Pill, Skeleton } from "./ui.tsx";
+import { readOperators } from "./api.ts";
+import { useAdminRead } from "./use-admin-read.ts";
+import { CopyButton } from "./copy-button.tsx";
 
 type OperatorRow = Pick<Operator, "wallet"> & {
   name: string;
@@ -26,7 +27,7 @@ const roleTones: Record<OperatorRow["role"], PillTone> = {
 
 export function AdminOperators() {
   const [revision, setRevision] = useState(0);
-  const state = useCrm<OperatorRow[]>("admin-crm?view=operators", revision);
+  const state = useAdminRead(readOperators, undefined, revision);
   const rows = state?.data;
 
   return (

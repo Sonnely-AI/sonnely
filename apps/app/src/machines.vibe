@@ -2,6 +2,7 @@ import * as Admin from "../gen/app__admin.effect.vibe"
 import * as Session from "../gen/app__session.effect.vibe"
 import * as Result from "effect/Result"
 import * as Schedule from "effect/Schedule"
+import * as Sse from "effect/encoding/Sse"
 import { authenticatedChatSession, authenticatedSession, authenticatedWallet } from "./api/session.vibe"
 import { Fleet, fleetMachineNames, type FleetMachineName } from "./fleet.vibe"
 
@@ -144,21 +145,28 @@ function heartbeats(): Stream.Stream<string> {
   return Stream.map(Stream.fromSchedule(Schedule.spaced("20 seconds")), () => ": hb\n\n")
 }
 
-export function sseResponse(pushes: Stream.Stream<string>) {
-  return HttpServerResponse.stream(Stream.encodeText(Stream.merge(pushes, heartbeats())), {
+function sseFrames(states: Stream.Stream<unknown>) {
+  const events = Stream.map(states, (state) => Sse.encoder.write({
+    _tag: "Event", event: "message", id: undefined, data: String(JSON.stringify(state)),
+  }))
+  return Stream.merge(events, heartbeats())
+}
+
+function eventResponse(frames: Stream.Stream<string>) {
+  return HttpServerResponse.stream(Stream.encodeText(frames), {
     contentType: "text/event-stream",
     headers: noStore,
   })
 }
 
-export effect function sessionBoundSse(pushes: Stream.Stream<string>, wallet: string, digest: string, stop?: unknown!!) {
-  const frames = Stream.merge(pushes, heartbeats())
+export function sseResponse(states: Stream.Stream<unknown>) {
+  return eventResponse(sseFrames(states))
+}
+
+export effect function sessionBoundSse(states: Stream.Stream<unknown>, wallet: string, digest: string, stop?: unknown!!) {
+  const frames = sseFrames(states)
   const open = stop == undefined ? frames : Stream.interruptWhen(frames, stop)
-  const bound = try sessionBoundFrames(open, wallet, digest)
-  return HttpServerResponse.stream(Stream.encodeText(bound), {
-    contentType: "text/event-stream",
-    headers: noStore,
-  })
+  return eventResponse(try sessionBoundFrames(open, wallet, digest))
 }
 
 export function listedOperator(registry: Admin.Registry, wallet: string): boolean {
@@ -174,11 +182,8 @@ export effect function operatorBoundSse(states: Stream.Stream<unknown>, canRead:
   const revoked = effect {
     try Stream.runHead(Stream.filter(admin.changes, (registry) => !canRead(registry, session.wallet)))
   }
-  const pushes = states.pipe(
-    Stream.takeWhileEffect(effect () => canRead(try admin.get(), session.wallet)),
-    Stream.map((state) => `data: ${JSON.stringify(state)}\n\n`),
-  )
-  return try sessionBoundSse(pushes, session.wallet, session.digest, revoked)
+  const authorized = Stream.takeWhileEffect(states, effect () => canRead(try admin.get(), session.wallet))
+  return try sessionBoundSse(authorized, session.wallet, session.digest, revoked)
 }
 
 effect function getStream<T>(m: MachineLike<T>, scoping: Scoping<T>) {
@@ -186,11 +191,8 @@ effect function getStream<T>(m: MachineLike<T>, scoping: Scoping<T>) {
   const wallet = session.wallet
   if (scoping.visibility != "public" && wallet == "") return try HttpServerResponse.json({ error: "sign in required" }, { status: 401, headers: noStore })
   try observeFirstSeen(wallet)
-  const pushes = Stream.map(m.changes, (raw) => {
-    const state = scopedState(raw, wallet, scoping)
-    return `data: ${JSON.stringify(state)}\n\n`
-  })
-  return try sessionBoundSse(pushes, wallet, session.digest)
+  const states = Stream.map(m.changes, (state) => scopedState(state, wallet, scoping))
+  return try sessionBoundSse(states, wallet, session.digest)
 }
 
 effect function getFleetState(fleet: Fleet.Shape, name: FleetMachineName) {
@@ -206,8 +208,7 @@ effect function getFleetStream(fleet: Fleet.Shape, name: FleetMachineName) {
   const wallet = session.wallet
   if (wallet == "") return try HttpServerResponse.json({ error: "sign in required" }, { status: 401, headers: noStore })
   try observeFirstSeen(wallet)
-  const pushes = Stream.map(fleet.changes(name, wallet), (state) => `data: ${JSON.stringify(state)}\n\n`)
-  return try sessionBoundSse(pushes, wallet, session.digest)
+  return try sessionBoundSse(fleet.changes(name, wallet), wallet, session.digest)
 }
 
 effect function postFleetEvent(fleet: Fleet.Shape, name: FleetMachineName, policy: WritePolicy) {
@@ -254,11 +255,11 @@ effect function getMultiplexedStream(registry: MachineRegistry.Shape) {
   const wallet = session.wallet
   const machines = try registry.entries()
   const visible = machines.filter(([, entry]) => entry.visibility == "public" || (entry.visibility == "user" && wallet != ""))
-  const streams = visible.map(([name, entry]) => Stream.map(entry.changesFor(wallet), (state) => `data: ${JSON.stringify({ machine: name, state })}\n\n`))
+  const streams = visible.map(([machine, entry]) => Stream.map(entry.changesFor(wallet), (state) => ({ machine, state })))
   if (wallet != "") {
     const fleet = try Fleet
-    for (const name of fleetMachineNames) {
-      streams.push(Stream.map(fleet.changes(name, wallet), (state) => `data: ${JSON.stringify({ machine: name, state })}\n\n`))
+    for (const machine of fleetMachineNames) {
+      streams.push(Stream.map(fleet.changes(machine, wallet), (state) => ({ machine, state })))
     }
   }
   const merged = Stream.mergeAll(streams, { concurrency: "unbounded" })

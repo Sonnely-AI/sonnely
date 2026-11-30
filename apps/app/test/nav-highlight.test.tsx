@@ -35,7 +35,6 @@ afterEach(() => {
   document.body.replaceChildren();
   history.replaceState(null, "", "/");
   document.cookie = "sonnely_referral=; Path=/; Max-Age=0";
-  sessionStorage.removeItem("sonnely:invite");
 });
 
 function renderApp(path = location.pathname, entryState: unknown = null) {
@@ -98,24 +97,21 @@ it("parks a console invite without losing other URL or history state", async () 
 });
 
 // spec/app/admin/referrals.md, "Story: Invite a wallet"
-it("keeps a tab's pending invite until the browser stores its cookie", async () => {
+it("keeps an invite URL until the browser stores its cookie", async () => {
   const cookie = vi.spyOn(document, "cookie", "set").mockImplementation(() => {});
-  sessionStorage.setItem("sonnely:invite", "tab-invite");
+  const query = "?ref=retry-invite&view=full";
   try {
-    const { runtime } = renderApp("/console/keys");
+    renderApp("/console/keys" + query);
     await eventually(() => {
       expect(document.querySelector("nav[aria-label='Workspace navigation']")).not.toBeNull();
     });
-    expect([sessionStorage.getItem("sonnely:invite"), document.cookie]).toEqual(["tab-invite", ""]);
+    expect([location.search, document.cookie]).toEqual([query, ""]);
+    const url = location.pathname + location.search;
+    mounted.pop()?.();
     cookie.mockRestore();
-    await act(async () => {
-      await navigate(runtime, { tag: "Pricing" });
-    });
-    await act(async () => {
-      await navigate(runtime, { tag: "Console", section: "Usage", area: "" });
-    });
-    await eventually(() => expect([sessionStorage.getItem("sonnely:invite"), document.cookie])
-      .toEqual([null, "sonnely_referral=tab-invite"]));
+    renderApp(url);
+    await eventually(() => expect([location.search, document.cookie])
+      .toEqual(["?view=full", "sonnely_referral=retry-invite"]));
   } finally {
     cookie.mockRestore();
   }

@@ -116,15 +116,13 @@ the boundary that runs it.
 | Persistence and recovery | [Server composition](apps/app/src/main.vibe), [storage adapter](apps/app/src/store.ts), [PostgreSQL adapter](apps/app/src/postgres-store.ts) | Generated `stored(key)` layers consume Effect's `KeyValueStore`. Sonnely supplies file or PostgreSQL storage, including the data cutover and writer policy. |
 
 The [upstream full-stack example](https://github.com/lalalune/vibestack/tree/v0.2.1/examples/fullstack)
-also implements HTTP synchronization in its shell. The generated React hooks
-consume a local Effect runtime. A shared remote adapter would need a typed
-snapshot and event protocol for persisted machines, including per-session
-authorization and reconnect behavior. Sonnely owns that protocol in
-[the server transport](apps/app/src/machines.vibe) and
-[the React client](apps/app/src/web/remote.ts). The console shares a single
-session-bound connection for its registered machines. The admin registry,
-CRM and referrals project each frame against the current operator roster, so
-a role change also updates what the open browser session can see.
+implements HTTP synchronization in its shell and uses generated React hooks
+over a local Effect runtime. Sonnely's [server transport](apps/app/src/machines.vibe)
+streams its remote machines over one session-bound connection. The [React client](apps/app/src/web/remote.ts)
+selects a runtime decoder by machine name. Whole snapshots use generated
+state decoders. Authorized projections validate the fields they publish
+and use generated decoders for their nested data. Operator role changes
+update the admin registry, CRM and referral views on the open connection.
 
 [Wallet-scoped machines](apps/app/src/fleet.vibe) borrow from Effect's `RcMap`
 for the lifetime of a request or stream. Effect's `Cache` retains up to 200
@@ -151,9 +149,9 @@ The billing shell supplies the on-chain verifier with Effect's
 `HttpRouter.provideRequest`. Both recovery loops use scoped fibers supplied
 by the same application machine layer that serves HTTP requests.
 
-## Migration status
+## Reviewing changes
 
-Run `pnpm verify` before staging the migration. The `review` stage lists
+Run `pnpm verify` before publishing changes. The `review` stage lists
 changed rules and stories whose prose and Quint models need sign-off. The
 build, app tests, and browser tests can also run individually through
 `pnpm build`, `pnpm -C apps/app test`, and `pnpm test:browser`.
@@ -189,7 +187,9 @@ commit in Railway before checking the public site. A push to `vibestack`
 also runs the image workflow.
 
 The [Dockerfile](Dockerfile) generates the machine code, builds the app and
-serves the web assets and HTTP API from one Node process. The
+serves the web assets and HTTP API from one Node process with
+`NODE_ENV=production`. Before releasing, configure `SONNELY_ADMIN_WALLETS`
+with the administrator wallet list for the target environment. The
 [container entrypoint](deploy/railway/entrypoint.sh) prepares the attached
 volume and drops privileges before starting Node. The
 [Phala Compose configuration](deploy/phala/docker-compose.yml) forwards

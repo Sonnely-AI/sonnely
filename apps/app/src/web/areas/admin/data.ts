@@ -1,10 +1,9 @@
 // spec/app/admin/index.md, "What the admin reads elsewhere"
-import type { Registry } from "../../../../gen/app__admin.ts";
 import { useSession as useCookieSession } from "../../session.ts";
 import { useRemote } from "../../remote.ts";
 
 export function useAdmin() {
-  return useRemote<Registry>("admin");
+  return useRemote("admin");
 }
 
 export function useSession() {

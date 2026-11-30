@@ -4,11 +4,21 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import { initial as adminInitial, type Registry } from "../gen/app__admin.ts";
+import { initial as consoleInitial } from "../gen/app__console.ts";
+import type { Team } from "../gen/app__teams.ts";
 import type { Remote } from "../src/web/remote.ts";
 import type { SessionSnapshot, WorkspaceSession } from "../src/web/session.ts";
 
 const walletA = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
 const walletB = "DjVE6JNiYq52M37YLBjLvDSMaVG9eRQFRkPRCPwdJnn";
+const team = {
+  id: "team-a",
+  name: "Team A",
+  members: [{ wallet: walletA, role: "Owner" }],
+  invites: [],
+  projects: [],
+} satisfies Team;
 const roots = new Set<ReturnType<typeof createRoot>>();
 
 class FakeEventSource {
@@ -59,11 +69,13 @@ async function renderProbe() {
   let teams: Remote<{ teams?: unknown[] }> | undefined;
   let settings: Remote<{ name: string }> | undefined;
   let usage: Remote<{ rows?: unknown[] }> | undefined;
+  let admin: Remote<Registry | null> | undefined;
   function Probe() {
     session = sessionModule.useSession();
     teams = remote.useRemote("teams");
     settings = remote.useRemote("console");
     usage = remote.useRemote("usage");
+    admin = remote.useRemote("admin");
     return null;
   }
   const el = document.createElement("div");
@@ -79,6 +91,7 @@ async function renderProbe() {
     teams: () => teams!,
     settings: () => settings!,
     usage: () => usage!,
+    admin: () => admin!,
   };
 }
 
@@ -114,10 +127,19 @@ describe("session-bound streams (spec/app/session.md, \"Only an active session c
     const probe = await renderProbe();
     expect(machineSources("/api/machines/stream").length).toBe(1);
     const multiplexed = machineSources("/api/machines/stream")[0];
+    const usageStream = machineSources("/api/machines/usage/stream")[0];
     act(() => {
-      multiplexed.emit({ machine: "teams", state: { teams: [{ id: "team-a" }] } });
+      multiplexed.emit({ machine: "teams", state: { teams: [team] } });
+      multiplexed.emit({ machine: "teams", state: { teams: [{ id: "incomplete" }] } });
+      multiplexed.emit({ machine: "admin", state: adminInitial });
+      usageStream.emit({ rows: [] });
+      usageStream.emit({ rows: ["malformed"] });
     });
-    expect(probe.teams().state?.teams?.length).toBe(1);
+    expect(probe.teams().state).toEqual({ teams: [team] });
+    expect(probe.usage().state).toEqual({ rows: [] });
+    expect(probe.admin().state).toEqual(adminInitial);
+    act(() => multiplexed.emit({ machine: "admin", state: null }));
+    expect(probe.admin().state).toBeNull();
 
     await act(async () => {
       await probe.session().send({ type: "signOut" });
@@ -136,7 +158,9 @@ describe("session-bound streams (spec/app/session.md, \"Only an active session c
     const delayedOk = Promise.withResolvers<Response>();
     const delayedFailure = Promise.withResolvers<Response>();
     const delayedReplies = [delayedOk.promise, delayedFailure.promise];
-    stubTransport(() => delayedReplies.shift() ?? Promise.resolve(Response.json({ ok: true, state: { name: "Current wallet" } })));
+    const currentWalletState = { ...consoleInitial, name: "Current wallet" };
+    let responseState: unknown = currentWalletState;
+    stubTransport(() => delayedReplies.shift() ?? Promise.resolve(Response.json({ ok: true, state: responseState })));
     const probe = await renderProbe();
     const priorChat = probe.session().privateChat;
     const oldSaved = probe.settings().send({ type: "saveProfile", name: "Prior wallet" });
@@ -145,7 +169,7 @@ describe("session-bound streams (spec/app/session.md, \"Only an active session c
     const sessionStream = machineSources("/api/session/stream")[0];
     const oldUsageStream = machineSources("/api/machines/usage/stream")[0];
     act(() => {
-      multiplexed.emit({ machine: "teams", state: { teams: [{ id: "team-a" }] } });
+      multiplexed.emit({ machine: "teams", state: { teams: [team] } });
     });
     expect(probe.teams().state?.teams?.length).toBe(1);
 
@@ -187,6 +211,8 @@ describe("session-bound streams (spec/app/session.md, \"Only an active session c
 
     await act(async () => {
       expect(await probe.settings().send({ type: "saveProfile", name: "Current wallet" })).toBe(true);
+      responseState = { name: true };
+      expect(await probe.settings().send({ type: "saveProfile", name: "Current wallet" })).toBe(true);
     });
     await act(async () => {
       delayedOk.resolve(Response.json({ ok: true, state: { name: "Prior wallet" } }));
@@ -194,7 +220,7 @@ describe("session-bound streams (spec/app/session.md, \"Only an active session c
       expect(await Promise.all([oldSaved, oldFailed])).toEqual([false, false]);
     });
     expect({ state: probe.settings().state, error: probe.settings().error }).toEqual({
-      state: { name: "Current wallet" }, error: undefined,
+      state: currentWalletState, error: undefined,
     });
 
     const newUsageStream = machineSources("/api/machines/usage/stream").at(-1);

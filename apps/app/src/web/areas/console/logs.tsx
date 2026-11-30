@@ -498,7 +498,7 @@ function FiltersForm({ initial, logs }: { initial: typeof defaults; logs: Remote
 
 export function LogsSection() {
   const session = useWorkspaceSession();
-  const logs = useRemote<Logs>("console__logs");
+  const logs = useRemote("console__logs");
   const [lookup, setLookup] = useState("");
   const lookupRef = useRef<HTMLInputElement>(null);
   const detailTriggerRef = useRef<HTMLElement>(null);

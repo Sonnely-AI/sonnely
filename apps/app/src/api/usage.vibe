@@ -24,11 +24,8 @@ effect function getStream(usage: Usage.Machine.Shape) {
   const session = try authenticatedSession()
   const wallet = session.wallet
   if (wallet == "") return try reply({ error: "sign in required" }, 401)
-  const pushes = Stream.mapEffect(usage.changes, (state) => effect {
-    const visible = try projectState(state, wallet)
-    return `data: ${JSON.stringify(visible)}\n\n`
-  })
-  return try sessionBoundSse(pushes, wallet, session.digest)
+  const states = Stream.mapEffect(usage.changes, (state) => projectState(state, wallet))
+  return try sessionBoundSse(states, wallet, session.digest)
 }
 
 function exportDays(raw: unknown) {

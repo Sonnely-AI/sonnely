@@ -1,5 +1,5 @@
 /* spec/app/admin/index.md: the admin workspace's own styles — the horizontal section
-   navigation, the responsive data tables, and the triage cues the legacy shell
+   navigation, the responsive data tables, and the triage cues the admin workspace
    used to carry. Everything else inherits the console and token baseline. */
 
 [data-admin-tabs] {

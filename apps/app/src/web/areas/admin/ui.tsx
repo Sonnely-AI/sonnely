@@ -6,7 +6,7 @@ import {
   cn,
 } from "@repo/ui";
 import { useCallback, useState, useSyncExternalStore, type ReactNode } from "react";
-import { scheduleAfter } from "../../../../schedule.vibe";
+import { scheduleAfter } from "../../schedule.vibe";
 
 const pillTones = {
   ok: "border-ok/40 text-ok",

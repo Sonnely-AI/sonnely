@@ -25,14 +25,18 @@ function seededWallets(seed: string) {
   return seed.split(",").map((wallet) => wallet.trim()).filter((wallet) => wallet != "")
 }
 
+export effect function operatorWallets() {
+  return {
+    admins: seededWallets(try setting("SONNELY_ADMIN_WALLETS")),
+    support: seededWallets(try setting("SONNELY_SUPPORT_WALLETS")),
+    finance: seededWallets(try setting("SONNELY_FINANCE_WALLETS")),
+  }
+}
+
 export effect function validateStartup() {
-  const nodeEnv = setting("NODE_ENV") catch () => ""
-  const vercelEnv = setting("VERCEL_ENV") catch () => ""
-  if (nodeEnv != "production" && vercelEnv != "production") return
+  if ((try setting("NODE_ENV")) != "production") return
   const missing: string[] = []
-  const admins = seededWallets((try setting("SONNELY_ADMIN_WALLETS")) + "," + (try setting("SONNELY_OPERATORS")))
-  const support = seededWallets(try setting("SONNELY_SUPPORT_WALLETS"))
-  const finance = seededWallets(try setting("SONNELY_FINANCE_WALLETS"))
+  const { admins, support, finance } = try operatorWallets()
   if (admins.length == 0) {
     missing.push("SONNELY_ADMIN_WALLETS must seed at least one operator wallet")
   }

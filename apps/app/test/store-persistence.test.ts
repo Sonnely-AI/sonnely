@@ -159,7 +159,7 @@ describe("machine state persistence (spec/app/usage.md, \"Story: Meter a request
   });
 
   async function withEnvironment<A>(env: Record<string, string | undefined>, run: () => A | Promise<A>): Promise<A> {
-    const keys = ["DATABASE_URL", "NODE_ENV", "VERCEL_ENV"] as const;
+    const keys = ["DATABASE_URL", "NODE_ENV"] as const;
     const original = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
     for (const key of keys) {
       const value = env[key];
@@ -180,7 +180,7 @@ describe("machine state persistence (spec/app/usage.md, \"Story: Meter a request
   it("refuses the file fallback in production once PostgreSQL holds the state", async () => {
     const dir = tempDir("sonnely-cutover-refused-");
     writeFileSync(join(dir, cutoverMarkerName), "migrated");
-    await withEnvironment({ DATABASE_URL: undefined, NODE_ENV: "production", VERCEL_ENV: undefined }, () => {
+    await withEnvironment({ DATABASE_URL: undefined, NODE_ENV: "production" }, () => {
       expect(() => stateStore(dir)).toThrow(/stale pre-migration state/);
     });
   });
@@ -188,7 +188,7 @@ describe("machine state persistence (spec/app/usage.md, \"Story: Meter a request
   it("still boots the file store outside production with the marker present", async () => {
     const dir = tempDir("sonnely-cutover-dev-");
     writeFileSync(join(dir, cutoverMarkerName), "migrated");
-    const written = await withEnvironment({ DATABASE_URL: undefined, NODE_ENV: "development", VERCEL_ENV: undefined }, () =>
+    const written = await withEnvironment({ DATABASE_URL: undefined, NODE_ENV: "development" }, () =>
       Effect.runPromise(
         Effect.gen(function* () {
           const kv = yield* KeyValueStore.KeyValueStore;

@@ -15,7 +15,6 @@ import { AmbientVisualizer, MotionSwitch } from "./motion.tsx";
 import { ProductIcon } from "./icons.tsx";
 
 export const themeKey = "sonnely.theme";
-const legacyThemeKey = "fathom.theme";
 const themeChangeEvent = "sonnely:theme";
 export const motionKey = "sonnely.ambient-motion";
 export const motionChangeEvent = "sonnely:ambient-motion";
@@ -29,7 +28,7 @@ export type Theme = "dark" | "light" | "system";
 
 export function readTheme(): Theme {
   try {
-    const stored = localStorage.getItem(themeKey) ?? localStorage.getItem(legacyThemeKey);
+    const stored = localStorage.getItem(themeKey);
     if (stored === "light" || stored === "system") return stored;
   } catch {
     return "dark";

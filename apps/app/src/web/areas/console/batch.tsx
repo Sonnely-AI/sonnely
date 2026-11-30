@@ -3,7 +3,7 @@ import { ArrowUpRight, Download, Files, KeyRound, Pause, Play, RefreshCw, Upload
 import { Suspense, use, useCallback, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Alert, Button, Card, Input, Label, Progress } from "@repo/ui";
 import { z } from "zod";
-import { parseState, type Batch } from "../../../../gen/app__console__batch.ts";
+import type { Batch } from "../../../../gen/app__console__batch.ts";
 import { catalog } from "../../../../gen/app__console__catalog.ts";
 import { readRemoteState, useRemote, type Remote } from "../../remote.ts";
 import { useWorkspaceSession } from "./frame.tsx";
@@ -401,7 +401,7 @@ function workMessage(error: unknown) {
 
 export function BatchSection() {
   const session = useWorkspaceSession();
-  const machine = useRemote<Batch>(batchMachine);
+  const machine = useRemote(batchMachine);
   const wallet = session.state?.tag === "SignedIn" ? session.state.wallet : undefined;
   if (!wallet) {
     return (
@@ -505,7 +505,7 @@ async function sendMachine(machine: Remote<Batch>, wallet: string, index: number
 }
 
 async function recoverBatchCheckpoint(wallet: string, machine: Remote<Batch>, loaded: BatchJob) {
-  const checkpoint = await readRemoteState(batchMachine, wallet, parseState);
+  const checkpoint = await readRemoteState(batchMachine, wallet);
   if (checkpoint?.tag !== "Working" || checkpoint.id !== loaded.id || checkpoint.rows.length !== loaded.rows.length ||
       checkpoint.rows.some((row, index) => {
         const local = loaded.rows[index];
