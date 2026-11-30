@@ -1,0 +1,35 @@
+name: Design and quality gates
+
+on:
+  push:
+    branches: [vibestack]
+  pull_request:
+    branches: [vibestack]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: design-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  design:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26"
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Check design tokens
+        run: pnpm -C packages/design-system check
+      - name: Check generated UI stories
+        run: pnpm -C packages/ui gen
+      - name: Lint JavaScript and CSS
+        run: pnpm lint
