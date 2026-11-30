@@ -210,7 +210,6 @@ function ChatPlayground() {
   const threads = state?.threads ?? [];
 
   const handoffSent = useRef(false);
-  // eslint-disable-next-line @typescript-eslint/unbound-method -- send is a stable useCallback closure held on the remote, not a this-bound method
   const sendChat = chat.send;
   const noteModelHandoff = useCallback(
     (node: HTMLDivElement | null) => {

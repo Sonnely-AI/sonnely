@@ -8,7 +8,7 @@ import {
   Sun,
 } from "lucide-react";
 import { Button } from "@repo/ui";
-import { useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { footerGroups, headerLinks } from "./content.ts";
 import "./appearance.ts";
 import { AmbientVisualizer, MotionSwitch } from "./motion.tsx";
@@ -130,14 +130,6 @@ export function ThemeSwitch({ choose = setTheme }: { choose?: (theme: Theme) => 
     </button>
   );
 }
-
-export const accentTokenAliases = {
-  "--action": "var(--primary)",
-  // eslint-disable-next-line design-system/no-literal-colors -- the hover weight derives from the live primary by darkening it
-  "--action-hover": "color-mix(in oklch, var(--primary) 85%, black)",
-  "--accent": "var(--ring)",
-  "--focus-ring": "var(--ring)",
-} as CSSProperties;
 
 const shellRules = "[data-site-shell][data-theme] button:disabled{filter:saturate(.3)}";
 
@@ -284,7 +276,6 @@ export function ThemeSurface({ current, children }: { current: string; children:
       data-area="site"
       data-theme={theme}
       data-motion={motion ? "on" : "off"}
-      style={accentTokenAliases}
     >
       <ShellRules />
       <a href="#content" data-chrome-part="skip">

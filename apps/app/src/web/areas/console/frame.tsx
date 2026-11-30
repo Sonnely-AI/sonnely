@@ -28,7 +28,7 @@ import type { Registry as AdminRegistry } from "../../../../gen/app__admin.ts";
 import type { Crm } from "../../../../gen/app__admin__crm.ts";
 import { useRemote, type Remote } from "../../remote.ts";
 import { useSession, type SessionSnapshot, type WorkspaceSession } from "../../session.ts";
-import { Brand, ShellRules, ThemeSwitch, accentTokenAliases, setTheme as applyTheme, useAmbientMotion, useTheme, type Theme } from "../site/chrome.tsx";
+import { Brand, ShellRules, ThemeSwitch, setTheme as applyTheme, useAmbientMotion, useTheme, type Theme } from "../site/chrome.tsx";
 import { AmbientVisualizer } from "../site/motion.tsx";
 import { creditBalance, shorten } from "./bits.tsx";
 import { CommandMenu } from "./command-menu.tsx";
@@ -313,7 +313,6 @@ function ConsoleDock({
 
 function useInviteCapture(signedIn: string, referrals: Remote<ReferralState>) {
   const referralInFlightRef = useRef(new Set<string>());
-  // eslint-disable-next-line @typescript-eslint/unbound-method -- send is a stable useCallback closure held on the remote, not a this-bound method
   const sendReferral = referrals.send;
   const referralState = referrals.state;
   return useCallback((stage: HTMLDivElement | null) => {
@@ -508,7 +507,7 @@ export function ConsoleFrame({ section, children }: { section: Section; children
   const inviteUrl = profile?.referral ? `${window.location.origin}/console?ref=${profile.referral}` : undefined;
   const showSetup = Boolean(serviceEnabled && (setupOpen || (signedIn && crmProfile?.onboarding === "pending" && signedIn !== dismissedWallet)));
   return (
-    <div ref={attachConsole} data-site-shell="" data-area="console" data-theme={theme} data-motion={motion ? "on" : "off"} style={accentTokenAliases}>
+    <div ref={attachConsole} data-site-shell="" data-area="console" data-theme={theme} data-motion={motion ? "on" : "off"}>
       <div data-console-part="console">
       <ShellRules />
       <a href="#console-content" data-console-part="skip">

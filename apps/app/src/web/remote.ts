@@ -5,7 +5,7 @@ import { scheduleAfter } from "./schedule.vibe";
 export interface Remote<T> {
   state: T | undefined;
   receivedAt?: number | undefined;
-  send(input: unknown): Promise<boolean>;
+  send: (input: unknown) => Promise<boolean>;
   error: string | undefined;
 }
 
