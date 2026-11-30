@@ -8,7 +8,8 @@ import { authenticatedSession } from "./session.vibe"
 import { bearerKey, failMeter, newRef, openMeter, servedKey, settleMeter } from "./gateway.vibe"
 import type { MeterOpen } from "./gateway.vibe"
 import { providerConfiguration } from "./gateway/provider-config.vibe"
-import { openRealtimeUpstream, realtimeRoute } from "./gateway/providers.ts"
+import { openRealtimeUpstream } from "./gateway/provider-io.vibe"
+import { realtimeRoute } from "./gateway/providers.ts"
 import { parseRealtimeClientFrame, parseRealtimeProviderFrame, realtimeClientMessage, realtimeModelId } from "./gateway/realtime.ts"
 
 const noStore = { "cache-control": "no-store" }
@@ -349,7 +350,7 @@ export effect function realtime() {
   }
   const meter = opened.meter
   const providerAt = try Clock.currentTimeMillis
-  const upstreamWebSocket = tryPromise(() => openRealtimeUpstream(selection)) catch () => undefined
+  const upstreamWebSocket = openRealtimeUpstream(selection) catch () => undefined
   if (upstreamWebSocket == undefined) {
     try failMeter(meter, false)
     return try oops("The realtime provider is unavailable. Nothing was served, so nothing was charged.", 502, "sonnely_error")

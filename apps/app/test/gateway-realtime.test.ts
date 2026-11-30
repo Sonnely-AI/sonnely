@@ -22,10 +22,15 @@ import { sessionApi } from "../src/api/session.vibe";
 
 const realtimeUpstream = vi.hoisted(() => ({ open: vi.fn() }));
 
-vi.mock("../src/api/gateway/providers.ts", async (importOriginal) => {
-  const actual = await importOriginal<object>();
-  return { ...actual, openRealtimeUpstream: realtimeUpstream.open };
-});
+vi.mock("tinfoil", () => ({
+  SecureClient: class {
+    ready() { return Promise.resolve(); }
+    getVerificationDocument() {
+      return { securityVerified: true, configRepo: "test/router", releaseDigest: "test-digest" };
+    }
+    createWebSocket = realtimeUpstream.open;
+  },
+}));
 
 const wallet = "realtime-test-wallet";
 const bearer = "realtime-test-secret";

@@ -2,7 +2,6 @@ import { createHash, createHmac } from "node:crypto";
 import { Readable } from "node:stream";
 import { createParser, type EventSourceMessage } from "eventsource-parser";
 import { verifyMessage } from "ethers";
-import { SecureClient } from "tinfoil";
 import { z } from "zod";
 import { catalog, type CatalogModel, type ModelRoute } from "../../../gen/app__console__catalog.ts";
 import { withinDeadline } from "./deadline.vibe";
@@ -176,22 +175,6 @@ export function upstreamChatBody(input: ChatInput, candidate: ChatRoute, cacheSe
   return JSON.stringify(body);
 }
 
-const tinfoilClient = new SecureClient({ userCacheSecret: "sonnely-explicit-scope" });
-const piiClient = new SecureClient({ enclaveURL: "https://pii-filter.tinfoil.sh", configRepo: "tinfoilsh/confidential-pii-cpu", transport: "tls" });
-export async function fetchTinfoil(init: RequestInit, path: `/v1/${string}` | "/redact" = "/v1/chat/completions") {
-  const client = path === "/redact" ? piiClient : tinfoilClient;
-  await client.ready();
-  const before = client.getVerificationDocument();
-  if (!before.securityVerified || !before.releaseDigest) throw new Error("Tinfoil router verification is unavailable.");
-  init.signal?.throwIfAborted();
-  const response = await client.fetch(path, init);
-  const verification = client.getVerificationDocument();
-  if (!verification.securityVerified || !verification.releaseDigest) {
-    await response.body?.cancel();
-    throw new Error("Tinfoil router verification is unavailable.");
-  }
-  return { response, evidence: { status: "attested_router" as const, config_repo: verification.configRepo, release_digest: verification.releaseDigest } };
-}
 export type RealtimeSelection = { provider: ProviderId; key: string; upstreamModel: string; route: ModelRoute; reserve: number };
 export function realtimeRoute(model: string, config: ProviderConfiguration): Result<RealtimeSelection> {
   const row = catalog.find((candidate) => candidate.routes.some((route) => route.endpoint === "realtime" && route.modelId === model));
@@ -202,15 +185,6 @@ export function realtimeRoute(model: string, config: ProviderConfiguration): Res
   if (!key) return bad(503, "Managed inference is awaiting provider activation.");
   if (route.session <= 0) return bad(503, "Realtime transcription is awaiting provider activation.");
   return ok({ provider, key, upstreamModel: row.upstreamId, route, reserve: route.session });
-}
-export async function openRealtimeUpstream(selection: RealtimeSelection) {
-  if (selection.provider !== "tinfoil") throw new Error("Realtime transcription is unavailable on this provider.");
-  await tinfoilClient.ready();
-  const verification = tinfoilClient.getVerificationDocument();
-  if (!verification.securityVerified || !verification.releaseDigest) throw new Error("Tinfoil router verification is unavailable.");
-  return tinfoilClient.createWebSocket("/v1/realtime?model=" + encodeURIComponent(selection.upstreamModel), {
-    wsOptions: { headers: { Authorization: "Bearer " + selection.key }, handshakeTimeout: 10_000, maxPayload: 64_000 },
-  });
 }
 export type UpstreamCall = { response: Response; evidence?: { status: "attested_router"; config_repo: string; release_digest: string } };
 export type ChatAttempt = UpstreamCall & { candidate: ChatRoute; body: string };
@@ -234,8 +208,7 @@ const completionSchema = z.object({
 export type UpstreamUsage = z.infer<typeof usageSchema>;
 export const publicUsage = (usage: UpstreamUsage) => ({ prompt_tokens: usage.prompt_tokens, completion_tokens: usage.completion_tokens, total_tokens: usage.prompt_tokens + usage.completion_tokens });
 export const cachedTokens = (usage: UpstreamUsage) => Math.min(usage.prompt_tokens, Math.max(0, usage.prompt_tokens_details?.cached_tokens ?? 0));
-export async function parseChatCompletion(response: Response) {
-  const text = await response.text();
+export function parseChatCompletion(text: string) {
   const parsed = completionSchema.safeParse(JSON.parse(text));
   if (!parsed.success) throw new Error("Provider returned incomplete usage.");
   return { completion: parsed.data, responseHash: sha256(text) };
@@ -642,17 +615,6 @@ export function specializedInputTokens(endpoint: string, body: Record<string, un
   }
   if (endpoint === "responses" || endpoint === "redact" || endpoint === "systemone" || endpoint === "audio/speech") return count(body.input ?? body.text ?? body.state);
   return 0;
-}
-export async function multipartForm(source: unknown, contentType: string) {
-  const chunks: Uint8Array[] = [];
-  for await (const chunk of source as AsyncIterable<Uint8Array>) chunks.push(typeof chunk === "string" ? new TextEncoder().encode(chunk) : chunk);
-  const bytes = new Uint8Array(chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0));
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return new Response(bytes, { headers: { "content-type": contentType } }).formData();
 }
 export function formModel(form: FormData, fallback: string) {
   const model = form.get("model");

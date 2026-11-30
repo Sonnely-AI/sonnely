@@ -1,4 +1,5 @@
 // spec/app/gateway/requests.md, "Story: Serve a metered completion"
+import { SecureClient } from "tinfoil"
 import { HttpClientRequest } from "effect/http"
 import { outboundJson, outboundResponse, requestLifetime, requestSignal } from "../outbound.vibe"
 import { withDeadline } from "./deadline.vibe"
@@ -7,10 +8,11 @@ import {
   type ChatInput,
   type ChatRoute,
   type ProviderKey,
+  type RealtimeSelection,
   type SpecializedSelection,
   type UpstreamBody,
   type UpstreamCall,
-  fetchTinfoil,
+  parseChatCompletion,
   parseNearBillingCosts,
   phalaReceiptId,
   providerUrls,
@@ -20,6 +22,62 @@ import {
   verifyNearEvidence,
   verifyPhalaEvidence,
 } from "./providers.ts"
+
+module node {
+  export function decodeMultipart(bytes: ArrayBuffer, contentType: string) {
+    return new Response(bytes, { headers: { "content-type": contentType } }).formData()
+  }
+}
+import { decodeMultipart } from node
+
+error ProviderVerificationUnavailable { message: string }
+
+const tinfoilClient = new SecureClient({ userCacheSecret: "sonnely-explicit-scope" })
+const piiClient = new SecureClient({ enclaveURL: "https://pii-filter.tinfoil.sh", configRepo: "tinfoilsh/confidential-pii-cpu", transport: "tls" })
+
+effect function tinfoilEvidence(client: SecureClient) {
+  const document = try Effect.try(() => client.getVerificationDocument())
+  if (!document.securityVerified || !document.releaseDigest)
+    throw new ProviderVerificationUnavailable({ message: "Tinfoil router verification is unavailable." })
+  return { status: "attested_router" as const, config_repo: document.configRepo, release_digest: document.releaseDigest }
+}
+
+effect function fetchTinfoil(path: `/v1/${string}` | "/redact", init: RequestInit, lifetime?: AbortSignal): UpstreamCall!unknown {
+  const client = path === "/redact" ? piiClient : tinfoilClient
+  try Effect.tryPromise(() => client.ready())
+  try tinfoilEvidence(client)
+  const response = try Effect.tryPromise((signal) => {
+    const request = requestSignal(signal, lifetime)
+    request.throwIfAborted()
+    return client.fetch(path, { ...init, signal: request })
+  })
+  const evidence = tinfoilEvidence(client) catch () => undefined
+  if (evidence === undefined) {
+    Effect.tryPromise(() => response.body?.cancel() ?? Promise.resolve()) catch () => undefined
+    throw new ProviderVerificationUnavailable({ message: "Tinfoil router verification is unavailable." })
+  }
+  return { response, evidence }
+}
+
+export effect function openRealtimeUpstream(selection: RealtimeSelection) {
+  if (selection.provider !== "tinfoil")
+    throw new ProviderVerificationUnavailable({ message: "Realtime transcription is unavailable on this provider." })
+  try Effect.tryPromise(() => tinfoilClient.ready())
+  try tinfoilEvidence(tinfoilClient)
+  return try Effect.tryPromise(() => tinfoilClient.createWebSocket("/v1/realtime?model=" + encodeURIComponent(selection.upstreamModel), {
+    wsOptions: { headers: { Authorization: "Bearer " + selection.key }, handshakeTimeout: 10_000, maxPayload: 64_000 },
+  }))
+}
+
+export effect function readChatCompletion(response: Response) {
+  const text = try Effect.tryPromise(() => response.text())
+  return try Effect.try(() => parseChatCompletion(text))
+}
+
+export effect function multipartForm(request: HttpServerRequest.HttpServerRequest, contentType: string) {
+  const bytes = try request.arrayBuffer
+  return try Effect.tryPromise(() => decodeMultipart(bytes, contentType))
+}
 
 error NoChatCandidate { message: string }
 
@@ -36,12 +94,7 @@ effect function postProvider(
     : { Authorization: "Bearer " + provider.key }
   const call = effect {
     if (provider.provider === "tinfoil") {
-      return try tryPromise((signal) => fetchTinfoil({
-        method: "POST",
-        headers,
-        body: payload.body,
-        signal: requestSignal(signal, lifetime),
-      }, path))
+      return try fetchTinfoil(path, { method: "POST", headers, body: payload.body }, lifetime)
     }
     const request = HttpClientRequest.post(providerUrls[provider.provider] + path, { headers })
     const outbound = payload.kind === "json"

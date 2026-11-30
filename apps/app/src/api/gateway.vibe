@@ -12,9 +12,9 @@ import * as Referrals from "../../gen/app__admin__referrals.effect.vibe"
 import { authenticatedWallet } from "./session.vibe"
 import { Fleet } from "../fleet.vibe"
 import { listedOperator, operatorBoundSse } from "../machines.vibe"
-import { type StreamFinal, cachedTokens, settleUsageCost, sliceTopResults, multipartForm, multipartInput, validateMultipart, parseSpecialized, specializedInputTokens, specializedRoute, chatSseNodeResponse, keyStatusPayload, idempotentRef, validIdempotencyKey, modelsPayload, parseChatCompletion, parseChatInput, providerModelsPayload, providerRequestReference, publicUsage, selectChat, sha256, tokenCharge } from "./gateway/providers.ts"
+import { type StreamFinal, cachedTokens, settleUsageCost, sliceTopResults, multipartInput, validateMultipart, parseSpecialized, specializedInputTokens, specializedRoute, chatSseNodeResponse, keyStatusPayload, idempotentRef, validIdempotencyKey, modelsPayload, parseChatInput, providerModelsPayload, providerRequestReference, publicUsage, selectChat, sha256, tokenCharge } from "./gateway/providers.ts"
 import { providerConfiguration } from "./gateway/provider-config.vibe"
-import { callChatCandidates, callSpecialized, nearEvidence, phalaEvidence } from "./gateway/provider-io.vibe"
+import { callChatCandidates, callSpecialized, multipartForm, nearEvidence, phalaEvidence, readChatCompletion } from "./gateway/provider-io.vibe"
 import { bindNearBillingId } from "./billing/reconciliation.vibe"
 
 module node {
@@ -383,7 +383,7 @@ export effect function inferChat(raw: unknown, key: WorkspaceKeys.Key | undefine
     return try inferenceFailure("The provider could not complete this request. Nothing was served, so nothing was charged.", 502, ref)
   }
   if (!selection.stream) {
-    const completed = tryPromise(() => parseChatCompletion(response)) catch () => undefined
+    const completed = readChatCompletion(response) catch () => undefined
     if (completed == undefined) {
       try failMeter(meter, false)
       return try inferenceFailure("The provider returned incomplete usage information. Nothing was served, so nothing was charged.", 502, ref)
@@ -614,7 +614,7 @@ export effect function inferSpecialized(path: string, endpoint: Requests.Endpoin
   if (multipart) {
     const contentType = request.headers["content-type"] ?? ""
     if (!contentType.startsWith("multipart/form-data")) return try inferenceFailure("Send multipart form data.", 415, ref)
-    form = tryPromise(() => multipartForm(request.source, contentType)) catch () => undefined
+    form = multipartForm(request, contentType) catch () => undefined
     if (form == undefined) return try inferenceFailure("The form data could not be read.", 400, ref)
     const formInput = try Effect.try(() => multipartInput(form!, fallbackModel))
     if (!formInput.ok) return try inferenceFailure(formInput.message, formInput.status, ref)
