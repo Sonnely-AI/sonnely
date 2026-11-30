@@ -1,14 +1,18 @@
 import * as Admin from "../gen/app__admin.effect.vibe"
 import * as Session from "../gen/app__session.effect.vibe"
+import * as Result from "effect/Result"
 import * as Schedule from "effect/Schedule"
 import { authenticatedSession, authenticatedWallet } from "./api/session.vibe"
-import { Fleet, fleetMachineNames, type FleetMachine } from "./fleet.vibe"
+import { Fleet, fleetMachineNames } from "./fleet.vibe"
 
-export interface MachineLike {
-  get(): unknown!!
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the channel payload type is erased at the protocol boundary
-  receive(input: unknown, by?: string): any!any
-  changes: Stream.Stream<unknown>
+interface MachineRejection {
+  readonly _tag: string
+}
+
+export interface MachineLike<T> {
+  get(): T!!
+  receive(input: unknown, by?: string): T!MachineRejection
+  changes: Stream.Stream<T>
 }
 
 export interface WritePolicy {
@@ -17,33 +21,33 @@ export interface WritePolicy {
   sender?: boolean
 }
 
-export interface MachineReader {
-  changes: Stream.Stream<unknown>
+export interface MachineReader<T> {
+  changes: Stream.Stream<T>
 }
 
-export interface Scoping {
+export interface Scoping<T> {
   visibility: "public" | "user"
-  project?: (state: any, wallet: string) => unknown
+  project?: (state: T, wallet: string) => unknown
 }
 
 export interface RegisteredMachine {
-  machine: MachineReader
-  scoping: Scoping
+  visibility: Scoping<unknown>["visibility"]
+  changesFor(wallet: string): Stream.Stream<unknown>
 }
 
 service MachineRegistry {
   static readonly key = "@repo/app/machines/MachineRegistry"
-  register(name: string, machine: MachineReader, scoping: Scoping): void!!
+  register(name: string, entry: RegisteredMachine): void!!
   entries(): Array<readonly [string, RegisteredMachine]>!!
 }
 
 const machineRegistry = Layer.effect(MachineRegistry, effect {
   const machines = try Ref.make(new Map<string, RegisteredMachine>())
   return {
-    effect register(name: string, machine: MachineReader, scoping: Scoping) {
+    effect register(name: string, entry: RegisteredMachine) {
       try Ref.update(machines, (current) => {
         const next = new Map(current)
-        next.set(name, { machine, scoping })
+        next.set(name, entry)
         return next
       })
     },
@@ -53,15 +57,19 @@ const machineRegistry = Layer.effect(MachineRegistry, effect {
   }
 })
 
-function registrationLayer(name: string, machine: MachineReader, scoping: Scoping) {
+function registrationLayer(name: string, entry: RegisteredMachine) {
   return Layer.effectDiscard(effect {
     const registry = try MachineRegistry
-    try registry.register(name, machine, scoping)
+    try registry.register(name, entry)
   })
 }
 
-export function machineRegistration(name: string, machine: MachineReader, scoping: Scoping = { visibility: "user" }) {
-  return Layer.provideMerge(registrationLayer(name, machine, scoping), machineRegistry)
+export function machineRegistration<T>(name: string, machine: MachineReader<T>, scoping: Scoping<T> = { visibility: "user" }) {
+  const entry: RegisteredMachine = {
+    visibility: scoping.visibility,
+    changesFor: (wallet) => Stream.map(machine.changes, (state) => scopedState(state, wallet, scoping)),
+  }
+  return Layer.provideMerge(registrationLayer(name, entry), machineRegistry)
 }
 
 const noStore = { "cache-control": "no-store" }
@@ -74,16 +82,20 @@ effect function observeFirstSeen(wallet: string) {
   found.value.send({ type: "firstSeen", id: wallet, subject: "User" }, wallet) catch () => undefined
 }
 
-effect function getState(m: MachineLike, scoping: Scoping) {
+function scopedState<T>(state: T, wallet: string, scoping: Scoping<T>): unknown {
+  return scoping.project != undefined && wallet != "" ? scoping.project(state, wallet) : state
+}
+
+effect function getState<T>(m: MachineLike<T>, scoping: Scoping<T>) {
   const wallet = try authenticatedWallet()
   if (scoping.visibility != "public" && wallet == "") return try HttpServerResponse.json({ error: "sign in required" }, { status: 401, headers: noStore })
   try observeFirstSeen(wallet)
   const state = try m.get()
-  const scoped = scoping.project != undefined && wallet != "" ? scoping.project(state, wallet) : state
+  const scoped = scopedState(state, wallet, scoping)
   return try HttpServerResponse.json(scoped, { headers: noStore })
 }
 
-effect function postEvent(m: MachineLike, policy: WritePolicy, scoping: Scoping) {
+effect function postEvent<T>(m: MachineLike<T>, policy: WritePolicy, scoping: Scoping<T>) {
   const request = try HttpServerRequest.HttpServerRequest
   if (!request.headers["content-type"]?.startsWith("application/json")) {
     return try HttpServerResponse.json({ error: "send application/json" }, { status: 415, headers: noStore })
@@ -99,23 +111,21 @@ effect function postEvent(m: MachineLike, policy: WritePolicy, scoping: Scoping)
   for (const field of policy.bind ?? []) {
     if (field in bound) bound[field] = wallet
   }
-  const sent = m.receive(bound, policy.sender == true ? wallet : undefined) catch (error) => error
-  const rejected = sent as { _tag?: string }
-  if (rejected && typeof rejected === "object" && "_tag" in rejected) {
-    const status = rejected._tag === "NotAnEvent" ? 400 : rejected._tag === "Rejected" ? 409 : 500
-    return try HttpServerResponse.json({ ok: false, error: rejected._tag }, { status, headers: noStore })
+  const sent = try Effect.result(m.receive(bound, policy.sender == true ? wallet : undefined))
+  if (Result.isFailure(sent)) {
+    const tag = sent.failure._tag
+    const status = tag == "NotAnEvent" ? 400 : tag == "Rejected" ? 409 : 500
+    return try HttpServerResponse.json({ ok: false, error: tag }, { status, headers: noStore })
   }
-  const scoped = scoping.project != undefined ? scoping.project(sent, wallet) : sent
-  return try HttpServerResponse.json({ ok: true, state: scoped }, { headers: noStore })
+  return try HttpServerResponse.json({ ok: true, state: scopedState(sent.success, wallet, scoping) }, { headers: noStore })
 }
 
 // spec/app/session.md, "Only an active session can sign out": a stream opened for one session is
 function sessionBound<A>(frames: Stream.Stream<A>, sessions: Session.Machine.Shape, digest: string): Stream.Stream<A> {
-  const revocation = effect {
-    for try (const state of sessions.changes) {
-      if (Session.activeWallet(state, digest, Date.now()) == "") break
-    }
-  }
+  const revocation = sessions.changes.pipe(
+    Stream.filter((state) => Session.activeWallet(state, digest, Date.now()) == ""),
+    Stream.runHead,
+  )
   return frames.pipe(
     Stream.takeWhileEffect(effect () => {
       return Session.activeWallet(try sessions.get(), digest, Date.now()) != ""
@@ -149,13 +159,13 @@ export effect function sessionBoundSse(pushes: Stream.Stream<string>, wallet: st
   })
 }
 
-effect function getStream(m: MachineLike, scoping: Scoping) {
+effect function getStream<T>(m: MachineLike<T>, scoping: Scoping<T>) {
   const session = try authenticatedSession()
   const wallet = session.wallet
   if (scoping.visibility != "public" && wallet == "") return try HttpServerResponse.json({ error: "sign in required" }, { status: 401, headers: noStore })
   try observeFirstSeen(wallet)
   const pushes = Stream.map(m.changes, (raw) => {
-    const state = scoping.project != undefined && wallet != "" ? scoping.project(raw, wallet) : raw
+    const state = scopedState(raw, wallet, scoping)
     return `data: ${JSON.stringify(state)}\n\n`
   })
   return try sessionBoundSse(pushes, wallet, session.digest)
@@ -220,11 +230,8 @@ effect function getMultiplexedStream(registry: MachineRegistry.Shape) {
   const session = try authenticatedSession()
   const wallet = session.wallet
   const machines = try registry.entries()
-  const visible = machines.filter(([, entry]) => entry.scoping.visibility == "public" || (entry.scoping.visibility == "user" && wallet != ""))
-  const streams = visible.map(([name, entry]) => Stream.map(entry.machine.changes, (raw) => {
-    const state = entry.scoping.project != undefined && wallet != "" ? entry.scoping.project(raw, wallet) : raw
-    return `data: ${JSON.stringify({ machine: name, state })}\n\n`
-  }))
+  const visible = machines.filter(([, entry]) => entry.visibility == "public" || (entry.visibility == "user" && wallet != ""))
+  const streams = visible.map(([name, entry]) => Stream.map(entry.changesFor(wallet), (state) => `data: ${JSON.stringify({ machine: name, state })}\n\n`))
   if (wallet != "") {
     const fleet = try Fleet
     for (const name of fleetMachineNames) {
@@ -244,7 +251,7 @@ const multiplexedMachines = Layer.provideMerge(
   machineRegistry,
 )
 
-export function machineReadApi(name: string, m: MachineLike, scoping: Scoping = { visibility: "user" }) {
+export function machineReadApi<T>(name: string, m: MachineLike<T>, scoping: Scoping<T> = { visibility: "user" }) {
   return Layer.mergeAll(
     HttpRouter.add("GET", `/api/machines/${name}`, getState(m, scoping)),
     HttpRouter.add("GET", `/api/machines/${name}/stream`, getStream(m, scoping)),
@@ -253,7 +260,7 @@ export function machineReadApi(name: string, m: MachineLike, scoping: Scoping = 
   )
 }
 
-export function machineApi(name: string, m: MachineLike, policy: WritePolicy = { events: [] }, scoping: Scoping = { visibility: "user" }) {
+export function machineApi<T>(name: string, m: MachineLike<T>, policy: WritePolicy = { events: [] }, scoping: Scoping<T> = { visibility: "user" }) {
   return Layer.mergeAll(
     HttpRouter.add("GET", `/api/machines/${name}`, getState(m, scoping)),
     HttpRouter.add("POST", `/api/machines/${name}`, provideService(postEvent(m, policy, scoping), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),

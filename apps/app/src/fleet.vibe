@@ -7,17 +7,11 @@ import * as GatewayBatch from "../gen/app__gateway__batch.effect.vibe"
 
 export interface FleetMachine {
   get(): unknown!!
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the channel payload type is erased at the protocol boundary
-  receive(input: unknown): any!any
+  receive(input: unknown): unknown!unknown
   changes: Stream.Stream<unknown>
 }
 
 export const fleetMachineNames = ["console", "console__chat", "console__logs", "console__batch"]
-
-interface Storekv {
-  get(key: string): (string | undefined)!any
-  set(key: string, value: string): void!any
-}
 
 // spec/app/console/index.md, "The console starts unnamed with factory defaults"
 function withConsoleDefaults(parsed: unknown) {
@@ -26,7 +20,7 @@ function withConsoleDefaults(parsed: unknown) {
   return typeof state.history == "boolean" ? parsed : { ...state, history: true }
 }
 
-effect function buildConsole(kv: Storekv, key: string) {
+effect function buildConsole(kv: KeyValueStore.KeyValueStore, key: string) {
   effect function load() {
     const found = try Effect.orDie(kv.get(key))
     if (found === undefined) return Console.initial
@@ -36,12 +30,7 @@ effect function buildConsole(kv: Storekv, key: string) {
   return try Effect.orDie(Console.machineOver(load, (next) => Effect.orDie(kv.set(key, JSON.stringify(next)))))
 }
 
-interface Storekv {
-  get(key: string): (string | undefined)!any
-  set(key: string, value: string): void!any
-}
-
-effect function buildChat(kv: Storekv, key: string) {
+effect function buildChat(kv: KeyValueStore.KeyValueStore, key: string) {
   effect function load() {
     const found = try Effect.orDie(kv.get(key))
     if (found === undefined) return Chat.initial
@@ -51,11 +40,6 @@ effect function buildChat(kv: Storekv, key: string) {
   return try Effect.orDie(Chat.machineOver(load, (next) => Effect.orDie(kv.set(key, JSON.stringify(next)))))
 }
 
-interface Storekv {
-  get(key: string): (string | undefined)!any
-  set(key: string, value: string): void!any
-}
-
 // spec/app/console/logs.md, "A request row records what ran, how it ended and what it cost"
 function withEntryTimes(parsed: unknown) {
   if (parsed == undefined || typeof parsed != "object" || !Array.isArray((parsed as { entries?: unknown }).entries)) return parsed
@@ -63,7 +47,7 @@ function withEntryTimes(parsed: unknown) {
   return { ...state, entries: state.entries.map((entry) => (typeof entry.time == "number" ? entry : { ...entry, time: 0 })) }
 }
 
-effect function buildLogs(kv: Storekv, key: string) {
+effect function buildLogs(kv: KeyValueStore.KeyValueStore, key: string) {
   effect function load() {
     const found = try Effect.orDie(kv.get(key))
     if (found === undefined) return Logs.initial
@@ -73,12 +57,7 @@ effect function buildLogs(kv: Storekv, key: string) {
   return try Effect.orDie(Logs.machineOver(load, (next) => Effect.orDie(kv.set(key, JSON.stringify(next)))))
 }
 
-interface Storekv {
-  get(key: string): (string | undefined)!any
-  set(key: string, value: string): void!any
-}
-
-effect function buildBatch(kv: Storekv, key: string) {
+effect function buildBatch(kv: KeyValueStore.KeyValueStore, key: string) {
   effect function load() {
     const found = try Effect.orDie(kv.get(key))
     if (found === undefined) return Batch.initial
@@ -88,7 +67,7 @@ effect function buildBatch(kv: Storekv, key: string) {
   return try Effect.orDie(Batch.machineOver(load, (next) => Effect.orDie(kv.set(key, JSON.stringify(next)))))
 }
 
-effect function buildGatewayBatch(kv: Storekv, key: string) {
+effect function buildGatewayBatch(kv: KeyValueStore.KeyValueStore, key: string) {
   effect function load() {
     const found = try Effect.orDie(kv.get(key))
     if (found === undefined) return GatewayBatch.initial
@@ -139,8 +118,7 @@ export const fleetLive = Layer.effect(Fleet, effect {
         return [held.machine, next] as const
       })
       if (cached != undefined) return cached
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the four machine shapes unify only as erasure
-      const built: any = name == "console" ? try buildConsole(kv, key)
+      const built: FleetMachine = name == "console" ? try buildConsole(kv, key)
         : name == "console__chat" ? try buildChat(kv, key)
         : name == "console__logs" ? try buildLogs(kv, key)
         : name == "gateway-batch" ? try buildGatewayBatch(kv, key)
@@ -148,7 +126,7 @@ export const fleetLive = Layer.effect(Fleet, effect {
       return try Ref.modify(cache, (current: Map<string, CachedMachine>) => {
         const existing = current.get(key)
         if (existing != undefined) return [existing.machine, current] as const
-        const entry = trackedEntry(built as FleetMachine)
+        const entry = trackedEntry(built)
         const next = new Map(current)
         next.set(key, entry)
         for (const [held, cachedEntry] of next) {
