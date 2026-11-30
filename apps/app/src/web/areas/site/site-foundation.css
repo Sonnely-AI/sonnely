@@ -365,10 +365,6 @@
   justify-content: space-between;
 }
 
-[data-site-shell] :is(.closing,[data-home-closing]){
-  align-items: center;
-}
-
 [data-site-shell] :is(.closing,[data-home-closing],[data-inference="closing"]) p{
   margin-top: 8px;
   color: var(--muted-foreground);
