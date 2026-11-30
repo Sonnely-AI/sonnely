@@ -305,7 +305,7 @@ function ConsoleRail({
           href={path}
           onClick={dismissNavigation}
           aria-current={active ? "page" : undefined}
-          className={cn(railLinkClass, active ? "border-ring/42 bg-accent font-[610] text-foreground hover:bg-accent" : "text-muted-foreground hover:bg-secondary hover:text-foreground")}
+          className={cn(railLinkClass, active ? "border-ring/42 bg-accent font-610 text-foreground hover:bg-accent" : "text-muted-foreground hover:bg-secondary hover:text-foreground")}
         >
           <Icon size={18} className={active ? "text-ring" : undefined} aria-hidden="true" />
           <span>{title}</span>
@@ -323,14 +323,14 @@ function ConsoleRail({
           <Wallet size={17} aria-hidden="true" />
         </span>
         <span>
-          <strong className="block truncate text-[0.83rem] font-[630]">{profile ? profile.name || shorten(profile.wallet) : "Your workspace"}</strong>
+          <strong className="block truncate text-[0.83rem] font-630">{profile ? profile.name || shorten(profile.wallet) : "Your workspace"}</strong>
           <small className="block truncate text-[0.7rem] text-muted-foreground">{profile?.role === "admin" ? "Administrator" : profile ? "Solana wallet connected" : "Solana wallet access"}</small>
         </span>
       </a>
       <nav aria-label="Workspace navigation" data-console-part="rail-nav" className="mt-[0.3rem] [@media(width<=720px)]:grid [@media(width<=720px)]:grid-cols-[repeat(2,_1fr)]">
         {visibleGroups.map((group) => (
           <Fragment key={group.label}>
-            <p className="mt-[9px] px-[11px] pt-2 pb-[5px] font-mono text-[10px] uppercase tracking-[0.11em] text-muted-foreground [@media(width<=720px)]:col-span-full" data-console-part="rail-group-label">{group.label}</p>
+            <p className="mt-[9px] px-[11px] pt-2 pb-[5px] font-mono text-[10px] uppercase tracking-section-label text-muted-foreground [@media(width<=720px)]:col-span-full" data-console-part="rail-group-label">{group.label}</p>
             {sidebar(group.items)}
           </Fragment>
         ))}
@@ -355,7 +355,7 @@ function ConsoleRail({
         </a>
         <a className={balanceClass} data-console-part="balance" href="/console/billing" onClick={dismissNavigation}>
           <span className="text-muted-foreground text-[12px]">Credit balance</span>
-          <b className="font-mono text-[18px] font-[520]">{profile ? creditBalance(profile.balance) : "—"}</b>
+          <b className="font-mono text-[18px] font-520">{profile ? creditBalance(profile.balance) : "—"}</b>
         </a>
       </div>
     </aside>
@@ -477,6 +477,10 @@ function useInviteCapture(signedIn: string) {
   }, [signedIn]);
 }
 
+/**
+ * @model spec/app/console/index.md
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function ConsoleFrame({ section, children }: { section: Section; children: ReactNode }) {
   const session = useSession();
   const settings = useRemote("console");

@@ -7,7 +7,7 @@ import type {
   RateUnit,
   Route,
 } from "../../../../gen/app__models.ts";
-import { markedUp } from "../../../../gen/app__models.ts";
+import { markedUp, tokenCharge } from "../../../../gen/app__models.ts";
 
 export const apiOrigin = "https://sonnely.com";
 export const apiBasePath = "/api/sonnely/v1";
@@ -142,11 +142,14 @@ export function requestCharge(
   cached: number,
   output: number,
 ) {
-  const micros =
-    (input - cached) * markedUp(rates.Input ?? 0) +
-    cached * markedUp(rates.Cached ?? rates.Input ?? 0) +
-    output * markedUp(rates.Output ?? 0);
-  return Math.ceil(micros / 1_000_000);
+  return tokenCharge(
+    markedUp(rates.Input ?? 0),
+    rates.Cached === undefined ? -1 : markedUp(rates.Cached),
+    markedUp(rates.Output ?? 0),
+    input,
+    cached,
+    output,
+  );
 }
 
 export function modelDetailHref({ provider, upstreamId }: Pick<CatalogEntry, "provider" | "upstreamId">) {

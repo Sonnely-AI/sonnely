@@ -9,7 +9,7 @@ export const splitPreviewBody = cn(previewBody, "[@media(width>=860px)]:grid-col
 
 export function PreviewCaption({ icon, title, note }: { icon: ReactNode; title: string; note?: string }) {
   return (
-    <figcaption className="flex flex-wrap items-center gap-1.75 border-b border-border bg-gradient-workspace-preview-edge px-[clamp(13px,1.8vw,20px)] py-2.5 font-mono text-[11.5px] font-medium leading-[normal] tracking-[0.045em] lowercase">
+    <figcaption className="flex flex-wrap items-center gap-1.75 border-b border-border bg-gradient-workspace-preview-edge px-[clamp(13px,1.8vw,20px)] py-2.5 font-mono text-[11.5px] font-medium leading-[normal] tracking-caption lowercase">
       {icon} <strong>{title}</strong>
       {note && <small className="ms-auto text-muted-foreground">{note}</small>}
     </figcaption>
@@ -33,12 +33,12 @@ export function PreviewMetric({
       variant === "workspace" ? "[align-content:start] [@media(width>=860px)]:py-1.5" : "content-start",
     )} data-preview-part="hero">
       <strong className={cn(
-        "font-mono text-[clamp(26px,2.9vw,38px)] font-[550] leading-[1.05] tracking-[-0.02em] text-foreground",
+        "font-mono text-[clamp(26px,2.9vw,38px)] font-550 leading-[1.05] tracking-numeric-value text-foreground",
         variant === "invoice" && "tabular-nums",
       )}>{value}</strong>
       <span className={cn(
-        "tracking-[0.045em] text-muted-foreground lowercase",
-        variant === "workspace" ? "[font:500_11.5px_var(--font-mono)]" : "font-mono text-[11.5px] font-medium",
+        "tracking-caption text-muted-foreground lowercase",
+        variant === "workspace" ? "[font:var(--font-weight-medium)_11.5px_var(--font-mono)]" : "font-mono text-[11.5px] font-medium",
       )}>{label}</span>
       {children}
     </div>
@@ -57,11 +57,11 @@ export function PreviewFacts({
   className?: string;
 }) {
   return (
-    <dl className={cn("m-0 grid content-start font-mono text-xs font-medium tracking-[0.02em]", className)} aria-label={label}>
+    <dl className={cn("m-0 grid content-start font-mono text-xs font-medium tracking-meta", className)} aria-label={label}>
       {rows.map(([term, value]) => (
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-[7.5px] not-first:border-t not-first:border-border/66" key={term}>
           <dt className="text-muted-foreground">{term}</dt>
-          <dd className="m-0 inline-flex items-center gap-1 text-end font-[560] text-foreground tabular-nums">{value}</dd>
+          <dd className="m-0 inline-flex items-center gap-1 text-end font-560 text-foreground tabular-nums">{value}</dd>
         </div>
       ))}
     </dl>

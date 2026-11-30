@@ -6,7 +6,10 @@ export type TextareaProps = Omit<ComponentProps<"textarea">, "children"> & {
   invalid?: boolean;
 };
 
-/** A text field of several lines that grows with what it holds. Name it with a `Label` or `aria-label`. */
+/**
+ * A text field of several lines that grows with what it holds. Name it with a `Label` or `aria-label`.
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function Textarea({ invalid = false, className, ...props }: TextareaProps) {
   return (
     <textarea

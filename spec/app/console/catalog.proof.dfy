@@ -102,6 +102,8 @@ lemma PricedPA()
 lemma PricedPB()
   ensures chatRoutesPriced(phalaB)
 {
+  assert phalaB[3].routes[0].input >= 0 && phalaB[3].routes[0].output >= 0;
+  assert phalaB[4].routes[0].input >= 0 && phalaB[4].routes[0].output >= 0;
 }
 
 lemma PricedT()

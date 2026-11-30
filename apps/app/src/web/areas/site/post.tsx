@@ -7,7 +7,7 @@ import { ProductIcon } from "./icons.tsx";
 import { JournalMeta } from "./journal-index.tsx";
 import { siteContainer, textLink } from "./ui.ts";
 
-const metaLabel = "font-mono text-[11px] font-[550] tracking-[0.095em] uppercase";
+const metaLabel = "font-mono text-[11px] font-550 tracking-eyebrow-wide uppercase";
 const tocLink = "rounded-compact text-muted-foreground no-underline hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground";
 const paragraph = "my-3 text-foreground/90 text-pretty";
 
@@ -42,7 +42,7 @@ export function PostPage({ slug }: { slug: string }) {
           </span>
           {article.category} · {readingMinutes(article)} min read
         </span>
-        <h1 className="max-w-[18ch] text-[clamp(34px,4.7vw,56px)] leading-[1.04] font-[660] tracking-[-0.055em] text-balance">{article.title}</h1>
+        <h1 className="max-w-[18ch] text-[clamp(34px,4.7vw,56px)] leading-[1.04] font-660 tracking-display-heading text-balance">{article.title}</h1>
         <p className="max-w-[64ch] text-[clamp(15px,1.4vw,18px)] leading-[1.55] text-muted-foreground">{article.summary}</p>
       </header>
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,620px)_minmax(0,1fr)] items-start gap-x-[clamp(24px,3vw,48px)] [@media(width<=1100px)]:grid-cols-[minmax(0,620px)] [@media(width<=1100px)]:justify-center" data-journal-part="post-layout">
@@ -51,7 +51,7 @@ export function PostPage({ slug }: { slug: string }) {
             <details className="group mb-5.5 hidden rounded-sm border border-border bg-card/88 shadow-edge-highlight [@media(width<=1100px)]:block" data-journal-part="minitoc">
               <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3.5 py-2 text-sm font-semibold text-foreground [&::-webkit-details-marker]:hidden">
                 <List className="text-ring" size={15} aria-hidden="true" /> On this page
-                <span className="ml-auto text-muted-foreground text-[12px] font-[500]" data-journal-part="minitoc-count">{sections.length} sections</span>
+                <span className="ml-auto text-muted-foreground text-[12px] font-medium" data-journal-part="minitoc-count">{sections.length} sections</span>
                 <ChevronDown className="text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none" size={14} aria-hidden="true" />
               </summary>
               <nav aria-label="On this page" className="grid gap-0.5 border-t border-border px-2 pt-1 pb-2.5">
@@ -66,7 +66,7 @@ export function PostPage({ slug }: { slug: string }) {
               <p className={paragraph} key={item}>{item}</p>
             ) : (
               <section key={item.heading}>
-                <h2 className="mt-8.5 mb-3 scroll-mt-26.25 text-[clamp(24px,2.5vw,31px)] leading-[1.15] font-[650] tracking-[-0.035em]" id={sectionId(item.heading)}>{item.heading}</h2>
+                <h2 className="mt-8.5 mb-3 scroll-mt-26.25 text-[clamp(24px,2.5vw,31px)] leading-[1.15] font-650 tracking-section-heading" id={sectionId(item.heading)}>{item.heading}</h2>
                 {item.paragraphs.map((text) => (
                   <p className={paragraph} key={text}>{text}</p>
                 ))}
@@ -74,7 +74,7 @@ export function PostPage({ slug }: { slug: string }) {
             ),
           )}
           {article.related && (
-            <a className={cn("inline-flex items-center gap-2.5 mt-6", "min-h-11 [padding:7px_13px] border border-border rounded-sm bg-card text-foreground text-[14px] font-[600] no-underline [&_svg]:text-ring [&:is(:hover,:focus-visible)]:bg-accent [&:is(:hover,:focus-visible)]:text-ring")} data-journal-part="reflink" href={article.related[0]}>
+            <a className={cn("inline-flex items-center gap-2.5 mt-6", "min-h-11 [padding:7px_13px] border border-border rounded-sm bg-card text-foreground text-[14px] font-semibold no-underline [&_svg]:text-ring [&:is(:hover,:focus-visible)]:bg-accent [&:is(:hover,:focus-visible)]:text-ring")} data-journal-part="reflink" href={article.related[0]}>
               {article.related[1]} <ArrowUpRight size={14} aria-hidden="true" />
             </a>
           )}
@@ -84,7 +84,7 @@ export function PostPage({ slug }: { slug: string }) {
               {related.map((entry) => (
                 <a className="grid min-h-24 content-start gap-1.75 rounded-lg border border-border bg-card p-4 text-foreground no-underline hover:border-ring/50 hover:bg-secondary focus-visible:border-ring/50 focus-visible:bg-secondary" data-journal-part="card" href={"/blog/" + entry.slug} key={entry.slug}>
                   <JournalMeta article={entry} />
-                  <strong className="text-[16.5px] leading-[1.25] font-[650] tracking-[-0.02em]">{entry.title}</strong>
+                  <strong className="text-[16.5px] leading-[1.25] font-650 tracking-numeric-value">{entry.title}</strong>
                   <small className="line-clamp-2 text-[13px] leading-[1.45] text-muted-foreground">{entry.summary}</small>
                 </a>
               ))}

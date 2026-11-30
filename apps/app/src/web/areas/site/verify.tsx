@@ -140,7 +140,7 @@ function ReceiptGuide() {
     <div className="grid gap-5">
       <div className="[&+[data-verify-note]]:[border-top:1px_solid_var(--border)] [&+[data-verify-note]]:pt-4.5" data-verify-note="">
         <h3 className="text-sm font-medium">Get a receipt in three steps</h3>
-        <ol className="grid gap-1.75 [margin:6px_0_0] ps-[1.35rem] text-muted-foreground text-[13px] leading-[1.55] [list-style:decimal] [&_li::marker]:text-ring [&_li::marker]:font-[640]" data-verify-steps="">
+        <ol className="grid gap-1.75 [margin:6px_0_0] ps-[1.35rem] text-muted-foreground text-[13px] leading-[1.55] [list-style:decimal] [&_li::marker]:text-ring [&_li::marker]:font-640" data-verify-steps="">
           <li>
             Enable <strong className="text-foreground">Include verification receipt</strong>{" "}
             in Playground, or send <code className={monoSm}>X-Sonnely-Receipt: v1</code>{" "}
@@ -268,7 +268,7 @@ function ReceiptInspector() {
               }}
             />
           </div>
-          <details className="grid gap-3 [border-top:1px_solid_var(--border)] [border-bottom:1px_solid_var(--border)] [padding:14px_0] [&_summary]:flex [&_summary]:items-center [&_summary]:gap-2 [&_summary]:cursor-pointer [&_summary]:text-[14px] [&_summary]:font-[620] [&_summary::before]:[content:'+'] [&_summary::before]:w-3.5 [&_summary::before]:text-muted-foreground [&_summary::before]:font-mono [&[open]_summary::before]:[content:'−']" data-verify-files="">
+          <details className="grid gap-3 [border-top:1px_solid_var(--border)] [border-bottom:1px_solid_var(--border)] [padding:14px_0] [&_summary]:flex [&_summary]:items-center [&_summary]:gap-2 [&_summary]:cursor-pointer [&_summary]:text-[14px] [&_summary]:font-620 [&_summary::before]:[content:'+'] [&_summary::before]:w-3.5 [&_summary::before]:text-muted-foreground [&_summary::before]:font-mono [&[open]_summary::before]:[content:'−']" data-verify-files="">
             <summary className="cursor-pointer text-sm font-medium">
               Compare exact upstream files
             </summary>

@@ -1,23 +1,16 @@
 // spec/app/console/batch.md, "Story: Prepare and run a batch"
-import { waitUnlessAborted } from "../../schedule.vibe";
-import { loadBatchCheckpoint, saveBatchCheckpoint, withBatchWallet } from "./batch-storage.vibe";
-import { browserRequest } from "../../browser-transport.vibe";
+import { Effect } from "effect";
+import { batchEndpoint, batchExport, batchMachine, keyShape, resetInFlight, type BatchIssue, type BatchJob, type BatchRow } from "./batch-data.ts";
+import { clearBatch as clearSavedBatch, importBatch as importSavedBatch, readBatch, runBatch, type Update } from "./batch-workflow.vibe";
 import { ArrowUpRight, Download, Files, KeyRound, Pause, Play, RefreshCw, Upload } from "lucide-react";
 import { Suspense, use, useCallback, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Select, Alert, Button, Card, Input, Label, Progress } from "@repo/ui";
-import { z } from "zod";
-import type { Batch } from "../../../../gen/app__console__batch.ts";
-import { catalog } from "../../../../gen/app__console__catalog.ts";
-import { readRemoteState, useRemote, type Remote } from "../../remote.ts";
+import type { Batch, Event as BatchEvent } from "../../../../gen/app__console__batch.ts";
+import { useRemote, type Remote } from "../../remote.ts";
 import { useWorkspaceSession } from "./frame.tsx";
 import { WorkspaceHeading, creditBalance } from "./bits.tsx";
-import { providerIds, providerNames } from "./logs-shared.tsx";
+import { providerNames } from "./logs-shared.tsx";
 
-const batchLimits = { rows: 200, bytes: 4 * 1024 * 1024, delayMs: 5000 } as const;
-const batchEndpoint = "/v1/chat/completions";
-const batchMachine = "console__batch";
-const interruptedDetail = "The tab closed while this request was in flight.";
-const utf8 = new TextEncoder();
 const statusLabels = {
   queued: "Queued",
   sending: "In progress or interrupted",
@@ -48,103 +41,6 @@ const example = {
   },
 };
 
-const requestLimits = { bodyBytes: 36_000, messages: 32, charactersPerMessage: 12_000, defaultOutputTokens: 512, maxOutputTokens: 2_048 } as const;
-const toolName = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
-const callId = z.string().min(1).max(200);
-const jsonSchema = z.record(z.string(), z.json());
-const functionTool = z.strictObject({
-  type: z.literal("function"),
-  function: z.strictObject({
-    name: toolName,
-    description: z.string().max(2048).optional(),
-    parameters: jsonSchema.optional(),
-    strict: z.boolean().nullable().optional(),
-  }),
-});
-const toolChoice = z.union([
-  z.enum(["auto", "none", "required"]),
-  z.strictObject({ type: z.literal("function"), function: z.strictObject({ name: toolName }) }),
-]);
-const toolCall = z.object({
-  id: callId,
-  type: z.literal("function"),
-  function: z.object({ name: toolName, arguments: z.string() }),
-});
-const responseFormat = z.discriminatedUnion("type", [
-  z.strictObject({ type: z.literal("text") }),
-  z.strictObject({ type: z.literal("json_object") }),
-  z.strictObject({
-    type: z.literal("json_schema"),
-    json_schema: z.strictObject({
-      name: toolName,
-      description: z.string().max(2048).optional(),
-      schema: jsonSchema,
-      strict: z.boolean().nullable().optional(),
-    }),
-  }),
-]);
-const messageText = z.string().min(1).max(requestLimits.charactersPerMessage);
-const completionMessage = z.discriminatedUnion("role", [
-  z.strictObject({ role: z.literal("system"), content: messageText }),
-  z.strictObject({ role: z.literal("user"), content: messageText }),
-  z.strictObject({
-    role: z.literal("assistant"),
-    content: messageText.nullable().optional(),
-    tool_calls: z.array(toolCall).min(1).max(16).optional(),
-  }),
-  z.strictObject({ role: z.literal("tool"), content: messageText, tool_call_id: z.string().min(1).max(200) }),
-]);
-const providerPin = z.strictObject({ only: z.tuple([z.enum(providerIds)]) });
-const batchBody = z.strictObject({
-  model: z.string().min(1).max(100),
-  messages: z.array(completionMessage).min(1).max(requestLimits.messages),
-  max_tokens: z.int().min(1).max(requestLimits.maxOutputTokens).optional(),
-  max_cost_microusd: z.int().positive().optional(),
-  provider: providerPin.optional(),
-  stream: z.literal(false).optional(),
-  tools: z.array(functionTool).min(1).max(16).optional(),
-  tool_choice: toolChoice.optional(),
-  response_format: responseFormat.optional(),
-});
-const batchRequestBody = batchBody.extend({ provider: providerPin, max_cost_microusd: z.int().positive() });
-const inputLine = z.strictObject({
-  custom_id: z.string().trim().min(1).max(120).regex(/^[^\p{Cc}]+$/u),
-  method: z.literal("POST"),
-  url: z.enum([batchEndpoint, "/api/sonnely/v1/chat/completions", "/chat/completions"]),
-  body: batchBody,
-});
-const batchStatuses = ["queued", "sending", "succeeded", "failed", "blocked", "interrupted", "review"] as const;
-const batchRowSchema = z.object({
-  customId: z.string(),
-  body: batchRequestBody,
-  estimatedMaximum: z.int().nonnegative(),
-  status: z.enum(batchStatuses),
-  detail: z.string().optional(),
-  reference: z.string().optional(),
-  keyFingerprint: z.string().regex(/^[a-f0-9]{64}$/).optional(),
-  httpStatus: z.int().optional(),
-  output: z.unknown().optional(),
-});
-const batchJobSchema = z.object({
-  version: z.literal(1),
-  id: z.uuid(),
-  filename: z.string(),
-  createdAt: z.int(),
-  lastSentAt: z.int().optional(),
-  rows: z.array(batchRowSchema).min(1).max(batchLimits.rows),
-});
-type BatchRow = z.infer<typeof batchRowSchema>;
-type BatchJob = z.infer<typeof batchJobSchema>;
-type BatchIssue = { line: number; detail: string };
-
-type ProviderId = (typeof providerIds)[number];
-
-const chatRoutes = catalog.flatMap((model) =>
-  model.routes
-    .filter((route) => route.endpoint === "chat/completions")
-    .map((route) => ({ provider: model.provider as ProviderId, modelId: route.modelId, input: route.input, output: route.output })),
-);
-
 function downloadFile(filename: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: "application/x-ndjson" }));
   const link = document.createElement("a");
@@ -158,19 +54,6 @@ const batchActionsClass = "flex flex-wrap items-center gap-2 [&>:is(button,a)]:m
 
 type BatchBoot = { job: BatchJob | undefined; error: string };
 
-function savedBatchJob(value: unknown): BatchJob | undefined {
-  const parsed = batchJobSchema.safeParse(value);
-  return parsed.success ? parsed.data : undefined;
-}
-
-async function readBatch(wallet: string) {
-  const checkpoint = await loadBatchCheckpoint(wallet);
-  if (checkpoint === undefined) return;
-  const job = savedBatchJob(checkpoint);
-  if (!job) throw new Error("This device’s saved batch cannot be opened.");
-  return job;
-}
-
 function rememberBatch(wallet: string, job: BatchJob | undefined, error = "") {
   const reading = batchReads.get(wallet);
   if (reading) {
@@ -179,176 +62,14 @@ function rememberBatch(wallet: string, job: BatchJob | undefined, error = "") {
   }
 }
 
-async function writeBatch(wallet: string, job?: BatchJob) {
-  await saveBatchCheckpoint(wallet, job);
-  rememberBatch(wallet, job);
-}
-
-function replaceRow(job: BatchJob, index: number, row: BatchRow) {
-  const rows = job.rows.slice();
-  rows[index] = row;
-  return { ...job, rows };
-}
-
-function resetInFlight(job: BatchJob) {
-  let changed = false;
-  const rows = job.rows.map((row) => {
-    if (row.status !== "sending") return row;
-    changed = true;
-    return { ...row, status: "interrupted" as const, detail: interruptedDetail };
-  });
-  return changed ? { ...job, rows } : job;
-}
-
-function waitForBatchSlot(lastSentAt: number | undefined, signal: AbortSignal) {
-  const delay = Math.max(0, (lastSentAt ?? 0) + batchLimits.delayMs - Date.now());
-  if (!delay || signal.aborted) return;
-  return waitUnlessAborted(delay, signal);
-}
-
-function record(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function routeCapabilities(modelId: string, provider: string) {
-  const deepseek = modelId === "deepseek-ai/DeepSeek-V4.1-Flash-1017";
-  return {
-    tools: deepseek && (provider === "phala" || provider === "tinfoil") && agentFeatures,
-    structured_outputs: deepseek && provider === "tinfoil" && agentFeatures,
-  };
-}
-
-const agentFeatures = false;
-const knownModels = new Set(chatRoutes.map((route) => route.modelId));
-
-function prepareLine(value: unknown): { row: BatchRow } | { issue: string } {
-  const parsed = inputLine.safeParse(value);
-  if (!parsed.success) {
-    const path = parsed.error.issues[0]?.path.join(".");
-    return { issue: path ? "Check " + path + " for a nonstreaming chat request." : "Expected a JSONL chat request." };
-  }
-  const { custom_id: customId, body } = parsed.data;
-  if (!knownModels.has(body.model)) return { issue: "The model is not in the Sonnely chat catalog." };
-  const requested = body.provider?.only[0];
-  const route = chatRoutes.find((candidate) => candidate.modelId === body.model && (requested ? candidate.provider === requested : candidate.provider === "near-ai"))
-    ?? chatRoutes.find((candidate) => candidate.modelId === body.model && (!requested || candidate.provider === requested));
-  if (!route) return { issue: "No available route matches this model and provider." };
-  const capabilities = routeCapabilities(body.model, route.provider);
-  const usesTools = body.tools || body.tool_choice !== undefined || body.messages.some((item) => item.role === "tool" || (item.role === "assistant" && item.tool_calls));
-  if (usesTools && !capabilities.tools) return { issue: "Tool calls are unavailable on this route." };
-  if (body.response_format && body.response_format.type !== "text" && !capabilities.structured_outputs) return { issue: "Structured output is unavailable on this route." };
-  if (body.tool_choice && !body.tools) return { issue: "tool_choice requires tools." };
-  if (body.messages.some((item) => item.role === "assistant" && !item.content && !item.tool_calls)) return { issue: "Assistant messages require content or tool calls." };
-  const shape = { tools: body.tools, tool_choice: body.tool_choice, response_format: body.response_format };
-  const bytes = utf8.encode(JSON.stringify(body.messages)).length + (body.tools || body.tool_choice || body.response_format ? utf8.encode(JSON.stringify(shape)).length : 0);
-  const estimatedMaximum = Math.max(1, Math.ceil((route.input * (bytes + 256)) / 1_000_000 + (route.output * (body.max_tokens ?? requestLimits.defaultOutputTokens)) / 1_000_000));
-  if (body.max_cost_microusd !== undefined && estimatedMaximum > body.max_cost_microusd) return { issue: "The reservation estimate exceeds max_cost_microusd." };
-  const request: BatchRow["body"] = { ...body, provider: { only: [route.provider] }, max_cost_microusd: body.max_cost_microusd ?? estimatedMaximum };
-  if (utf8.encode(JSON.stringify(request)).length > requestLimits.bodyBytes) return { issue: "The request exceeds Sonnely’s per-request body limit." };
-  return { row: { customId, body: request, estimatedMaximum, status: "queued" } };
-}
-
-function preflightBatch(text: string) {
-  const rows: BatchRow[] = [];
-  const issues: BatchIssue[] = [];
-  const ids = new Set<string>();
-  let issueCount = 0;
-  const reject = (line: number, detail: string) => {
-    issueCount++;
-    if (issues.length < 12) issues.push({ line, detail });
-  };
-  if (utf8.encode(text).length > batchLimits.bytes) {
-    reject(0, "Choose a file up to 4 MiB.");
-    return { rows, issues, issueCount };
-  }
-  let inputCount = 0;
-  for (const [index, raw] of text.replace(/^\uFEFF/, "").split(/\r?\n/).entries()) {
-    if (!raw.trim()) continue;
-    const line = index + 1;
-    if (++inputCount > batchLimits.rows) {
-      reject(line, "Split this file into batches of at most 200 requests.");
-      break;
-    }
-    let data: unknown;
-    try {
-      data = JSON.parse(raw);
-    } catch {
-      reject(line, "Expected one complete JSON object on this line.");
-      continue;
-    }
-    const result = prepareLine(data);
-    if ("issue" in result) reject(line, result.issue);
-    else if (ids.has(result.row.customId)) reject(line, "Each custom_id must be unique.");
-    else {
-      ids.add(result.row.customId);
-      rows.push(result.row);
-    }
-  }
-  if (!inputCount) reject(0, "The file contains no requests.");
-  return { rows, issues, issueCount };
-}
-
-function batchExport(job: BatchJob, kind: "results" | "needs-attention") {
-  const lines = job.rows.flatMap((row) => {
-    const succeeded = row.status === "succeeded";
-    if ((kind === "results") !== succeeded) return [];
-    return [JSON.stringify({
-      custom_id: row.customId,
-      status: row.status === "sending" ? "interrupted" : row.status,
-      request_id: row.reference ?? null,
-      response: succeeded ? { status_code: row.httpStatus, body: row.output } : null,
-      error: succeeded ? null : { status_code: row.httpStatus ?? null, message: row.detail ?? null },
-    })];
-  });
-  return lines.length ? lines.join("\n") + "\n" : "";
-}
-
-const keyShape = /^sonnely_live_[A-Za-z0-9_-]{20,80}$/;
-
-function batchKeyError(httpStatus: number | undefined) {
-  return httpStatus === 401;
-}
-
-async function sendBatchRow(wallet: string, key: string, jobId: string, index: number, row: BatchRow): Promise<BatchRow> {
-  try {
-    const response = await browserRequest("/api/sonnely/batch/chat", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: `Bearer ${key}`,
-        "idempotency-key": `batch:${jobId}:${index}`,
-        "x-sonnely-batch-wallet": wallet,
-      },
-      body: JSON.stringify(row.body),
-    });
-    const reference = response.headers.get("x-sonnely-request-id") ?? undefined;
-    const validReference = reference && /^[a-z0-9]{20,80}$/.test(reference) ? reference : undefined;
-    let output: unknown;
-    let detail = "";
-    try {
-      output = await response.json();
-      if (record(output) && typeof output.error === "string") detail = output.error.slice(0, 240);
-      else if (record(output) && record(output.error) && typeof output.error.message === "string") detail = output.error.message.slice(0, 240);
-    } catch {
-      output = undefined;
-    }
-    if (response.ok && validReference && record(output) && Array.isArray(output.choices)) return { ...row, status: "succeeded", reference: validReference, httpStatus: response.status, output, detail: undefined };
-    if (response.status === 409 && validReference) return { ...row, status: "review", reference: validReference, httpStatus: response.status, detail: detail || "This request may already have been accepted. Check settlement in Request logs." };
-    if (response.status === 401 && !validReference) return { ...row, status: "blocked", httpStatus: response.status, detail: detail || "The inference key was refused. Paste a valid key and run the batch again." };
-    if ([402, 403, 429].includes(response.status) && !validReference) return { ...row, status: "blocked", httpStatus: response.status, detail: detail || "The workspace cannot send more batch requests right now." };
-    if ([400, 404, 413, 415, 422].includes(response.status) && !validReference) return { ...row, status: "failed", httpStatus: response.status, detail: detail || "The batch request was rejected before inference." };
-    return validReference
-      ? { ...row, status: "review", reference: validReference, httpStatus: response.status, detail: detail || "Check settlement in Request logs." }
-      : { ...row, status: "interrupted", httpStatus: response.status, detail: detail || "The request outcome is unknown." };
-  } catch (failure) {
-    return { ...row, status: "interrupted", detail: failure instanceof Error ? failure.message.slice(0, 240) : "The request outcome is unknown." };
-  }
-}
-
 function workMessage(error: unknown) {
   return error instanceof Error ? error.message : "Batch could not continue.";
 }
 
+/**
+ * @model spec/app/console/batch.md
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function BatchSection() {
   const session = useWorkspaceSession();
   const machine = useRemote(batchMachine);
@@ -380,7 +101,7 @@ function readBoot(wallet: string) {
   let reading = batchReads.get(wallet);
   if (!reading) {
     const boot: BatchBoot = { job: undefined, error: "" };
-    const promise = readBatch(wallet)
+    const promise = Effect.runPromise(readBatch(wallet))
       .then((job) => {
         boot.job = job ? resetInFlight(job) : undefined;
         return boot;
@@ -444,35 +165,6 @@ type BatchViewActions = {
   noteUploader: (node: HTMLInputElement | null) => void;
   noteSummary: (node: HTMLHeadingElement | null) => void;
 };
-
-async function sendMachine(machine: Remote<Batch>, wallet: string, index: number, row: BatchRow) {
-  if (row.status === "succeeded") return machine.send({ type: "succeed", index }, wallet);
-  if (row.status === "failed") return machine.send({ type: "failed", index, detail: row.detail ?? "" }, wallet);
-  if (row.status === "blocked") return machine.send({ type: "block", index, detail: row.detail ?? "" }, wallet);
-  if (row.status === "interrupted") return machine.send({ type: "interrupt", index, detail: row.detail ?? "" }, wallet);
-  if (row.status === "review") return machine.send({ type: "review", index, detail: row.detail ?? "" }, wallet);
-  return true;
-}
-
-async function recoverBatchCheckpoint(wallet: string, machine: Remote<Batch>, loaded: BatchJob) {
-  const checkpoint = await readRemoteState(batchMachine, wallet);
-  if (checkpoint?.tag !== "Working" || checkpoint.id !== loaded.id || checkpoint.rows.length !== loaded.rows.length ||
-      checkpoint.rows.some((row, index) => {
-        const local = loaded.rows[index];
-        return row.customId !== local?.customId || row.model !== local.body.model;
-      })) {
-    throw new Error("The workspace batch no longer matches this device’s checkpoint. Refresh before running again.");
-  }
-  const pending = checkpoint.rows.findIndex((row) => row.status === "Sending");
-  let job = resetInFlight(loaded);
-  const prior = job.rows[pending];
-  if (prior?.status === "queued") job = replaceRow(job, pending, { ...prior, status: "interrupted", detail: interruptedDetail });
-  if (job !== loaded) await writeBatch(wallet, job);
-  if (prior && !(await sendMachine(machine, wallet, pending, job.rows[pending]))) {
-    throw new Error("The workspace could not recover this device’s checkpoint. Refresh before running again.");
-  }
-  return { job, checkpoint, recovered: pending };
-}
 
 function BatchWorkspaceView({ state, actions }: { state: BatchViewState; actions: BatchViewActions }) {
   const {
@@ -626,7 +318,7 @@ function BatchWorkspaceView({ state, actions }: { state: BatchViewState; actions
                   </Button>
                 </div>
               </div>
-              <dl data-batch-part="stats" className="m-0 grid grid-cols-[repeat(auto-fit,minmax(min(100%,140px),1fr))] gap-2 [&>div]:rounded-xl [&>div]:border [&>div]:border-border [&>div]:p-2.5 [&_dd]:mt-[3px] [&_dd]:text-base [&_dd]:font-[650] [&_dd]:tabular-nums [&_dt]:text-[0.82rem] [&_dt]:text-muted-foreground">
+              <dl data-batch-part="stats" className="m-0 grid grid-cols-[repeat(auto-fit,minmax(min(100%,140px),1fr))] gap-2 [&>div]:rounded-xl [&>div]:border [&>div]:border-border [&>div]:p-2.5 [&_dd]:mt-[3px] [&_dd]:text-base [&_dd]:font-650 [&_dd]:tabular-nums [&_dt]:text-[0.82rem] [&_dt]:text-muted-foreground">
                 <div><dt>Requests</dt><dd>{rows.length}</dd></div>
                 <div><dt>Completed</dt><dd>{completed}</dd></div>
                 <div><dt>Needs attention</dt><dd>{attention}</dd></div>
@@ -738,7 +430,7 @@ function BatchWorkspaceLoaded({ boot, wallet, machine }: { boot: BatchBoot; wall
   async function reload() {
     if (taskRef.current) return;
     try {
-      const job = await readBatch(wallet);
+      const job = await Effect.runPromise(readBatch(wallet));
       rememberBatch(wallet, job);
       setSaved(job ? resetInFlight(job) : undefined);
       setReady(true);
@@ -756,7 +448,7 @@ function BatchWorkspaceLoaded({ boot, wallet, machine }: { boot: BatchBoot; wall
     setError("");
     setMessage("");
     try {
-      await withBatchWallet(wallet, () => perform(controller.signal));
+      await perform(controller.signal);
     } catch (failure) {
       setError(workMessage(failure));
     } finally {
@@ -766,30 +458,35 @@ function BatchWorkspaceLoaded({ boot, wallet, machine }: { boot: BatchBoot; wall
     }
   }
 
+  function handleUpdate(update: Update) {
+    switch (update.kind) {
+      case "checkpoint": rememberBatch(wallet, update.job); break;
+      case "progress": setSaved(update.job); break;
+      case "warning": setError(update.message); break;
+      case "key-refused":
+        setInferenceKey("");
+        setKeyError("The inference key was refused (HTTP 401), so the batch stopped. Check that the key is active, unexpired and scoped for inference on this wallet, then paste it again.");
+        break;
+    }
+  }
+
+  const workflow = { wallet, send: (event: BatchEvent) => machine.send(event, wallet), update: handleUpdate };
+
   async function importBatch(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
-    if (!file || !wallet) return;
+    if (!file) return;
     setIssues(undefined);
     await operate("importing", async (signal) => {
-      if (file.size > batchLimits.bytes) throw new Error("Choose a JSONL file up to 4 MiB.");
-      if (await readBatch(wallet)) throw new Error("Clear the saved batch before importing a new file.");
-      const result = preflightBatch(await file.text());
-      if (signal.aborted) return;
-      if (result.issueCount) {
-        setIssues({ count: result.issueCount, lines: result.issues });
-        return;
+      const result = await Effect.runPromise(importSavedBatch(workflow, file, machine.state, signal));
+      if (result?.kind === "issues") setIssues({ count: result.count, lines: result.lines });
+      if (result?.kind === "imported") {
+        focusSummaryRef.current = true;
+        setSaved(result.job);
+        setScope("all");
+        const count = result.job.rows.length;
+        setMessage(`${count} ${count === 1 ? "request" : "requests"} ready to run.`);
       }
-      const next: BatchJob = { version: 1, id: crypto.randomUUID(), filename: file.name, createdAt: Date.now(), rows: result.rows };
-      await writeBatch(wallet, next);
-      if (machine.state?.tag !== "Idle") await machine.send({ type: "clear" }, wallet);
-      if (!(await machine.send({ type: "submit", id: next.id, filename: next.filename, requests: next.rows.map((row) => ({ customId: row.customId, model: row.body.model })) }, wallet))) {
-        setError("The batch machine refused this batch, so the progress display may be out of sync. Refresh the saved batch.");
-      }
-      focusSummaryRef.current = true;
-      setSaved(next);
-      setScope("all");
-      setMessage(`${next.rows.length} ${next.rows.length === 1 ? "request" : "requests"} ready to run.`);
     });
   }
 
@@ -817,79 +514,15 @@ function BatchWorkspaceLoaded({ boot, wallet, machine }: { boot: BatchBoot; wall
     setPausing(true);
   }
 
-  async function run(jobId: string, retryIndex?: number) {
-    if (!wallet) return;
-    const key = inferenceKey;
-    if (!keyShape.test(key)) {
-      setError("Batch requests authenticate with a workspace inference key. Paste one below before running.");
-      return;
-    }
-    await operate("running", async (signal) => {
-      const loaded = await readBatch(wallet);
-      if (!loaded || loaded.id !== jobId) throw new Error("This batch changed in another tab. Refresh the saved batch.");
-      const { job: resumed, checkpoint, recovered } = await recoverBatchCheckpoint(wallet, machine, loaded);
-      const digest = await crypto.subtle.digest("SHA-256", utf8.encode(key));
-      const keyFingerprint = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-      let job = resumed;
-      setSaved(job);
-      const selected = job.rows.flatMap((row, index) => (retryIndex === undefined ? row.status === "queued" || row.status === "blocked" : index === retryIndex && row.status === "interrupted") ? [index] : []);
-      for (const index of selected) {
-        if (signal.aborted) break;
-        const previous = job.rows[index];
-        const retrying = retryIndex === index && (recovered === index || checkpoint.rows[index]?.status === "Interrupted");
-        if (retryIndex === index && previous.keyFingerprint !== keyFingerprint) {
-          throw new Error(previous.keyFingerprint ? "Use the same inference key to retry this interrupted request." : "The inference key used for this older checkpoint is unknown. Check Request logs before starting a new batch.");
-        }
-        await waitForBatchSlot(job.lastSentAt, signal);
-        if (signal.aborted) break;
-        const row: BatchRow = { customId: previous.customId, body: previous.body, estimatedMaximum: previous.estimatedMaximum, status: "sending", keyFingerprint };
-        const started = { ...replaceRow(job, index, row), lastSentAt: Date.now() };
-        await writeBatch(wallet, started);
-        if (signal.aborted) {
-          await writeBatch(wallet, job);
-          break;
-        }
-        if (retrying && !(await machine.send({ type: "retry", index }, wallet))) {
-          await writeBatch(wallet, job);
-          throw new Error("The batch machine refused to retry this row. Refresh the saved batch before running again.");
-        }
-        if (!(await machine.send({ type: "start", index }, wallet))) {
-          await writeBatch(wallet, job);
-          throw new Error("The batch machine refused to start this row, so the request was not sent. Refresh the saved batch before running again.");
-        }
-        setSaved(started);
-        const result = await sendBatchRow(wallet, key, job.id, index, row);
-        job = replaceRow(started, index, result);
-        await writeBatch(wallet, job);
-        if (!(await sendMachine(machine, wallet, index, result))) {
-          setError("The batch machine rejected a row update, so the progress display may be out of sync. Refresh the saved batch.");
-        }
-        setSaved(job);
-        if (batchKeyError(result.httpStatus)) {
-          setInferenceKey("");
-          setKeyError("The inference key was refused (HTTP 401), so the batch stopped. Check that the key is active, unexpired and scoped for inference on this wallet, then paste it again.");
-          break;
-        }
-        if (result.status === "blocked" || result.status === "interrupted") break;
-      }
-      if (signal.aborted) setMessage("Batch paused. Your progress is saved on this device.");
-      else if (job.rows.some((row) => row.status === "blocked")) setMessage("Batch paused on a blocked request.");
-      else if (job.rows.some((row) => row.status === "interrupted")) setMessage("Batch needs attention. Review interrupted rows.");
-      else if (job.rows.some((row) => row.status === "queued")) setMessage("Checkpoint saved. You can resume remaining requests.");
-      else setMessage("Batch finished. Review the results and any requests that need attention.");
+  function run(jobId: string, retryIndex?: number) {
+    return operate("running", async (signal) => {
+      setMessage(await Effect.runPromise(runBatch({ ...workflow, jobId, key: inferenceKey, retryIndex, signal })));
     });
   }
 
-  async function clearBatch(jobId: string) {
-    if (!wallet) return;
-    await operate("clearing", async (signal) => {
-      const job = await readBatch(wallet);
-      if (!job || job.id !== jobId) throw new Error("This batch changed in another tab. Refresh the saved batch.");
-      if (signal.aborted) return;
-      await writeBatch(wallet);
-      if (!(await machine.send({ type: "clear" }, wallet))) {
-        setError("The batch machine refused to clear, so the progress display may be out of sync.");
-      }
+  function clearBatch(jobId: string) {
+    return operate("clearing", async (signal) => {
+      if (!(await Effect.runPromise(clearSavedBatch(workflow, jobId, signal)))) return;
       focusUploaderRef.current = true;
       setSaved(undefined);
       setConfirmClear(false);

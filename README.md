@@ -118,8 +118,10 @@ from the official `vibestack-studio` archive pinned alongside the compiler in
 
 Application examples use the same React components as the live app. Open
 **App / App** for route previews and the individual component stories for
-curated props and variations. Disable the element inspector to interact with
-the Studio preview. Vibestack Studio 0.2.1 renders component exports directly.
+curated props and variations. The Billing, Keys, and Usage route entries mount
+their normal console shell and show the wallet gate without a session.
+Component details link to the corresponding machine and design guidance.
+Disable the element inspector to interact with the Studio preview. Vibestack Studio 0.2.1 renders component exports directly.
 Use an App route to exercise its normal providers and navigation. For a
 component that needs a story decorator, such as a section that lives under
 `ConsoleFrame`, open its generated Storybook story.
@@ -195,10 +197,26 @@ for the lifetime of a request or stream. Effect's `Cache` retains up to 200
 machines for reuse. A live request or subscriber keeps its instance even
 after the cache evicts its entry.
 
-[Console Batch](apps/app/src/web/areas/console/batch.tsx) keeps request bodies and
-results in IndexedDB. It checks that the persisted job and the generated server
-machine agree before it resumes. An interrupted request uses its original
-inference key and checkpoint ID so the gateway looks up the same attempt.
+The [Batch workflow](apps/app/src/web/areas/console/batch-workflow.vibe) locks
+each wallet’s IndexedDB checkpoint while it imports, runs, or clears a job.
+It checks the saved rows against the generated server machine before resuming
+and reuses the original checkpoint ID and inference key for interrupted
+requests. The [checkout shell](apps/app/src/web/areas/billing/checkout.vibe)
+opens and resumes generated deposit intents, validates quotes and wallet
+transactions, and asks the server to confirm finality. [Playground
+streaming](apps/app/src/web/areas/console/playground-stream.vibe) consumes the
+response through Effect Stream and publishes answer text as it arrives. It
+delivers the receipt after the completion marker. The [specialized request
+shell](apps/app/src/web/areas/console/playground-request.vibe) uses the workload
+registry to encode and validate requests and decode their results. React renders
+these results and keeps temporary inputs such as the chat draft and checkout amount.
+
+The [model catalog](spec/app/models.md) supplies the public and console
+inventories, gateway endpoint registration, and the token charge calculation.
+The public and console views keep their own display badges. [Workspace
+Keys](spec/app/keys.md) owns key lifecycle and spend. The gateway records a
+[credential snapshot](spec/app/gateway/index.md) in each inference or realtime
+request for authorization and settlement.
 
 [Server composition](apps/app/src/main.vibe) provides one scoped Effect
 `KeyValueStore` to the generated machines, background workers and readiness

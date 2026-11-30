@@ -124,7 +124,7 @@ function Block_({ block }: { block: Block }) {
         >
           <Icon size={20} aria-hidden="true" className="size-[34px] rounded-sm bg-accent p-2 text-ring" />
           <ArrowUpRight size={15} aria-hidden="true" className="absolute top-[15px] right-[15px] text-ring" />
-          <span data-docs-part="start-card-title" className="text-[17px]/[1.2] font-[650]">{block.title}</span>
+          <span data-docs-part="start-card-title" className="text-[17px]/[1.2] font-650">{block.title}</span>
           <span data-docs-part="start-card-description" className={cn("text-sm/[1.45]", block.primary ? "text-foreground/85" : "text-muted-foreground")}>{block.description}</span>
         </a>
       );
@@ -160,7 +160,7 @@ function Block_({ block }: { block: Block }) {
       );
     case "step":
       return (
-        <div data-docs-part="step" className="relative min-w-0 [counter-increment:docs-step] before:absolute before:top-0.5 before:-left-[46px] before:grid before:size-[31px] before:place-items-center before:rounded-full before:bg-accent before:font-[650] before:text-ring before:content-[counter(docs-step)] [&_h2:first-child]:mt-0">
+        <div data-docs-part="step" className="relative min-w-0 [counter-increment:docs-step] before:absolute before:top-0.5 before:-left-[46px] before:grid before:size-[31px] before:place-items-center before:rounded-full before:bg-accent before:font-650 before:text-ring before:content-[counter(docs-step)] [&_h2:first-child]:mt-0">
           <Blocks blocks={block.children} />
         </div>
       );
@@ -284,7 +284,7 @@ function ApiReference() {
     <div data-docs-part="api-entry" className="mb-[22px]">
       <div data-docs-part="api-base" className="mb-[11px] flex flex-wrap items-center justify-between gap-x-[18px] gap-y-3 rounded-lg border border-border bg-secondary px-[18px] py-[17px]">
         <div className="grid min-w-0 gap-[7px]">
-          <span className="flex items-center gap-[7px] font-mono text-xs font-[650] text-ring">
+          <span className="flex items-center gap-[7px] font-mono text-xs font-650 text-ring">
             <Braces size={16} aria-hidden="true" /> Base URL
           </span>
           <code className="inline-block max-w-full rounded-compact border border-border bg-background px-2 py-1.25 text-sm wrap-anywhere">{baseUrl}</code>
@@ -397,7 +397,7 @@ function TryPanel({
       </div>
       {!isPublic && testable && (
         <label data-docs-part="tryit-key" className="grid gap-1.5">
-          <span className="font-mono text-xs font-[650] tracking-[0.06em] text-muted-foreground uppercase">API key</span>
+          <span className="font-mono text-xs font-650 tracking-eyebrow text-muted-foreground uppercase">API key</span>
           <Input
             type="password"
             className="min-h-[38px] w-[min(100%,380px)] px-3 py-0 font-mono text-[13px]"
@@ -411,14 +411,14 @@ function TryPanel({
       )}
       {example !== undefined && (
         <label data-docs-part="tryit-body" className="grid gap-1.5">
-          <span className="font-mono text-xs font-[650] tracking-[0.06em] text-muted-foreground uppercase">JSON body</span>
+          <span className="font-mono text-xs font-650 tracking-eyebrow text-muted-foreground uppercase">JSON body</span>
           <Textarea className="w-full resize-y px-3 py-2.5 font-mono text-[12.5px]/[1.55] [scrollbar-width:thin]" value={body} onChange={(event) => setBody(event.target.value)} rows={Math.min(12, body.split("\n").length + 1)} spellCheck={false} />
         </label>
       )}
       {bodyError !== "" && <p data-docs-part="tryit-error" className="text-[13px] text-destructive">{bodyError}</p>}
       {testable ? (
         <div data-docs-part="tryit-actions" className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
-          <Button variant="ghost" size="auto" type="button" data-docs-part="tryit-send" className="min-h-[38px] gap-[7px] rounded-control border border-ring/45 bg-accent px-3.5 py-[7px] text-[13.5px] font-[650] text-ring hover:border-ring focus-visible:border-ring disabled:cursor-progress disabled:opacity-60" disabled={sending} onClick={() => void send()}>
+          <Button variant="ghost" size="auto" type="button" data-docs-part="tryit-send" className="min-h-[38px] gap-[7px] rounded-control border border-ring/45 bg-accent px-3.5 py-[7px] text-[13.5px] font-650 text-ring hover:border-ring focus-visible:border-ring disabled:cursor-progress disabled:opacity-60" disabled={sending} onClick={() => void send()}>
             <Play size={13} aria-hidden="true" /> {sending ? "Sending…" : `Send ${endpoint.method}`}
           </Button>
           {endpoint.method !== "GET" && apiKey.trim() === "" && <small className="text-[12.5px] text-muted-foreground">Without a key the gateway answers 401 — itself a live response.</small>}
@@ -431,7 +431,7 @@ function TryPanel({
       )}
       {result !== null && (
         <div data-docs-part="tryit-result" className="overflow-hidden rounded-sm border border-border bg-background" data-ok={result.ok ? "" : undefined}>
-          <span data-docs-part="tryit-status" className={cn("flex min-h-[34px] items-center border-b border-border px-3 py-1.25 font-mono text-xs font-bold tracking-[0.04em]", result.ok ? "bg-ok/15 text-foreground" : "bg-destructive/15 text-destructive")} data-ok={result.ok ? "" : undefined}>
+          <span data-docs-part="tryit-status" className={cn("flex min-h-[34px] items-center border-b border-border px-3 py-1.25 font-mono text-xs font-bold tracking-code-controls", result.ok ? "bg-ok/15 text-foreground" : "bg-destructive/15 text-destructive")} data-ok={result.ok ? "" : undefined}>
             {result.status === 0 ? "Network error" : `HTTP ${result.status}`}
           </span>
           <pre tabIndex={0} aria-label="API response" className="max-h-[340px] overflow-auto p-3 text-[12.5px]/[1.55] [scrollbar-width:thin]">{result.json ? <HighlightedCode source={result.text} language="json" /> : result.text}</pre>
@@ -502,8 +502,8 @@ const tableClasses = [
 const mdComponents: Components = {
   code: DocsCode,
   table: ({ className, ...props }) => <MarkdownTable {...props} className={cn(className, "w-max min-w-full text-sm [&_:not(pre)>code]:[font-size:inherit]")} />,
-  th: ({ className, ...props }) => <TableHeaderCell {...props} className={cn(className, "bg-secondary text-xs tracking-[0.04em] text-muted-foreground uppercase")} />,
-  h2: ({ children }) => <h2 id={slugify(textOf(children))} className="mt-[34px] mb-3 scroll-mt-[17px] [@media(width<=820px)]:scroll-mt-[33px] text-[clamp(24px,2.5vw,31px)] tracking-[-0.035em]">{children}</h2>,
+  th: ({ className, ...props }) => <TableHeaderCell {...props} className={cn(className, "bg-secondary text-xs tracking-code-controls text-muted-foreground uppercase")} />,
+  h2: ({ children }) => <h2 id={slugify(textOf(children))} className="mt-[34px] mb-3 scroll-mt-[17px] [@media(width<=820px)]:scroll-mt-[33px] text-[clamp(24px,2.5vw,31px)] tracking-section-heading">{children}</h2>,
   h3: ({ children }) => <h3 id={slugify(textOf(children))} className="mt-7 mb-2.5 scroll-mt-[17px] [@media(width<=820px)]:scroll-mt-[33px] text-[21px]">{children}</h3>,
   a: ({ href = "", children }) => (
     <a href={href} target={href.startsWith("http") ? "_blank" : undefined} rel={href.startsWith("http") ? "noreferrer" : undefined}>

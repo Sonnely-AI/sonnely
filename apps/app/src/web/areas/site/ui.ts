@@ -4,8 +4,8 @@ import { textLinkClass } from "@repo/ui";
 export const siteContainer = "mx-auto w-[min(1320px,calc(100%-96px))] [@media(width<=1120px)]:w-[calc(100%-64px)] [@media(width<=720px)]:w-[calc(100%-34px)]";
 export const caption = "text-[13px] text-muted-foreground [&_a]:underline [&_a]:underline-offset-3";
 export const textLink = textLinkClass + " text-link";
-export const sectionHead = "section-head flex justify-between items-center gap-3.5 items-end mb-[25px] [&_h2]:text-[clamp(36px,_5vw,_62px)] [&_h2]:tracking-[-0.064em] motion-safe:[@supports(animation-timeline:view())]:[[data-site-shell][data-motion='on']_&:is(.section-head,_[data-reveal])]:animate-site-reveal motion-safe:[@supports(animation-timeline:view())]:[[data-site-shell][data-motion='on']_&:is(.section-head,_[data-reveal])]:[animation-timeline:view()] motion-safe:[@supports(animation-timeline:view())]:[[data-site-shell][data-motion='on']_&:is(.section-head,_[data-reveal])]:[animation-range:entry_0%_entry_76%] motion-safe:[@supports(animation-timeline:view())]:[[data-site-shell][data-motion='on']_&:is(.section-head,_[data-reveal]):focus-within]:[animation:none] [@media(width<=720px)]:items-start [@media(width<=720px)]:flex-wrap";
-export const eyebrow = "eyebrow inline-flex items-center gap-2 font-mono text-[11px] font-[550] tracking-[0.095em] uppercase [.section-head_&]:text-muted-foreground [.section-head_&]:mb-2.5 [:is([data-site-intro])_&]:mb-3 [:is([data-site-intro])_&]:text-ring";
+export const sectionHead = "section-head flex justify-between items-center gap-3.5 items-end mb-[25px] [&_h2]:text-[clamp(36px,_5vw,_62px)] [&_h2]:tracking-closing-heading motion-safe:[@supports(animation-timeline:view())]:[[data-site-shell][data-motion='on']_&:is(.section-head,_[data-reveal])]:animate-site-reveal motion-safe:[@supports(animation-timeline:view())]:[[data-site-shell][data-motion='on']_&:is(.section-head,_[data-reveal])]:[animation-timeline:view()] motion-safe:[@supports(animation-timeline:view())]:[[data-site-shell][data-motion='on']_&:is(.section-head,_[data-reveal])]:[animation-range:entry_0%_entry_76%] motion-safe:[@supports(animation-timeline:view())]:[[data-site-shell][data-motion='on']_&:is(.section-head,_[data-reveal]):focus-within]:[animation:none] [@media(width<=720px)]:items-start [@media(width<=720px)]:flex-wrap";
+export const eyebrow = "eyebrow inline-flex items-center gap-2 font-mono text-[11px] font-550 tracking-eyebrow-wide uppercase [.section-head_&]:text-muted-foreground [.section-head_&]:mb-2.5 [:is([data-site-intro])_&]:mb-3 [:is([data-site-intro])_&]:text-ring";
 export const monoSm = "mono font-mono";
 export const cardLinkArrow = "ms-auto text-muted-foreground";
 
@@ -28,7 +28,7 @@ export const siteShell = [
   "[html[data-initial-theme='light']:not(.dark)_&]:[--art:var(--art-day)] [html[data-initial-theme='light']:not(.dark)_&]:[--feature-art:var(--feature-day)] [html[data-initial-theme='light']:not(.dark)_&]:[--brand-art:url(/brand/sonnely-blue.svg)]",
   "[@media(prefers-color-scheme:light)]:[html[data-initial-theme='system']:not(.dark)_&]:[--art:var(--art-day)] [@media(prefers-color-scheme:light)]:[html[data-initial-theme='system']:not(.dark)_&]:[--feature-art:var(--feature-day)] [@media(prefers-color-scheme:light)]:[html[data-initial-theme='system']:not(.dark)_&]:[--brand-art:url(/brand/sonnely-blue.svg)]",
   "forced-colors:[--shell-focus-color:Highlight] forced-colors:[--shell-control-border:ButtonText] [@media(width<=820px)]:[--site-anchor-offset:20px]",
-  "[:where(&)_:is(h1,h2,h3,p,dl,dd,pre)]:m-0 [:where(&)_:is(h1,h2,h3)]:leading-[1.12] [:where(&)_:is(h1,h2,h3)]:font-[570] [:where(&)_:is(h1,h2,h3)]:tracking-[-0.035em] [:where(&)_p]:leading-[1.55]",
+  "[:where(&)_:is(h1,h2,h3,p,dl,dd,pre)]:m-0 [:where(&)_:is(h1,h2,h3)]:leading-[1.12] [:where(&)_:is(h1,h2,h3)]:font-570 [:where(&)_:is(h1,h2,h3)]:tracking-section-heading [:where(&)_p]:leading-[1.55]",
   "[:where(&)_svg]:shrink-0 [:where(&)_svg]:align-middle [:where(&)_:is(code,pre)]:font-mono [:where(&)_img]:max-w-full",
   "[:where(&)_:focus-visible]:[outline:2px_solid_var(--shell-focus-color,var(--ring))] [:where(&)_:focus-visible]:[outline-offset:4px] [&_:where(#content_[id])]:[scroll-margin-block-start:var(--site-anchor-offset)]",
   "[:where(&)_form_label:not([data-search-field])]:grid [:where(&)_form_label:not([data-search-field])]:gap-1.5 [:where(&)_form_label:not([data-search-field])]:min-w-0 [:where(&)_form_label:not([data-search-field])]:text-[13px]",
@@ -50,7 +50,7 @@ export const siteWordmark = "block w-25 shrink-0 aspect-[180/47] bg-gradient-wor
 
 export const siteQuestions = "grid min-w-0 gap-[9px]";
 export const siteQuestion = "rounded-sm border border-border bg-card [padding-inline:var(--home-inset,clamp(14px,2.1vw,28px))] shadow-edge-highlight open:border-expanded-question-edge";
-export const siteQuestionSummary = "flex cursor-pointer list-none items-center justify-between gap-3 py-3.5 font-[550] [&::-webkit-details-marker]:hidden [&::marker]:content-none";
+export const siteQuestionSummary = "flex cursor-pointer list-none items-center justify-between gap-3 py-3.5 font-550 [&::-webkit-details-marker]:hidden [&::marker]:content-none";
 export const siteQuestionAnswer = "mb-[13px] mr-[26px] text-[14px] text-muted-foreground [&_a]:underline [&_a]:underline-offset-3";
 
 export const terminal = [
@@ -59,7 +59,7 @@ export const terminal = [
   "data-[scan]:after:pointer-events-none data-[scan]:after:absolute data-[scan]:after:inset-0 data-[scan]:after:z-1 data-[scan]:after:bg-gradient-terminal-scan data-[scan]:after:[translate:-115%_0] data-[scan]:after:content-['']",
   "motion-safe:[[data-site-shell][data-motion='on']_&[data-scan]]:after:animate-terminal-scan",
 ].join(" ");
-export const terminalChrome = "relative flex flex-wrap items-center [gap:7px_14px] [padding:10px_clamp(13px,1.8vw,20px)] border-b border-border bg-secondary bg-gradient-terminal-toolbar text-muted-foreground font-mono text-[11.5px] leading-[normal] font-medium tracking-[0.05em]";
+export const terminalChrome = "relative flex flex-wrap items-center [gap:7px_14px] [padding:10px_clamp(13px,1.8vw,20px)] border-b border-border bg-secondary bg-gradient-terminal-toolbar text-muted-foreground font-mono text-[11.5px] leading-[normal] font-medium tracking-wider";
 export const terminalPath = "inline-flex min-w-0 items-center gap-[7px] whitespace-nowrap [&_svg]:shrink-0 [&_svg]:text-ring [&_svg]:opacity-85";
 export const terminalCaret = "inline-block h-[13px] w-[7px] shrink-0 bg-ring opacity-80 motion-safe:[[data-site-shell][data-motion='on']_&]:animate-terminal-cursor";
 
@@ -79,10 +79,10 @@ export const gatewayTile = [
   "before:absolute before:[inset:0_0_auto] before:h-px before:rounded-line before:bg-gradient-section-divider before:opacity-0 before:transition-opacity before:duration-180 before:content-['']",
   "has-[.text-link:is(:hover,:focus-visible)]:border-[var(--shell-control-border,var(--input))] has-[.text-link:is(:hover,:focus-visible)]:before:opacity-100",
   "[&_.text-link]:justify-self-start [&_.text-link]:text-ring [&_.text-link]:after:absolute [&_.text-link]:after:inset-0 [&_.text-link]:after:rounded-lg [&_.text-link]:after:content-[''] [&_.text-link:focus-visible]:after:[outline:2px_solid_var(--shell-focus-color,var(--ring))] [&_.text-link:focus-visible]:after:outline-offset-[-2px]",
-  "[&_h3]:text-[length:var(--home-card-title)] [&_h3]:leading-[1.2] [&_h3]:tracking-[-0.032em] [&_h3]:font-[660]",
+  "[&_h3]:text-[length:var(--home-card-title)] [&_h3]:leading-[1.2] [&_h3]:tracking-card-heading [&_h3]:font-660",
 ].join(" ");
 
-export const gatewayTraceHead = "flex flex-wrap items-center justify-between gap-x-3.5 gap-y-1.5 font-mono text-[11.5px] font-medium tracking-[0.045em]";
+export const gatewayTraceHead = "flex flex-wrap items-center justify-between gap-x-3.5 gap-y-1.5 font-mono text-[11.5px] font-medium tracking-caption";
 export const gatewayTraceLabel = "inline-flex items-center gap-2 text-muted-foreground";
 export const gatewayTraceDot = "size-1.5 rounded-full bg-ring motion-safe:[[data-site-shell][data-motion='on']_&]:animate-terminal-pulse";
 export const gatewayTraceOutcome = "inline-flex items-center gap-[5px] text-ring lowercase";

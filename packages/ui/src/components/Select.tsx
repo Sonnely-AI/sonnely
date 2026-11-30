@@ -14,7 +14,10 @@ const pickerIndicator = [
   "forced-colors:appearance-auto forced-colors:bg-none forced-colors:pe-3",
 ];
 
-/** Selects one or more options using the browser's native picker. Name it with a label. */
+/**
+ * Selects one or more options using the browser's native picker. Name it with a label.
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function Select({ invalid = false, className, multiple, size, ...props }: SelectProps) {
   const single = !multiple && (size ?? 1) <= 1;
   return (

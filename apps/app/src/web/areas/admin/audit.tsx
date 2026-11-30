@@ -85,6 +85,10 @@ function exportCsv(rows: AuditRow[]) {
   URL.revokeObjectURL(url);
 }
 
+/**
+ * @model spec/app/admin/index.md
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function AdminLogs() {
   const [filters, setFilters] = useState<AuditFilters>(filterDefaults);
   const [trail, setTrail] = useState<string[]>([]);

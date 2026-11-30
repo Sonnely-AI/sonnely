@@ -13,7 +13,10 @@ export type SpinnerProps = Omit<ComponentProps<"svg">, "children"> &
     label?: string;
   };
 
-/** A turning ring for work whose length is unknown. */
+/**
+ * A turning ring for work whose length is unknown.
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function Spinner({ size, label = "Loading", className, ...props }: SpinnerProps) {
   return (
     <svg role="status" aria-label={label} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" className={cn(spinnerVariants({ size }), className)} {...props}>

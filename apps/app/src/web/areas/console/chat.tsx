@@ -1,5 +1,4 @@
 import { readDeviceValue, writeDeviceValue } from "../../device-store.vibe";
-import { browserRequest } from "../../browser-transport.vibe";
 import { CopyButton } from "../../../components/CopyButton.tsx";
 import { Effect, Exit } from "effect";
 import { createPortal } from "react-dom";
@@ -31,11 +30,11 @@ import { SearchField } from "../../search.tsx";
 import { useRemote } from "../../remote.ts";
 import type { PrivateChatSession } from "../../session.ts";
 import { useConsoleShell, useWorkspaceSession } from "./frame.tsx";
-import { readReceiptEnvelope, type ReceiptEnvelope } from "../site/receipt.ts";
+import type { ReceiptEnvelope } from "../site/receipt.ts";
 import { Playground, usePlaygroundControls } from "./playground.tsx";
 import { models, providerIds, providerNames, providerRoute, type ProviderId } from "./playground-data.ts";
 import { PlaygroundRoute } from "./playground-route.tsx";
-import { readPlaygroundReply } from "./playground-stream.ts";
+import { streamReply } from "./playground-stream.vibe";
 
 const conversationHistoryClass = "absolute end-2.5 top-2.5 z-4 max-h-[min(28rem,_65vh)] w-[min(19rem,_calc(100%_-_1.25rem))] overflow-auto rounded-md border border-border bg-card px-[13px] py-[19px] shadow-sm";
 
@@ -60,7 +59,7 @@ const conversationMessageFieldClass = [
   "[@media(height<=42rem),_(width<=720px)_and_(height<=48rem)]:min-h-12 [@media(height<=42rem),_(width<=720px)_and_(height<=48rem)]:h-[clamp(3rem,_11dvh,_6rem)] [@media(height<=42rem),_(width<=720px)_and_(height<=48rem)]:max-h-[22dvh]",
 ].join(" ");
 
-const welcomeHeadingClass = "text-[clamp(1.75rem,_4vw,_3rem)] [[data-chat-part='welcome']_&]:mb-[5px] [[data-chat-part='welcome']_&]:leading-[1.1] [[data-chat-part='welcome']_&]:font-[560] [[data-chat-part='welcome']_&]:tracking-[-.045em]";
+const welcomeHeadingClass = "text-[clamp(1.75rem,_4vw,_3rem)] [[data-chat-part='welcome']_&]:mb-[5px] [[data-chat-part='welcome']_&]:leading-[1.1] [[data-chat-part='welcome']_&]:font-560 [[data-chat-part='welcome']_&]:tracking-page-heading";
 
 const mainClass = [
   "m-auto flex min-h-0 w-[min(53rem,_100%)] flex-1 flex-col [padding:clamp(2.25rem,_6vh,_4rem)_clamp(1rem,_4vw,_2rem)_1.5rem]",
@@ -77,9 +76,9 @@ const consolePlaygroundClass = ([
   "[&_dl]:m-0",
   "[&_dd]:m-0",
   "[&_pre]:m-0",
-  "[&_h1]:leading-[1.12] [&_h1]:font-[570] [&_h1]:tracking-[-0.035em]",
-  "[&_h2]:leading-[1.12] [&_h2]:font-[570] [&_h2]:tracking-[-0.035em]",
-  "[&_h3]:leading-[1.12] [&_h3]:font-[570] [&_h3]:tracking-[-0.035em]",
+  "[&_h1]:leading-[1.12] [&_h1]:font-570 [&_h1]:tracking-section-heading",
+  "[&_h2]:leading-[1.12] [&_h2]:font-570 [&_h2]:tracking-section-heading",
+  "[&_h3]:leading-[1.12] [&_h3]:font-570 [&_h3]:tracking-section-heading",
   "[&_p]:leading-[1.55]",
   "[&_svg]:shrink-0 [&_svg]:[vertical-align:middle]",
   "[&_code]:font-mono",
@@ -150,55 +149,6 @@ async function privateThreadMessages(login: PrivateChatSession, id: string) {
   const found = state.threads.find((thread) => thread.id === id);
   if (!found) throw new Error("This private chat is unavailable. Start a new chat to continue.");
   return found.messages.map((message) => ({ role: message.role === "User" ? "user" : "assistant", content: message.content }));
-}
-
-async function streamReply({
-  id,
-  model,
-  digest,
-  signal,
-  includeReceipt,
-  provider,
-  fallbacks,
-  messages,
-  onText,
-}: {
-  id: string;
-  model: string;
-  digest: string;
-  signal: AbortSignal;
-  includeReceipt: boolean;
-  provider: ProviderId;
-  fallbacks: ProviderId[];
-  messages?: { role: string; content: string }[];
-  onText: (text: string) => void;
-}) {
-  const response = await browserRequest("/api/console/chat/stream", {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-sonnely-chat-session": digest, ...(includeReceipt ? { "X-Sonnely-Receipt": "v1" } : {}) },
-    body: JSON.stringify({ id, model, provider, fallbacks, ...(messages ? { messages } : {}) }),
-    cache: "no-store",
-    signal,
-  });
-  if (!response.ok || !response.body || !response.headers.get("content-type")?.startsWith("text/event-stream")) {
-    const payload = (await response.json().catch(() => null)) as { error?: string; message?: string } | null;
-    throw new Error(payload?.error ?? payload?.message ?? "The request did not return a stream.");
-  }
-  let envelope: ReceiptEnvelope | undefined;
-  let content = "";
-  const captureReceipt = includeReceipt
-    ? (receipt: unknown) => {
-        envelope = readReceiptEnvelope({
-          sonnely_receipt: receipt,
-          sonnely_request_id: response.headers.get("X-Sonnely-Request-Id"),
-        });
-      }
-    : undefined;
-  for await (const text of readPlaygroundReply(response.body, captureReceipt)) {
-    content = text;
-    onText(text);
-  }
-  return { content, envelope };
 }
 
 type Selection = { provider: ProviderId; fallbacks: ProviderId[]; receipt: boolean };
@@ -642,7 +592,7 @@ function MessageList({
 }) {
   return (
     <div data-chat-part="messages" className="grid gap-3 py-3">
-      {activeSample && <p data-chat-part="sample-note" className="mb-2.5 text-muted-foreground text-[0.78rem] font-[590]">Sample transcript</p>}
+      {activeSample && <p data-chat-part="sample-note" className="mb-2.5 text-muted-foreground text-[0.78rem] font-590">Sample transcript</p>}
       {keyedMessages(messages).map(({ key, message }, index) => (
         <article data-chat-part="message" className={cn(conversationMessageClass, message.role === "User" ? "min-w-[min(250px,_100%)] justify-self-end bg-secondary" : "justify-self-start bg-card")} data-chat-role={message.role.toLowerCase()} key={key}>
           <div className="mb-[7px] font-mono text-[11px] leading-[1.3333] text-muted-foreground">
@@ -1093,6 +1043,10 @@ function SignedChat({ login }: { login: PrivateChatSession }) {
   return <ChatPlayground local={{ login, view }} />;
 }
 
+/**
+ * @model spec/app/console/chat.md
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function ChatSection() {
   const { privateChat, revalidating } = useWorkspaceSession();
   return (

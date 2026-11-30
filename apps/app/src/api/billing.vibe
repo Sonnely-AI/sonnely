@@ -7,6 +7,7 @@ import * as WorkspaceKeys from "../../gen/app__keys.effect.vibe"
 import * as Teams from "../../gen/app__teams.effect.vibe"
 import * as Requests from "../../gen/app__gateway__requests.effect.vibe"
 import * as Referrals from "../../gen/app__admin__referrals.effect.vibe"
+import * as Site from "../../gen/app__site.effect.vibe"
 import type { PaymentOrder } from "./billing/solana.ts"
 import * as quotes from "./billing/quotes.vibe"
 import * as solana from "./billing/solana.ts"
@@ -339,8 +340,9 @@ effect function recoverOne(config: BillingConfig, intent: Deposits.Intent, now: 
     atomic: intent.atomic,
   }
   const paid = paymentRpc.findPayment(config.rpc, intent.wallet, order, config.cluster, "finalized") catch (e) => e
+  if (paid instanceof solana.RpcUnavailable) return false
   nextChecks.set(intent.reference, nextCheckAt)
-  if (paid instanceof Error || paid == null) return false
+  if (paid instanceof solana.PaymentRejected || paid == null) return true
   const found = paid
   const deposits = try Deposits.Machine
   const finalized = deposits.send({
@@ -353,7 +355,7 @@ effect function recoverOne(config: BillingConfig, intent: Deposits.Intent, now: 
     atomic: intent.atomic,
     paidAt: found.blockTime * 1000,
   }) catch (e) => e
-  if (finalized instanceof Deposits.Rejected) return false
+  if (finalized instanceof Deposits.Rejected) return true
   try creditDeposit(intent.wallet, intent.reference, intent.amount)
   try dropDraft(intent.reference)
   return true
@@ -364,7 +366,7 @@ const depositScanGraceMs = 15 * 60 * 1000
 
 effect function sweepDeposits(nextChecks: Map<string, number>) {
   const config = billingConfig() catch (e) => e
-  if (config instanceof CheckoutUnavailable || config.cluster != "mainnet") return { checked: 0, credited: 0 }
+  if (config instanceof CheckoutUnavailable || config.cluster != "mainnet") return "Disabled" as const
   const deposits = try Deposits.Machine
   const state = try deposits.get()
   const now = try Clock.currentTimeMillis
@@ -389,16 +391,15 @@ effect function sweepDeposits(nextChecks: Map<string, number>) {
     const inFinalWindow = now <= intent.expiresAt && nextCheckAt >= intent.expiresAt
     if (candidates.length < 48 && (nextCheckAt <= now || inFinalWindow)) candidates.push(intent)
   }
-  if (candidates.length == 0) return { checked: 0, credited: 0 }
   const network = paymentRpc.verifyCluster(config.rpc, "mainnet") catch (e) => e
-  if (network instanceof Error) return { checked: 0, credited: 0 }
-  let credited = 0
+  if (network instanceof solana.RpcUnavailable) return "Down" as const
+  let complete = true
   for (let offset = 0; offset < candidates.length; offset += 8) {
     const batch = candidates.slice(offset, offset + 8)
     const results = try all(batch.map((intent) => recoverOne(config, intent, now, nextChecks)), { concurrency: "unbounded" })
-    credited += results.filter((did) => did).length
+    if (results.some((checked) => !checked)) complete = false
   }
-  return { checked: candidates.length, credited }
+  return complete ? "Ok" as const : "Down" as const
 }
 
 
@@ -517,10 +518,14 @@ effect function reconciliationLoop() {
   }
 }
 
+// spec/app/site/index.md, "The recovery worker owns its readiness"
 effect function recoveryLoop() {
   const nextChecks = new Map<string, number>()
+  const site = try Site.Machine
   for (;;) {
-    sweepDeposits(nextChecks) catch () => undefined
+    const result = try Effect.exit(sweepDeposits(nextChecks))
+    const observed = Exit.isSuccess(result) ? result.value : "Down"
+    if (Site.canObserveRecovery(try site.get(), observed)) try site.send({ type: "observeRecovery", observed })
     try sleep("15 seconds")
   }
 }

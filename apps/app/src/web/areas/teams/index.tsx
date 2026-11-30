@@ -21,15 +21,15 @@ const usageStatuses: Record<Status, string> = {
 };
 
 const teamCaption = "text-[length:var(--console-caption)] text-muted-foreground";
-const teamLabel = "grid min-w-0 gap-[0.42rem] text-[length:var(--console-caption)] font-[560] text-muted-foreground";
+const teamLabel = "grid min-w-0 gap-[0.42rem] text-[length:var(--console-caption)] font-560 text-muted-foreground";
 const teamRow = "flex flex-wrap items-center gap-[0.55rem]";
 const teamListItem = "flex flex-wrap items-center justify-between gap-[0.55rem] border-b border-border px-[0.15rem] py-[0.78rem] last:border-b-0 [&>div]:min-w-0 [&>div]:[overflow-wrap:anywhere] [@media(width<=720px)]:items-stretch [@media(width<=720px)]:rounded-sm [@media(width<=720px)]:border-[1px] [@media(width<=720px)]:bg-secondary/40 [@media(width<=720px)]:px-[0.8rem] [@media(width<=720px)]:py-3 [@media(width<=720px)]:last:border-b [@media(width<=720px)]:[&_[data-teams-part=row]]:w-full [@media(width<=720px)]:[&_[data-teams-part=row]_button]:flex-[1_1_8rem]";
-const teamWallet = "font-mono text-[0.83rem] font-[620] tracking-[-0.015em]";
+const teamWallet = "font-mono text-[0.83rem] font-620 tracking-summary-heading";
 const teamDisclosure = "group/disclosure min-w-0 overflow-clip rounded-sm border border-border bg-secondary/40";
-const teamSummary = "flex min-h-11 cursor-pointer list-none items-center px-[0.9rem] py-[0.68rem] font-[620] after:ml-auto after:font-mono after:text-base/none after:font-[620] after:text-ring after:content-['+'] group-open/disclosure:border-b group-open/disclosure:border-border group-open/disclosure:after:content-['−'] [&::-webkit-details-marker]:hidden";
+const teamSummary = "flex min-h-11 cursor-pointer list-none items-center px-[0.9rem] py-[0.68rem] font-620 after:ml-auto after:font-mono after:text-base/none after:font-620 after:text-ring after:content-['+'] group-open/disclosure:border-b group-open/disclosure:border-border group-open/disclosure:after:content-['−'] [&::-webkit-details-marker]:hidden";
 const teamMetric = "grid min-w-0 content-start gap-[0.35rem] rounded-sm border border-border bg-secondary/35 p-[0.9rem]";
-const teamMetricLabel = "font-mono text-[0.67rem]/[1.4] font-[610] tracking-[0.075em] text-muted-foreground uppercase";
-const teamMetricValue = "m-0 text-[clamp(1.35rem,1.7vw,1.85rem)] font-[630] tracking-[-0.045em] tabular-nums";
+const teamMetricLabel = "font-mono text-[0.67rem]/[1.4] font-610 tracking-table-caption text-muted-foreground uppercase";
+const teamMetricValue = "m-0 text-[clamp(1.35rem,1.7vw,1.85rem)] font-630 tracking-page-heading tabular-nums";
 const readonlyKey = "font-mono text-[0.72rem] font-medium text-muted-foreground [overflow-wrap:anywhere]";
 const statusPill = "inline-flex w-max items-center rounded-pill border border-border bg-secondary px-[9px] py-1 font-mono text-[11px] font-medium whitespace-nowrap text-muted-foreground";
 const statuses = {
@@ -47,11 +47,11 @@ const teamTableRow = [
   "[@media(width<=720px)]:my-2.5 [@media(width<=720px)]:grid [@media(width<=720px)]:grid-cols-2 [@media(width<=720px)]:gap-x-3.5 [@media(width<=720px)]:gap-y-[11px] [@media(width<=720px)]:rounded-sm [@media(width<=720px)]:border [@media(width<=720px)]:border-border [@media(width<=720px)]:bg-card [@media(width<=720px)]:px-3.5 [@media(width<=720px)]:py-[13px]",
 ].join(" ");
 const teamTableCell = "align-top [@media(width<=720px)]:min-w-0 [@media(width<=720px)]:border-0 [@media(width<=720px)]:wrap-anywhere [@media(width<=720px)]:whitespace-normal";
-const teamRowHeading = cn(teamTableCell, "[@media(width<=720px)]:col-span-full [@media(width<=720px)]:font-[550]");
+const teamRowHeading = cn(teamTableCell, "[@media(width<=720px)]:col-span-full [@media(width<=720px)]:font-550");
 const teamLabeledCell = cn(
   teamTableCell,
   "[@media(width<=720px)]:data-[span]:col-span-full [@media(width<=720px)]:grid [@media(width<=720px)]:content-start [@media(width<=720px)]:justify-items-start [@media(width<=720px)]:gap-[3px]",
-  "[@media(width<=720px)]:before:font-mono [@media(width<=720px)]:before:text-[10.5px] [@media(width<=720px)]:before:font-[540] [@media(width<=720px)]:before:tracking-[0.07em] [@media(width<=720px)]:before:text-muted-foreground [@media(width<=720px)]:before:uppercase [@media(width<=720px)]:before:content-[attr(data-label)]",
+  "[@media(width<=720px)]:before:font-mono [@media(width<=720px)]:before:text-[10.5px] [@media(width<=720px)]:before:font-540 [@media(width<=720px)]:before:tracking-table-heading [@media(width<=720px)]:before:text-muted-foreground [@media(width<=720px)]:before:uppercase [@media(width<=720px)]:before:content-[attr(data-label)]",
 );
 
 const sevenDays = 7 * 86_400_000;
@@ -110,7 +110,7 @@ function Section({
     <Card asChild data-teams-part="panel" className="grid min-w-0 content-start gap-4 p-[clamp(1rem,2vw,1.35rem)] [&_:is(h2,h3,p,dl)]:my-0 [&_input:not([type=checkbox],[type=radio])]:min-w-0 [&_select]:min-w-0 [@media(width<=720px)]:p-[0.95rem] [@media(width>720px)]:data-[layout=overview]:grid-cols-2 [@media(width>720px)]:data-[layout=overview]:items-end [@media(width>720px)]:data-[layout=overview]:[&>[data-teams-part=panel-head]]:col-span-full" data-layout={layout}>
       <section aria-label={title}>
         <div data-teams-part="panel-head" className="flex flex-wrap items-center justify-between [gap:0.6rem_1rem] min-h-[1.9rem]">
-          <h2 className="text-[1.04rem] font-[640] tracking-[-0.018em]">{title}</h2>
+          <h2 className="text-[1.04rem] font-640 tracking-detail-heading">{title}</h2>
           {aside}
         </div>
         {children}
@@ -404,11 +404,11 @@ function ProjectWorkspace({
                     <tr className={teamTableRow} key={key.id}>
                       <th scope="row" className={teamRowHeading}>
                         <div data-teams-part="key-title" className="grid gap-[0.28rem] [@media(width>720px)]:min-w-44">
-                          <strong className="font-[620]">{key.label}</strong>
+                          <strong className="font-620">{key.label}</strong>
                           <code className={readonlyKey}>{key.prefix}…</code>
                         </div>
                       </th>
-                      <td data-label="Used and held" data-teams-part="number" className={cn(teamLabeledCell, "font-[570] tabular-nums")}>{creditBalance(key.spent)}</td>
+                      <td data-label="Used and held" data-teams-part="number" className={cn(teamLabeledCell, "font-570 tabular-nums")}>{creditBalance(key.spent)}</td>
                       <td className={teamLabeledCell} data-label="Limits">
                         <div data-teams-part="key-limits" className="grid gap-1 text-[0.78rem] whitespace-normal text-muted-foreground [&>div:first-child]:text-foreground">
                           <div>{key.cap === 0 ? "No lifetime cap" : creditBalance(key.cap) + " lifetime"}</div>
@@ -455,7 +455,7 @@ function ProjectWorkspace({
                 {requests.map((row) => (
                   <tr className={teamTableRow} key={row.id}>
                     <th scope="row" data-teams-part="request" className={cn(teamRowHeading, "[@media(width>720px)]:min-w-64")}>
-                      <div className="font-[570] [overflow-wrap:anywhere]">{row.model}</div>
+                      <div className="font-570 [overflow-wrap:anywhere]">{row.model}</div>
                       <p data-teams-part="caption" className={teamCaption}>{dateTime(row.time)}</p>
                       <code data-teams-part="reference" className={readonlyKey}>{row.id}</code>
                     </th>
@@ -463,7 +463,7 @@ function ProjectWorkspace({
                     <td className={teamLabeledCell} data-label="Billing" data-span>
                       <div data-teams-part="billing" className="flex flex-wrap items-center gap-[0.55rem] [@media(width<=720px)]:flex-col [@media(width<=720px)]:items-start [@media(width<=720px)]:gap-[0.35rem]">
                         <span data-teams-part="status" className={cn(statusPill, statuses[row.status])} data-status={row.status}>{usageStatuses[row.status]}</span>
-                        {row.status !== "Failed" && <span data-teams-part="number" className="font-[570] tabular-nums">{creditBalance(row.cost)}</span>}
+                        {row.status !== "Failed" && <span data-teams-part="number" className="font-570 tabular-nums">{creditBalance(row.cost)}</span>}
                       </div>
                     </td>
                   </tr>
@@ -661,7 +661,7 @@ function TeamWorkspace({
           )}
           {invites.length > 0 && (
             <>
-              <h3 className="font-mono text-[0.72rem] font-[620] tracking-[0.075em] text-muted-foreground uppercase">Pending invitations</h3>
+              <h3 className="font-mono text-[0.72rem] font-620 tracking-table-caption text-muted-foreground uppercase">Pending invitations</h3>
               <ul data-teams-part="list" className="grid gap-2.5 m-0 p-0 list-none">
                 {invites.map((invite) => (
                   <li key={invite.wallet} className={teamListItem}>
@@ -891,6 +891,10 @@ function TeamsSession() {
   );
 }
 
+/**
+ * @model spec/app/teams.md
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function TeamsWorkspace() {
   return (
     <div data-teams-root className="isolate grid min-w-0 gap-4.5 font-sans text-foreground [@media(width<=720px)]:pb-7">

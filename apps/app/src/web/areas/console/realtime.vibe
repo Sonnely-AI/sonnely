@@ -1,5 +1,6 @@
 // spec/app/gateway/realtime.md, "Story: Run a metered realtime transcription"
 import * as Socket from "effect/socket/Socket"
+import { realtimeModelId } from "../../../../gen/app__gateway.effect.vibe"
 
 error RealtimeFailed { message: string }
 
@@ -14,10 +15,10 @@ schema RealtimeFrame {
 }
 
 module browser {
-  export function realtimeUrl(): string {
+  export function realtimeUrl(model: string): string {
     const url = new URL("/api/sonnely/v1/realtime", window.location.origin)
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:"
-    url.searchParams.set("model", "voxtral-mini-4b-realtime")
+    url.searchParams.set("model", model)
     return url.href
   }
 
@@ -62,7 +63,7 @@ effect function submitAudio(writer: Socket.Writer, bytes: Uint8Array) {
 
 effect function transcribe(file: File, progress: (text: string) => void) {
   const bytes = try wavBytes(file)
-  const url = try Effect.try(realtimeUrl)
+  const url = try Effect.try(() => realtimeUrl(realtimeModelId))
   provide Socket.layerWebSocketConstructorGlobal {
     const socket = try Socket.makeWebSocket(url)
     return try scoped(effect {

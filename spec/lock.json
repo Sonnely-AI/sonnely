@@ -632,6 +632,106 @@
         "406a96a55e25"
       ]
     },
+    "spec/app/gateway/index.md": {
+      "@document": [
+        "a7f63216ee44"
+      ],
+      "## Domain": [
+        "e3b0c44298fc"
+      ],
+      "Domain / Requests carry a snapshot of the authorized credential": [
+        "a2365b6e5f33",
+        "db2170cd8a8e"
+      ],
+      "Domain / The realtime endpoint takes its dedicated transcription model": [
+        "a73c8e827bff",
+        "047c8fef4a20"
+      ]
+    },
+    "spec/app/models.md": {
+      "@document": [
+        "4089384107e0"
+      ],
+      "## Domain": [
+        "e3b0c44298fc"
+      ],
+      "Domain / Providers, privacy routes and endpoints": [
+        "bc509d31d90a",
+        "1953ac290f1f"
+      ],
+      "Domain / Rates are upstream micro-dollars": [
+        "ebc275a842bf",
+        "47b06f551fe0",
+        "f5989f7f2c27"
+      ],
+      "Domain / A catalog entry is one provider model": [
+        "735de4a18b0c",
+        "949ab8820319",
+        "2240ef4541c3"
+      ],
+      "Domain / The catalog": [
+        "98d9aeab3a48",
+        "16faa6c29f0e",
+        "6361492a2832"
+      ],
+      "Domain / Registered endpoints come from catalog routes": [
+        "037ec6821f51",
+        "08d4cd4ed341",
+        "88ce11608fa3"
+      ],
+      "Domain / Token charges round up to a whole micro-dollar": [
+        "e48447016ac3",
+        "c5e4fc421b9e"
+      ],
+      "## Story: Filter the catalog": [
+        "3473f4b45d51"
+      ],
+      "Story: Filter the catalog / The catalog opens unfiltered": [
+        "01448947d403",
+        "2090c361a157",
+        "f5989f7f2c27"
+      ],
+      "Story: Filter the catalog / Typing a search keeps every other choice": [
+        "e3b0c44298fc",
+        "72fa7f7b967b",
+        "4c5096c3685f"
+      ],
+      "Story: Filter the catalog / Choosing a provider keeps every other choice": [
+        "e3b0c44298fc",
+        "63e339eac158",
+        "4c5096c3685f"
+      ],
+      "Story: Filter the catalog / Choosing a workload keeps every other choice": [
+        "e3b0c44298fc",
+        "59ecaa7f68b7",
+        "4c5096c3685f"
+      ],
+      "Story: Filter the catalog / Choosing availability keeps every other choice": [
+        "e3b0c44298fc",
+        "d599cdca2178",
+        "4c5096c3685f"
+      ],
+      "Story: Filter the catalog / Choosing a sort keeps every other choice": [
+        "e3b0c44298fc",
+        "f9ba3602ad0b",
+        "4c5096c3685f"
+      ],
+      "Story: Filter the catalog / Each choice moves only its own field": [
+        "e3b0c44298fc",
+        "e35e7dc8bad4",
+        "4c5096c3685f"
+      ],
+      "Story: Filter the catalog / A filter can be narrowed": [
+        "e3b0c44298fc",
+        "7f37b40f19c6",
+        "4c5096c3685f"
+      ],
+      "Story: Filter the catalog / The markup never lowers a positive rate": [
+        "e3b0c44298fc",
+        "6c1b3fc6ac3a",
+        "f0a0013ed9ab"
+      ]
+    },
     "spec/app/console/catalog.md": {
       "@document": [
         "eb42b32ae24d"
@@ -652,34 +752,34 @@
         "01ce1e91373e"
       ],
       "Story: Browse the catalog / The catalog lists the providers' models verbatim": [
-        "f1992395d30d",
-        "c5b92485abe9",
-        "ff1969743df7"
+        "532328222b3c",
+        "cf6b0ac92d42",
+        "10a93783ea18"
       ],
       "Story: Browse the catalog / Every row names a provider Sonnely routes": [
         "e3b0c44298fc",
         "9ae49100b2c2",
-        "44948cc90823"
+        "b6e379010872"
       ],
       "Story: Browse the catalog / Chat routes always price input and output tokens": [
         "e3b0c44298fc",
         "5e7091939f57",
-        "44948cc90823"
+        "b6e379010872"
       ],
       "Story: Browse the catalog / Rates are never negative except the -1 \"does not apply\" mark": [
         "47c5c011b2c7",
         "0ef18fe7f4e6",
-        "44948cc90823"
+        "b6e379010872"
       ],
       "Story: Browse the catalog / The catalog keeps the ids the models are routed on": [
         "d62ae7213413",
         "0ebb9694cd97",
-        "44948cc90823"
+        "b6e379010872"
       ],
       "Story: Browse the catalog / Each provider serves a chat model id once": [
         "852fc61987c9",
         "8107a4a1a2a2",
-        "44948cc90823"
+        "b6e379010872"
       ]
     },
     "spec/app/console/chat.md": {
@@ -1102,195 +1202,6 @@
         "a152a8de5d97"
       ]
     },
-    "spec/app/gateway/index.md": {
-      "@document": [
-        "bcc932c134ee"
-      ]
-    },
-    "spec/app/gateway/keyring.md": {
-      "@document": [
-        "ae09bccbca97"
-      ],
-      "## Domain": [
-        "e3b0c44298fc"
-      ],
-      "Domain / The stored keyring": [
-        "a8df09597bfd",
-        "9704b8372551"
-      ],
-      "Domain / A key may serve while it is active and under its limit": [
-        "c0cc0019575c",
-        "2992adfeab0a",
-        "e3f350bc04a1"
-      ],
-      "Domain / Values the checks sample": [
-        "e3b0c44298fc",
-        "a10c399788aa"
-      ],
-      "## Story: Authorize and meter a bearer key": [
-        "2279acde22bc"
-      ],
-      "Story: Authorize and meter a bearer key / A key appears when the workspace enrolls it": [
-        "fe4701946d41",
-        "36fda79556d6",
-        "e3f350bc04a1"
-      ],
-      "Story: Authorize and meter a bearer key / The workspace revokes a live key": [
-        "e3b0c44298fc",
-        "c16d32d071fe",
-        "e3f350bc04a1"
-      ],
-      "Story: Authorize and meter a bearer key / Metered spend lands on the key exactly as charged": [
-        "2e5c6e5b5408",
-        "0220908f67e2",
-        "e3f350bc04a1"
-      ],
-      "Story: Authorize and meter a bearer key / Every enrolled id is unique": [
-        "c1c5e9940225",
-        "d2735f1e3a21",
-        "e3f350bc04a1"
-      ],
-      "Story: Authorize and meter a bearer key / Spend never exceeds a key's limit": [
-        "e3b0c44298fc",
-        "76088ffc532f",
-        "e3f350bc04a1"
-      ],
-      "Story: Authorize and meter a bearer key / Spend never becomes negative": [
-        "e3b0c44298fc",
-        "26b7427f5ccc",
-        "e3f350bc04a1"
-      ],
-      "Story: Authorize and meter a bearer key / Spend accumulates monotonically": [
-        "22df43653b76",
-        "ab710664645a",
-        "e3f350bc04a1"
-      ],
-      "Story: Authorize and meter a bearer key / Revocation is permanent": [
-        "685efa319237",
-        "3170ef87da8f",
-        "e3f350bc04a1"
-      ],
-      "Story: Authorize and meter a bearer key / A revoked key can never be charged": [
-        "e3b0c44298fc",
-        "3a086a8fb662",
-        "f692be58a5b8"
-      ],
-      "Story: Authorize and meter a bearer key / A charge never crosses the limit": [
-        "e3b0c44298fc",
-        "1c58620b1c71",
-        "f692be58a5b8"
-      ],
-      "Story: Authorize and meter a bearer key / Spend can be recorded": [
-        "e3b0c44298fc",
-        "27b876cc52d5",
-        "e3f350bc04a1"
-      ],
-      "Story: Authorize and meter a bearer key / A key can be revoked": [
-        "e3b0c44298fc",
-        "bc0c823811e5",
-        "e3f350bc04a1"
-      ]
-    },
-    "spec/app/gateway/requests.md": {
-      "@document": [
-        "a37a0e40a897"
-      ],
-      "## Domain": [
-        "e3b0c44298fc"
-      ],
-      "Domain / The endpoints and the model registry": [
-        "d23b72dec690",
-        "e61d1f9fd8c7"
-      ],
-      "Domain / A served request": [
-        "17fbd6e0b817",
-        "dff7b62722e9",
-        "cd4dc987b7d4"
-      ],
-      "Domain / Values the checks sample": [
-        "e3b0c44298fc",
-        "4a22b4a9d022",
-        "e3f350bc04a1"
-      ],
-      "## Story: Serve a metered completion": [
-        "6ce38eb48002"
-      ],
-      "Story: Serve a metered completion / A request opens only for a serving key and a registered model": [
-        "a95c4f3776dc",
-        "7fc819a12596",
-        "bd26618ba361"
-      ],
-      "Story: Serve a metered completion / A streamed request emits tokens while it is open": [
-        "d96cfd273fa1",
-        "d688c2fae567",
-        "fa15dfc3cd9d"
-      ],
-      "Story: Serve a metered completion / Finishing records the request's spend exactly once": [
-        "7cd2a709a2bb",
-        "0e48ef24b941",
-        "fa15dfc3cd9d"
-      ],
-      "Story: Serve a metered completion / A request that cannot be served fails without a charge": [
-        "e3b0c44298fc",
-        "157b8dc7510b",
-        "fa15dfc3cd9d"
-      ],
-      "Story: Serve a metered completion / Every request reference is unique": [
-        "57729515808e",
-        "1a44c54c22aa",
-        "fa15dfc3cd9d"
-      ],
-      "Story: Serve a metered completion / Unauthorized keys never serve": [
-        "516d43fcd5b5",
-        "2b15e06455f9",
-        "bd26618ba361"
-      ],
-      "Story: Serve a metered completion / Every request names a registered model": [
-        "e3b0c44298fc",
-        "e4a9093f9fb5",
-        "fa15dfc3cd9d"
-      ],
-      "Story: Serve a metered completion / Charge is recorded exactly on completion": [
-        "4f728734005b",
-        "ac446a7cc143",
-        "fa15dfc3cd9d"
-      ],
-      "Story: Serve a metered completion / Emitted tokens never go back": [
-        "e3b0c44298fc",
-        "e3956d3b7f91",
-        "fa15dfc3cd9d"
-      ],
-      "Story: Serve a metered completion / A recorded charge never changes": [
-        "7d31fd3a3eb8",
-        "10595b4256b0",
-        "fa15dfc3cd9d"
-      ],
-      "Story: Serve a metered completion / A closed request never reopens": [
-        "e2acc54fefa2",
-        "3ea8d70dff70",
-        "fa15dfc3cd9d"
-      ],
-      "Story: Serve a metered completion / A settled request cannot emit, settle or fail again": [
-        "e3b0c44298fc",
-        "7d714a20bc31",
-        "32212119bcf3"
-      ],
-      "Story: Serve a metered completion / A request can complete": [
-        "e3b0c44298fc",
-        "b5a903f25bbd",
-        "fa15dfc3cd9d"
-      ],
-      "Story: Serve a metered completion / A request can fail": [
-        "e3b0c44298fc",
-        "582739e0b3e8",
-        "fa15dfc3cd9d"
-      ],
-      "Story: Serve a metered completion / A stream can emit tokens and terminate": [
-        "e3b0c44298fc",
-        "5c78ee32020f",
-        "fa15dfc3cd9d"
-      ]
-    },
     "spec/app/gateway/realtime.md": {
       "@document": [
         "0d101f706140"
@@ -1300,81 +1211,182 @@
       ],
       "Domain / One realtime session": [
         "4de0213c00b3",
-        "56eb4eb38832",
-        "e3f350bc04a1"
+        "e08e5b99bf2a",
+        "7650e6e37484"
       ],
       "Domain / Values the checks sample": [
         "e3b0c44298fc",
-        "2787d02dd78f",
-        "e3f350bc04a1"
+        "481a44ea4d32",
+        "987b5c391b8d"
       ],
       "## Story: Run a metered realtime transcription": [
         "adc45e264f26"
       ],
       "Story: Run a metered realtime transcription / A session opens only for a serving key and the realtime model": [
         "845968327e69",
-        "e80f35eae97f",
-        "62ad04c7a09f"
+        "1c2e58dcaad1",
+        "f4ada6414065"
       ],
       "Story: Run a metered realtime transcription / Audio is bounded PCM and cannot be appended after commit": [
         "e3b0c44298fc",
         "72f0754a372e",
-        "acfc956c34aa"
+        "cd9fa4708a0b"
       ],
       "Story: Run a metered realtime transcription / Transcription deltas arrive only after the audio is committed": [
         "e3b0c44298fc",
         "f9c8335da390",
-        "acfc956c34aa"
+        "cd9fa4708a0b"
       ],
       "Story: Run a metered realtime transcription / A committed session closes through exactly one proportional settlement": [
         "e31f0ebf2a27",
         "3f56f38fcf23",
-        "acfc956c34aa"
+        "cd9fa4708a0b"
       ],
       "Story: Run a metered realtime transcription / An uncommitted session is abandoned without a charge": [
         "e3b0c44298fc",
         "fb301f21daf9",
-        "acfc956c34aa"
+        "cd9fa4708a0b"
       ],
       "Story: Run a metered realtime transcription / Open sessions are authorized for the realtime model": [
         "e3b0c44298fc",
-        "4295b84c4251",
-        "62ad04c7a09f"
+        "bc4b1412355d",
+        "f4ada6414065"
       ],
       "Story: Run a metered realtime transcription / Session measurements stay inside the audio envelope": [
         "e3b0c44298fc",
         "c7fed921717e",
-        "acfc956c34aa"
+        "cd9fa4708a0b"
       ],
       "Story: Run a metered realtime transcription / Charges exist only in closed sessions and match the audio duration": [
         "e3b0c44298fc",
         "aff03ce48e1a",
-        "acfc956c34aa"
+        "cd9fa4708a0b"
       ],
       "Story: Run a metered realtime transcription / Session measurements never go back": [
         "e3b0c44298fc",
         "f760e915b71a",
-        "acfc956c34aa"
+        "cd9fa4708a0b"
       ],
       "Story: Run a metered realtime transcription / A closed session never reopens": [
         "e3b0c44298fc",
         "5816ef3714ec",
-        "acfc956c34aa"
+        "cd9fa4708a0b"
       ],
       "Story: Run a metered realtime transcription / A session can go live": [
         "e3b0c44298fc",
         "79c815893a73",
-        "acfc956c34aa"
+        "cd9fa4708a0b"
       ],
       "Story: Run a metered realtime transcription / A session can settle a proportional charge": [
         "e3b0c44298fc",
-        "69c98d95202b",
-        "acfc956c34aa"
+        "938819e06f9d",
+        "f4ada6414065"
       ],
       "Story: Run a metered realtime transcription / An uncommitted session can end without a charge": [
         "e3b0c44298fc",
-        "e4b11899b793",
-        "acfc956c34aa"
+        "1335dc10e40d",
+        "f4ada6414065"
+      ]
+    },
+    "spec/app/gateway/requests.md": {
+      "@document": [
+        "829ee0a2f33f"
+      ],
+      "## Domain": [
+        "e3b0c44298fc"
+      ],
+      "Domain / The endpoints and the model registry": [
+        "140690771828",
+        "3a6aa6dc5f78",
+        "54d7be7ea13f"
+      ],
+      "Domain / A served request": [
+        "17fbd6e0b817",
+        "6abb65b663a6",
+        "3fcd7229c206"
+      ],
+      "Domain / Values the checks sample": [
+        "e3b0c44298fc",
+        "1405186331d0",
+        "7650e6e37484"
+      ],
+      "## Story: Serve a metered completion": [
+        "6ce38eb48002"
+      ],
+      "Story: Serve a metered completion / A request opens only for a serving key and a registered model": [
+        "a95c4f3776dc",
+        "c027fff231de",
+        "887f6922f9d8"
+      ],
+      "Story: Serve a metered completion / A streamed request emits tokens while it is open": [
+        "d96cfd273fa1",
+        "d688c2fae567",
+        "887f6922f9d8"
+      ],
+      "Story: Serve a metered completion / Finishing records the request's spend exactly once": [
+        "5986a8542799",
+        "0e48ef24b941",
+        "887f6922f9d8"
+      ],
+      "Story: Serve a metered completion / A request that cannot be served fails without a charge": [
+        "e3b0c44298fc",
+        "157b8dc7510b",
+        "887f6922f9d8"
+      ],
+      "Story: Serve a metered completion / Every request reference is unique": [
+        "57729515808e",
+        "9ada0bdbfeb5",
+        "887f6922f9d8"
+      ],
+      "Story: Serve a metered completion / Unauthorized keys never serve": [
+        "516d43fcd5b5",
+        "d7c83a682903",
+        "887f6922f9d8"
+      ],
+      "Story: Serve a metered completion / Every request names a registered model": [
+        "e3b0c44298fc",
+        "e4a9093f9fb5",
+        "887f6922f9d8"
+      ],
+      "Story: Serve a metered completion / Charge is recorded exactly on completion": [
+        "4f728734005b",
+        "ac446a7cc143",
+        "887f6922f9d8"
+      ],
+      "Story: Serve a metered completion / Emitted tokens never go back": [
+        "e3b0c44298fc",
+        "e3956d3b7f91",
+        "887f6922f9d8"
+      ],
+      "Story: Serve a metered completion / A recorded charge never changes": [
+        "7d31fd3a3eb8",
+        "10595b4256b0",
+        "887f6922f9d8"
+      ],
+      "Story: Serve a metered completion / A closed request never reopens": [
+        "e2acc54fefa2",
+        "3ea8d70dff70",
+        "887f6922f9d8"
+      ],
+      "Story: Serve a metered completion / A settled request cannot emit, settle or fail again": [
+        "e3b0c44298fc",
+        "7d714a20bc31",
+        "2d2df54af7bf"
+      ],
+      "Story: Serve a metered completion / A request can complete": [
+        "e3b0c44298fc",
+        "b5a903f25bbd",
+        "887f6922f9d8"
+      ],
+      "Story: Serve a metered completion / A request can fail": [
+        "e3b0c44298fc",
+        "582739e0b3e8",
+        "887f6922f9d8"
+      ],
+      "Story: Serve a metered completion / A stream can emit tokens and terminate": [
+        "e3b0c44298fc",
+        "5c78ee32020f",
+        "887f6922f9d8"
       ]
     },
     "spec/app/index.md": {
@@ -1485,81 +1497,6 @@
         "e3b0c44298fc",
         "35fa244efd06",
         "668cd9344bfa"
-      ]
-    },
-    "spec/app/models.md": {
-      "@document": [
-        "4089384107e0"
-      ],
-      "## Domain": [
-        "e3b0c44298fc"
-      ],
-      "Domain / Providers, privacy routes and endpoints": [
-        "bc509d31d90a",
-        "26644be37604"
-      ],
-      "Domain / Rates are upstream micro-dollars": [
-        "ebc275a842bf",
-        "47b06f551fe0",
-        "2ec615ab1a96"
-      ],
-      "Domain / A catalog entry is one provider model": [
-        "c07beb1be869",
-        "a974c8b83092",
-        "522b5b80738b"
-      ],
-      "Domain / The catalog": [
-        "98d9aeab3a48",
-        "5aab69d95f65",
-        "a3bbc115a49e"
-      ],
-      "## Story: Filter the catalog": [
-        "3473f4b45d51"
-      ],
-      "Story: Filter the catalog / The catalog opens unfiltered": [
-        "01448947d403",
-        "2090c361a157",
-        "2ec615ab1a96"
-      ],
-      "Story: Filter the catalog / Typing a search keeps every other choice": [
-        "e3b0c44298fc",
-        "72fa7f7b967b",
-        "f7e01435dc10"
-      ],
-      "Story: Filter the catalog / Choosing a provider keeps every other choice": [
-        "e3b0c44298fc",
-        "63e339eac158",
-        "f7e01435dc10"
-      ],
-      "Story: Filter the catalog / Choosing a workload keeps every other choice": [
-        "e3b0c44298fc",
-        "59ecaa7f68b7",
-        "f7e01435dc10"
-      ],
-      "Story: Filter the catalog / Choosing availability keeps every other choice": [
-        "e3b0c44298fc",
-        "d599cdca2178",
-        "f7e01435dc10"
-      ],
-      "Story: Filter the catalog / Choosing a sort keeps every other choice": [
-        "e3b0c44298fc",
-        "f9ba3602ad0b",
-        "f7e01435dc10"
-      ],
-      "Story: Filter the catalog / Each choice moves only its own field": [
-        "e3b0c44298fc",
-        "e35e7dc8bad4",
-        "f7e01435dc10"
-      ],
-      "Story: Filter the catalog / A filter can be narrowed": [
-        "e3b0c44298fc",
-        "7f37b40f19c6",
-        "f7e01435dc10"
-      ],
-      "Story: Filter the catalog / The markup never lowers a positive rate": [
-        "e3b0c44298fc",
-        "6c1b3fc6ac3a",
-        "1e514a4780c6"
       ]
     },
     "spec/app/nav.md": {
@@ -1685,42 +1622,47 @@
         "4cdd319a4fb9"
       ],
       "Domain / A report is one health check": [
-        "e9095a5d07fd",
-        "2b29c3ec402f",
+        "fbb7df430005",
+        "8fe1e2453da1",
         "0bce5916be93"
       ],
       "Domain / The board waits for its first report, then shows the latest": [
         "e3b0c44298fc",
-        "8e5f46319ef5",
-        "d4f46e15caf0"
+        "3318227ee5c2",
+        "783c562b4613"
       ],
       "## Story: Check the service status": [
         "ca5daf13a87b"
       ],
       "Story: Check the service status / A report counts only when every probe names what it watches": [
         "e3b0c44298fc",
-        "0fdca71619dd",
-        "d72c090b1878"
+        "1890e34dcf09",
+        "c8c38d62f955"
       ],
       "Story: Check the service status / The board only ever waits or stands on a report": [
-        "e3b0c44298fc",
-        "6ccfc9c31ce4",
-        "3a9e0b082dd5"
+        "d8abb465ad3f",
+        "594ae47d1361",
+        "662e594c2717"
+      ],
+      "Story: Check the service status / The recovery worker owns its readiness": [
+        "62478a5947e2",
+        "3f560392a018",
+        "e5df86940c8e"
       ],
       "Story: Check the service status / Routing is up when every configured probe is ok or disabled": [
         "e3b0c44298fc",
         "db0d0a7de7a0",
-        "707b2d066596"
+        "6231268ad063"
       ],
       "Story: Check the service status / The board is healthy only when every check is up": [
         "e3b0c44298fc",
-        "64bcdd841a1b",
-        "fed6abd72f0c"
+        "e56ac942b9d7",
+        "2fe4d64a8e46"
       ],
       "Story: Check the service status / A report can come in": [
         "e3b0c44298fc",
-        "64c98a112cfe",
-        "3a9e0b082dd5"
+        "021183cae2d3",
+        "662e594c2717"
       ]
     },
     "spec/app/support.md": {
@@ -1977,21 +1919,21 @@
         "847b7c273122"
       ],
       "## Story: Meter a request": [
-        "aaf9e691944c"
+        "6e85859f11b6"
       ],
       "Story: Meter a request / A request is recorded with a reserved cost": [
-        "281f749e9d87",
+        "c624adfdd311",
         "76c550a54172",
         "847b7c273122"
       ],
       "Story: Meter a request / A pending request settles with its real usage": [
-        "6af655189832",
-        "c1ae06909d91",
+        "39b256228828",
+        "0aa50ecb6612",
         "67c9dc5e6a0b"
       ],
       "Story: Meter a request / A pending request can fail or go under review": [
-        "50fd05eea35d",
-        "fc6fa58ead71",
+        "9bf8c4debc0d",
+        "74f000d36c15",
         "67c9dc5e6a0b"
       ],
       "Story: Meter a request / Every usage row belongs to the wallet that metered it": [
@@ -2015,8 +1957,8 @@
         "67c9dc5e6a0b"
       ],
       "Story: Meter a request / A pending row can only settle, fail or go under review": [
-        "e3b0c44298fc",
-        "918fb580ca6b",
+        "ccb003c0e1e4",
+        "7da5d2fafccc",
         "67c9dc5e6a0b"
       ],
       "Story: Meter a request / A request can complete and one can be held": [

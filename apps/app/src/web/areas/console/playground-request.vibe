@@ -1,0 +1,174 @@
+// spec/app/gateway/requests.md, "Story: Serve a metered completion"
+import { z } from "zod"
+import { blobDataUrl, webResponse } from "../../browser-transport.vibe"
+import { transcribeRealtime } from "./realtime.vibe"
+
+module browser {
+  export function uploadedFile(value: FormDataEntryValue | null) {
+    return value instanceof File ? value : undefined
+  }
+}
+
+import { uploadedFile } from browser
+
+export const workloadOptions = {
+  responses: { label: "Text response", field: "input", example: "Explain what a Solana transaction fee covers." },
+  redact: { label: "PII redaction", field: "text", example: "Contact the sample customer at alice@example.com." },
+  embeddings: { label: "Text embeddings", field: "input", example: "Solana transaction" },
+  rerank: { label: "Rerank documents", field: "query", example: "Solana network fees" },
+  systemone: { label: "System One decisions", field: "state", example: "The request asks about billing." },
+  "images/generations": {
+    label: "Generate an image",
+    field: "prompt",
+    example: "A watercolor painting of a quiet harbor at dawn",
+  },
+  "images/edits": {
+    label: "Edit an image",
+    field: "prompt",
+    example: "Change the lighting to sunset",
+    upload: "image",
+    accept: "image/png,image/jpeg,image/webp",
+  },
+  "audio/transcriptions": {
+    label: "Transcribe audio",
+    upload: "file",
+    accept: ".wav,.mp3,.mp4,.webm,.ogg,.flac",
+  },
+  "audio/translations": {
+    label: "Translate audio to English",
+    upload: "file",
+    accept: ".wav",
+    hint: "Use up to 30 seconds of mono 16 kHz PCM16 WAV.",
+  },
+  "audio/speech": { label: "Synthesize speech", field: "input", example: "Welcome to Sonnely." },
+  "convert/file": {
+    label: "Convert PDF to Markdown",
+    upload: "files",
+    accept: "application/pdf",
+    hint: "Upload one PDF up to 2 MB.",
+  },
+  realtime: {
+    label: "Realtime transcription",
+    upload: "file",
+    accept: ".wav",
+    hint: "Stream up to 30 seconds of mono 16 kHz PCM16 WAV.",
+  },
+} as const
+
+export type Workload = keyof typeof workloadOptions
+
+export type Result = {
+  text?: string
+  audioUrl?: string
+  image?: string
+  requestId?: string | null
+  data?: unknown
+  documents?: string[]
+}
+const responseSchema = z.looseObject({
+  error: z.looseObject({ message: z.string().optional() }).optional(),
+  output: z
+    .array(
+      z.looseObject({
+        type: z.string(),
+        content: z.array(z.looseObject({ type: z.string(), text: z.string().optional() })).optional(),
+      }),
+    )
+    .optional(),
+  data: z.array(z.looseObject({ b64_json: z.string().optional(), embedding: z.array(z.number()).optional(), index: z.number().optional() })).optional(),
+  results: z.array(z.looseObject({ index: z.number(), relevance_score: z.number() })).optional(),
+  answers: z.record(z.string(), z.looseObject({ noul: z.number() })).optional(),
+  redacted_text: z.string().optional(),
+  document: z.looseObject({ md_content: z.string().optional() }).optional(),
+  text: z.string().optional(),
+})
+
+error PlaygroundRequestFailed { message: string }
+
+type PlaygroundRequest = {
+  endpoint: Workload
+  fields: FormData
+  signal: AbortSignal
+  progress: (text: string) => void
+}
+
+function requestFailure(cause: unknown) {
+  const message = cause instanceof SyntaxError
+    ? "The gateway returned an unreadable response."
+    : cause instanceof Error ? cause.message : "The request failed."
+  return new PlaygroundRequestFailed({ message })
+}
+
+function formText(value: FormDataEntryValue | null) {
+  return typeof value === "string" ? value : ""
+}
+
+export effect function performPlaygroundRequest({ endpoint, fields, signal, progress }: PlaygroundRequest): Result!PlaygroundRequestFailed {
+  if (endpoint === "realtime") {
+    const file = try Effect.try({ try: () => uploadedFile(fields.get("file")), catch: requestFailure })
+    if (!file) throw new PlaygroundRequestFailed({ message: "Choose a WAV file." })
+    return try tryPromise({ try: () => transcribeRealtime(file, signal, progress), catch: requestFailure })
+  }
+
+  const workload = workloadOptions[endpoint]
+  const field = "field" in workload ? workload.field : undefined
+  const value = field ? formText(fields.get(field)) : ""
+  const body: Record<string, unknown> = field ? { [field]: value } : {}
+  let documents: string[] | undefined
+  if (endpoint === "rerank") {
+    documents = formText(fields.get("documents")).split(/\r?\n/).map((item) => item.trim()).filter(Boolean)
+    if (!documents.length || documents.length > 16) {
+      throw new PlaygroundRequestFailed({ message: "Enter 1 to 16 documents, one per line." })
+    }
+    body.documents = documents
+  }
+  if (endpoint === "systemone") body.questions = { decision: { type: "noul", instructions: fields.get("question") } }
+  const multipart = "upload" in workload
+  if (multipart) {
+    const file = try Effect.try({ try: () => uploadedFile(fields.get(workload.upload)), catch: requestFailure })
+    if (file && file.size > 2_000_000) {
+      throw new PlaygroundRequestFailed({ message: "Upload a file under 2 MB." })
+    }
+  }
+
+  const payload = multipart
+    ? fields
+    : try Effect.try({ try: () => JSON.stringify({ ...body, model: fields.get("model") }), catch: requestFailure })
+  const response = webResponse("/api/console/playground/" + endpoint, {
+    method: "POST",
+    headers: multipart ? undefined : { "Content-Type": "application/json" },
+    body: payload,
+    signal,
+  }) catch effect (cause) => { throw requestFailure(cause) }
+  const requestId = response.headers.get("X-Sonnely-Request-Id")
+  if (response.ok && endpoint === "audio/speech") {
+    const audio = try tryPromise({ try: () => response.blob(), catch: requestFailure })
+    const audioUrl = try tryPromise({ try: () => blobDataUrl(audio, signal), catch: requestFailure })
+    return { audioUrl, requestId }
+  }
+
+  const json: unknown = try tryPromise({ try: () => response.json(), catch: requestFailure })
+  const parsed = try Effect.try({ try: () => responseSchema.safeParse(json), catch: requestFailure })
+  if (!parsed.success) throw new PlaygroundRequestFailed({ message: "The gateway returned an unreadable response." })
+  const data = parsed.data
+  if (!response.ok) throw new PlaygroundRequestFailed({ message: data.error?.message ?? "The request failed." })
+  const image = endpoint.startsWith("images/") ? data.data?.[0]?.b64_json : undefined
+  const outputText = endpoint === "responses"
+    ? data.output?.filter((item) => item.type === "message")
+      .flatMap((item) => item.content ?? [])
+      .filter((part) => part.type === "output_text")
+      .map((part) => part.text ?? "")
+      .join("\n")
+    : undefined
+  const text = image
+    ? undefined
+    : outputText || data.redacted_text || data.document?.md_content || data.text ||
+      (try Effect.try({ try: () => JSON.stringify(data, null, 2), catch: requestFailure }))
+  return {
+    image,
+    data: endpoint === "rerank" ? data.results : endpoint === "embeddings" ? data.data : endpoint === "systemone" ? data.answers : undefined,
+    documents,
+    requestId,
+    text,
+  }
+}

@@ -64,7 +64,7 @@ export function Playground({ children, signedIn }: { children: ReactNode; signed
   return (
     <div data-playground-canvas data-playground-chat={chat ? "" : undefined} className={chat ? "flex min-h-0 min-w-0 flex-1 flex-col" : "min-w-0"}>
       <div data-playground-request-toolbar className={cn(requestToolbarClass, chat && compactToolbarClass)}>
-        <label data-playground-endpoint-picker className="flex min-w-0 max-w-full flex-initial flex-wrap items-center gap-x-3 gap-y-1.5 text-[.875rem] font-[550] [@media(width<=680px)]:w-full">
+        <label data-playground-endpoint-picker className="flex min-w-0 max-w-full flex-initial flex-wrap items-center gap-x-3 gap-y-1.5 text-[.875rem] font-550 [@media(width<=680px)]:w-full">
           <span className="sr-only">Endpoint</span>
           <Select
             className="min-h-11 w-[min(19.5rem,_100%)] max-w-full [[data-playground-endpoint-picker]_&]:[font:inherit] [@media(width<=700px)]:w-full"

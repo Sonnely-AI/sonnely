@@ -41,7 +41,7 @@ module browser {
 }
 import { lockWallet, openBatchDatabase, readCheckpoint, writeCheckpoint } from browser
 
-error BatchStorageFailure { message: string, cause: unknown }
+export error BatchStorageFailure { message: string, cause: unknown }
 
 effect function batchDatabase() {
   return try acquireRelease(
@@ -69,17 +69,17 @@ effect function writeBatchValue(wallet: string, checkpoint: unknown) {
   })
 }
 
-export function loadBatchCheckpoint(wallet: string) {
-  return runPromise(scoped(readBatchValue(wallet)))
+export effect function loadBatchCheckpoint(wallet: string) {
+  return try scoped(readBatchValue(wallet))
 }
 
-export function saveBatchCheckpoint(wallet: string, checkpoint: unknown) {
-  return runPromise(scoped(writeBatchValue(wallet, checkpoint)))
+export effect function saveBatchCheckpoint(wallet: string, checkpoint: unknown) {
+  return try scoped(writeBatchValue(wallet, checkpoint))
 }
 
-export function withBatchWallet<T>(wallet: string, work: () => Promise<T>) {
-  return runPromise(tryPromise({
+export effect function withBatchWallet<T>(wallet: string, work: () => Promise<T>) {
+  return try tryPromise({
     try: () => lockWallet(wallet, work),
     catch: (cause) => new BatchStorageFailure({ message: cause instanceof Error ? cause.message : "The batch operation failed.", cause }),
-  }))
+  })
 }

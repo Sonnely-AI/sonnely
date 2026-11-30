@@ -247,7 +247,7 @@ function SignedInSupport({ wallet, reload }: { wallet: string; reload: () => voi
                     >
                       <summary
                         data-support="ticket-summary"
-                        className="flex min-h-16 cursor-pointer list-none items-center gap-3 px-4 py-[0.85rem] after:font-mono after:text-base/none after:font-[620] after:text-primary after:content-['+'] group-open:border-b group-open:border-border group-open:after:content-['−'] [@media(width<=720px)]:flex-wrap [@media(width<=720px)]:p-[0.8rem] [@media(width<=720px)]:after:ms-auto [&::-webkit-details-marker]:hidden"
+                        className="flex min-h-16 cursor-pointer list-none items-center gap-3 px-4 py-[0.85rem] after:font-mono after:text-base/none after:font-620 after:text-primary after:content-['+'] group-open:border-b group-open:border-border group-open:after:content-['−'] [@media(width<=720px)]:flex-wrap [@media(width<=720px)]:p-[0.8rem] [@media(width<=720px)]:after:ms-auto [&::-webkit-details-marker]:hidden"
                       >
                         <span className="grid min-w-0 gap-1 [@media(width<=720px)]:basis-full">
                           <span className="truncate text-sm font-medium text-foreground">{row.topic}</span>
@@ -309,6 +309,10 @@ function SupportSession() {
   );
 }
 
+/**
+ * @model spec/app/support.md
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function SupportWorkspace() {
   return (
     <div data-support="workspace" className="isolate grid min-w-0 gap-4 pb-7 font-sans text-foreground">

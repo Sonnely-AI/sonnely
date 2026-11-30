@@ -1,6 +1,6 @@
 // spec/app/gateway/requests.md, "Story: Serve a metered completion"
-import type * as Keyring from "../../gen/app__gateway__keyring.effect.vibe"
 import * as Requests from "../../gen/app__gateway__requests.effect.vibe"
+import type * as GatewayContract from "../../gen/app__gateway.effect.vibe"
 import * as Batch from "../../gen/app__gateway__batch.effect.vibe"
 import * as WorkspaceKeys from "../../gen/app__keys.effect.vibe"
 import * as Reconciliation from "../../gen/app__billing.effect.vibe"
@@ -134,9 +134,10 @@ export interface MeterOpen {
   model: string
   stream: boolean
   startedAt: number
+  provider: Usage.Provider
 }
 
-export function servedKey(key: WorkspaceKeys.Key | undefined, wallet: string): Keyring.KeyRecord {
+export function servedKey(key: WorkspaceKeys.Key | undefined, wallet: string): GatewayContract.ServingKey {
   if (key != undefined) return { id: key.hash, prefix: key.prefix, status: key.status, spendLimit: key.cap == 0 ? -1 : key.cap, spent: key.spent }
   return { id: "session:" + wallet, prefix: "console", status: "Active", spendLimit: -1, spent: 0 }
 }
@@ -189,6 +190,7 @@ export effect function openMeter(ref: string, wallet: string, key: WorkspaceKeys
     keyHeld = true
   }
   const usage = try Usage.Machine
+  const provider = providerOverride ?? providerOfModel(model)
   const row = usage.send({
     type: "record",
     id: ref,
@@ -197,7 +199,7 @@ export effect function openMeter(ref: string, wallet: string, key: WorkspaceKeys
     keyId: key?.id ?? "",
     project: key?.project ?? "",
     model,
-    provider: providerOverride ?? providerOfModel(model),
+    provider,
     cost,
   }, wallet) catch (e) => e
   if (row instanceof Usage.Rejected) {
@@ -210,7 +212,7 @@ export effect function openMeter(ref: string, wallet: string, key: WorkspaceKeys
     try unwindMeter(ref, wallet, key, cost, day, projectHeld, keyHeld, true, false)
     return { refused: { error: { message: "A request with this reference is already open.", type: "invalid_request_error" }, status: 409 } }
   }
-  return { meter: { ref, wallet, key, day, reserve: cost, endpoint, model, stream, startedAt: now } }
+  return { meter: { ref, wallet, key, day, reserve: cost, endpoint, model, stream, startedAt: now, provider } }
 }
 
 effect function markReferralActive(referrals: Referrals.Machine.Shape, wallet: string, charge: number) {
@@ -218,7 +220,7 @@ effect function markReferralActive(referrals: Referrals.Machine.Shape, wallet: s
   referrals.send({ type: "markActive", wallet }) catch () => undefined
 }
 
-export effect function settleMeter(meter: MeterOpen, input: number, output: number, cached: number, cost: number, providerMs: number) {
+export effect function settleMeter(meter: MeterOpen, input: number, output: number, cached: number, cost: number, providerMs: number, provider: Usage.Provider = meter.provider) {
   const charge = Math.min(meter.reserve, Math.max(0, cost))
   const refund = meter.reserve - charge
   const usage = try Usage.Machine
@@ -247,7 +249,7 @@ export effect function settleMeter(meter: MeterOpen, input: number, output: numb
   const requests = try Requests.Machine
   if (meter.stream && output > 0) requests.send({ type: "emit", ref: meter.ref, tokens: output }) catch () => undefined
   const finished = requests.send({ type: "finish", ref: meter.ref, cost: charge }) catch (e) => e
-  const chargedUse = usage.send({ type: "charge", id: meter.ref, input, output, cached, cost: charge, providerMs }, meter.wallet) catch (e) => e
+  const chargedUse = usage.send({ type: "charge", id: meter.ref, input, output, cached, cost: charge, providerMs, provider }, meter.wallet) catch (e) => e
   if (chargedUse instanceof Usage.Rejected || finished instanceof Requests.Rejected) {
     return { refused: { error: { message: "The charge could not be recorded.", type: "insufficient_quota" }, status: 402 } }
   }
@@ -262,7 +264,7 @@ export effect function failMeter(meter: MeterOpen, unreported: boolean) {
   if (unreported) {
     ledger.send({ type: "settleHold", wallet: meter.wallet, detail: meter.ref, amount: meter.reserve }) catch () => undefined
     requests.send({ type: "finish", ref: meter.ref, cost: meter.reserve }) catch () => undefined
-    usage.send({ type: "unreported", id: meter.ref, input: 0, output: 0, cost: meter.reserve }, meter.wallet) catch () => undefined
+    usage.send({ type: "unreported", id: meter.ref, input: 0, output: 0, cost: meter.reserve, provider: meter.provider }, meter.wallet) catch () => undefined
   } else {
     ledger.send({ type: "settleHold", wallet: meter.wallet, detail: meter.ref, amount: 0 }) catch () => undefined
     if (meter.key != undefined) {
@@ -377,6 +379,7 @@ export effect function inferChat(raw: unknown, key: WorkspaceKeys.Key | undefine
     return try inferenceFailure("The provider did not respond. Nothing was served, so nothing was charged.", 502, ref)
   }
   const candidate = upstream.candidate
+  const provider = meterProvider(candidate.provider)
   const requestBody = upstream.body
   const response = upstream.response
   if (!response.ok) {
@@ -404,7 +407,7 @@ export effect function inferChat(raw: unknown, key: WorkspaceKeys.Key | undefine
       }
     }
     if (candidate.provider == "near-ai") try bindNearBillingId(try Reconciliation.Machine, ref, providerReference)
-    const settled = try settleMeter(meter, usage.prompt_tokens, usage.completion_tokens, cached, cost, providerMs)
+    const settled = try settleMeter(meter, usage.prompt_tokens, usage.completion_tokens, cached, cost, providerMs, provider)
     if ("refused" in settled) {
       const r = settled.refused as { error: unknown; status: number }
       return try refusalReply(r, ref)
@@ -467,7 +470,7 @@ export effect function inferChat(raw: unknown, key: WorkspaceKeys.Key | undefine
         const providerReference = try Effect.try(() => providerRequestReference(candidate.provider, response, streamCompletionId))
         try bindNearBillingId(reconciliation, ref, providerReference)
       }
-      usageMachine.send({ type: "unreported", id: ref, input: inputTokens, output: outputTokens, cost }, wallet) catch () => undefined
+      usageMachine.send({ type: "unreported", id: ref, input: inputTokens, output: outputTokens, cost, provider }, wallet) catch () => undefined
       return undefined
     }
     const providerReference = try Effect.try(() => providerRequestReference(candidate.provider, response, final.id))
@@ -486,7 +489,7 @@ export effect function inferChat(raw: unknown, key: WorkspaceKeys.Key | undefine
     try markReferralActive(referrals, wallet, charge)
     if (final.usage.completion_tokens > 0) requestMachine.send({ type: "emit", ref, tokens: final.usage.completion_tokens }) catch () => undefined
     requestMachine.send({ type: "finish", ref, cost: charge }) catch () => undefined
-    usageMachine.send({ type: "charge", id: ref, input: final.usage.prompt_tokens, output: final.usage.completion_tokens, cached, cost: charge, providerMs }, wallet) catch () => undefined
+    usageMachine.send({ type: "charge", id: ref, input: final.usage.prompt_tokens, output: final.usage.completion_tokens, cached, cost: charge, providerMs, provider }, wallet) catch () => undefined
     if (withReceipt !== true) return undefined
     return try receiptFor(selection.input, candidate, final.id, final.reportedModel, requestBody, final.responseHash, charge, cached, providerReference, upstream.evidence)
   }

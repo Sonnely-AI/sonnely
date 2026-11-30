@@ -43,13 +43,13 @@ const onboardingNodeClass = [
 ].join(" ");
 
 const onboardingProgressClass = [
-  "m-0 flex list-none flex-wrap items-center [gap:0.35rem_0.8rem] p-0 text-[0.72rem] font-[650] text-muted-foreground",
+  "m-0 flex list-none flex-wrap items-center [gap:0.35rem_0.8rem] p-0 text-[0.72rem] font-650 text-muted-foreground",
   "[@media(width<=360px)]:[gap:0.2rem_0.45rem]",
 ].join(" ");
 
 const onboardingStepClass = [
   "my-auto grid gap-4 [padding-block:1.6rem_0.75rem]",
-  "[&_h2]:text-foreground [&_h2]:m-0 [&_h2]:text-[clamp(1.9rem,_4vw,_3.2rem)] [&_h2]:tracking-[-0.055em] [&_h2]:leading-[1.03] [&_h2]:[outline:none] [&_h2]:[text-wrap:balance]",
+  "[&_h2]:text-foreground [&_h2]:m-0 [&_h2]:text-[clamp(1.9rem,_4vw,_3.2rem)] [&_h2]:tracking-display-heading [&_h2]:leading-[1.03] [&_h2]:[outline:none] [&_h2]:[text-wrap:balance]",
   "[&_p]:m-0 [&_p]:text-muted-foreground",
   "motion-safe:animate-workspace-onboarding-step",
   "[@media(width<=690px)]:[padding-block:1.1rem_0.35rem]",
@@ -67,6 +67,10 @@ function focusHeading(element: HTMLHeadingElement | null) {
   element?.focus();
 }
 
+/**
+ * @model spec/app/admin/crm.md
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function Onboarding({
   wallet,
   settings,

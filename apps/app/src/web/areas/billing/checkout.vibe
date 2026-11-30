@@ -1,0 +1,203 @@
+// spec/app/billing/deposits.md, "Story: Open a payment intent"; spec/app/billing/deposits.md, "Story: Finalize a paid intent"
+import { requestJson } from "../../browser-transport.vibe"
+import QRCode from "qrcode"
+import { z } from "zod"
+import type { Intent } from "../../../../gen/app__billing__deposits.ts"
+import { solanaWalletClients } from "../console/solana-wallet.ts"
+import { type FundingQuote, type IntentFund, type PaymentMeta, parseCreditAmount } from "./shared.tsx"
+import {
+  getBase58Decoder,
+  getBase64Encoder,
+  getCompiledTransactionMessageDecoder,
+  getTransactionDecoder,
+} from "@solana/kit"
+
+module browser {
+  import { isTransactionSendingSigner, type TransactionSigner } from "@solana/kit"
+
+  export function sendingSigner(signer: TransactionSigner | null) {
+    return signer && isTransactionSendingSigner(signer) ? signer : undefined
+  }
+}
+
+import { sendingSigner } from browser
+
+error CheckoutFailed { message: string }
+
+function checkoutFailure(cause: unknown) {
+  return new CheckoutFailed({ message: cause instanceof Error ? cause.message : "The request failed." })
+}
+
+export type Opened = {
+  intent: Intent
+  uri: string
+  qr: string | null
+  cluster: string
+  archivedAt?: number
+}
+
+const configSchema = z.object({
+  enabled: z.boolean(),
+  cluster: z.string().optional(),
+  recipient: z.string().optional(),
+  mint: z.string().optional(),
+})
+export type BillingConfig = z.infer<typeof configSchema>
+
+export effect function loadBillingConfig() {
+  const response = requestJson("/api/billing/config") catch () => undefined
+  return Effect.try(() => configSchema.parse(response?.value)) catch () => ({ enabled: false })
+}
+
+const depositStatusSchema = z.union([
+  z.object({ tag: z.literal("Pending") }),
+  z.object({ tag: z.literal("Finalized"), signature: z.string() }),
+  z.object({ tag: z.literal("Expired") }),
+])
+const intentSchema = z.object({
+  reference: z.string(),
+  wallet: z.string(),
+  asset: z.enum(["SOL", "USDC"]),
+  amount: z.number(),
+  atomic: z.number(),
+  createdAt: z.number(),
+  expiresAt: z.number(),
+  status: depositStatusSchema,
+})
+const openDepositSchema = z.object({
+  ok: z.boolean(),
+  error: z.string().optional(),
+  intent: intentSchema.optional(),
+  uri: z.string().optional(),
+  qr: z.string().nullable().optional(),
+})
+const confirmDepositSchema = z.object({
+  ok: z.boolean(),
+  error: z.string().optional(),
+  pending: z.boolean().optional(),
+  signature: z.string().optional(),
+  expired: z.boolean().optional(),
+})
+const prepareDepositSchema = z.object({
+  transaction: z.string(),
+  error: z.string().optional(),
+})
+
+effect function postBilling<T extends { error?: string }>(path: string, body: unknown, answerSchema: z.ZodType<T>) {
+  const response = try requestJson(path, { method: "POST", value: body })
+  const parsed = try Effect.try(() => answerSchema.safeParse(response.value))
+  if (!parsed.success) throw new CheckoutFailed({ message: "The payment service returned an unreadable answer." })
+  if (!response.ok) throw new CheckoutFailed({ message: parsed.data.error || "The request failed." })
+  return parsed.data
+}
+
+export effect function payWithWallet(walletAddress: string, reference: string, cluster: string) {
+  if (cluster !== "mainnet" && cluster !== "devnet") throw new CheckoutFailed({ message: "Unsupported Solana network." })
+  const { wallet } = solanaWalletClients[cluster]
+  try tryPromise({ try: () => wallet.whenReady(), catch: checkoutFailure })
+  const connected = try Effect.try(() => wallet.getState().connected)
+  if (connected?.account.address !== walletAddress || !connected.account.chains.includes(`solana:${cluster}`)) {
+    throw new CheckoutFailed({ message: "Connect your signed-in wallet from the console header, or use the Solana Pay link." })
+  }
+  const version = ([1, 0] as const).find((candidate) => connected.supportedTransactionVersions.has(candidate))
+  const signer = try Effect.try(() => sendingSigner(connected.signer))
+  if (!signer || version === undefined) {
+    throw new CheckoutFailed({ message: "Use a wallet that supports sending Solana v0 or v1 transactions." })
+  }
+  const { transaction } = try postBilling("/api/billing/deposits/prepare", { reference, version }, prepareDepositSchema)
+  const current = try Effect.try(() => wallet.getState().connected)
+  if (current?.account !== connected.account || current.signer !== signer) {
+    throw new CheckoutFailed({ message: "The wallet changed while preparing this transaction. Review it again before paying." })
+  }
+  const prepared = try Effect.try(() => getTransactionDecoder().decode(getBase64Encoder().encode(transaction)))
+  const message = try Effect.try(() => getCompiledTransactionMessageDecoder().decode(prepared.messageBytes))
+  if (message.version !== version || message.staticAccounts[0] !== walletAddress) {
+    throw new CheckoutFailed({ message: "The prepared transaction does not match the selected wallet or transaction version." })
+  }
+  const [signature] = try tryPromise({ try: () => signer.signAndSendTransactions([prepared]), catch: checkoutFailure })
+  if (signature?.length !== 64) throw new CheckoutFailed({ message: "The wallet did not return a signature. Check the payment status." })
+  return try Effect.try(() => getBase58Decoder().decode(signature))
+}
+
+effect function qrFor(uri: string) {
+  return tryPromise(() => QRCode.toDataURL(uri, { margin: 2, width: 220 })) catch () => null
+}
+
+export effect function resumeCheckout(presented: Opened) {
+  return !presented.qr && presented.uri ? { ...presented, qr: try qrFor(presented.uri) } : presented
+}
+
+export effect function confirmCheckout(reference: string, signature: string) {
+  return try postBilling(
+    "/api/billing/deposits/confirm",
+    { reference, signature: signature.trim() || undefined },
+    confirmDepositSchema,
+  )
+}
+
+type CheckoutRequest = {
+  wallet: string | undefined
+  dollars: string
+  sol: boolean
+  order: Opened | null
+  mine: readonly Intent[]
+  meta: Readonly<Record<string, PaymentMeta>>
+}
+
+export effect function openCheckout({ wallet, dollars, sol, order, mine, meta }: CheckoutRequest, cluster: string) {
+  if (!wallet) throw new CheckoutFailed({ message: "Connect your Solana wallet in the header to buy credits." })
+  const amount = try Effect.try(() => parseCreditAmount(dollars))
+  if (amount === null) throw new CheckoutFailed({ message: "Enter a positive amount with up to six decimal places." })
+  const asset = sol ? "SOL" : "USDC"
+  const now = try Clock.currentTimeMillis
+  if (order?.intent.amount === amount && order.intent.asset === asset && order.intent.expiresAt > now && order.archivedAt === undefined) {
+    return { kind: "unchanged" as const }
+  }
+  const existing = mine.find((item) =>
+    item.status.tag === "Pending" && meta[item.reference]?.archivedAt === undefined &&
+    item.amount === amount && item.asset === asset && item.expiresAt > now,
+  )
+  if (existing) return { kind: "resume" as const, intent: existing }
+  const answer = try postBilling("/api/billing/deposits", { wallet, asset, amount }, openDepositSchema)
+  if (!answer.ok || answer.intent?.wallet !== wallet || !answer.uri) {
+    throw new CheckoutFailed({ message: answer.error ?? "The payment could not be opened." })
+  }
+  const payment: Opened = { intent: answer.intent, uri: answer.uri, qr: answer.qr ?? null, cluster }
+  return { kind: "opened" as const, payment }
+}
+
+const atomicString = z.string().regex(/^\d+$/)
+
+export effect function quoteFunding(
+  wallet: string,
+  input: { asset: IntentFund; amount: string; refundTo?: string; prepare?: boolean },
+): FundingQuote!unknown {
+  if (!wallet) throw new CheckoutFailed({ message: "Connect your Solana wallet to quote a swap." })
+  const response = try requestJson("/api/billing/intents/quote", { method: "POST", value: input })
+  const parsed = try Effect.try(() => z
+    .object({
+      amountOut: atomicString.optional(),
+      minAmountOut: atomicString.optional(),
+      depositAddress: z.string().optional(),
+      depositMemo: z.string().optional(),
+      deadline: z.string().optional(),
+      recipient: z.string().optional(),
+      refundTo: z.string().optional(),
+      error: z.string().optional(),
+    })
+    .safeParse(response.value))
+  if (!parsed.success) throw new CheckoutFailed({ message: "The quote service returned an unreadable answer." })
+  const data = parsed.data
+  if (!response.ok) throw new CheckoutFailed({ message: data.error || "No quote was available. Check the amount and try again." })
+  if (!data.amountOut || !data.minAmountOut || !data.deadline || !data.recipient || !data.refundTo) {
+    throw new CheckoutFailed({ message: "NEAR Intents returned inconsistent swap details. Request a new quote." })
+  }
+  return {
+    amountOut: data.amountOut,
+    minAmountOut: data.minAmountOut,
+    deadline: data.deadline,
+    recipient: data.recipient,
+    refundTo: data.refundTo,
+    ...(input.prepare ? { depositAddress: data.depositAddress, depositMemo: data.depositMemo } : {}),
+  }
+}

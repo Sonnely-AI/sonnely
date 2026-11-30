@@ -10,7 +10,10 @@ export type EmptyStateProps = Omit<ComponentProps<"div">, "title"> & {
   children?: ReactNode;
 };
 
-/** Stands where a list or view has nothing to show yet. */
+/**
+ * Stands where a list or view has nothing to show yet.
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function EmptyState({ title, icon, className, children, ...props }: EmptyStateProps) {
   return (
     <div className={cn("flex flex-col items-center gap-4 p-8 text-center", className)} {...props}>

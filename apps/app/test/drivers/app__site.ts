@@ -1,5 +1,4 @@
-import { Effect, Layer } from "effect";
-import * as KeyValueStore from "effect/persistence/KeyValueStore";
+import { Effect } from "effect";
 import { effectDriver } from "vibestack/testing";
 import type { Options } from "../../gen/app__site.conformance.ts";
 import type { Machine } from "../../gen/app__site.effect.vibe";
@@ -15,8 +14,8 @@ const receive = (_key: string, input: unknown) =>
 
 const observe = () => board();
 
-export const driver = effectDriver<Event, Board, Machine | KeyValueStore.KeyValueStore, unknown>(
-  Layer.provideMerge(site, KeyValueStore.layerMemory),
+export const driver = effectDriver<Event, Board, Machine, unknown>(
+  site,
   { dispatch: receive, receive, observe },
 );
 

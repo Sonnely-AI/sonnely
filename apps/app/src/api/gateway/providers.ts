@@ -1,7 +1,9 @@
 import { createHash, createHmac } from "node:crypto";
 import { verifyMessage } from "ethers";
 import { z } from "zod";
+import { realtimeModelId } from "../../../gen/app__gateway.ts";
 import { catalog, type CatalogModel, type ModelRoute } from "../../../gen/app__console__catalog.ts";
+import { tokenCharge as chargeTokens } from "../../../gen/app__models.ts";
 
 export type ProviderId = "near-ai" | "phala" | "tinfoil";
 export type ProviderKey = { provider: ProviderId; key: string };
@@ -100,9 +102,7 @@ const chatInputSize = (input: ChatInput) => {
   };
 };
 export function tokenCharge(rate: ModelRoute, input: number, cached: number, output: number) {
-  const cache = rate.cache >= 0 ? rate.cache : rate.input;
-  const total = Math.max(0, input - cached) * rate.input + cached * cache + output * rate.output;
-  return Math.ceil(total / 1_000_000);
+  return chargeTokens(rate.input, rate.cache, rate.output, input, cached, output);
 }
 function capabilities(modelId: string, provider: ProviderId, agent: boolean) {
   const deepseek = agent && modelId === "deepseek-ai/DeepSeek-V4.1-Flash-1017";
@@ -375,7 +375,7 @@ export function modelsPayload(config: ProviderConfiguration) {
   };
 }
 export function providerModelsPayload(config: ProviderConfiguration) {
-  return { providers: [...config.keys.keys()], catalog, specialized: catalog.flatMap((model) => model.routes.filter((route) => route.endpoint !== "chat/completions").map((route) => ({ provider: model.provider, upstream_model: model.upstreamId, ...route }))), realtime_model: "voxtral-mini-4b-realtime" };
+  return { providers: [...config.keys.keys()], catalog, specialized: catalog.flatMap((model) => model.routes.filter((route) => route.endpoint !== "chat/completions").map((route) => ({ provider: model.provider, upstream_model: model.upstreamId, ...route }))), realtime_model: realtimeModelId };
 }
 
 const embeddingsInput = z.strictObject({ model: z.string(), input: z.union([z.string().min(1).max(8192), z.array(z.string().min(1).max(8192)).min(1).max(32)]), encoding_format: z.enum(["float", "base64"]).optional(), max_cost_microusd: z.int().positive().optional() });

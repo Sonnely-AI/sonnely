@@ -403,6 +403,10 @@ function BulkBar({
   );
 }
 
+/**
+ * @model spec/app/support.md
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function SupportInbox({ open }: { open?: (account: string) => void }) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
@@ -589,6 +593,10 @@ export function SupportInbox({ open }: { open?: (account: string) => void }) {
   );
 }
 
+/**
+ * @model spec/app/support.md
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function TicketList({
   rows,
   open,

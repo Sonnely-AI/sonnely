@@ -495,6 +495,10 @@ function FiltersForm({ initial, logs }: { initial: typeof defaults; logs: Remote
   );
 }
 
+/**
+ * @model spec/app/console/logs.md
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function LogsSection() {
   const session = useWorkspaceSession();
   const logs = useRemote("console__logs");

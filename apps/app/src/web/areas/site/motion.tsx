@@ -259,7 +259,7 @@ export function AmbientVisualizer({ motion, theme }: { motion: boolean; theme: T
     [motion, theme],
   );
   return <canvas className={cn(
-    "fixed [z-index:-1] inset-0 w-full h-[100dvh] text-art-ambient-glow pointer-events-none",
+    "fixed -z-1 inset-0 w-full h-[100dvh] text-art-ambient-glow pointer-events-none",
     "[@media(prefers-contrast:more)]:hidden",
   )} ref={start} data-ambient-visualizer="" aria-hidden="true" />;
 }

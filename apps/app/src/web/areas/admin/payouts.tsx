@@ -317,6 +317,10 @@ function PayoutDeskLoaded({ first }: { first: Snapshot }) {
   );
 }
 
+/**
+ * @model spec/app/billing/payouts.md
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function AdminPayouts() {
   const [revision, setRevision] = useState(0);
   const { state: session } = useSession();

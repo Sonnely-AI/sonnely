@@ -41,9 +41,9 @@ const sectionIcons = {
 } as const;
 
 const sidebarKey = "sonnely.docs.sidebar";
-const sidebarLinkClass = "group/sidebar-link flex min-h-7 items-center gap-[7px] rounded-control py-0.5 pr-[7px] pl-[9px] text-[13.5px]/[1.35] text-muted-foreground hover:bg-secondary hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:font-[570] aria-[current=page]:text-foreground [@media(width<=820px)]:min-h-9";
+const sidebarLinkClass = "group/sidebar-link flex min-h-7 items-center gap-[7px] rounded-control py-0.5 pr-[7px] pl-[9px] text-[13.5px]/[1.35] text-muted-foreground hover:bg-secondary hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:font-570 aria-[current=page]:text-foreground [@media(width<=820px)]:min-h-9";
 const pagerCardClass = "grid min-h-24 content-center gap-1.25 rounded-lg border border-border bg-card px-4 py-3.5 text-foreground hover:border-ring/45 hover:bg-accent/30 focus-visible:border-ring/45 focus-visible:bg-accent/30";
-const pagerLabelClass = "text-xs font-[620] text-muted-foreground";
+const pagerLabelClass = "text-xs font-620 text-muted-foreground";
 const sidebarControlClass = "grid place-items-center p-0 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground";
 const sidebarChevronClass = "text-ring opacity-0 group-hover/sidebar-link:opacity-100 group-focus-visible/sidebar-link:opacity-100 group-aria-[current=page]/sidebar-link:opacity-100";
 const footerLinkClass = "inline-flex items-center gap-0.5 [:is(:hover,:focus-visible)]:text-ring [:is(:hover,:focus-visible)]:underline [:is(:hover,:focus-visible)]:underline-offset-4";
@@ -76,6 +76,9 @@ function useSidebarCollapsed(): [boolean, (next: boolean) => void] {
   return [collapsed, set];
 }
 
+/**
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function DocsPage({ slug }: { slug: string }) {
   const doc = docAt(slug);
   const lines = useMemo(() => bodyLines(slug), [slug]);
@@ -228,7 +231,7 @@ function Sidebar({ slug, collapsed, onCollapse, onOpenEnd }: { slug: string; col
       <div data-docs-part="sidebar-inner" className="flex min-w-0 grow flex-col [@media(width>820px)]:w-[242px] [@media(820px<width<=1180px)]:w-[215px]">
         <div data-docs-part="sidebar-head" className="mb-2.5 grid gap-[9px] [@media(width<=820px)]:mb-0 [@media(width<=820px)]:pb-3.5">
         <div data-docs-part="sidebar-brandrow" className="flex items-center justify-between gap-2">
-          <a href="/docs" data-docs-part="sidebar-brand" className="flex min-h-6 min-w-0 flex-1 items-center gap-2 font-[650]">
+          <a href="/docs" data-docs-part="sidebar-brand" className="flex min-h-6 min-w-0 flex-1 items-center gap-2 font-650">
             <BookOpen size={18} /> Documentation
           </a>
           <Button variant="ghost" size="auto" type="button" data-docs-part="sidebar-collapse" className={`${sidebarControlClass} size-[26px] shrink-0 rounded-compact [@media(width<=820px)]:hidden`} id="docs-sidebar-collapse" aria-label="Collapse sidebar" onClick={onCollapse}>
@@ -261,7 +264,7 @@ function Sidebar({ slug, collapsed, onCollapse, onOpenEnd }: { slug: string; col
           const Icon = sectionIcons[section as keyof typeof sectionIcons] ?? CircleHelp;
           return (
             <section className="mt-1.5 grid gap-0.5" key={section}>
-              <h2 data-docs-part="sidebar-section" className="mb-0.5 flex min-h-[26px] items-center gap-[7px] rounded-control bg-secondary px-2 font-mono text-xs font-[650] tracking-[0.07em] text-muted-foreground uppercase">
+              <h2 data-docs-part="sidebar-section" className="mb-0.5 flex min-h-[26px] items-center gap-[7px] rounded-control bg-secondary px-2 font-mono text-xs font-650 tracking-table-heading text-muted-foreground uppercase">
                 <Icon size={15} aria-hidden="true" className="text-ring" /> {section}
               </h2>
               {docsIn(section).map((d) => (

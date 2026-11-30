@@ -1,13 +1,14 @@
-import { blobDataUrl, browserRequest } from "../../browser-transport.vibe";
+import { Effect } from "effect";
 import { CopyButton } from "../../../components/CopyButton.tsx";
 import { createPortal } from "react-dom";
 import { ArrowRight, FileUp, History } from "lucide-react";
 import { useId, useRef, useState, type FormEvent, type Ref } from "react";
-import { z } from "zod";
 import { cn, Select, Alert, Button, Input, Textarea } from "@repo/ui";
 import { providerIds, providerNames, specializedRoutes } from "./playground-data.ts";
 import { PlaygroundResultContent } from "./playground-result-content.tsx";
-import { transcribeRealtime } from "./realtime.vibe";
+import { performPlaygroundRequest, workloadOptions, type Result, type Workload } from "./playground-request.vibe";
+
+export { workloadOptions, type Workload } from "./playground-request.vibe";
 
 const playgroundRunHistoryClass = cn("relative self-center", ([
   "[[data-console-playground]_&_summary]:cursor-pointer [[data-console-playground]_&_summary]:[list-style:none]",
@@ -56,7 +57,7 @@ const playgroundRouteSummaryClass = cn("flex flex-wrap justify-between [gap:.25r
 
 const playgroundPaneHeaderClass = cn("flex items-center justify-between flex-wrap gap-3 [min-block-size:3.25rem] [padding:.75rem_clamp(.875rem,_2vw,_1.375rem)]", ([
   "[[data-console-playground]_&]:[border-block-end:1px_solid_var(--border)]",
-  "[[data-console-playground]_&_h2]:text-[1.125rem] [[data-console-playground]_&_h2]:tracking-[-.025em]",
+  "[[data-console-playground]_&_h2]:text-[1.125rem] [[data-console-playground]_&_h2]:tracking-tight",
   "[[data-console-playground]_[data-playground-editor]_&]:[padding-inline:0]",
 ].join(" ")));
 
@@ -84,13 +85,13 @@ const playgroundEditorClass = ([
 ].join(" "));
 
 const playgroundEditorTitleClass = cn("[margin:0_0_1.25rem] flex items-baseline justify-between flex-wrap gap-2.5", ([
-  "[[data-console-playground]_&_h2]:text-[clamp(1.5rem,_3vw,_2.375rem)] [[data-console-playground]_&_h2]:font-[560] [[data-console-playground]_&_h2]:leading-[1.12] [[data-console-playground]_&_h2]:tracking-[-.04em]",
+  "[[data-console-playground]_&_h2]:text-[clamp(1.5rem,_3vw,_2.375rem)] [[data-console-playground]_&_h2]:font-560 [[data-console-playground]_&_h2]:leading-[1.12] [[data-console-playground]_&_h2]:tracking-compact-heading",
   "[@media(width<=480px)]:[[data-console-playground]_&]:items-start",
   "[@media(width<=480px)]:[[data-console-playground]_&:has([data-playground-run-history])]:relative",
 ].join(" ")));
 
 const playgroundPaneClass = cn("[min-inline-size:0] flex flex-col [min-block-size:26rem]", ([
-  "[[data-console-playground]_&_label]:grid [[data-console-playground]_&_label]:[gap:.375rem] [[data-console-playground]_&_label]:font-[550]",
+  "[[data-console-playground]_&_label]:grid [[data-console-playground]_&_label]:[gap:.375rem] [[data-console-playground]_&_label]:font-550",
   "[[data-console-playground]_&_select]:[inline-size:100%] [[data-console-playground]_&_select]:[min-inline-size:0] [[data-console-playground]_&_select]:[min-block-size:2.75rem] [[data-console-playground]_&_select]:[font:inherit] [[data-console-playground]_&_select]:font-normal",
   "[[data-console-playground]_&_textarea]:[inline-size:100%] [[data-console-playground]_&_textarea]:[min-inline-size:0] [[data-console-playground]_&_textarea]:[min-block-size:2.75rem] [[data-console-playground]_&_textarea]:[font:inherit] [[data-console-playground]_&_textarea]:font-normal",
   "[[data-console-playground]_&_input]:[inline-size:100%] [[data-console-playground]_&_input]:[min-inline-size:0] [[data-console-playground]_&_input]:[min-block-size:2.75rem] [[data-console-playground]_&_input]:[font:inherit] [[data-console-playground]_&_input]:font-normal",
@@ -99,160 +100,10 @@ const playgroundPaneClass = cn("[min-inline-size:0] flex flex-col [min-block-siz
   "[[data-console-playground]_[data-playground-editor]_&]:[min-block-size:0]",
 ].join(" ")));
 
-export const workloadOptions = {
-  responses: { label: "Text response", field: "input", example: "Explain what a Solana transaction fee covers." },
-  redact: { label: "PII redaction", field: "text", example: "Contact the sample customer at alice@example.com." },
-  embeddings: { label: "Text embeddings", field: "input", example: "Solana transaction" },
-  rerank: { label: "Rerank documents", field: "query", example: "Solana network fees" },
-  systemone: { label: "System One decisions", field: "state", example: "The request asks about billing." },
-  "images/generations": {
-    label: "Generate an image",
-    field: "prompt",
-    example: "A watercolor painting of a quiet harbor at dawn",
-  },
-  "images/edits": {
-    label: "Edit an image",
-    field: "prompt",
-    example: "Change the lighting to sunset",
-    upload: "image",
-    accept: "image/png,image/jpeg,image/webp",
-  },
-  "audio/transcriptions": {
-    label: "Transcribe audio",
-    upload: "file",
-    accept: ".wav,.mp3,.mp4,.webm,.ogg,.flac",
-  },
-  "audio/translations": {
-    label: "Translate audio to English",
-    upload: "file",
-    accept: ".wav",
-    hint: "Use up to 30 seconds of mono 16 kHz PCM16 WAV.",
-  },
-  "audio/speech": { label: "Synthesize speech", field: "input", example: "Welcome to Sonnely." },
-  "convert/file": {
-    label: "Convert PDF to Markdown",
-    upload: "files",
-    accept: "application/pdf",
-    hint: "Upload one PDF up to 2 MB.",
-  },
-  realtime: {
-    label: "Realtime transcription",
-    upload: "file",
-    accept: ".wav",
-    hint: "Stream up to 30 seconds of mono 16 kHz PCM16 WAV.",
-  },
-} as const;
-
-export type Workload = keyof typeof workloadOptions;
-
-type Result = {
-  text?: string;
-  audioUrl?: string;
-  image?: string;
-  requestId?: string | null;
-  data?: unknown;
-  documents?: string[];
-};
 type Run = { id: string; model: string; provider: string; at: number; title: string; result: Result };
 type WorkloadOption = (typeof workloadOptions)[Workload];
 
 const requestTextareaClass = "min-h-24 rounded-md font-normal";
-
-const responseSchema = z.looseObject({
-  error: z.looseObject({ message: z.string().optional() }).optional(),
-  output: z
-    .array(
-      z.looseObject({
-        type: z.string(),
-        content: z.array(z.looseObject({ type: z.string(), text: z.string().optional() })).optional(),
-      }),
-    )
-    .optional(),
-  data: z.array(z.looseObject({ b64_json: z.string().optional(), embedding: z.array(z.number()).optional(), index: z.number().optional() })).optional(),
-  results: z.array(z.looseObject({ index: z.number(), relevance_score: z.number() })).optional(),
-  answers: z.record(z.string(), z.looseObject({ noul: z.number() })).optional(),
-  redacted_text: z.string().optional(),
-  document: z.looseObject({ md_content: z.string().optional() }).optional(),
-  text: z.string().optional(),
-});
-
-function isMultipart(endpoint: Workload) {
-  return endpoint === "audio/transcriptions" || endpoint === "audio/translations" || endpoint === "images/edits" || endpoint === "convert/file";
-}
-
-function formText(value: FormDataEntryValue | null) {
-  return typeof value === "string" ? value : "";
-}
-
-async function performPlaygroundRequest({
-  endpoint,
-  workload,
-  fields,
-  signal,
-  progress,
-}: {
-  endpoint: Workload;
-  workload: WorkloadOption;
-  fields: FormData;
-  signal: AbortSignal;
-  progress: (text: string) => void;
-}): Promise<Result> {
-  if (endpoint === "realtime") {
-    const file = fields.get("file");
-    if (!(file instanceof File)) throw new Error("Choose a WAV file.");
-    return transcribeRealtime(file, signal, progress);
-  }
-
-  const field = "field" in workload ? workload.field : undefined;
-  const value = field ? formText(fields.get(field)) : "";
-  const multipart = isMultipart(endpoint);
-  const body: Record<string, unknown> = field ? { [field]: value } : {};
-  let documents: string[] | undefined;
-  if (endpoint === "rerank") {
-    documents = formText(fields.get("documents"))
-      .split(/\r?\n/)
-      .map((item) => item.trim())
-      .filter(Boolean);
-    if (!documents.length || documents.length > 16) throw new Error("Enter 1 to 16 documents, one per line.");
-    body.documents = documents;
-  }
-  if (endpoint === "systemone") body.questions = { decision: { type: "noul", instructions: fields.get("question") } };
-  if ("upload" in workload) {
-    const file = fields.get(workload.upload);
-    if (file instanceof File && file.size > 2_000_000) throw new Error("Upload a file under 2 MB.");
-  }
-
-  const response = await browserRequest("/api/console/playground/" + endpoint, {
-    method: "POST",
-    headers: multipart ? undefined : { "Content-Type": "application/json" },
-    body: multipart ? fields : JSON.stringify({ ...body, model: fields.get("model") }),
-    signal,
-  });
-  const requestId = response.headers.get("X-Sonnely-Request-Id");
-  if (response.ok && endpoint === "audio/speech") return { audioUrl: await blobDataUrl(await response.blob(), signal), requestId };
-
-  const parsed = responseSchema.safeParse(await response.json());
-  if (!parsed.success) throw new SyntaxError("Unreadable response");
-  const data = parsed.data;
-  if (!response.ok) throw new Error(data.error?.message ?? "The request failed.");
-  const image = endpoint.startsWith("images/") ? data.data?.[0]?.b64_json : undefined;
-  const outputText =
-    endpoint === "responses"
-      ? data.output
-          ?.filter((item) => item.type === "message")
-          .flatMap((item) => item.content ?? [])
-          .filter((part) => part.type === "output_text")
-          .map((part) => part.text ?? "")
-          .join("\n")
-      : undefined;
-  return {
-    image,
-    data: endpoint === "rerank" ? data.results : endpoint === "embeddings" ? data.data : endpoint === "systemone" ? data.answers : undefined,
-    documents,
-    requestId,
-    text: image ? undefined : outputText || data.redacted_text || data.document?.md_content || data.text || JSON.stringify(data, null, 2),
-  };
-}
 
 function RunHistory({
   runs,
@@ -549,7 +400,8 @@ export function PlaygroundInference({
     setPartial("");
     setSelectedRun(undefined);
     try {
-      showResult(await performPlaygroundRequest({ endpoint, workload, fields, signal: controller.signal, progress: setPartial }), title);
+      const request = performPlaygroundRequest({ endpoint, fields, signal: controller.signal, progress: setPartial });
+      showResult(await Effect.runPromise(request, { signal: controller.signal }), title);
     } catch (cause) {
       if (controller.signal.aborted) setNotice("Stopped waiting. Check Usage for settlement.");
       else setError(cause instanceof SyntaxError ? "The gateway returned an unreadable response." : cause instanceof Error ? cause.message : "The request failed.");

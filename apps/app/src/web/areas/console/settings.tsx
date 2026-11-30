@@ -271,6 +271,10 @@ function SettingsContent() {
   );
 }
 
+/**
+ * @model spec/app/console/index.md
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function SettingsSection() {
   return (
     <div className="grid min-w-0 gap-4 pb-7">

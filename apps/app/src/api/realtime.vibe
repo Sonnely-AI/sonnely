@@ -1,5 +1,5 @@
 import * as Realtime from "../../gen/app__gateway__realtime.effect.vibe"
-import type * as Keyring from "../../gen/app__gateway__keyring.effect.vibe"
+import * as GatewayContract from "../../gen/app__gateway.effect.vibe"
 import type * as WorkspaceKeys from "../../gen/app__keys.effect.vibe"
 import * as Session from "../../gen/app__session.effect.vibe"
 import * as Socket from "effect/socket/Socket"
@@ -10,7 +10,7 @@ import type { MeterOpen } from "./gateway.vibe"
 import { providerConfiguration } from "./gateway/provider-config.vibe"
 import { openRealtimeUpstream } from "./gateway/provider-io.vibe"
 import { realtimeRoute } from "./gateway/providers.ts"
-import { parseRealtimeClientFrame, parseRealtimeProviderFrame, realtimeClientMessage, realtimeModelId } from "./gateway/realtime.ts"
+import { parseRealtimeClientFrame, parseRealtimeProviderFrame, realtimeClientMessage } from "./gateway/realtime.ts"
 
 const noStore = { "cache-control": "no-store" }
 
@@ -167,7 +167,7 @@ effect function runRealtimeBridge(
   client: Socket.Socket,
   upstream: Socket.Socket,
   ref: string,
-  key: Keyring.KeyRecord,
+  key: GatewayContract.ServingKey,
   model: string,
   reserve: number,
   session: ConsoleSession | undefined,
@@ -318,8 +318,8 @@ export effect function realtime() {
   }
   const target = try Effect.try(() => new URL(request.originalUrl ?? request.url, "http://sonnely.local"))
   const model = target.searchParams.get("model") ?? ""
-  if (model != realtimeModelId || target.searchParams.has("intent")) {
-    return try oops("Use model=voxtral-mini-4b-realtime with the native transcription protocol.", 400)
+  if (model != GatewayContract.realtimeModelId || target.searchParams.has("intent")) {
+    return try oops("Use model=" + GatewayContract.realtimeModelId + " with the native transcription protocol.", 400)
   }
 
   let key: WorkspaceKeys.Key | undefined = undefined

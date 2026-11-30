@@ -1,0 +1,86 @@
+// spec/app/console/chat.md, "Story: Converse with a model"
+// spec/app/gateway/requests.md, "Story: Serve a metered completion"
+import { createParser } from "eventsource-parser"
+import { webResponse } from "../../browser-transport.vibe"
+import { readReceiptEnvelope, type ReceiptEnvelope } from "../site/receipt.ts"
+import type { ProviderId } from "./playground-data.ts"
+
+error PlaygroundReplyFailed { message: string }
+schema ReplyDelta { content?: string }
+schema ReplyChoice { delta?: ReplyDelta }
+schema ReplyError { message?: string }
+schema ReplyChunk { choices?: ReplyChoice[]; error?: ReplyError; sonnely_receipt?: Schema.Unknown }
+schema Refusal { error?: string; message?: string }
+
+type ReplyRequest = {
+  id: string
+  model: string
+  digest: string
+  signal: AbortSignal
+  includeReceipt: boolean
+  provider: ProviderId
+  fallbacks: ProviderId[]
+  messages?: { role: string; content: string }[]
+  onText: (text: string) => void
+}
+
+function unreadableReply(cause: unknown) {
+  return new PlaygroundReplyFailed({ message: cause instanceof Error ? cause.message : "Could not read the response stream." })
+}
+
+effect function receiveReply({ id, model, digest, signal, includeReceipt, provider, fallbacks, messages, onText }: ReplyRequest) {
+  const body = try Effect.try({ try: () => JSON.stringify({ id, model, provider, fallbacks, ...(messages ? { messages } : {}) }), catch: unreadableReply })
+  const response = try webResponse("/api/console/chat/stream", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-sonnely-chat-session": digest, ...(includeReceipt ? { "X-Sonnely-Receipt": "v1" } : {}) },
+    body,
+    cache: "no-store",
+    signal,
+  })
+  if (!response.ok || !response.body || !response.headers.get("content-type")?.startsWith("text/event-stream")) {
+    const payload = tryPromise(() => response.json()) catch () => undefined
+    const refusal = Schema.decodeUnknownEffect(Refusal)(payload) catch () => undefined
+    throw new PlaygroundReplyFailed({ message: refusal?.error ?? refusal?.message ?? "The request did not return a stream." })
+  }
+
+  const responseBody = response.body
+  const emitted: string[] = []
+  const parser = try Effect.try({ try: () => createParser({ onEvent: ({ data }) => { emitted.push(data) } }), catch: unreadableReply })
+  const incoming = Stream.decodeText(Stream.fromReadableStream({ evaluate: () => responseBody, onError: unreadableReply }))
+  const chunks = Stream.mapEffect(incoming, effect (value) => {
+    try Effect.try({ try: () => parser.feed(value), catch: unreadableReply })
+    return emitted.splice(0)
+  })
+  const events = Stream.flatMap(chunks, Stream.fromIterable)
+  let receipt: unknown
+  let content = ""
+  let finished = false
+  try Stream.runForEach(Stream.takeUntil(events, (event) => event === "[DONE]"), effect (event) => {
+    if (event === "[DONE]") {
+      finished = true
+      return
+    }
+    const json: unknown = try Effect.try({ try: () => JSON.parse(event), catch: unreadableReply })
+    const chunk = Schema.decodeUnknownEffect(ReplyChunk)(json) catch () => undefined
+    if (!chunk) return
+    if (chunk.error) throw new PlaygroundReplyFailed({ message: chunk.error.message ?? "Could not complete request." })
+    if (includeReceipt && chunk.choices?.length === 0) receipt = chunk.sonnely_receipt ?? receipt
+    const delta = chunk.choices?.[0]?.delta?.content
+    if (delta) {
+      content += delta
+      try sync(() => onText(content))
+    }
+  })
+  if (!finished) throw new PlaygroundReplyFailed({ message: "The stream ended before billing was finalized. Check Usage before retrying." })
+  const envelope: ReceiptEnvelope | undefined = receipt
+    ? try Effect.try({ try: () => readReceiptEnvelope({
+        sonnely_receipt: receipt,
+        sonnely_request_id: response.headers.get("X-Sonnely-Request-Id"),
+      }), catch: unreadableReply })
+    : undefined
+  return { content, envelope }
+}
+
+export function streamReply(input: ReplyRequest) {
+  return runPromise(receiveReply(input), { signal: input.signal })
+}

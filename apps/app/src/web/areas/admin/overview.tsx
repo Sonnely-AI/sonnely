@@ -552,6 +552,10 @@ function InferencePanel({ inference }: { inference: ReturnType<typeof metricRows
   );
 }
 
+/**
+ * @model spec/app/admin/index.md
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function AdminOverview({ badges }: { wallet: string; badges: NavBadges | undefined }) {
   const [revision, setRevision] = useState(0);
   const read = useAdminRead(readOverview, undefined, revision);

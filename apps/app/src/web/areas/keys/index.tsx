@@ -385,7 +385,15 @@ function KeysConsole() {
   );
 }
 
+/**
+ * @model spec/app/keys.md
+ * @design packages/design-system/design.md#layout-and-effects
+ */
+export function KeysRoute() {
+  return <ConsoleFrame section="Keys"><KeysConsole /></ConsoleFrame>;
+}
+
 export function render(page: Page): ReactNode {
   if (page.tag !== "Console" || page.section !== "Keys") return null;
-  return <ConsoleFrame section="Keys"><KeysConsole /></ConsoleFrame>;
+  return <KeysRoute />;
 }

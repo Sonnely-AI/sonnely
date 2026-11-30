@@ -29,6 +29,13 @@ const stateExplanations: Record<ProbeState, [string, string]> = {
   ],
 };
 
+const recoveryLabels = {
+  Pending: "Check pending",
+  Ok: "Running",
+  Down: "Unavailable",
+  Disabled: "Disabled",
+} satisfies Record<ProbeState, string>;
+
 function services(report: Report) {
   const probes = report.probes.map((probe) => probe.state);
   const up = routingUp(report);
@@ -46,7 +53,7 @@ function services(report: Report) {
     ["Account service", report.accountUp, "Connected", "Unavailable"],
     ["Inference routing", up, routingLabel, routingLabel],
     ["Mainnet USDC", report.mainnetUp, "Configured", "Unavailable"],
-    ["Deposit recovery", report.recoveryUp, "Running", "Check pending"],
+    ["Deposit recovery", report.recovery === "Ok", "Running", recoveryLabels[report.recovery]],
   ] as const;
 }
 
@@ -58,6 +65,10 @@ const checkedAtFormat = new Intl.DateTimeFormat("en-US", {
   timeZoneName: "short",
 });
 
+/**
+ * @model spec/app/site/index.md
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function StatusPage() {
   const { state, error, receivedAt } = useRemote("site");
   const session = useSession();
@@ -138,10 +149,10 @@ export function StatusPage() {
         </dl>
         {report && (
           <>
-            <h3 className="[margin:8px_0_0] text-[0.85rem] font-[640]" data-status-subhead="">Provider connectivity</h3>
+            <h3 className="[margin:8px_0_0] text-[0.85rem] font-640" data-status-subhead="">Provider connectivity</h3>
             <ul className={statusProbe} data-status-probes="" role="list" aria-label="Provider connectivity">
               {report.probes.map((probe) => (
-                <li className="inline-flex items-center [border:1px_solid_currentcolor] rounded-pill [padding:2px_9px] text-[12px] font-[560] leading-[1.5] data-[state=Ok]:bg-ok/10 data-[state=Ok]:text-ok data-[state=Down]:bg-warn/10 data-[state=Down]:text-warn [&:is([data-state=Pending],[data-state=Disabled])]:bg-accent/45 [&:is([data-state=Pending],[data-state=Disabled])]:text-muted-foreground" key={probe.provider} data-state={probe.state} data-status-probe="">
+                <li className="inline-flex items-center [border:1px_solid_currentcolor] rounded-pill [padding:2px_9px] text-[12px] font-560 leading-[1.5] data-[state=Ok]:bg-ok/10 data-[state=Ok]:text-ok data-[state=Down]:bg-warn/10 data-[state=Down]:text-warn [&:is([data-state=Pending],[data-state=Disabled])]:bg-accent/45 [&:is([data-state=Pending],[data-state=Disabled])]:text-muted-foreground" key={probe.provider} data-state={probe.state} data-status-probe="">
                   {probe.label} · {probe.state === "Ok" ? "Reachable" : probe.state}
                 </li>
               ))}
@@ -149,7 +160,7 @@ export function StatusPage() {
             <ul className="grid gap-2.5 m-0 p-0 list-none [&_li]:grid [&_li]:grid-cols-[max-content_minmax(0,1fr)] [&_li]:[gap:4px_12px] [&_li]:items-center [&_p]:m-0 [&_p]:text-muted-foreground [&_p]:text-[0.8rem] [&_p]:leading-[1.5]" data-status-legend="" role="list" aria-label="What the provider states mean">
               {(Object.keys(stateExplanations) as ProbeState[]).map((state) => (
                 <li key={state}>
-                  <span className="inline-flex items-center [border:1px_solid_currentcolor] rounded-pill [padding:2px_9px] text-[12px] font-[560] leading-[1.5] data-[state=Ok]:bg-ok/10 data-[state=Ok]:text-ok data-[state=Down]:bg-warn/10 data-[state=Down]:text-warn [&:is([data-state=Pending],[data-state=Disabled])]:bg-accent/45 [&:is([data-state=Pending],[data-state=Disabled])]:text-muted-foreground" data-state={state} data-status-probe="">
+                  <span className="inline-flex items-center [border:1px_solid_currentcolor] rounded-pill [padding:2px_9px] text-[12px] font-560 leading-[1.5] data-[state=Ok]:bg-ok/10 data-[state=Ok]:text-ok data-[state=Down]:bg-warn/10 data-[state=Down]:text-warn [&:is([data-state=Pending],[data-state=Disabled])]:bg-accent/45 [&:is([data-state=Pending],[data-state=Disabled])]:text-muted-foreground" data-state={state} data-status-probe="">
                     {stateExplanations[state][0]}
                   </span>
                   <p>{stateExplanations[state][1]}</p>

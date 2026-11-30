@@ -126,7 +126,10 @@ function attachBrowserNavigation(root: HTMLDivElement, runtime: NavRuntime, path
   };
 }
 
-/** @model spec/app/nav.md */
+/**
+ * @model spec/app/nav.md
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function App({ path }: AppProps) {
   const runtime = use(NavigationRuntime);
   const [owned, setOwned] = useState<NavRuntime>();

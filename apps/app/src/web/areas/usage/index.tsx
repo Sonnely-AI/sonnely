@@ -512,7 +512,15 @@ function UsageConsole() {
   );
 }
 
+/**
+ * @model spec/app/usage.md
+ * @design packages/design-system/design.md#layout-and-effects
+ */
+export function UsageRoute() {
+  return <ConsoleFrame section="Usage"><UsageConsole /></ConsoleFrame>;
+}
+
 export function render(page: Page): ReactNode {
   if (page.tag !== "Console" || page.section !== "Usage") return null;
-  return <ConsoleFrame section="Usage"><UsageConsole /></ConsoleFrame>;
+  return <UsageRoute />;
 }

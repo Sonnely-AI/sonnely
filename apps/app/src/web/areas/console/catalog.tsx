@@ -156,6 +156,9 @@ function matchesQuery(group: CanonicalModel<CatalogDisplayEntry>, query: readonl
   return query.every((term) => searchable.includes(term));
 }
 
+/**
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function CatalogSection() {
   const [filter, setFilter] = useState("");
   const [sort, setSort] = useState("default");

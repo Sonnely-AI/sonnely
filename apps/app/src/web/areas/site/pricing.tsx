@@ -10,9 +10,9 @@ import { PreviewCaption, PreviewFacts, PreviewMetric, previewBody, sitePreview, 
 
 const pricingSection = "mt-[clamp(64px,8vw,112px)]";
 const pricingHeading = "mb-[clamp(24px,3.4vw,44px)] flex flex-wrap items-end justify-between gap-x-7.5 gap-y-3";
-const pricingHeadingText = "text-(length:--home-title) font-[660] leading-[1.04] tracking-[-0.055em] text-balance";
+const pricingHeadingText = "text-(length:--home-title) font-660 leading-[1.04] tracking-display-heading text-balance";
 const pricingField = "grid gap-1.75";
-const pricingLabel = "font-mono text-[11px] font-[550] leading-3.5 tracking-[0.05em] text-muted-foreground";
+const pricingLabel = "font-mono text-[11px] font-550 leading-3.5 tracking-wider text-muted-foreground";
 
 const tokenPriced = (group: (typeof canonicalGroups)[number]) =>
   group.entries.some((entry) =>
@@ -260,7 +260,7 @@ export function PricingPage() {
       >
         <div className="grid justify-items-start min-w-0" data-pricing="hero-copy">
           <p className={cn(eyebrow, "pb-3.5 text-ring")}>Rate card · Sonnely</p>
-          <h1 className="max-w-[12ch] text-[clamp(46px,6.2vw,88px)] font-[660] leading-[0.96] tracking-[-0.06em] text-balance [@media(width<=780px)]:text-[clamp(40px,11.5vw,64px)]">
+          <h1 className="max-w-[12ch] text-[clamp(46px,6.2vw,88px)] font-660 leading-[0.96] tracking-pricing-heading text-balance [@media(width<=780px)]:text-[clamp(40px,11.5vw,64px)]">
             Pay for what you use<span className="text-ring">.</span>
           </h1>
           <p className="max-w-[44ch] pt-4 text-[clamp(15px,1.35vw,18px)] text-muted-foreground" data-pricing="hero-description">

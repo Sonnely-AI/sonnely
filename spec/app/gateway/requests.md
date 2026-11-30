@@ -2,65 +2,46 @@
 
 The ledger of requests the OpenAI-compatible API serves: an authorized
 credential, a registered model, and spend recorded exactly once per request.
-The keyring a credential resolves to lives in [keyring](./keyring.md) under
-the shared `keys` store; this machine records what was served and how it
-ended.
+The credential resolves to the [workspace key registry](../keys.md). This
+machine records the authorization snapshot, what was served, and how it ended.
 
 ## Domain
 
 ### The endpoints and the model registry
 
-Every public inference endpoint and the models it accepts, mirroring the
-catalog the shell serves from `/v1/models` and the specialized endpoint
-tables. A request that names a pair outside the registry never opens.
+The [model catalog](../models.md) owns the endpoint/model pairs; batch uses
+the chat route. This machine preserves the endpoint tags in its stored
+requests and refuses any pair outside the catalog.
 
 ```quint
-import keyring as K from "./keyring"
+import models as Models from "../models"
+import gateway as GatewayContract from "./index"
 
 type Endpoint =
   | ChatCompletions | BatchChatCompletions | Embeddings | Rerank | ResponsesApi | Redact | Systemone
   | ImageGenerations | ImageEdits | AudioSpeech | AudioTranscriptions
   | AudioTranslations | ConvertFile | Realtime
 
-pure val chatModels = List(
-  "deepseek-ai/DeepSeek-V4.1-Flash-1017",
-  "deepseek-ai/DeepSeek-V4.1-Flash-1017-abliterated",
-  "z-ai/glm-5.3-flash",
-  "Qwen/Qwen3.6-35B-A3B-FP8",
-  "Qwen/Qwen3.8-27B",
-  "Qwen/Qwen3.8-27B-abliterated",
-  "Qwen/Qwen3-VL-30B-A3B-Instruct",
-  "phala/deepseek-v4.1-flash-1017-uncensored",
-  "phala/moonshotai/kimi-k3.1-pro",
-  "phala/qwen/qwen-2.5-7b-instruct",
-  "phala/qwen3.8-27b-uncensored",
-  "phala/gemma-4-26b-a4b-uncensored",
-  "z-ai/glm-5.3",
-  "tinfoil/inkling-2-small",
-  "tinfoil/kimi-k3-1-pro",
-  "tinfoil/llama3-3-70b",
-  "tinfoil/gemma4-31b",
-  "tinfoil/gpt-oss-120b",
-  "tinfoil/gpt-oss-safeguard-120b"
-)
+pure def catalogEndpoint(endpoint: Endpoint): Models::Endpoint =
+  match endpoint {
+  | ChatCompletions => Models::ChatCompletions
+  | BatchChatCompletions => Models::ChatCompletions
+  | Embeddings => Models::Embeddings
+  | Rerank => Models::Rerank
+  | ResponsesApi => Models::Responses
+  | Redact => Models::Redact
+  | Systemone => Models::Systemone
+  | ImageGenerations => Models::ImagesGenerations
+  | ImageEdits => Models::ImagesEdits
+  | AudioSpeech => Models::AudioSpeech
+  | AudioTranscriptions => Models::AudioTranscriptions
+  | AudioTranslations => Models::AudioTranslations
+  | ConvertFile => Models::ConvertFile
+  | Realtime => Models::Realtime
+  }
 
 pure def registered(endpoint: Endpoint, model: str): bool =
-  match endpoint {
-  | ChatCompletions => chatModels.includes(model)
-  | BatchChatCompletions => chatModels.includes(model)
-  | Embeddings => List("Qwen/Qwen3-Embedding-0.6B", "nomic-embed-text").includes(model)
-  | Rerank => List("Qwen/Qwen3-Reranker-0.6B").includes(model)
-  | ResponsesApi => List("deepseek-ai/DeepSeek-V4.1-Flash-1017", "z-ai/glm-5.3", "tinfoil/inkling-2-small", "tinfoil/kimi-k3-1-pro", "tinfoil/gemma4-31b", "tinfoil/gpt-oss-120b").includes(model)
-  | Redact => List("pii-filter").includes(model)
-  | Systemone => List("levanto/sage-2").includes(model)
-  | ImageGenerations => List("black-forest-labs/FLUX.2-klein-4B").includes(model)
-  | ImageEdits => List("black-forest-labs/FLUX.2-klein-4B").includes(model)
-  | AudioSpeech => List("voxtral-tts").includes(model)
-  | AudioTranscriptions => List("whisper-large-v3-turbo").includes(model)
-  | AudioTranslations => List("voxtral-small-24b").includes(model)
-  | ConvertFile => List("doc-upload").includes(model)
-  | Realtime => List("voxtral-mini-4b-realtime").includes(model)
-  }
+  Models::catalogRegisters(catalogEndpoint(endpoint), model)
 ```
 
 ### A served request
@@ -76,7 +57,7 @@ type RequestStatus = Serving | Complete | Failed
 
 type Served = {
   ref: str,
-  key: K::KeyRecord,
+  key: GatewayContract::ServingKey,
   endpoint: Endpoint,
   model: str,
   stream: bool,
@@ -96,10 +77,10 @@ pure val initial: Gateway = { requests: List() }
 pure val refValues = Set("req_alpha", "req_beta", "req_gamma")
 
 pure val keyValues = Set(
-  { id: "key_alpha", prefix: "sonnely_live_a", status: K::Active, spendLimit: -1, spent: 0 },
-  { id: "key_beta", prefix: "sonnely_live_b", status: K::Active, spendLimit: 100, spent: 50 },
-  { id: "key_gamma", prefix: "fr_live_g", status: K::Revoked, spendLimit: -1, spent: 0 },
-  { id: "key_delta", prefix: "sonnely_live_d", status: K::Active, spendLimit: 0, spent: 0 }
+  { id: "key_alpha", prefix: "sonnely_live_a", status: GatewayContract::Active, spendLimit: -1, spent: 0 },
+  { id: "key_beta", prefix: "sonnely_live_b", status: GatewayContract::Active, spendLimit: 100, spent: 50 },
+  { id: "key_gamma", prefix: "sonnely_live_g", status: GatewayContract::Revoked, spendLimit: -1, spent: 0 },
+  { id: "key_delta", prefix: "sonnely_live_d", status: GatewayContract::Active, spendLimit: 0, spent: 0 }
 )
 
 pure val modelValues = Set("z-ai/glm-5.3-flash", "nomic-embed-text", "pii-filter", "unknown/model")
@@ -123,13 +104,13 @@ so a reference already in the ledger is refused — the shell answers that
 with `409` and the original reference.
 
 ```quint
-pure def canOpen(g: Gateway, ref: str, key: K::KeyRecord, endpoint: Endpoint, model: str): bool =
+pure def canOpen(g: Gateway, ref: str, key: GatewayContract::ServingKey, endpoint: Endpoint, model: str): bool =
   key.spent >= 0 and key.spendLimit >= -1 and
   not(g.requests.some((r) => r.ref == ref)) and
-  K::mayServe(key) and
+  GatewayContract::mayServe(key) and
   registered(endpoint, model)
 
-pure def open(g: Gateway, ref: str, key: K::KeyRecord, endpoint: Endpoint, model: str, stream: bool): Gateway =
+pure def open(g: Gateway, ref: str, key: GatewayContract::ServingKey, endpoint: Endpoint, model: str, stream: bool): Gateway =
   { requests: g.requests.concat(List({ ref: ref, key: key, endpoint: endpoint, model: model, stream: stream, emitted: 0, status: Serving, charged: -1 })) }
 ```
 
@@ -151,8 +132,7 @@ pure def emit(g: Gateway, ref: str, tokens: int): Gateway =
 Finishing writes the settled charge and closes the request. A second
 finish, emit or fault finds the request already closed and is refused, so
 the reference a client is given settles at most one charge. The shell
-applies the same amount to the keyring's `charge` on the shared `keys`
-store.
+settles the corresponding workspace key reservation to the actual charge.
 
 ```quint
 pure def canFinish(g: Gateway, ref: str, cost: int): bool =
@@ -178,7 +158,7 @@ Two entries that carry the same reference are the same entry — a reference
 resolves to exactly one request.
 
 ```quint
-pure def sameKey(a: K::KeyRecord, b: K::KeyRecord): bool =
+pure def sameKey(a: GatewayContract::ServingKey, b: GatewayContract::ServingKey): bool =
   a.prefix == b.prefix and a.status == b.status and a.spendLimit == b.spendLimit and a.spent == b.spent
 
 pure def sameServed(a: Served, b: Served): bool =
@@ -197,7 +177,7 @@ moment: active, under its limit, well-formed.
 
 ```quint
 pure def alwaysOnlyServingKeys(g: Gateway): bool =
-  g.requests.every((r) => K::mayServe(r.key) and r.key.spent >= 0 and r.key.spendLimit >= -1)
+  g.requests.every((r) => GatewayContract::mayServe(r.key) and r.key.spent >= 0 and r.key.spendLimit >= -1)
 ```
 
 ### Every request names a registered model
