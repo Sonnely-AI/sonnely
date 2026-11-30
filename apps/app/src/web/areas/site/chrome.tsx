@@ -108,6 +108,26 @@ const themeLabel: Record<Theme, string> = { light: "Light", dark: "Dark", system
 
 type ThemeControlProps = { theme: Theme; choose: (theme: Theme) => void };
 
+const themeIcon = { light: Sun, dark: Moon, system: MonitorSmartphone };
+
+function MobileThemeCycle({ theme, choose }: ThemeControlProps) {
+  const Icon = themeIcon[theme];
+  const next = nextTheme[theme];
+  return (
+    <Button
+      size="icon"
+      variant="outline"
+      className="ms-auto size-11 shrink-0 [@media(width>820px)]:hidden"
+      data-chrome-part="mobile-theme-cycle"
+      data-theme-pos={theme}
+      aria-label={`Color theme: ${themeLabel[theme]}. Activate for ${themeLabel[next]}.`}
+      onClick={() => choose(next)}
+    >
+      <Icon size={20} aria-hidden="true" />
+    </Button>
+  );
+}
+
 function ThemePicker({ theme, choose }: ThemeControlProps) {
   return (
     <select
@@ -224,9 +244,7 @@ function SiteNavigation({ current }: { current: string }) {
         }}
       >
         <Brand onClick={() => setMobileOpen(false)} />
-        <div className="ms-auto flex [@media(width>820px)]:hidden">
-          <ThemePicker theme={theme} choose={setTheme} />
-        </div>
+        <MobileThemeCycle theme={theme} choose={setTheme} />
         <button
           ref={triggerRef}
           className="hidden"

@@ -80,25 +80,23 @@ it("opens a public route at entry", async () => {
   });
 });
 
-it('keeps a mobile theme choice when navigating (spec/app/console/index.md, "Story: Choose how this device shows the console")', async () => {
+it('cycles mobile themes and keeps the choice when navigating (spec/app/console/index.md, "Story: Choose how this device shows the console")', async () => {
   const previous = readTheme();
   const { el, runtime } = renderApp("/pricing");
-  const themePicker = () => el.querySelector<HTMLSelectElement>('header select[aria-label="Color theme"]');
+  const themeCycle = () => el.querySelector<HTMLButtonElement>('header [data-chrome-part="mobile-theme-cycle"]');
   try {
-    await eventually(() => expect(themePicker()).not.toBeNull());
+    act(() => setTheme("system"));
+    await eventually(() => expect(themeCycle()?.dataset.themePos).toBe("system"));
     for (const theme of ["light", "dark", "system"]) {
-      const picker = themePicker();
-      if (!picker) throw new Error("Expected a theme selector");
-      act(() => {
-        picker.value = theme;
-        picker.dispatchEvent(new Event("change", { bubbles: true }));
-      });
+      const button = themeCycle();
+      if (!button) throw new Error("Expected a theme control");
+      act(() => button.click());
       const root = document.documentElement.classList;
-      expect([localStorage.getItem(themeKey), root.contains("light"), root.contains("dark")])
-        .toEqual([theme, theme === "light", theme === "dark"]);
+      expect([button.dataset.themePos, localStorage.getItem(themeKey), root.contains("light"), root.contains("dark")])
+        .toEqual([theme, theme, theme === "light", theme === "dark"]);
     }
     await act(() => navigate(runtime, { tag: "Models" }));
-    await eventually(() => expect(themePicker()?.value).toBe("system"));
+    await eventually(() => expect(themeCycle()?.dataset.themePos).toBe("system"));
   } finally {
     act(() => setTheme(previous));
   }
