@@ -2,7 +2,7 @@
 import { Button, Checkbox, Input, cn } from "@repo/ui";
 import type { FormEvent } from "react";
 import { ChevronRight, Download } from "lucide-react";
-import { creditBalance, creditDecimal } from "../lib/credit-amount.ts";
+import { creditBalance, creditDecimal } from "../../../billing/shared.tsx";
 import { CopyButton } from "../shared.tsx";
 import { EmptyState, Pill } from "./ui.tsx";
 import { Identity, type Customer, type Segment } from "./shared.tsx";

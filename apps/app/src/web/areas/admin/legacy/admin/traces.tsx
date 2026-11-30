@@ -2,7 +2,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Button, Checkbox, Label } from "@repo/ui";
 import { ChevronDown, Download, RefreshCw, Search } from "lucide-react";
-import { creditBalance, creditDecimal } from "../lib/credit-amount.ts";
+import { creditBalance, creditDecimal } from "../../../billing/shared.tsx";
 import { models, shorten } from "../lib/models.ts";
 import { providerIds, providerNames, type ProviderId } from "../lib/provider-catalog.ts";
 import { CopyButton } from "../shared.tsx";

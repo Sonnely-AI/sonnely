@@ -2,7 +2,7 @@
 import { Button, Input, Textarea, cn } from "@repo/ui";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
-import { creditBalance, parseCreditAmount } from "../lib/credit-amount.ts";
+import { creditBalance, parseCreditAmount } from "../../../billing/shared.tsx";
 import { shorten } from "../lib/models.ts";
 import { CopyButton } from "../shared.tsx";
 import { request } from "../wallet.tsx";
