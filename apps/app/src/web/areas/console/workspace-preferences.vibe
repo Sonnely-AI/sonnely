@@ -1,0 +1,50 @@
+// spec/app/console/index.md, "Story: Set up the workspace profile"; spec/app/console/index.md, "Story: Choose how this device shows the console"; spec/app/admin/crm.md, "Customer profiles are keyed by wallet"
+import type { Crm, CustomerProfile, Event as CrmEvent } from "../../../../gen/app__admin__crm.ts"
+import type { Console, Event as ConsoleEvent } from "../../../../gen/app__console.ts"
+import type { Remote } from "../../remote.ts"
+import { setTheme, type Theme } from "../site/chrome.tsx"
+
+type Preferences = { wallet: string; settings: Remote<Console>; crm: Remote<Crm> }
+type ProfileChange = Partial<Pick<CustomerProfile, "name" | "username" | "onboarding" | "termsVersion" | "termsAcceptedAt">>
+
+const themes = { light: "Light", dark: "Dark", system: "System" } satisfies Record<Theme, Console["theme"]>
+
+export function workspacePreferences({ wallet, settings, crm }: Preferences) {
+  const crmProfile = wallet ? crm.state?.profiles.find((profile) => profile.wallet === wallet) : undefined
+
+  effect function updateCustomer(fields: ProfileChange) {
+    if (!wallet) return false
+    const now = try Clock.currentTimeMillis
+    const event = {
+      type: "saveProfile",
+      wallet,
+      name: fields.name ?? crmProfile?.name ?? "",
+      username: fields.username ?? crmProfile?.username ?? "",
+      joined: crmProfile?.joined ?? now,
+      onboarding: fields.onboarding ?? crmProfile?.onboarding ?? "pending",
+      termsVersion: fields.termsVersion ?? crmProfile?.termsVersion ?? "",
+      termsAcceptedAt: fields.termsAcceptedAt ?? crmProfile?.termsAcceptedAt ?? 0,
+      inviter: crmProfile?.inviter ?? "",
+      now,
+    } satisfies CrmEvent
+    return try promise(() => crm.send(event))
+  }
+
+  return {
+    crmProfile,
+    saveCrmProfile: (fields: ProfileChange) => runPromise(updateCustomer(fields)),
+    saveProfile: (name: string, username: string) => runPromise(effect {
+      const deviceChanged = name !== settings.state?.name || username !== settings.state?.username
+      const event = { type: "saveProfile", name, username } satisfies ConsoleEvent
+      if (deviceChanged && !(try promise(() => settings.send(event)))) return false
+      const crmChanged = name !== (crmProfile?.name ?? "") || username !== (crmProfile?.username ?? "")
+      return !crmChanged || (try updateCustomer({ name, username }))
+    }),
+    chooseTheme: (next: Theme) => runPromise(effect {
+      try sync(() => setTheme(next))
+      const theme = themes[next]
+      const event = { type: "chooseTheme", theme } satisfies ConsoleEvent
+      return theme === settings.state?.theme || (try promise(() => settings.send(event)))
+    }),
+  }
+}

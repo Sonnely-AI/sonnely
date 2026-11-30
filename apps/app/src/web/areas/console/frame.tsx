@@ -21,13 +21,10 @@ import {
   Wallet,
 } from "lucide-react";
 import type { Section } from "../../../../gen/app__nav.ts";
-import type { Console as ConsoleSettings, Theme as ConsoleTheme } from "../../../../gen/app__console.ts";
 import { balanceOf, type Ledger } from "../../../../gen/app__billing__ledger.ts";
-import type { Referrals as ReferralState } from "../../../../gen/app__admin__referrals.ts";
-import type { Crm } from "../../../../gen/app__admin__crm.ts";
-import { useRemote, type Remote } from "../../remote.ts";
-import { useSession, type SessionSnapshot, type WorkspaceSession } from "../../session.ts";
-import { Brand, ThemeSwitch, setTheme as applyTheme, useAmbientMotion, useTheme, type Theme } from "../site/chrome.tsx";
+import { useRemote } from "../../remote.ts";
+import { useSession, type WorkspaceSession } from "../../session.ts";
+import { Brand, ThemeSwitch, useAmbientMotion, useTheme, type Theme } from "../site/chrome.tsx";
 import { siteShell, siteSkipLink, workspaceScene } from "../site/ui.ts";
 import { AmbientVisualizer } from "../site/motion.tsx";
 import { creditBalance, shorten } from "./bits.tsx";
@@ -35,6 +32,7 @@ import { CommandMenu } from "./command-menu.tsx";
 import { Onboarding } from "./onboarding.tsx";
 import { TermsAcceptance, termsVersion } from "./terms-acceptance.tsx";
 import { useBillingCluster, WalletControl } from "./wallet.tsx";
+import { workspacePreferences } from "./workspace-preferences.vibe";
 import { browserJson } from "../../browser-transport.vibe";
 
 const workspaceRailClass = cn(([
@@ -237,10 +235,6 @@ function pendingInvite() {
   return code;
 }
 
-function machineTheme(theme: Theme): ConsoleTheme {
-  return theme === "light" ? "Light" : theme === "system" ? "System" : "Dark";
-}
-
 const operatorRoles = { Admin: "admin", Support: "support", Finance: "finance", Member: "member" } as const;
 
 export interface ConsoleProfile {
@@ -252,36 +246,14 @@ export interface ConsoleProfile {
   role: "member" | "admin" | "support" | "finance";
 }
 
-export type WorkspaceSessionRemote = SessionSnapshot;
+const ConsolePlaygroundNoticesContext = createContext<ReactNode>(null);
 
-export interface ConsoleShell {
-  session: WorkspaceSessionRemote;
-  settings: Remote<ConsoleSettings>;
-  ledger: Remote<Ledger>;
-  referrals: Remote<ReferralState>;
-  crm: Remote<Crm>;
-  profile: ConsoleProfile | null;
-  termsRequired: boolean;
-  playgroundNotices: ReactNode;
-  theme: Theme;
-  motion: boolean;
-  signIn: (wallet: string) => Promise<boolean>;
-  signOut: () => Promise<boolean>;
-  saveProfile: (name: string, username: string) => Promise<boolean>;
-  acceptTerms: () => Promise<boolean>;
-  finishOnboarding: (funding: "fund" | "later") => Promise<boolean>;
-  chooseTheme: (theme: Theme) => Promise<boolean>;
-}
-
-const ConsoleShellContext = createContext<ConsoleShell | null>(null);
-
-export function useConsoleShell() {
-  const shell = use(ConsoleShellContext);
-  if (!shell) throw new Error("console shell surfaces render inside ConsoleFrame");
-  return shell;
+export function useConsolePlaygroundNotices() {
+  return use(ConsolePlaygroundNoticesContext);
 }
 
 type ConsoleDestination = (typeof all)[number];
+type ChooseTheme = ReturnType<typeof workspacePreferences>["chooseTheme"];
 
 function ConsoleRail({
   attachNavigation, navOpen, visibleGroups, selected, profile, serviceEnabled, dismissNavigation, chooseTheme, openSetup,
@@ -293,7 +265,7 @@ function ConsoleRail({
   profile: ConsoleProfile | null;
   serviceEnabled: boolean;
   dismissNavigation: () => void;
-  chooseTheme: ConsoleShell["chooseTheme"];
+  chooseTheme: ChooseTheme;
   openSetup: () => void;
 }) {
   const sidebar = (items: typeof all) =>
@@ -367,12 +339,12 @@ function ConsoleHeader({
 }: {
   selected: ConsoleDestination;
   profile: ConsoleProfile | null;
-  chooseTheme: ConsoleShell["chooseTheme"];
+  chooseTheme: ChooseTheme;
   signedIn: string;
   cluster: ReturnType<typeof useBillingCluster>;
   checkingAccount: boolean;
-  signIn: ConsoleShell["signIn"];
-  signOut: ConsoleShell["signOut"];
+  signIn: (wallet: string) => Promise<boolean>;
+  signOut: () => Promise<boolean>;
   navOpen: boolean;
   toggleNavigation: (trigger: HTMLButtonElement) => void;
   showPalette: () => void;
@@ -502,7 +474,7 @@ export function ConsoleFrame({ section, children }: { section: Section; children
   const operator = signedIn ? roster?.find((row) => row.wallet === signedIn) : undefined;
   const bootstrapOperator = Boolean(signedIn && admin.state && roster?.length === 0);
   const role: ConsoleProfile["role"] = operator ? operatorRoles[operator.role] : bootstrapOperator ? "admin" : "member";
-  const crmProfile = signedIn ? crm.state?.profiles.find((row) => row.wallet === signedIn) : undefined;
+  const { crmProfile, saveCrmProfile, saveProfile, chooseTheme } = workspacePreferences({ wallet: signedIn, settings, crm });
   const termsRequired = Boolean(signedIn) && crm.state !== undefined && crmProfile?.termsVersion !== termsVersion;
   const profile: ConsoleProfile | null = signedIn
     ? {
@@ -584,30 +556,6 @@ export function ConsoleFrame({ section, children }: { section: Section; children
     return session.send({ type: "signOut" });
   }
 
-  const saveCrmProfile = useCallback(async (fields: Partial<{ name: string; username: string; onboarding: string; termsVersion: string; termsAcceptedAt: number }>) => {
-    if (!signedIn) return false;
-    const now = Date.now();
-    return crm.send({
-      type: "saveProfile",
-      wallet: signedIn,
-      name: fields.name ?? crmProfile?.name ?? "",
-      username: fields.username ?? crmProfile?.username ?? "",
-      joined: crmProfile?.joined ?? now,
-      onboarding: fields.onboarding ?? crmProfile?.onboarding ?? "pending",
-      termsVersion: fields.termsVersion ?? crmProfile?.termsVersion ?? "",
-      termsAcceptedAt: fields.termsAcceptedAt ?? crmProfile?.termsAcceptedAt ?? 0,
-      inviter: crmProfile?.inviter ?? "",
-      now,
-    });
-  }, [crm, crmProfile, signedIn]);
-
-  async function saveProfile(name: string, username: string) {
-    const deviceChanged = name !== settings.state?.name || username !== settings.state?.username;
-    if (deviceChanged && !(await settings.send({ type: "saveProfile", name, username }))) return false;
-    const crmChanged = name !== (crmProfile?.name ?? "") || username !== (crmProfile?.username ?? "");
-    return !crmChanged || saveCrmProfile({ name, username });
-  }
-
   const acceptTerms = useCallback(async () => {
     if (crmProfile?.termsVersion === termsVersion) return true;
     return saveCrmProfile({ termsVersion, termsAcceptedAt: Date.now() });
@@ -615,12 +563,6 @@ export function ConsoleFrame({ section, children }: { section: Section; children
 
   async function finishOnboarding(funding: "fund" | "later") {
     return saveCrmProfile({ onboarding: funding });
-  }
-
-  async function chooseTheme(next: Theme) {
-    applyTheme(next);
-    const changed = settings.state?.theme !== machineTheme(next);
-    return !changed || settings.send({ type: "chooseTheme", theme: machineTheme(next) });
   }
 
   const showSetup = Boolean(serviceEnabled && (setupOpen || (signedIn && crmProfile?.onboarding === "pending" && signedIn !== dismissedWallet)));
@@ -639,24 +581,6 @@ export function ConsoleFrame({ section, children }: { section: Section; children
       {termsRequired && !showSetup && <TermsAcceptance accept={acceptTerms} />}
     </>
   );
-  const shell: ConsoleShell = {
-    session,
-    settings,
-    ledger,
-    referrals,
-    crm,
-    profile,
-    termsRequired,
-    playgroundNotices: selected.id === "chat" ? notices : null,
-    theme,
-    motion,
-    signIn,
-    signOut,
-    saveProfile,
-    acceptTerms,
-    finishOnboarding,
-    chooseTheme,
-  };
   const visibleGroups = groups
     .map((group) => ({
       ...group,
@@ -709,31 +633,29 @@ export function ConsoleFrame({ section, children }: { section: Section; children
           inviteUrl={inviteUrl}
         />
         <main className={cn(consolePartClass, "[&[data-console-part='console-chat']:has([data-console-playground]:not([hidden])_[data-playground-chat])]:flex [&[data-console-part='console-chat']:has([data-console-playground]:not([hidden])_[data-playground-chat])]:flex-col [&[data-console-part='console-chat']:has([data-console-playground]:not([hidden])_[data-playground-chat])]:[min-block-size:0] [&[data-console-part='console-chat']:has([data-console-playground]:not([hidden])_[data-playground-chat])]:[flex:1]")} id="console-content" tabIndex={-1} data-console-part={selected.id === "chat" ? "console-chat" : "console-content"} inert={navOpen}>
-          <ConsoleShellContext value={shell}>
-            <SessionContext value={session}>
-              {selected.id !== "chat" && notices}
-              {showSetup && (
-                <Onboarding
-                  wallet={signedIn || undefined}
-                  settings={settings.state}
-                  cluster={cluster}
-                  canFund
-                  termsRequired={termsRequired}
-                  onSignIn={signIn}
-                  onSignOut={signOut}
-                  onSaveProfile={saveProfile}
-                  onAcceptTerms={acceptTerms}
-                  onFinish={finishOnboarding}
-                  onChooseTheme={chooseTheme}
-                  close={() => {
-                    setSetupOpen(false);
-                    setDismissedWallet(signedIn || undefined);
-                  }}
-                />
-              )}
-              {children}
-            </SessionContext>
-          </ConsoleShellContext>
+          {selected.id !== "chat" && notices}
+          {showSetup && (
+            <Onboarding
+              wallet={signedIn || undefined}
+              settings={settings.state}
+              cluster={cluster}
+              canFund
+              termsRequired={termsRequired}
+              onSignIn={signIn}
+              onSignOut={signOut}
+              onSaveProfile={saveProfile}
+              onAcceptTerms={acceptTerms}
+              onFinish={finishOnboarding}
+              onChooseTheme={chooseTheme}
+              close={() => {
+                setSetupOpen(false);
+                setDismissedWallet(signedIn || undefined);
+              }}
+            />
+          )}
+          <ConsolePlaygroundNoticesContext value={selected.id === "chat" ? notices : null}>
+            {children}
+          </ConsolePlaygroundNoticesContext>
         </main>
       </div>
       <ConsoleDock selected={selected} navOpen={navOpen} dismissNavigation={() => setNavOpen(false)} toggleNavigation={toggleNavigation} />
@@ -741,12 +663,4 @@ export function ConsoleFrame({ section, children }: { section: Section; children
       </div>
     </div>
   );
-}
-
-const SessionContext = createContext<WorkspaceSessionRemote | null>(null);
-
-export function useWorkspaceSession() {
-  const session = use(SessionContext);
-  if (!session) throw new Error("console sections render inside ConsoleFrame");
-  return session;
 }

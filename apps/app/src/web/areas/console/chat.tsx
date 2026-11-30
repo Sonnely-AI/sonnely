@@ -28,8 +28,7 @@ import type { Chat, Event as ChatEvent, Message, Thread } from "../../../../gen/
 import { MarkdownContent } from "../../syntax.tsx";
 import { SearchField } from "../../search.tsx";
 import { useRemote } from "../../remote.ts";
-import type { PrivateChatSession } from "../../session.ts";
-import { useConsoleShell, useWorkspaceSession } from "./frame.tsx";
+import { useSession, type PrivateChatSession } from "../../session.ts";
 import type { ReceiptEnvelope } from "../site/receipt.ts";
 import { Playground, usePlaygroundControls } from "./playground.tsx";
 import { models, providerIds, providerNames, providerRoute, type ProviderId } from "./playground-data.ts";
@@ -544,8 +543,7 @@ function attachTranscript(viewport: HTMLDivElement | null) {
 }
 
 function ChatTranscript({ hasMessages, children }: { hasMessages: boolean; children: ReactNode }) {
-  const { chat } = usePlaygroundControls();
-  const { playgroundNotices } = useConsoleShell();
+  const { chat, notices: playgroundNotices } = usePlaygroundControls();
   const notices = chat ? playgroundNotices : null;
   return (
     <div
@@ -1047,11 +1045,11 @@ function SignedChat({ login }: { login: PrivateChatSession }) {
  * @model spec/app/console/chat.md
  * @design packages/design-system/design.md#layout-and-effects
  */
-export function ChatSection() {
-  const { privateChat, revalidating } = useWorkspaceSession();
+export function ChatSection({ notices }: { notices?: ReactNode }) {
+  const { privateChat, revalidating } = useSession();
   return (
     <div className={consolePlaygroundClass} data-console-playground="" hidden={revalidating}>
-      <Playground key={privateChat?.key} signedIn={privateChat !== undefined}>
+      <Playground key={privateChat?.key} signedIn={privateChat !== undefined} notices={notices}>
         {privateChat ? <SignedChat login={privateChat} /> : <ChatPlayground />}
       </Playground>
     </div>

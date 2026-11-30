@@ -8,7 +8,8 @@ import { totals as rollUsage, within, type Row, type Status, type Totals } from 
 import { catalog } from "../../../../gen/app__console__catalog.ts";
 import { balanceOf } from "../../../../gen/app__billing__ledger.ts";
 import { useRemote } from "../../remote.ts";
-import { ConsoleFrame, useWorkspaceSession } from "../console/frame.tsx";
+import { ConsoleFrame } from "../console/frame.tsx";
+import { useSession } from "../../session.ts";
 import {
   FilterPanel,
   WorkspaceHeading,
@@ -386,7 +387,7 @@ function RecentRequests({ rows }: { rows: Row[] }) {
 }
 
 function UsageConsole() {
-  const session = useWorkspaceSession();
+  const session = useSession();
   const { state, error, receivedAt } = useRemote("usage");
   const ledger = useRemote("billing-ledger");
   const [range, setRange] = useState<UsageRange>(30);

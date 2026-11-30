@@ -10,7 +10,8 @@ import type { Intent } from "../../../../gen/app__billing__deposits.ts";
 import { balanceOf } from "../../../../gen/app__billing__ledger.ts";
 import type { Page } from "../../../../gen/app__nav.ts";
 import { useRemote } from "../../remote.ts";
-import { ConsoleFrame, useWorkspaceSession } from "../console/frame.tsx";
+import { ConsoleFrame } from "../console/frame.tsx";
+import { useSession } from "../../session.ts";
 import {
   creditBalance,
   date,
@@ -940,7 +941,7 @@ function PaymentHistory({
 }
 
 function BillingConsole() {
-  const { state } = useWorkspaceSession();
+  const { state } = useSession();
   const wallet = state?.tag === "SignedIn" ? state.wallet : undefined;
   const login = state?.tag === "SignedIn" ? state.sessions?.find((session) => session.current && session.state === "LoginActive")?.digest : undefined;
   return <BillingWorkspace key={wallet ? wallet + ":" + (login ?? "") : "signed-out"} wallet={wallet} />;

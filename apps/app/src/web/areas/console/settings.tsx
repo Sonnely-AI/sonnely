@@ -6,10 +6,11 @@ import { CircleHelp, Code2, FileText, MonitorSmartphone, Settings, Shield, Trash
 import { Button, Card, Checkbox, Input, Label } from "@repo/ui";
 import type { Console } from "../../../../gen/app__console.ts";
 import { useRemote, type Remote } from "../../remote.ts";
-import { ThemeSwitch } from "../site/chrome.tsx";
+import { useSession, type SessionSnapshot } from "../../session.ts";
+import { ThemeSwitch, type Theme } from "../site/chrome.tsx";
 import { MotionSwitch } from "../site/motion.tsx";
-import { useConsoleShell, useWorkspaceSession, type WorkspaceSessionRemote } from "./frame.tsx";
 import { WorkspaceHeading, date, shorten } from "./bits.tsx";
+import { workspacePreferences } from "./workspace-preferences.vibe";
 
 const usernameHelp = "Use 3–24 letters, numbers, or underscores. Start with a letter.";
 const fieldValue = (fields: FormData, name: string) => {
@@ -28,8 +29,8 @@ function PreferenceCopy({ title, children }: { title: string; children: ReactNod
   );
 }
 
-function PreferencesPanel({ settings, state }: { settings: Remote<Console>; state?: Console }) {
-  const shell = useConsoleShell();
+function PreferencesPanel({ settings, chooseTheme }: { settings: Remote<Console>; chooseTheme: (theme: Theme) => Promise<boolean> }) {
+  const state = settings.state;
   return (
     <Card asChild>
       <section>
@@ -39,7 +40,7 @@ function PreferencesPanel({ settings, state }: { settings: Remote<Console>; stat
         </div>
         <div className={rowClass}>
           <PreferenceCopy title="Appearance">Choose the console theme.</PreferenceCopy>
-          <ThemeSwitch choose={(theme) => void shell.chooseTheme(theme)} />
+          <ThemeSwitch choose={(theme) => void chooseTheme(theme)} />
         </div>
         <div className={rowClass}>
           <PreferenceCopy title="Ambient motion">Animate the background and the homepage request trace.</PreferenceCopy>
@@ -75,9 +76,8 @@ type ClearHistoryView =
   | { kind: "confirming"; message: string }
   | { kind: "clearing" };
 
-function ClearHistoryPanel() {
-  const { privateChat } = useWorkspaceSession();
-  const chat = useRemote("console__chat", privateChat?.digest);
+function ClearHistoryPanel({ chatDigest }: { chatDigest: string | undefined }) {
+  const chat = useRemote("console__chat", chatDigest);
   const [view, setView] = useState<ClearHistoryView>({ kind: "idle", message: "" });
   const threads = chat.state?.threads.length ?? 0;
   const busy = view.kind === "clearing";
@@ -136,7 +136,7 @@ function ClearHistoryPanel() {
   );
 }
 
-function SessionsPanel({ session }: { session: WorkspaceSessionRemote }) {
+function SessionsPanel({ session }: { session: SessionSnapshot }) {
   const wallet = session.state?.tag === "SignedIn" ? session.state.wallet : undefined;
   const sessions = session.state?.tag === "SignedIn" ? (session.state.sessions ?? []).filter((item) => item.state === "LoginActive") : [];
 
@@ -173,14 +173,15 @@ function SessionsPanel({ session }: { session: WorkspaceSessionRemote }) {
 }
 
 function SettingsContent() {
-  const shell = useConsoleShell();
-  const session = shell.session;
+  const session = useSession();
   const settings = useRemote("console");
+  const crm = useRemote("admin-crm");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const state = settings.state;
   const wallet = session.state?.tag === "SignedIn" ? session.state.wallet : undefined;
+  const { saveProfile, chooseTheme } = workspacePreferences({ wallet: wallet ?? "", settings, crm });
 
   async function rename(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -188,7 +189,7 @@ function SettingsContent() {
     setBusy(true);
     setError("");
     setNotice("");
-    const ok = await shell.saveProfile(fieldValue(fields, "name"), fieldValue(fields, "username"));
+    const ok = await saveProfile(fieldValue(fields, "name"), fieldValue(fields, "username"));
     if (ok) setNotice("Profile saved.");
     else setError("The profile could not be saved.");
     setBusy(false);
@@ -252,8 +253,8 @@ function SettingsContent() {
           )}
         </section>
       </Card>
-      <PreferencesPanel settings={settings} state={state} />
-      {wallet && <ClearHistoryPanel />}
+      <PreferencesPanel settings={settings} chooseTheme={chooseTheme} />
+      {wallet && <ClearHistoryPanel chatDigest={session.privateChat?.digest} />}
       <SessionsPanel session={session} />
       <div className="flex flex-wrap gap-2">
         <Button asChild variant="outline">

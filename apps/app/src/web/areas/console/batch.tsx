@@ -7,7 +7,7 @@ import { Suspense, use, useCallback, useRef, useState, type ChangeEvent, type Fo
 import { Select, Alert, Button, Card, Input, Label, Progress } from "@repo/ui";
 import type { Batch, Event as BatchEvent } from "../../../../gen/app__console__batch.ts";
 import { useRemote, type Remote } from "../../remote.ts";
-import { useWorkspaceSession } from "./frame.tsx";
+import { useSession } from "../../session.ts";
 import { WorkspaceHeading, creditBalance } from "./bits.tsx";
 import { providerNames } from "./logs-shared.tsx";
 
@@ -71,7 +71,7 @@ function workMessage(error: unknown) {
  * @design packages/design-system/design.md#layout-and-effects
  */
 export function BatchSection() {
-  const session = useWorkspaceSession();
+  const session = useSession();
   const machine = useRemote(batchMachine);
   const wallet = session.state?.tag === "SignedIn" ? session.state.wallet : undefined;
   if (!wallet) {
