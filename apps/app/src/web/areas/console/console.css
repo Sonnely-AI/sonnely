@@ -431,7 +431,7 @@
   background: color-mix(in srgb, var(--card) 58%, var(--surface));
 }
 
-[data-site-shell][data-theme] [data-console-part="console"][data-motion="on"] :is(.console-title, [data-console-part="console-content"] > *, [data-chat-part="entry"], .playground-entry) {
+[data-site-shell][data-theme] [data-console-part="console"][data-motion="on"] :is(.console-title, [data-console-part="console-content"] > *, [data-chat-part="entry"], [data-playground-entry]) {
   animation-name: workspace-content-in;
   animation-duration: 280ms;
 }
@@ -449,7 +449,7 @@
 }
 
 [data-site-shell][data-theme] [data-console-part="console"][data-motion="off"]
-  :is(.console-title, [data-console-part="console-content"] > *, [data-chat-part="entry"], .playground-entry, .chart-panel .bars span) {
+  :is(.console-title, [data-console-part="console-content"] > *, [data-chat-part="entry"], [data-playground-entry], .chart-panel .bars span) {
   animation: none;
 }
 

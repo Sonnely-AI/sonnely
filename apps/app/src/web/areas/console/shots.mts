@@ -177,8 +177,8 @@ for (const viewport of [desktop, mobile]) {
     };
     await run("chat", "/console/chat");
     await run("chat-model-picker", "/console/chat", async (page) => {
-      await page.locator(".playground-route-trigger").first().click();
-      await page.waitForTimeout(400);
+      await page.locator("[data-playground-route-trigger]").first().click();
+      await page.getByRole("dialog", { name: "Choose a model" }).waitFor();
     });
     await run("models", "/console/models");
     await run("support", "/console/support");

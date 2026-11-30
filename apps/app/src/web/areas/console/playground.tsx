@@ -1,4 +1,3 @@
-/* eslint-disable better-tailwindcss/no-unknown-classes, @eslint-react/naming-convention-ref-name, @eslint-react/naming-convention-context-name -- playground migration preserves the original form markup, class names and screen structure */
 import { createContext, useRef, useState, type ReactNode } from "react";
 import { Terminal } from "lucide-react";
 import { PlaygroundInference, workloadOptions, type Workload } from "./playground-inference.tsx";
@@ -10,7 +9,7 @@ const groups = {
   Images: ["images/generations", "images/edits"],
 } satisfies Record<string, Workload[]>;
 
-export const PlaygroundControls = createContext<{
+const PlaygroundControlsContext = createContext<{
   mount: HTMLDivElement | null;
   chat: boolean;
   select: (endpoint: Workload) => void;
@@ -20,11 +19,13 @@ export const PlaygroundControls = createContext<{
   select: () => {},
 });
 
+export const PlaygroundControls = PlaygroundControlsContext;
+
 export function Playground({ children, signedIn }: { children: ReactNode; signedIn: boolean }) {
   const [endpoint, setEndpoint] = useState<Workload | "chat">("chat");
   const [visited, setVisited] = useState<Workload[]>([]);
   const [controls, setControls] = useState<HTMLDivElement | null>(null);
-  const endpointPicker = useRef<HTMLSelectElement>(null);
+  const endpointPickerRef = useRef<HTMLSelectElement>(null);
   const [running, setRunning] = useState(false);
 
   function choose(next: Workload | "chat") {
@@ -36,13 +37,13 @@ export function Playground({ children, signedIn }: { children: ReactNode; signed
   const route = endpoint === "chat" ? "POST /chat/completions" : endpoint === "realtime" ? "WS /realtime" : "POST /" + endpoint;
 
   return (
-    <div className="playground-canvas">
-      <div className="playground-request-toolbar">
-        <label className="playground-endpoint-picker">
+    <div data-playground-canvas>
+      <div data-playground-request-toolbar>
+        <label data-playground-endpoint-picker>
           <Terminal size={17} aria-hidden="true" />
-          <span className="visually-hidden">Endpoint</span>
+          <span className="sr-only">Endpoint</span>
           <select
-            ref={endpointPicker}
+            ref={endpointPickerRef}
             value={endpoint}
             disabled={running}
             onChange={(event) => {
@@ -61,25 +62,25 @@ export function Playground({ children, signedIn }: { children: ReactNode; signed
             ))}
           </select>
         </label>
-        <div className="playground-toolbar-controls" ref={setControls} />
-        <code className="playground-route-path">{route}</code>
+        <div data-playground-toolbar-controls ref={setControls} />
+        <code data-playground-route-path>{route}</code>
       </div>
-      <PlaygroundControls.Provider
+      <PlaygroundControlsContext
         value={{
           mount: controls,
           chat: endpoint === "chat",
           select: (next) => {
             choose(next);
-            endpointPicker.current?.focus();
+            endpointPickerRef.current?.focus();
           },
         }}
       >
-        <div className="playground-stage">
-          <div className="playground-mode" hidden={endpoint !== "chat"}>
+        <div data-playground-stage>
+          <div data-playground-mode hidden={endpoint !== "chat"}>
             {children}
           </div>
           {visited.map((id) => (
-            <div className="playground-mode" key={id} hidden={endpoint !== id}>
+            <div data-playground-mode key={id} hidden={endpoint !== id}>
               <PlaygroundInference
                 endpoint={id}
                 signedIn={signedIn}
@@ -89,7 +90,7 @@ export function Playground({ children, signedIn }: { children: ReactNode; signed
             </div>
           ))}
         </div>
-      </PlaygroundControls.Provider>
+      </PlaygroundControlsContext>
     </div>
   );
 }
