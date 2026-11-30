@@ -3,12 +3,12 @@
 /* spec/app/site/index.md — the inference page in the landing register:
    sans display type, mono terminal chrome, home-panel surfaces. */
 
-.site .inference-page {
+.site [data-inference~="page"] {
   padding-bottom: clamp(30px, 4vw, 60px);
 }
 
 /* ---- hero: home-scale sans title beside a terminal brief ---- */
-.site .inference-hero {
+.site [data-inference~="hero"] {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(300px, 430px);
   align-items: end;
@@ -16,7 +16,7 @@
   padding-block: clamp(38px, 5.2vw, 76px) clamp(28px, 3.6vw, 50px);
 }
 
-.site .inference-hero h1 {
+.site [data-inference~="hero"] h1 {
   max-width: 12ch;
   font-size: clamp(52px, 7.2vw, 106px);
   font-weight: 650;
@@ -25,11 +25,11 @@
   text-wrap: balance;
 }
 
-.site .inference-hero h1 span {
+.site [data-inference~="hero"] h1 span {
   color: var(--accent);
 }
 
-.site .inference-hero-description {
+.site [data-inference~="hero-description"] {
   max-width: 44ch;
   margin-top: 18px;
   color: var(--muted);
@@ -37,20 +37,20 @@
   line-height: 1.55;
 }
 
-.site .inference-hero .actions {
+.site [data-inference~="hero"] :is(.actions,[data-site-actions]) {
   margin-top: 22px;
 }
 
-.site .inference-hero .button {
+.site [data-inference~="hero"] .button {
   min-height: 46px;
 }
 
-.site .inference-brief {
+.site [data-inference~="brief"] {
   margin: 0;
   align-self: end;
 }
 
-.site .inference-brief-rows {
+.site [data-inference~="brief-rows"] {
   display: grid;
   margin: 0;
   padding: 9px clamp(13px, 1.8vw, 20px) 13px;
@@ -58,7 +58,7 @@
   letter-spacing: 0.02em;
 }
 
-.site .inference-brief-rows > div {
+.site [data-inference~="brief-rows"] > div {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -67,16 +67,16 @@
   padding-block: 9px;
 }
 
-.site .inference-brief-rows > div + div {
+.site [data-inference~="brief-rows"] > div + div {
   border-top: 1px solid color-mix(in srgb, var(--home-divider) 66%, transparent);
 }
 
-.site .inference-brief-rows dt {
+.site [data-inference~="brief-rows"] dt {
   color: var(--muted);
   text-transform: lowercase;
 }
 
-.site .inference-brief-rows dd {
+.site [data-inference~="brief-rows"] dd {
   margin: 0;
   color: var(--ink);
   font-weight: 560;
@@ -84,7 +84,7 @@
 }
 
 /* ---- on-this-page strip: mono directory links ---- */
-.site .inference-nav {
+.site [data-inference~="nav"] {
   position: sticky;
   top: var(--site-header-height);
   z-index: 7;
@@ -100,7 +100,7 @@
   letter-spacing: 0.03em;
 }
 
-.site .inference-nav-path {
+.site [data-inference~="nav-path"] {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -108,12 +108,12 @@
   color: var(--muted);
 }
 
-.site .inference-nav-path svg {
+.site [data-inference~="nav-path"] svg {
   color: var(--accent);
   opacity: 0.85;
 }
 
-.site .inference-nav a {
+.site [data-inference~="nav"] a {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -122,29 +122,29 @@
   text-transform: lowercase;
 }
 
-.site .inference-nav a span {
+.site [data-inference~="nav"] a span {
   color: var(--accent);
   font-size: 10.5px;
 }
 
-.site .inference-nav a:is(:hover, :focus-visible) {
+.site [data-inference~="nav"] a:is(:hover, :focus-visible) {
   color: var(--accent);
 }
 
 /* ---- sections: home rhythm, numbered mono stage, split copy/artifact ---- */
-.site .inference-section {
+.site [data-inference~="section"] {
   padding-top: 0;
   margin-top: clamp(64px, 8.5vw, 120px);
 }
 
-.site .inference-section .section-head {
+.site [data-inference~="section"] .section-head {
   flex-wrap: wrap;
   align-items: end;
   gap: 10px 28px;
   margin-bottom: clamp(22px, 3.2vw, 40px);
 }
 
-.site .inference-section .section-head h2 {
+.site [data-inference~="section"] .section-head h2 {
   font-size: var(--home-title);
   font-weight: 660;
   line-height: 1.04;
@@ -152,13 +152,13 @@
   text-wrap: balance;
 }
 
-.site .inference-section .section-head > .text-link {
+.site [data-inference~="section"] .section-head > .text-link {
   min-height: 36px;
   flex: 0 0 auto;
   color: var(--accent);
 }
 
-.site .inference-stage {
+.site [data-inference~="stage"] {
   display: flex;
   align-items: center;
   gap: 7px;
@@ -170,43 +170,43 @@
   opacity: 0.85;
 }
 
-.site .inference-split {
+.site [data-inference~="split"] {
   display: grid;
   grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
   align-items: start;
   gap: clamp(20px, 3.2vw, 44px) clamp(24px, 4vw, 64px);
 }
 
-.site .inference-wide {
+.site [data-inference~="wide"] {
   display: grid;
   gap: clamp(16px, 2.2vw, 26px);
 }
 
-.site .inference-copy {
+.site [data-inference~="copy"] {
   display: grid;
   gap: clamp(14px, 1.8vw, 20px);
   justify-items: start;
   min-width: 0;
 }
 
-.site .inference-copy > p {
+.site [data-inference~="copy"] > p {
   max-width: 52ch;
   color: var(--muted);
   font-size: var(--home-copy);
   line-height: 1.6;
 }
 
-.site .inference-copy > p code {
+.site [data-inference~="copy"] > p code {
   color: var(--ink);
   font-size: 0.86em;
   overflow-wrap: anywhere;
 }
 
-.site .inference-copy .inference-note {
+.site [data-inference~="copy"] [data-inference~="note"] {
   font-size: 0.875rem;
 }
 
-.site .inference-facts {
+.site [data-inference~="facts"] {
   display: grid;
   width: 100%;
   margin: 0;
@@ -214,7 +214,7 @@
   letter-spacing: 0.02em;
 }
 
-.site .inference-facts > div {
+.site [data-inference~="facts"] > div {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -223,20 +223,20 @@
   padding-block: 8px;
 }
 
-.site .inference-facts > div + div {
+.site [data-inference~="facts"] > div + div {
   border-top: 1px solid color-mix(in srgb, var(--home-divider) 66%, transparent);
 }
 
-.site .inference-facts > div:first-child {
+.site [data-inference~="facts"] > div:first-child {
   border-top: 1px solid color-mix(in srgb, var(--home-divider) 66%, transparent);
 }
 
-.site .inference-facts dt {
+.site [data-inference~="facts"] dt {
   color: var(--muted);
   text-transform: lowercase;
 }
 
-.site .inference-facts dd {
+.site [data-inference~="facts"] dd {
   margin: 0;
   color: var(--ink);
   font-weight: 560;
@@ -244,22 +244,22 @@
 }
 
 /* ---- artifacts: terminal windows and mono fact cards ---- */
-.site .inference-term {
+.site [data-inference~="term"] {
   margin: 0;
   min-width: 0;
 }
 
-.site .inference-term-tag {
+.site [data-inference~="term-tag"] {
   margin-inline-start: auto;
   color: var(--muted);
   overflow-wrap: anywhere;
 }
 
-.site .inference-term .term-chrome {
+.site [data-inference~="term"] [data-term-chrome] {
   gap: 7px 12px;
 }
 
-.site .inference-code {
+.site [data-inference~="code"] {
   margin: 0;
   padding: 13px clamp(13px, 1.8vw, 20px) 15px;
   overflow-x: auto;
@@ -267,16 +267,16 @@
   white-space: pre;
 }
 
-.site .inference-factcard {
+.site [data-inference~="factcard"] {
   min-width: 0;
 }
 
-.site .inference-factcard .preview-body dl {
+.site [data-inference~="factcard"] [data-preview-part="body"] dl {
   grid-column: 1 / -1;
 }
 
 /* ---- interactive trace waterfall in the gateway-trace language ---- */
-.site .inference-trace {
+.site [data-inference~="trace"] {
   position: relative;
   display: grid;
   gap: 13px;
@@ -290,12 +290,12 @@
     var(--home-elevation);
 }
 
-.site .inference-trace-firsttoken {
+.site [data-inference~="trace-firsttoken"] {
   margin-inline-start: auto;
   color: var(--muted);
 }
 
-.site .inference-trace-stages {
+.site [data-inference~="trace-stages"] {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px 14px;
@@ -304,7 +304,7 @@
   list-style: none;
 }
 
-.site .inference-trace-stages button {
+.site [data-inference~="trace-stages"] button {
   display: flex;
   align-items: baseline;
   gap: 7px;
@@ -321,23 +321,23 @@
   cursor: pointer;
 }
 
-.site .inference-trace-stages button:is(:hover, :focus-visible) {
+.site [data-inference~="trace-stages"] button:is(:hover, :focus-visible) {
   background: color-mix(in srgb, var(--active-fill) 55%, transparent);
 }
 
-.site .inference-trace-stages button[aria-pressed="true"] {
+.site [data-inference~="trace-stages"] button[aria-pressed="true"] {
   border-color: color-mix(in srgb, var(--home-divider) 82%, transparent);
   background: var(--active-fill);
 }
 
-.site .inference-trace-stages svg {
+.site [data-inference~="trace-stages"] svg {
   align-self: center;
   color: var(--accent);
   opacity: 0.8;
   flex: none;
 }
 
-.site .inference-trace-name {
+.site [data-inference~="trace-name"] {
   color: var(--ink);
   text-transform: lowercase;
   white-space: nowrap;
@@ -345,21 +345,21 @@
   text-overflow: ellipsis;
 }
 
-.site .inference-trace-ms {
+.site [data-inference~="trace-ms"] {
   margin-inline-start: auto;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.site .inference-trace-detail {
+.site [data-inference~="trace-detail"] {
   display: grid;
   gap: 5px;
   padding-top: 12px;
   border-top: 1px solid color-mix(in srgb, var(--home-divider) 66%, transparent);
 }
 
-.site .inference-trace-detail > div {
+.site [data-inference~="trace-detail"] > div {
   display: flex;
   align-items: baseline;
   gap: 9px;
@@ -367,17 +367,17 @@
   letter-spacing: 0.045em;
 }
 
-.site .inference-trace-detail strong {
+.site [data-inference~="trace-detail"] strong {
   color: var(--accent);
   font-weight: 600;
 }
 
-.site .inference-trace-detail div span {
+.site [data-inference~="trace-detail"] div span {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
-.site .inference-trace-detail p {
+.site [data-inference~="trace-detail"] p {
   margin: 0;
   color: var(--muted);
   font-size: 0.875rem;
@@ -386,7 +386,7 @@
 }
 
 /* ---- closing: home closing panel with scene art ---- */
-.site .inference-closing {
+.site [data-inference~="closing"] {
   min-height: clamp(220px, 22vw, 300px);
   margin-block: clamp(76px, 10vw, 150px) clamp(8px, 1.5vw, 20px);
   padding: clamp(18px, 3.2vw, 44px);
@@ -394,28 +394,28 @@
   align-items: end;
 }
 
-.site .inference-closing h2 {
+.site [data-inference~="closing"] h2 {
   font-size: var(--home-title);
   font-weight: 660;
   letter-spacing: -0.055em;
 }
 
-.site .inference-closing p {
+.site [data-inference~="closing"] p {
   max-width: 42ch;
   margin-top: 12px;
   font-size: var(--home-copy);
   line-height: 1.55;
 }
 
-.site .inference-closing .actions {
+.site [data-inference~="closing"] :is(.actions,[data-site-actions]) {
   margin: 0;
 }
 
-.site .inference-closing .scene-image {
+.site [data-inference~="closing"] .scene-image {
   background-position: 65% 53%;
 }
 
-.site .inference-closing::after {
+.site [data-inference~="closing"]::after {
   background: linear-gradient(
     90deg,
     light-dark(rgb(248 250 255 / 97%), rgb(12 10 14 / 96%)),
@@ -426,63 +426,63 @@
 
 /* ---- responsive ---- */
 @media (width <= 900px) {
-  .site .inference-hero {
+  .site [data-inference~="hero"] {
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
   }
 
-  .site .inference-brief {
+  .site [data-inference~="brief"] {
     width: 100%;
   }
 
-  .site .inference-split {
+  .site [data-inference~="split"] {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (width <= 720px) {
-  .site .inference-hero {
+  .site [data-inference~="hero"] {
     padding-block: 30px 24px;
   }
 
-  .site .inference-hero h1 {
+  .site [data-inference~="hero"] h1 {
     font-size: clamp(44px, 13vw, 64px);
   }
 
-  .site .inference-hero .button {
+  .site [data-inference~="hero"] .button {
     min-height: 44px;
   }
 
-  .site .inference-section {
+  .site [data-inference~="section"] {
     margin-top: clamp(54px, 12vw, 76px);
   }
 
-  .site .inference-nav {
+  .site [data-inference~="nav"] {
     position: static;
   }
 
-  .site .inference-nav-path {
+  .site [data-inference~="nav-path"] {
     width: 100%;
   }
 
-  .site .inference-trace-stages {
+  .site [data-inference~="trace-stages"] {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .site .inference-trace-firsttoken {
+  .site [data-inference~="trace-firsttoken"] {
     width: 100%;
     margin-inline-start: 0;
     order: 3;
   }
 
-  .site .inference-closing {
+  .site [data-inference~="closing"] {
     align-items: start;
     justify-content: end;
     flex-direction: column;
     min-height: 222px;
   }
 
-  .site .inference-closing::after {
+  .site [data-inference~="closing"]::after {
     background: linear-gradient(
       180deg,
       transparent 12%,

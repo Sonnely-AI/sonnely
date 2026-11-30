@@ -2276,7 +2276,7 @@ html[data-initial-theme="light"] .site :is(.home,[data-home]) {
   }
 }
 
-.site :is(.home,[data-home]) > .product-index {
+.site :is(.home,[data-home]) > :is(.product-index,[data-product-index]) {
   display: grid;
   gap: clamp(16px, 2.8vw, 34px);
 }

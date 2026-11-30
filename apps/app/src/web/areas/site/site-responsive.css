@@ -385,7 +385,7 @@ html:has(.site-header) { scroll-padding-block-start: var(--site-mobile-header-he
 }
 
 @media (width <= 720px) {
-.site :is(.closing,[data-home-closing]) { margin: 54px 0 35px;flex-wrap: wrap;padding: 22px }
+.site :is(.closing,[data-home-closing],[data-inference="closing"]) { margin: 54px 0 35px;flex-wrap: wrap;padding: 22px }
 }
 
 @media (width <= 720px) {
