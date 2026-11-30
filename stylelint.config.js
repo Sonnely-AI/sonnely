@@ -1,7 +1,6 @@
 export default {
   extends: ["stylelint-config-standard"],
   ignoreFiles: [
-    ".claude/**",
     "**/node_modules/**",
     "**/gen/**",
     "**/dist/**",
@@ -9,18 +8,17 @@ export default {
     "**/.spec-cache/**",
     "**/generated/**",
     "**/storybook-static/**",
-    "app/**",
-    "components/**",
   ],
+  languageOptions: {
+    syntax: { atRules: { source: { prelude: "<string>" } } },
+  },
   rules: {
-    "at-rule-no-unknown": [true, { ignoreAtRules: ["source"] }],
     "import-notation": "string",
     "at-rule-empty-line-before": [
       "always",
       {
         except: ["blockless-after-same-name-blockless", "first-nested"],
         ignore: ["after-comment"],
-        ignoreAtRules: ["source"],
       },
     ],
   },

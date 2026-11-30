@@ -415,12 +415,11 @@ legacy ships on this branch.
 - `vibestack` is the staging line for a Vercel A:B deploy; it is not merged
   to `main`.
 
-### Vendored tools
+### Upstream tools
 
-`packages/vibestack` is a vendored checkout of the unpublished
-`vibestack@0.2.0` from https://github.com/lalalune/vibestack (npm's
-`vibestack` is a different project). It runs its TypeScript sources through
-Node 26 directly; do not edit it.
+The pnpm catalog pins the Vibestack compiler and Studio to the official
+0.2.1 release archives from [lalalune/vibestack](https://github.com/lalalune/vibestack/releases/tag/v0.2.1).
+Use the locked archive URLs for both tools. Make framework changes upstream.
 
 ### Solana development
 

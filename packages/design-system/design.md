@@ -17,9 +17,8 @@ One accent on quiet neutrals. Color carries meaning; position and weight carry h
 - **Motion.** `fast` for hover and press, `base` for most changes, `slow` for entering and leaving.
 - **Dark.** Follows the system; a `.dark` or `.light` class on an ancestor overrides it.
 
-Name a value by its token (`bg-primary`, `var(--primary)`), never by its value. Where a literal color
-is unavoidable, such as a chart series or third-party markup, say why on the line above:
-`// eslint-disable-next-line design-system/no-literal-colors -- chart series`.
+Name a value by its token (`bg-primary`, `var(--primary)`). Give chart series
+and other data visualizations named tokens in the same design system.
 
 ## Changing it
 

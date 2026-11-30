@@ -8,7 +8,7 @@
   "packageManager": "pnpm@10.24.0",
   "scripts": {
     "dev": "turbo run dev",
-    "build": "spec tasks --filter=!vibestack build",
+    "build": "spec tasks build",
     "start": "pnpm -C apps/app start",
     "studio": "spec studio",
     "check": "spec check",
@@ -19,14 +19,14 @@
     "doctor": "vibestack doctor",
     "postinstall": "vibestack link",
     "test": "vitest run",
-    "test:browser": "spec tasks --filter=!vibestack test:browser",
+    "test:browser": "spec tasks test:browser",
     "typecheck": "vibelang --noEmit -p tsconfig.json",
-    "lint": "spec tasks --filter=!vibestack //#lint:js //#lint:css",
+    "lint": "spec tasks //#lint:js //#lint:css",
     "lint:js": "eslint . --max-warnings 0",
-    "lint:css": "stylelint \"**/*.css\" --allow-empty-input",
-    "quick": "spec tasks --filter=!vibestack typecheck test //#lint:js //#lint:css",
-    "verify": "spec tasks --filter=!vibestack build typecheck test test:browser check //#lint:js //#lint:css",
-    "all": "spec tasks --filter=!vibestack"
+    "lint:css": "stylelint \"**/*.css\"",
+    "quick": "spec tasks typecheck test //#lint:js //#lint:css",
+    "verify": "spec tasks build typecheck test test:browser check //#lint:js //#lint:css",
+    "all": "spec tasks"
   },
   "devDependencies": {
     "@effect/vitest": "4.1.1",
@@ -49,6 +49,7 @@
     "vibelang": "0.0.13",
     "vibelang-vite": "0.0.13",
     "vibestack": "catalog:",
+    "vibestack-studio": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
   }

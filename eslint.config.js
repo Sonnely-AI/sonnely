@@ -11,7 +11,4 @@ export default vibestackConfig({
   root: import.meta.dirname,
   design: "packages/design-system",
   plugins: { js, tseslint, vibelang, react, reactHooks, boundaries, tailwind },
-  ignores: [
-    "packages/vibestack/**",
-  ],
 });

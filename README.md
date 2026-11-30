@@ -91,10 +91,18 @@ pnpm verify
 - `pnpm gen` refreshes derived code after changing the spec. `pnpm studio`
   opens the spec in Vibestack Studio. `pnpm accept` records reviewed rules.
 
+Run the PostgreSQL persistence cases against a disposable local database.
+Pass its connection URL only to the persistence suite.
+
+```sh
+DATABASE_URL="$TEST_POSTGRES_URL" pnpm -C apps/app exec vitest run test/store-persistence.test.ts
+```
+
 ## Architecture
 
-Sonnely pins the vendored Vibestack 0.2.0 implementation, whose compiler source
-matches [upstream commit `017df9f`](https://github.com/lalalune/vibestack/tree/017df9f075df77681f26abdf8d24a5f24dfe838d).
+Sonnely pins the Vibestack compiler and Studio to the 0.2.1 archives in the
+[pnpm catalog](pnpm-workspace.yaml). The lockfile records the exact archive
+contents from the [official release](https://github.com/lalalune/vibestack/releases/tag/v0.2.1).
 Start at [the root spec](spec/index.md), follow a story to its Quint model, and
 use the generated TypeScript core, Effect `Machine` layer or React hooks at
 the boundary that runs it.
@@ -107,7 +115,7 @@ the boundary that runs it.
 | Deposits, balances, payouts and operations | [Billing specs](spec/app/billing/index.md), [admin specs](spec/app/admin/index.md) | The [billing shell](apps/app/src/api/billing.vibe) supplies chain evidence to the generated deposit and ledger machines. The [admin shell](apps/app/src/api/admin.vibe) enforces wallet roles when applying operator transitions. |
 | Persistence and recovery | [Server composition](apps/app/src/main.vibe), [storage adapter](apps/app/src/store.ts), [PostgreSQL adapter](apps/app/src/postgres-store.ts) | Generated `stored(key)` layers consume Effect's `KeyValueStore`. Sonnely supplies file or PostgreSQL storage, including the data cutover and writer policy. |
 
-The [upstream full-stack example](https://github.com/lalalune/vibestack/tree/017df9f075df77681f26abdf8d24a5f24dfe838d/examples/fullstack)
+The [upstream full-stack example](https://github.com/lalalune/vibestack/tree/v0.2.1/examples/fullstack)
 also implements HTTP synchronization in its shell. The generated React hooks
 consume a local Effect runtime. A shared remote adapter would need a typed
 snapshot and event protocol for persisted machines, including per-session
@@ -185,4 +193,4 @@ The container healthcheck start period is longer than that handover window.
 | `apps/app/` | The application: VibeLang server + React areas in `src/web/areas/` |
 | `packages/design-system/` | Sonnely's design tokens (oklch palette, Geist fonts) |
 | `packages/ui/` | Shared shadcn-style components |
-| `packages/vibestack/` | Vendored [Vibestack](https://github.com/lalalune/vibestack) compiler and tooling (upstream, MIT) |
+| [pnpm workspace catalog](pnpm-workspace.yaml) | Pinned Vibestack compiler and Studio packages |
