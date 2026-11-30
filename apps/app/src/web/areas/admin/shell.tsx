@@ -1,4 +1,4 @@
-// spec/app/admin/index.md: the admin workspace chrome — one heading, one horizontal section
+// spec/app/admin/index.md, "Story: Grant and revoke access"
 import { ShieldCheck } from "lucide-react";
 import { WorkspaceHeading } from "../console/bits.tsx";
 import { adminTabs, type AdminTab } from "./legacy/admin-tabs.tsx";
@@ -36,14 +36,14 @@ export function AdminTabs({
   badges: { openTickets: number; overdueTasks: number } | undefined;
 }) {
   return (
-    <nav className="admin-tabs" aria-label="Admin sections">
+    <nav data-admin-tabs="" aria-label="Admin sections">
       {adminTabs.map(({ id, label, Icon }) => {
         const badge = badgeFor(id, badges);
         return (
           <a key={id} href={tabHref(id)} aria-current={area === id ? "page" : undefined}>
             <Icon size={15} aria-hidden="true" />
             <span>{label}</span>
-            {badge ? <span className="admin-tab-badge">{badge > 99 ? "99+" : badge}</span> : null}
+            {badge ? <span data-admin-tab-badge="">{badge > 99 ? "99+" : badge}</span> : null}
           </a>
         );
       })}
@@ -90,7 +90,7 @@ export function AdminWorkspace({ area, wallet, role }: { area: AdminArea; wallet
           title="Admin"
           description="Manage customers, support, request traces, and treasury operations."
         />
-        <section className="panel stack-panel admin-access">
+        <section data-admin-access="">
           <ShieldCheck size={21} aria-hidden="true" />
           <h2>Administrator access required</h2>
           <p>Connect an authorized Solana wallet to view this workspace.</p>
@@ -108,7 +108,7 @@ export function AdminWorkspace({ area, wallet, role }: { area: AdminArea; wallet
         description={descriptions[area] ?? "Manage customers, support, request traces, and treasury operations."}
       />
       <AdminTabs area={area} badges={badges} />
-      <div className="admin-area">{areaContent(area, wallet, badges)}</div>
+      <div data-admin-area="">{areaContent(area, wallet, badges)}</div>
     </>
   );
 }

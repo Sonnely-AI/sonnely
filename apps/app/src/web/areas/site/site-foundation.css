@@ -1142,7 +1142,7 @@ html[data-initial-theme="light"] .theme-root{
   gap: 10px;
 }
 
-.site .empty h2,.site .callout h2,.site .stack-panel h2,.site .chart-panel h2,.site .breakdown h2{
+.site .empty h2,.site .callout h2,.site :is(.stack-panel, [data-admin-access]) h2,.site .chart-panel h2,.site .breakdown h2{
   font-size: 21px;
 }
 
@@ -1180,11 +1180,11 @@ html[data-initial-theme="light"] .theme-root{
   font-size: 13px;
 }
 
-.site .stack-panel,.site .callout,.site .chart-panel,.site .breakdown{
+.site :is(.stack-panel, [data-admin-access]),.site .callout,.site .chart-panel,.site .breakdown{
   padding: 20px;
 }
 
-.site .stack-panel{
+.site :is(.stack-panel, [data-admin-access]){
   display: grid;
   gap: 12px;
   align-content: start;
@@ -1616,7 +1616,7 @@ html[data-initial-theme="light"] .theme-root{
   );
 }
 
-.site .panel{
+.site :is(.panel, [data-admin-access]){
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius);

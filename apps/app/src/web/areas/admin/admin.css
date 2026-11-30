@@ -2,7 +2,7 @@
    navigation, the responsive data tables, and the triage cues the legacy shell
    used to carry. Everything else inherits the console and token baseline. */
 
-.admin-tabs {
+[data-admin-tabs] {
   display: flex;
   gap: 2px;
   margin-block: 14px 18px;
@@ -14,7 +14,7 @@
   scrollbar-width: thin;
 }
 
-.admin-tabs a {
+[data-admin-tabs] a {
   display: flex;
   align-items: center;
   gap: 7px;
@@ -27,23 +27,23 @@
   white-space: nowrap;
 }
 
-.admin-tabs a:hover {
+[data-admin-tabs] a:hover {
   color: var(--ink);
   background: var(--raised);
 }
 
-.admin-tabs a[aria-current="page"] {
+[data-admin-tabs] a[aria-current="page"] {
   background: var(--raised);
   color: var(--ink);
   font-weight: 600;
 }
 
-.admin-tabs a[aria-current="page"] > svg {
+[data-admin-tabs] a[aria-current="page"] > svg {
   color: var(--accent);
   opacity: 1;
 }
 
-.admin-tab-badge {
+[data-admin-tab-badge] {
   flex-shrink: 0;
   padding: 1px 7px;
   border-radius: 999px;
@@ -54,7 +54,7 @@
   line-height: 1.45;
 }
 
-.admin-area {
+[data-admin-area] {
   display: grid;
   gap: 18px;
   min-width: 0;
@@ -184,7 +184,7 @@
 
 /* Mobile dock clearance for the last panel. */
 @media (width <= 720px) {
-  .admin-area {
+  [data-admin-area] {
     padding-bottom: 12px;
   }
 }
@@ -197,7 +197,7 @@
 
 /* The gateway panels reuse the editorial .section-head class; inside admin it is a
    compact panel header instead of a marketing headline. */
-.site .admin-area .section-head {
+.site [data-admin-area] .section-head {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
@@ -206,22 +206,22 @@
   margin-bottom: 0;
 }
 
-.site .admin-area .section-head h2 {
+.site [data-admin-area] .section-head h2 {
   font-size: 21px;
   letter-spacing: -0.02em;
 }
 
-.site .admin-area .section-head h3 {
+.site [data-admin-area] .section-head h3 {
   font-size: 16px;
 }
 
 /* Filter selects size to their longest option; without this a long model id
    forces the toolbar (and the page) past the mobile viewport. */
-.site .admin-area .admin-toolbar {
+.site [data-admin-area] .admin-toolbar {
   min-width: 0;
 }
 
-.site .admin-area .admin-toolbar > select,
-.site .admin-area .admin-toolbar > input {
+.site [data-admin-area] .admin-toolbar > select,
+.site [data-admin-area] .admin-toolbar > input {
   min-width: 0;
 }

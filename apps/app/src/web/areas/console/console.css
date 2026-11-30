@@ -188,7 +188,7 @@
   text-wrap: balance;
 }
 
-.theme-root.site .console :is(.panel, .composer) {
+.theme-root.site .console :is(.panel, .composer, [data-admin-access]) {
   box-shadow: none;
 }
 
@@ -767,7 +767,7 @@
   flex: none;
 }
 
-.theme-root.site .console :is(.admin-access, .billing-balance) svg {
+.theme-root.site .console :is([data-admin-access], .billing-balance) svg {
   flex-shrink: 0;
   color: var(--accent);
 }
