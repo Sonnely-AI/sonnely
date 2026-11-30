@@ -1,5 +1,5 @@
 // spec/app/console/index.md: the frame every console section shares — the section rail, the session-aware
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useCallback, useRef, useState, type ReactNode } from "react";
 import { Fragment } from "react";
 import {
   Activity,
@@ -159,7 +159,7 @@ export function ConsoleFrame({ section, children }: { section: Section; children
   const [setupOpen, setSetupOpen] = useState(false);
   const [dismissedWallet, setDismissedWallet] = useState<string>();
   const navToggle = useRef<HTMLButtonElement>(null);
-  const navPanel = useRef<HTMLElement>(null);
+  const referralInFlight = useRef(new Set<string>());
   const selected = all.find((item) => item.section === section) ?? all[0];
   const signedIn = session.state?.tag === "SignedIn" ? session.state.wallet : "";
   const referral = signedIn ? referrals.state?.codes.find((code) => code.owner === signedIn)?.code ?? "" : "";
@@ -183,7 +183,8 @@ export function ConsoleFrame({ section, children }: { section: Section; children
   const checkingAccount = session.state === undefined && !session.error;
   const cluster = useBillingCluster();
 
-  useEffect(() => {
+  const attachConsole = useCallback((root: HTMLDivElement | null) => {
+    if (!root) return;
     function shortcut(event: KeyboardEvent) {
       if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "k") return;
       event.preventDefault();
@@ -193,14 +194,12 @@ export function ConsoleFrame({ section, children }: { section: Section; children
     return () => document.removeEventListener("keydown", shortcut);
   }, []);
 
-  useEffect(() => {
-    stashInviteParam();
-  }, []);
-
   // eslint-disable-next-line @typescript-eslint/unbound-method -- send is a stable useCallback closure held on the remote, not a this-bound method
   const sendReferral = referrals.send;
   const referralState = referrals.state;
-  useEffect(() => {
+  const attachStage = useCallback((stage: HTMLDivElement | null) => {
+    if (!stage) return;
+    stashInviteParam();
     if (!signedIn || referralState === undefined) return;
     const code = readInvite();
     if (!code) return;
@@ -210,21 +209,33 @@ export function ConsoleFrame({ section, children }: { section: Section; children
       forgetInvite();
       return;
     }
-    void sendReferral({ type: "signup", code, wallet: signedIn, joined: Date.now() }).then((ok) => {
-      if (ok) forgetInvite();
+    const request = JSON.stringify([signedIn, code]);
+    if (referralInFlight.current.has(request)) return;
+    referralInFlight.current.add(request);
+    void sendReferral({ type: "signup", code, wallet: signedIn, joined: Date.now() }).then(
+      (ok) => {
+        if (ok && readInvite() === code) forgetInvite();
+      },
+      () => {},
+    ).finally(() => {
+      referralInFlight.current.delete(request);
     });
   }, [signedIn, referralState, sendReferral]);
 
-  useEffect(() => {
-    if (!navOpen) return;
-    const panel = navPanel.current;
-    (panel?.querySelector<HTMLAnchorElement>("[aria-current='page']") ?? panel?.querySelector<HTMLAnchorElement>("nav a"))?.focus();
+  const closeNavigation = useCallback(() => {
+    setNavOpen(false);
+    navToggle.current?.focus();
+  }, []);
+
+  const attachNavigation = useCallback((panel: HTMLElement | null) => {
+    if (!navOpen || !panel) return;
+    (panel.querySelector<HTMLAnchorElement>("[aria-current='page']") ?? panel.querySelector<HTMLAnchorElement>("nav a"))?.focus();
     function dismiss(event: KeyboardEvent) {
       if (event.key === "Escape") closeNavigation();
     }
     function contain(event: KeyboardEvent) {
-      if (event.key !== "Tab" || !panel) return;
-      const focusable = panel.querySelectorAll<HTMLElement>("a[href], button:not([disabled])");
+      if (event.key !== "Tab") return;
+      const focusable = [...panel.querySelectorAll<HTMLElement>("a[href], button:not([disabled])")].filter((element) => element.checkVisibility());
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
       if (!first || !last) return;
@@ -243,12 +254,7 @@ export function ConsoleFrame({ section, children }: { section: Section; children
       document.removeEventListener("keydown", dismiss);
       document.removeEventListener("keydown", contain);
     };
-  }, [navOpen]);
-
-  function closeNavigation() {
-    setNavOpen(false);
-    navToggle.current?.focus();
-  }
+  }, [closeNavigation, navOpen]);
 
   function toggleNavigation(trigger: HTMLButtonElement) {
     navToggle.current = trigger;
@@ -265,7 +271,7 @@ export function ConsoleFrame({ section, children }: { section: Section; children
     return session.send({ type: "signOut" });
   }
 
-  async function saveCrmProfile(fields: Partial<{ name: string; username: string; onboarding: string; termsVersion: string; termsAcceptedAt: number }>) {
+  const saveCrmProfile = useCallback(async (fields: Partial<{ name: string; username: string; onboarding: string; termsVersion: string; termsAcceptedAt: number }>) => {
     if (!signedIn) return false;
     const now = Date.now();
     return crm.send({
@@ -280,7 +286,7 @@ export function ConsoleFrame({ section, children }: { section: Section; children
       inviter: crmProfile?.inviter ?? "",
       now,
     });
-  }
+  }, [crm, crmProfile, signedIn]);
 
   async function saveProfile(name: string, username: string) {
     const deviceChanged = name !== settings.state?.name || username !== settings.state?.username;
@@ -289,10 +295,10 @@ export function ConsoleFrame({ section, children }: { section: Section; children
     return !crmChanged || saveCrmProfile({ name, username });
   }
 
-  async function acceptTerms() {
+  const acceptTerms = useCallback(async () => {
     if (crmProfile?.termsVersion === termsVersion) return true;
     return saveCrmProfile({ termsVersion, termsAcceptedAt: Date.now() });
-  }
+  }, [crmProfile, saveCrmProfile]);
 
   async function finishOnboarding(funding: "fund" | "later") {
     return saveCrmProfile({ onboarding: funding });
@@ -340,14 +346,14 @@ export function ConsoleFrame({ section, children }: { section: Section; children
     ));
 
   return (
-    <div className="theme-root site" data-area="console" data-theme={theme} data-motion={motion ? "on" : "off"} style={accentTokenAliases}>
+    <div ref={attachConsole} className="theme-root site" data-area="console" data-theme={theme} data-motion={motion ? "on" : "off"} style={accentTokenAliases}>
       <div className="console">
       <ShellRules />
       <a href="#console-content" className="skip">
         Skip to workspace
       </a>
       <div className="workspace-scene" aria-hidden="true" />
-      <aside ref={navPanel} id="console-navigation" className={"rail glass" + (navOpen ? " rail-open" : "")}>
+      <aside ref={attachNavigation} id="console-navigation" className={"rail glass" + (navOpen ? " rail-open" : "")}>
         <div className="rail-top">
           <Brand />
           <p className="mono rail-caption">Developer console</p>
@@ -391,7 +397,7 @@ export function ConsoleFrame({ section, children }: { section: Section; children
         </div>
       </aside>
       {navOpen && <button type="button" className="nav-scrim" tabIndex={-1} aria-label="Close navigation" onClick={closeNavigation} />}
-      <div className="console-stage">
+      <div ref={attachStage} className="console-stage">
         <header className="console-bar glass">
           <div className="crumb">
             <span className="compact-brand">
