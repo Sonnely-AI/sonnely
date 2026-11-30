@@ -139,9 +139,20 @@ it("keeps mobile site navigation operable through dismissal and route changes", 
   openMenu();
   const dismiss = el.querySelector<HTMLButtonElement>('[data-chrome-part="nav-dismiss"]');
   expect(dismiss?.tabIndex).toBe(-1);
+  expect(dismiss?.getAttribute("aria-hidden")).toBe("true");
   act(() => dismiss?.click());
   expectClosed();
   expect(document.activeElement).toBe(trigger());
+
+  openMenu();
+  const pageLink = el.querySelector<HTMLAnchorElement>("main a[href]");
+  if (!pageLink) throw new Error("Expected a link outside the site menu");
+  act(() => {
+    firstLink.focus();
+    pageLink.focus();
+  });
+  expectClosed();
+  expect(document.activeElement).toBe(pageLink);
 
   openMenu();
   act(() => firstLink.click());
