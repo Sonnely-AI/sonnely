@@ -2,9 +2,9 @@ name: Design and quality gates
 
 on:
   push:
-    branches: [vibestack]
+    branches: [main, vibestack]
   pull_request:
-    branches: [vibestack]
+    branches: [main, vibestack]
 
 permissions:
   contents: read
