@@ -3,11 +3,11 @@ import * as Result from "effect/Result"
 import { Machine, stored } from "../../gen/app__support.effect.vibe"
 import * as Admin from "../../gen/app__admin.effect.vibe"
 import type { Tickets } from "../../gen/app__support.ts"
-import { machineRegistration, sseResponse } from "../machines.vibe"
+import { machineRegistration, sessionBoundSse } from "../machines.vibe"
 import { stateStore } from "../serve.vibe"
 import "../support-model.ts"
 import { operatorRequired, operatorWithRoles } from "./admin.vibe"
-import { authenticatedWallet } from "./session.vibe"
+import { authenticatedSession, authenticatedWallet } from "./session.vibe"
 
 const noStore = { "cache-control": "no-store" }
 
@@ -27,13 +27,17 @@ effect function getState(admin: Admin.Machine.Shape, m: Machine.Shape) {
   return try HttpServerResponse.json(operator != "" ? state : project(state, wallet), { headers: noStore })
 }
 
+// spec/app/session.md, "Only an active session can sign out"; spec/app/admin/operators.md, "Operator roles"
 effect function getStream(admin: Admin.Machine.Shape, m: Machine.Shape) {
-  const wallet = try authenticatedWallet()
+  const { wallet, digest } = try authenticatedSession()
   if (wallet == "") return try HttpServerResponse.json({ error: "sign in required" }, { status: 401, headers: noStore })
-  const operator = try operatorRequired(admin)
-  const full = operator != ""
-  const pushes = Stream.map(m.changes, (raw) => `data: ${JSON.stringify(full ? raw : project(raw, wallet))}\n\n`)
-  return sseResponse(pushes)
+  const access = admin.changes.pipe(Stream.map((registry) => Admin.isOperator(registry, wallet)), Stream.changes)
+  const pushes = Stream.zipLatest(m.changes, access).pipe(Stream.mapEffect(effect (snapshot) => {
+    const [state] = snapshot
+    const visible = Admin.isOperator(try admin.get(), wallet) ? state : project(state, wallet)
+    return `data: ${JSON.stringify(visible)}\n\n`
+  }))
+  return try sessionBoundSse(pushes, wallet, digest)
 }
 
 const customerEvents = ["open", "reply"]

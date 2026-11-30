@@ -970,7 +970,7 @@ describe("row-level access", () => {
   }
 
   // spec/app/admin/operators.md, "Operator roles"; spec/app/admin/crm.md, "Customer profiles are keyed by wallet"
-  it("updates multiplexed operator views after the operator loses access", async () => {
+  it("updates open operator views after the operator loses access", async () => {
     const handler = makeApp();
     const other = await postMachine(handler, "admin-crm", {
       type: "saveProfile", wallet: walletA, name: "Customer A", username: "", joined: 1,
@@ -978,10 +978,16 @@ describe("row-level access", () => {
     }, tokenA);
     const code = await postMachine(handler, "admin-referrals", { type: "issueCode", code: "customer-only-code", wallet: walletA }, tokenA);
     expect([other.status, code.status]).toEqual([200, 200]);
-    const response = await get(handler, "/api/machines/stream", tokenOp);
-    expect(response.status).toBe(200);
-    if (!response.body) throw new Error("Expected the multiplexed machine stream");
+    const [response, supportResponse, gatewayResponse] = await Promise.all([
+      get(handler, "/api/machines/stream", tokenOp),
+      get(handler, "/api/machines/support/stream", tokenOp),
+      get(handler, "/api/machines/gateway-requests/stream", tokenOp),
+    ]);
+    expect([response.status, supportResponse.status, gatewayResponse.status]).toEqual([200, 200, 200]);
+    if (!response.body || !supportResponse.body || !gatewayResponse.body) throw new Error("Expected the operator machine streams");
     const reader = response.body.getReader();
+    const supportReader = supportResponse.body.getReader();
+    const gatewayReader = gatewayResponse.body.getReader();
     const frame = Schema.decodeUnknownOption(Schema.Struct({
       machine: Schema.Literals(["admin", "admin-crm", "admin-referrals"]), state: Schema.Unknown,
     }));
@@ -1004,20 +1010,36 @@ describe("row-level access", () => {
       return found;
     };
     try {
-      const full = await withDeadline(snapshots, 5000, undefined);
+      const [full, fullSupport, fullGateway] = await Promise.all([
+        withDeadline(snapshots, 5000, undefined),
+        withDeadline(() => supportReader.read(), 5000, undefined),
+        withDeadline(() => gatewayReader.read(), 5000, undefined),
+      ]);
       const revoked = await postMachine(handler, "admin", { type: "revoke", wallet: walletOp, at: 2 }, tokenAdm);
-      const scoped = await withDeadline(snapshots, 5000, undefined);
+      const [scoped, scopedSupport, gatewayClosed] = await Promise.all([
+        withDeadline(snapshots, 5000, undefined),
+        withDeadline(() => supportReader.read(), 5000, undefined),
+        readToEnd(gatewayReader, 5000),
+      ]);
       expect({
         roleHeld: JSON.stringify(full?.get("admin"))?.includes(walletOp),
         canSeeProfile: JSON.stringify(full?.get("admin-crm"))?.includes("Customer A"),
         canSeeCode: JSON.stringify(full?.get("admin-referrals"))?.includes("customer-only-code"),
+        canSeeSupport: fullSupport?.value !== undefined && new TextDecoder().decode(fullSupport.value).includes("internal note"),
+        canSeeGateway: fullGateway?.value !== undefined && new TextDecoder().decode(fullGateway.value).startsWith("data: "),
         revokedStatus: revoked.status,
         registryCleared: scoped?.get("admin") === null,
         profileHidden: JSON.stringify(scoped?.get("admin-crm"))?.includes("Customer A") === false,
         codeHidden: JSON.stringify(scoped?.get("admin-referrals"))?.includes("customer-only-code") === false,
-      }).toEqual({ roleHeld: true, canSeeProfile: true, canSeeCode: true, revokedStatus: 200, registryCleared: true, profileHidden: true, codeHidden: true });
+        scopedSupport: scopedSupport?.value === undefined ? undefined : new TextDecoder().decode(scopedSupport.value),
+        gatewayClosed,
+      }).toEqual({
+        roleHeld: true, canSeeProfile: true, canSeeCode: true, canSeeSupport: true, canSeeGateway: true,
+        revokedStatus: 200, registryCleared: true, profileHidden: true, codeHidden: true,
+        scopedSupport: 'data: {"tickets":[]}\n\n', gatewayClosed: { outcome: "done", text: "" },
+      });
     } finally {
-      await reader.cancel();
+      await Promise.all([reader.cancel(), supportReader.cancel(), gatewayReader.cancel()]);
     }
   }, 15_000);
 
@@ -1053,30 +1075,44 @@ describe("row-level access", () => {
     const unauthorized = await reset(tokenOp);
     const stale = await reset(tokenAdmOld);
     const unregistered = await reset(tokenAdm, walletB);
-    const stream = await get(handler, "/api/machines/console__chat/stream", tokenA);
-    const reader = stream.body!.getReader();
-    const first = await reader.read();
-    const allowed = await reset(tokenAdm);
-    const rest = await readToEnd(reader, 5000);
-    const sessions = await Promise.all(
-      [tokenA, tokenAOther, tokenB, tokenAdm].map(async token =>
-        decodeSessionTag(await (await get(handler, "/api/session", token)).json()).tag),
-    );
-    const registry = await (await get(handler, "/api/machines/admin", tokenAdm)).json() as Admin.Registry;
-    const approvals = registry.audit.filter((entry) => entry.act === "account.reset-sessions");
-    expect({
-      responses: [unauthorized.status, stale.status, unregistered.status, allowed.status],
-      openedLive: !first.done && new TextDecoder().decode(first.value).includes("secret prompt"),
-      stream: rest,
-      sessions,
-      approvals: approvals.map(({ actor, target }) => ({ actor, target })),
-    }).toEqual({
-      responses: [403, 403, 403, 200],
-      openedLive: true,
-      stream: { outcome: "done", text: "" },
-      sessions: ["SignedOut", "SignedOut", "SignedIn", "SignedIn"],
-      approvals: [{ actor: walletAdm, target: walletA }],
-    });
+    const activeStreams = await Promise.all([
+      ["console__chat", "secret prompt"],
+      ["billing-ledger", "deposit-a"],
+      ["billing-deposits", "ref-a"],
+      ["support", "public reply"],
+    ].map(async ([machine, expected]) => {
+      const response = await get(handler, `/api/machines/${machine}/stream`, tokenA);
+      if (!response.body) throw new Error(`Expected the ${machine} stream`);
+      return { machine, expected, status: response.status, reader: response.body.getReader() };
+    }));
+    try {
+      const opening = await Promise.all(activeStreams.map(async ({ machine, expected, status, reader }) => {
+        const first = await withDeadline(() => reader.read(), 5000, undefined);
+        return { machine, status, openedLive: first?.value !== undefined && new TextDecoder().decode(first.value).includes(expected) };
+      }));
+      const allowed = await reset(tokenAdm);
+      const closed = await Promise.all(activeStreams.map(({ reader }) => readToEnd(reader, 5000)));
+      const sessions = await Promise.all(
+        [tokenA, tokenAOther, tokenB, tokenAdm].map(async token =>
+          decodeSessionTag(await (await get(handler, "/api/session", token)).json()).tag),
+      );
+      const registry = await (await get(handler, "/api/machines/admin", tokenAdm)).json() as Admin.Registry;
+      const approvals = registry.audit.filter((entry) => entry.act === "account.reset-sessions");
+      expect({
+        responses: [unauthorized.status, stale.status, unregistered.status, allowed.status],
+        streams: opening.map((stream, index) => ({ ...stream, ...closed[index] })),
+        sessions,
+        approvals: approvals.map(({ actor, target }) => ({ actor, target })),
+      }).toEqual({
+        responses: [403, 403, 403, 200],
+        streams: ["console__chat", "billing-ledger", "billing-deposits", "support"].map(machine =>
+          ({ machine, status: 200, openedLive: true, outcome: "done", text: "" })),
+        sessions: ["SignedOut", "SignedOut", "SignedIn", "SignedIn"],
+        approvals: [{ actor: walletAdm, target: walletA }],
+      });
+    } finally {
+      await Promise.all(activeStreams.map(({ reader }) => reader.cancel()));
+    }
   }, 15_000);
 
   // spec/app/session.md, "Expiry closes open challenges and active sessions"
