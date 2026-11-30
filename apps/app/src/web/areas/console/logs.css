@@ -538,245 +538,83 @@
   }
 }
 
-.logs-legacy {
-  display: grid;
-  gap: 18px;
-}
-
-.logs-legacy .panel {
-  min-width: 0;
-}
-
-.logs-legacy .log-filters {
-  display: grid;
-  gap: 16px;
-  padding: clamp(14px, 2.2vw, 22px);
-}
-
-.logs-legacy .log-controls {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
-  gap: 12px;
-}
-
-.logs-legacy .log-controls label {
-  display: grid;
-  gap: 5px;
-  min-width: 0;
-  font-size: 0.85rem;
-}
-
-.logs-legacy .log-controls :is(select, input) {
-  min-width: 0;
-  min-height: 44px;
-  width: 100%;
-}
-
-.logs-legacy .log-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.logs-legacy .log-lookup {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 10px;
-}
-
-.logs-legacy .log-lookup-field {
-  display: grid;
-  flex: 1 1 230px;
-  gap: 5px;
-  min-width: 0;
-  font-size: 0.875rem;
-}
-
-.logs-legacy .log-panel {
-  margin-block-start: 0;
-  padding: clamp(14px, 2.2vw, 22px);
-}
-
-.logs-legacy .log-panel h2 {
-  font-size: 1.125rem;
-}
-
-.logs-legacy .log-panel table {
-  width: 100%;
-  text-align: start;
-}
-
-.logs-legacy .log-panel td,
-.logs-legacy .log-panel th {
-  vertical-align: middle;
-}
-
-.logs-legacy .log-model {
-  display: grid;
-  min-width: 13rem;
-  gap: 3px;
-  font-weight: 400;
-}
-
-.logs-legacy .log-status {
-  width: max-content;
-  white-space: nowrap;
-}
-
-.logs-legacy .log-status[data-status="Complete"] {
-  color: var(--ok);
-  border-color: color-mix(in srgb, var(--ok) 42%, var(--line));
-  background: color-mix(in srgb, var(--ok) 9%, var(--card));
-}
-
-.logs-legacy .log-status[data-status="Failed"] {
-  color: var(--destructive);
-  border-color: color-mix(in srgb, var(--destructive) 42%, var(--line));
-  background: color-mix(in srgb, var(--destructive) 9%, var(--card));
-}
-
-.logs-legacy .log-status[data-status="Pending"] {
-  color: var(--info);
-  border-color: color-mix(in srgb, var(--info) 42%, var(--line));
-  background: color-mix(in srgb, var(--info) 9%, var(--card));
-}
-
-.logs-legacy .log-status[data-status="Unreported"] {
-  color: var(--warn);
-  border-color: color-mix(in srgb, var(--warn) 48%, var(--line));
-  background: color-mix(in srgb, var(--warn) 10%, var(--card));
-}
-
-.logs-legacy .log-filter-panel {
-  display: grid;
-  gap: 12px;
-  min-width: 0;
-}
-
-.logs-legacy .log-filter-panel .filter-body {
-  display: grid;
-  min-width: 0;
-}
-
-@media (width <= 720px) {
-  .logs-legacy .log-controls {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (width <= 400px) {
-  .logs-legacy .log-controls {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.logs-legacy .log-pagination {
-  margin-block-start: 12px;
-}
-
-.logs-legacy .log-drawer {
+[data-log-part="drawer"][data-log-part="drawer"] {
+  inset: 12px 12px 12px auto;
   width: min(39rem, calc(100% - 24px));
-  max-height: calc(100dvh - 24px);
-  margin: auto 12px auto auto;
-  padding: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  color: var(--ink);
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-}
-
-.logs-legacy .log-drawer::backdrop {
-  background: rgb(0 0 0 / 62%);
-}
-
-.logs-legacy .log-drawer header {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  display: flex;
-  justify-content: space-between;
-  align-items: start;
-  gap: 12px;
-  padding: 16px 20px;
-  background: var(--card);
-  border-bottom: 1px solid var(--line);
-}
-
-.logs-legacy .log-drawer header h2 {
-  font-size: 1.25rem;
-  margin: 0;
-}
-
-.logs-legacy .log-drawer header button {
-  flex: none;
-  min-width: 44px;
-  min-height: 44px;
-}
-
-.logs-legacy .log-drawer-body {
-  padding: 16px 20px 22px;
-}
-
-.logs-legacy .log-drawer-body h3 {
-  margin-block: 18px 6px;
-  font-size: 0.95rem;
-}
-
-.logs-legacy .log-details {
-  display: grid;
-  gap: 0;
-  margin: 0;
-}
-
-.logs-legacy .log-details div {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
-  gap: 10px;
-  padding-block: 9px;
-  border-bottom: 1px solid var(--line);
-}
-
-.logs-legacy .log-details dt {
-  color: var(--muted);
-}
-
-.logs-legacy .log-details dd {
-  min-width: 0;
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.logs-legacy .log-filters-form {
-  display: grid;
-  gap: 12px;
-}
-
-.logs-legacy .log-drawer-body > a {
-  display: inline-flex;
-  margin-top: 15px;
-  min-height: 44px;
-  align-items: center;
-}
-
-.logs-legacy .route-attempts {
-  display: grid;
-  gap: 5px;
-  padding-inline-start: 22px;
-  margin-block: 8px 12px;
-  color: var(--muted);
+  max-width: none;
+  max-height: none;
+  transform: none;
+  translate: 0 0 !important;
 }
 
 @media (width <= 460px) {
-  .logs-legacy .log-drawer {
-    margin: auto;
+  [data-log-part="drawer"][data-log-part="drawer"] {
+    inset-inline: 12px;
+    width: auto;
+  }
+}
+
+@media (width <= 720px) {
+  [data-log-part="card-table"] {
+    overflow-x: visible;
+    border: 0;
   }
 
-  .logs-legacy .log-drawer header,
-  .logs-legacy .log-drawer-body {
-    padding-inline: 14px;
+  [data-log-part="card-table"] table,
+  [data-log-part="card-table"] tbody {
+    display: block;
+    width: 100%;
+  }
+
+  [data-log-part="card-table"] thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  [data-log-part="card-table"] tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: calc(var(--spacing) * 2) calc(var(--spacing) * 3);
+    margin-block: calc(var(--spacing) * 2);
+    padding: calc(var(--spacing) * 3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--card);
+  }
+
+  [data-log-part="card-table"] tr :is(th, td) {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  [data-log-part="card-table"] th[scope="row"] {
+    grid-column: 1 / -1;
+  }
+
+  [data-log-part="card-table"] td[data-label] {
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    gap: calc(var(--spacing) * 1);
+  }
+
+  [data-log-part="card-table"] td[data-span] {
+    grid-column: 1 / -1;
+  }
+
+  [data-log-part="card-table"] td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted-foreground);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
   }
 }

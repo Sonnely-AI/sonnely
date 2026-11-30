@@ -1,7 +1,7 @@
-/* eslint-disable better-tailwindcss/no-unknown-classes, no-restricted-syntax -- this area intentionally uses the migrated request-log class names and keeps the drawer workflow together */
 // spec/app/console/logs.md, "Story: Review request activity"
-import { Activity, ArrowUpRight, Download, List, RefreshCw, Search, X } from "lucide-react";
-import { useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
+import { Activity, ArrowUpRight, Download, List, RefreshCw, Search } from "lucide-react";
+import { useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { Alert, Button, Card, Dialog, DialogContent, DialogTitle, Input, Label, cn } from "@repo/ui";
 import type { LogEntry, Logs, LogStatus, Window } from "../../../../gen/app__console__logs.ts";
 import { catalog } from "../../../../gen/app__console__catalog.ts";
 import { visible } from "../../../../gen/app__console__logs.ts";
@@ -39,6 +39,12 @@ const machineStatus: Record<LogStatus, string> = {
   Failed: "failed",
   Unreported: "unreported",
 };
+const statusTones: Record<LogStatus, string> = {
+  Pending: "border-info/40 bg-info/10 text-info",
+  Complete: "border-ok/40 bg-ok/10 text-ok",
+  Failed: "border-destructive/40 bg-destructive/10 text-destructive",
+  Unreported: "border-warn/50 bg-warn/10 text-warn",
+};
 const formatTime = new Intl.DateTimeFormat("en", {
   month: "short",
   day: "numeric",
@@ -73,6 +79,15 @@ type LogRow = LogEntry & {
   reasoningTokens?: number;
   stream?: boolean;
 };
+
+const captionClass = "text-sm text-muted-foreground";
+const linkClass = "inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline";
+const controlLabelClass = "grid min-w-0 gap-1 text-sm text-muted-foreground";
+const selectClass = "h-9 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm text-foreground";
+const tableWrapClass = "overflow-x-auto rounded-md border border-border";
+const tableClass = "w-full border-collapse text-left text-sm";
+const tableHeadClass = "border-b border-border px-3 py-2 font-mono text-xs font-medium uppercase tracking-wide text-muted-foreground";
+const tableCellClass = "border-b border-border px-3 py-3 align-top whitespace-nowrap";
 
 const locationEvent = "sonnely:locationchange";
 
@@ -170,12 +185,12 @@ function requestLogCsv(rows: readonly LogRow[]) {
 
 function DetailList({ fields }: { fields: [string, string | number | undefined][] }) {
   return (
-    <dl className="log-details">
+    <dl className="grid">
       {fields.map(([name, value]) =>
         value === undefined ? null : (
-          <div key={name}>
-            <dt>{name}</dt>
-            <dd>{value}</dd>
+          <div key={name} className="grid gap-1 border-b border-border py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] sm:gap-3">
+            <dt className="text-sm text-muted-foreground">{name}</dt>
+            <dd className="min-w-0 break-words text-sm">{value}</dd>
           </div>
         ),
       )}
@@ -183,126 +198,118 @@ function DetailList({ fields }: { fields: [string, string | number | undefined][
   );
 }
 
-function RequestDetail({ id, row, loaded, close }: { id: string; row: LogRow | undefined; loaded: boolean; close: () => void }) {
-  const [error, setError] = useState("");
-
+function RequestDetail({ id, row, loaded, close, restoreFocus }: {
+  id: string;
+  row: LogRow | undefined;
+  loaded: boolean;
+  close: () => void;
+  restoreFocus: (event: Event) => void;
+}) {
   return (
-    <dialog
-      ref={(node) => {
-        if (node && !node.open) node.showModal();
-      }}
-      className="log-drawer"
-      aria-labelledby="request-detail-heading"
-      onCancel={(event) => {
-        event.preventDefault();
-        close();
-      }}
-    >
-      <header>
-        <div>
-          <h2 id="request-detail-heading">Request details</h2>
+    <Dialog open onOpenChange={(open) => {
+      if (!open) close();
+    }}>
+      <DialogContent data-log-part="drawer" closeLabel="Close request details" onCloseAutoFocus={restoreFocus} className="gap-0 overflow-y-auto p-0">
+        <div className="sticky top-0 border-b border-border bg-popover px-5 py-4 pr-14">
+          <DialogTitle className="text-lg font-semibold">Request details</DialogTitle>
           {row && (
-            <p className="caption">
+            <p className={captionClass}>
               {statusLabels[row.status]} · {time(rowTime(row))}
             </p>
           )}
         </div>
-        <button type="button" className="icon-button" onClick={close} aria-label="Close request details">
-          <X size={18} aria-hidden="true" />
-        </button>
-      </header>
-      <div className="log-drawer-body">
-        {error ? (
-          <>
-            <p className="error" role="alert">
-              {error}
+        <div className="grid gap-4 px-5 py-5">
+          {!row && loaded ? (
+            <p role="status" className={captionClass}>
+              Request {id} is not in this workspace’s history. Check the reference, or sign in with the wallet that ran it.
             </p>
-            <button type="button" className="button quiet" onClick={() => setError("")}>
-              Retry
-            </button>
-          </>
-        ) : !row && loaded ? (
-          <p role="status" className="caption">
-            Request {id} is not in this workspace’s history. Check the reference, or sign in with the wallet that ran it.
-          </p>
-        ) : !row ? (
-          <p role="status" className="caption">
-            Loading request details…
-          </p>
-        ) : (
-          <>
-            {sampleHistoryIds.has(row.id) && (
-              <p className="caption" role="note">
-                Sample row: part of the seeded example history every workspace opens with, not a real request you ran.
-              </p>
-            )}
-            <div className="log-actions">
-              <CopyButton value={row.id} label="Copy request reference" />
-              <CopyButton value={location.origin + detailPath(row.id)} label="Copy link to request" />
-            </div>
-            <h3>Route and status</h3>
-            {!!row.providerRejections?.length && (
-              <ol className="route-attempts" aria-label="Provider attempts">
-                {row.providerRejections.map((attempt) => (
-                  <li key={attempt.provider}>
-                    {providerNames[attempt.provider] ?? attempt.provider} · Rate limited (HTTP 429) ·{" "}
-                    {milliseconds(attempt.endedAt - attempt.startedAt)}
-                  </li>
-                ))}
-                <li>
-                  {providerNames[row.provider] ?? row.provider} · {statusLabels[row.status]}
-                </li>
-              </ol>
-            )}
-            <DetailList
-              fields={[
-                ["Request reference", row.id],
-                ["Model ID", row.model],
-                ["Provider", providerNames[row.provider] ?? row.provider],
-                ["Endpoint", row.endpoint ? "/" + row.endpoint : undefined],
-                ["Key", row.keyName],
-                ["Provider status", row.providerStatus],
-                ["Provider request", row.providerRequest],
-                ["Outcome", row.outcome],
-                ["Streaming", row.stream === undefined ? undefined : row.stream ? "Yes" : "No"],
-              ]}
-            />
-            <h3>Usage and billing</h3>
-            <DetailList
-              fields={[
-                ["Billing", billing(row)],
-                ["Input tokens", amount(row.input)],
-                ["Output tokens", amount(row.output)],
-                ["Cached input tokens", amount(row.cachedTokens)],
-                ["Reasoning output tokens", amount(row.reasoningTokens)],
-              ]}
-            />
-            <h3>Timing</h3>
-            <DetailList
-              fields={[
-                ["Started", time(rowTime(row))],
-                ["Settled", row.settledAt === undefined ? undefined : time(row.settledAt)],
-                ["Total duration", milliseconds(row.durationMs)],
-                ["Provider duration", milliseconds(row.providerDurationMs)],
-                ["Time to first token", milliseconds(row.timeToFirstTokenMs)],
-              ]}
-            />
-            {(row.endpoint === "chat/completions" || !row.endpoint) && (
-              <a className="text-link" href="/verify">
-                Inspect a completion receipt <ArrowUpRight size={15} aria-hidden="true" />
-              </a>
-            )}
-            <a className="text-link" href="/console/support">
-              Get help with a request <ArrowUpRight size={15} aria-hidden="true" />
-            </a>
-          </>
-        )}
-      </div>
-    </dialog>
+          ) : !row ? (
+            <p role="status" className={captionClass}>
+              Loading request details…
+            </p>
+          ) : (
+            <>
+              {sampleHistoryIds.has(row.id) && (
+                <Alert variant="info">
+                  Sample row: part of the seeded example history every workspace opens with, not a real request you ran.
+                </Alert>
+              )}
+              <div className="flex flex-wrap items-center gap-2">
+                <CopyButton value={row.id} label="Copy request reference" />
+                <CopyButton value={location.origin + detailPath(row.id)} label="Copy link to request" />
+              </div>
+              <section aria-labelledby="request-route-heading">
+                <h3 id="request-route-heading" className="mb-2 text-sm font-semibold">Route and status</h3>
+                {!!row.providerRejections?.length && (
+                  <ol className="mb-3 grid gap-1 pl-5 text-sm text-muted-foreground" aria-label="Provider attempts">
+                    {row.providerRejections.map((attempt) => (
+                      <li key={attempt.provider}>
+                        {providerNames[attempt.provider] ?? attempt.provider} · Rate limited (HTTP 429) ·{" "}
+                        {milliseconds(attempt.endedAt - attempt.startedAt)}
+                      </li>
+                    ))}
+                    <li>
+                      {providerNames[row.provider] ?? row.provider} · {statusLabels[row.status]}
+                    </li>
+                  </ol>
+                )}
+                <DetailList
+                  fields={[
+                    ["Request reference", row.id],
+                    ["Model ID", row.model],
+                    ["Provider", providerNames[row.provider] ?? row.provider],
+                    ["Endpoint", row.endpoint ? "/" + row.endpoint : undefined],
+                    ["Key", row.keyName],
+                    ["Provider status", row.providerStatus],
+                    ["Provider request", row.providerRequest],
+                    ["Outcome", row.outcome],
+                    ["Streaming", row.stream === undefined ? undefined : row.stream ? "Yes" : "No"],
+                  ]}
+                />
+              </section>
+              <section aria-labelledby="request-usage-heading">
+                <h3 id="request-usage-heading" className="mb-2 text-sm font-semibold">Usage and billing</h3>
+                <DetailList
+                  fields={[
+                    ["Billing", billing(row)],
+                    ["Input tokens", amount(row.input)],
+                    ["Output tokens", amount(row.output)],
+                    ["Cached input tokens", amount(row.cachedTokens)],
+                    ["Reasoning output tokens", amount(row.reasoningTokens)],
+                  ]}
+                />
+              </section>
+              <section aria-labelledby="request-timing-heading">
+                <h3 id="request-timing-heading" className="mb-2 text-sm font-semibold">Timing</h3>
+                <DetailList
+                  fields={[
+                    ["Started", time(rowTime(row))],
+                    ["Settled", row.settledAt === undefined ? undefined : time(row.settledAt)],
+                    ["Total duration", milliseconds(row.durationMs)],
+                    ["Provider duration", milliseconds(row.providerDurationMs)],
+                    ["Time to first token", milliseconds(row.timeToFirstTokenMs)],
+                  ]}
+                />
+              </section>
+              <div className="grid gap-2">
+                {(row.endpoint === "chat/completions" || !row.endpoint) && (
+                  <a className={linkClass} href="/verify">
+                    Inspect a completion receipt <ArrowUpRight size={15} aria-hidden="true" />
+                  </a>
+                )}
+                <a className={linkClass} href="/console/support">
+                  Get help with a request <ArrowUpRight size={15} aria-hidden="true" />
+                </a>
+              </div>
+            </>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
-function LogResults({ rows, error, open }: { rows: LogRow[]; error: string | undefined; open: (id: string) => void }) {
+function LogResults({ rows, error, open }: { rows: LogRow[]; error: string | undefined; open: (id: string, trigger: HTMLElement) => void }) {
   const [limit, setLimit] = useState(pageSize);
   const shown = rows.slice(0, limit);
   const nextCursor = rows.length > limit;
@@ -319,82 +326,80 @@ function LogResults({ rows, error, open }: { rows: LogRow[]; error: string | und
   }
 
   return (
-    <section className="panel log-panel" aria-labelledby="request-log-table-heading">
-      <div className="between">
-        <h2 id="request-log-table-heading">Request history</h2>
-        <button type="button" className="button quiet" disabled={!rows.length} onClick={exportRows}>
-          <Download size={16} aria-hidden="true" /> Export loaded CSV
-        </button>
-      </div>
-      <p role="status" className="caption">
-        {!rows.length
-          ? error
-            ? "Request history unavailable."
-            : "No matching requests."
-          : `${rows.length} ${rows.length === 1 ? "request" : "requests"} loaded`}
-      </p>
-      {error && (
-        <div className="log-actions">
-          <p className="error" role="alert">
-            {error}
-          </p>
+    <Card asChild>
+      <section aria-labelledby="request-log-table-heading">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="request-log-table-heading" className="text-base font-semibold">Request history</h2>
+          <Button variant="outline" size="sm" disabled={!rows.length} onClick={exportRows}>
+            <Download size={16} aria-hidden="true" /> Export loaded CSV
+          </Button>
         </div>
-      )}
-      {!!shown.length && (
-        <div className="table-wrap workspace-data-table data-rows" role="region" aria-labelledby="request-log-table-heading" tabIndex={0}>
-          <table aria-label="Request logs">
-            <thead>
-              <tr>
-                <th scope="col">Request</th>
-                <th scope="col">Provider</th>
-                <th scope="col">Status</th>
-                <th scope="col">Duration</th>
-                <th scope="col">Tokens</th>
-                <th scope="col">Billing</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((row) => (
-                <tr key={row.id}>
-                  <th scope="row">
-                    <div className="log-model">
-                      <a
-                        className="text-link"
-                        href={detailPath(row.id)}
-                        aria-label={`View ${modelNames.get(row.model) ?? row.model} request ${row.id}`}
-                        onClick={(event) => {
-                          event.preventDefault();
-                          open(row.id);
-                        }}
-                      >
-                        {modelNames.get(row.model) ?? row.model}
-                      </a>
-                      <span className="caption">{time(rowTime(row))}</span>
-                      {row.endpoint && <code className="caption">/{row.endpoint}</code>}
-                      {sampleHistoryIds.has(row.id) && <span className="caption">Sample</span>}
-                    </div>
-                  </th>
-                  <td data-label="Provider">{providerNames[row.provider] ?? row.provider}</td>
-                  <td data-label="Status">
-                    <span className="pill log-status" data-status={row.status}>{statusLabels[row.status]}</span>
-                  </td>
-                  <td data-label="Duration">{milliseconds(row.durationMs) ?? "—"}</td>
-                  <td data-label="Tokens">{amount(row.input + row.output)}</td>
-                  <td data-label="Billing" data-span>{billing(row)}</td>
+        <p role="status" className={captionClass}>
+          {!rows.length
+            ? error
+              ? "Request history unavailable."
+              : "No matching requests."
+            : `${rows.length} ${rows.length === 1 ? "request" : "requests"} loaded`}
+        </p>
+        {error && <Alert variant="destructive">{error}</Alert>}
+        {!!shown.length && (
+          <div data-log-part="card-table" className={tableWrapClass} role="region" aria-labelledby="request-log-table-heading" tabIndex={0}>
+            <table className={tableClass} aria-label="Request logs">
+              <thead>
+                <tr>
+                  <th scope="col" className={tableHeadClass}>Request</th>
+                  <th scope="col" className={tableHeadClass}>Provider</th>
+                  <th scope="col" className={tableHeadClass}>Status</th>
+                  <th scope="col" className={tableHeadClass}>Duration</th>
+                  <th scope="col" className={tableHeadClass}>Tokens</th>
+                  <th scope="col" className={tableHeadClass}>Billing</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {nextCursor && (
-        <div className="log-pagination">
-          <button type="button" className="button quiet" onClick={() => setLimit((value) => value + pageSize)}>
-            Load older requests
-          </button>
-        </div>
-      )}
-    </section>
+              </thead>
+              <tbody>
+                {shown.map((row) => (
+                  <tr key={row.id}>
+                    <th scope="row" className={cn(tableCellClass, "font-medium whitespace-normal")}>
+                      <div className="grid min-w-52 gap-1 font-normal">
+                        <a
+                          className={linkClass}
+                          href={detailPath(row.id)}
+                          aria-label={`View ${modelNames.get(row.model) ?? row.model} request ${row.id}`}
+                          onClick={(event) => {
+                            event.preventDefault();
+                            open(row.id, event.currentTarget);
+                          }}
+                        >
+                          {modelNames.get(row.model) ?? row.model}
+                        </a>
+                        <span className={captionClass}>{time(rowTime(row))}</span>
+                        {row.endpoint && <code className={cn(captionClass, "font-mono")}>/{row.endpoint}</code>}
+                        {sampleHistoryIds.has(row.id) && <span className={captionClass}>Sample</span>}
+                      </div>
+                    </th>
+                    <td data-label="Provider" className={tableCellClass}>{providerNames[row.provider] ?? row.provider}</td>
+                    <td data-label="Status" className={tableCellClass}>
+                      <span className={cn("inline-flex w-max items-center whitespace-nowrap rounded-full border px-2.5 py-1 font-mono text-xs", statusTones[row.status])}>
+                        {statusLabels[row.status]}
+                      </span>
+                    </td>
+                    <td data-label="Duration" className={tableCellClass}>{milliseconds(row.durationMs) ?? "—"}</td>
+                    <td data-label="Tokens" className={tableCellClass}>{amount(row.input + row.output)}</td>
+                    <td data-label="Billing" data-span className={tableCellClass}>{billing(row)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {nextCursor && (
+          <div className="flex pt-2">
+            <Button variant="outline" onClick={() => setLimit((value) => value + pageSize)}>
+              Load older requests
+            </Button>
+          </div>
+        )}
+      </section>
+    </Card>
   );
 }
 
@@ -434,20 +439,20 @@ function FiltersForm({ initial, logs }: { initial: typeof defaults; logs: Remote
   }
 
   return (
-    <form className="log-filters-form" onSubmit={(event) => void applyFilters(event)}>
-      <div className="log-controls">
-        <label>
+    <form className="grid gap-3" onSubmit={(event) => void applyFilters(event)}>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <Label className={controlLabelClass}>
           Date range
-          <select value={draft.days} onChange={(event) => setDraft({ ...draft, days: event.target.value })}>
+          <select className={selectClass} value={draft.days} onChange={(event) => setDraft({ ...draft, days: event.target.value })}>
             <option value="7">Last 7 days</option>
             <option value="30">Last 30 days</option>
             <option value="90">Last 90 days</option>
             <option value="all">All time</option>
           </select>
-        </label>
-        <label>
+        </Label>
+        <Label className={controlLabelClass}>
           Provider
-          <select value={draft.provider} onChange={(event) => setDraft({ ...draft, provider: event.target.value })}>
+          <select className={selectClass} value={draft.provider} onChange={(event) => setDraft({ ...draft, provider: event.target.value })}>
             <option value="">All providers</option>
             {providerIds.map((id) => (
               <option key={id} value={id}>
@@ -455,10 +460,10 @@ function FiltersForm({ initial, logs }: { initial: typeof defaults; logs: Remote
               </option>
             ))}
           </select>
-        </label>
-        <label>
+        </Label>
+        <Label className={controlLabelClass}>
           Status
-          <select value={draft.status} onChange={(event) => setDraft({ ...draft, status: event.target.value })}>
+          <select className={selectClass} value={draft.status} onChange={(event) => setDraft({ ...draft, status: event.target.value })}>
             <option value="">All statuses</option>
             {Object.keys(lowerStatus).map((id) => (
               <option key={id} value={id}>
@@ -466,36 +471,34 @@ function FiltersForm({ initial, logs }: { initial: typeof defaults; logs: Remote
               </option>
             ))}
           </select>
-        </label>
-        <label>
+        </Label>
+        <Label className={controlLabelClass}>
           Model ID
-          <input
+          <Input
             value={draft.model}
             maxLength={100}
             placeholder="Any model"
             onChange={(event) => setDraft({ ...draft, model: event.target.value })}
           />
-        </label>
-        <label>
+        </Label>
+        <Label className={controlLabelClass}>
           Key name
-          <input
+          <Input
             value={draft.keyName}
             maxLength={60}
             placeholder="Any key"
             onChange={(event) => setDraft({ ...draft, keyName: event.target.value })}
           />
-        </label>
+        </Label>
       </div>
-      <div className="log-actions">
-        <button className="button accent" type="submit">
-          Apply filters
-        </button>
-        <button className="button quiet" type="button" disabled={filtersAreDefault(logs.state)} onClick={() => void logs.send({ type: "resetFilters" })}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="submit">Apply filters</Button>
+        <Button variant="outline" disabled={filtersAreDefault(logs.state)} onClick={() => void logs.send({ type: "resetFilters" })}>
           Reset
-        </button>
-        <button className="button quiet" type="button" onClick={() => void sendFilters(initial)}>
+        </Button>
+        <Button variant="outline" onClick={() => void sendFilters(initial)}>
           <RefreshCw size={15} aria-hidden="true" /> Refresh
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -505,6 +508,8 @@ export function LogsSection() {
   const session = useWorkspaceSession();
   const logs = useRemote<Logs>("console__logs");
   const [lookup, setLookup] = useState("");
+  const lookupRef = useRef<HTMLInputElement>(null);
+  const detailTriggerRef = useRef<HTMLElement>(null);
   const requestId = new URLSearchParams(useSyncExternalStore(subscribeLocation, locationSearch)).get("request");
   const state = logs.state;
 
@@ -531,73 +536,90 @@ export function LogsSection() {
     navigateLogs(logPath, true);
   }
 
-  function openDetail(id: string) {
+  function openDetail(id: string, trigger: HTMLElement | null) {
+    detailTriggerRef.current = trigger;
     navigateLogs(detailPath(id));
   }
 
+  function restoreDetailFocus(event: Event) {
+    event.preventDefault();
+    const trigger = detailTriggerRef.current;
+    detailTriggerRef.current = null;
+    (trigger?.isConnected ? trigger : lookupRef.current)?.focus();
+  }
+
   return (
-    <div className="telemetry-legacy logs-legacy">
+    <div data-log-part="root" className="grid min-w-0 gap-4 pb-7">
       <WorkspaceHeading
         icon={List}
         title="Request logs"
         description="Find inference requests and review routing, timing, token usage, and charges."
       >
-        <a href="/console/usage" className="button quiet">
-          <Activity size={16} aria-hidden="true" /> View usage
-        </a>
+        <Button asChild variant="outline">
+          <a href="/console/usage">
+            <Activity size={16} aria-hidden="true" /> View usage
+          </a>
+        </Button>
       </WorkspaceHeading>
       {!signedIn ? (
-        <p className="panel empty">Connect a Solana wallet to view your request logs.</p>
+        <Card>
+          <p className={captionClass}>Connect a Solana wallet to view your request logs.</p>
+        </Card>
       ) : (
         <>
-          <section className="panel log-filters" aria-label="Request log controls">
-        <form
-          className="log-lookup"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const id = lookup.trim().toLowerCase();
-            if (id) openDetail(id);
-          }}
-        >
-          <div className="log-lookup-field">
-            <label htmlFor="log-lookup-input">Find a request by reference</label>
-            <SearchField
-              id="log-lookup-input"
-              placeholder="Paste a request reference"
-              minLength={20}
-              maxLength={80}
-              pattern="[a-zA-Z0-9-]{20,80}"
-              spellCheck={false}
-              autoComplete="off"
-              required
-              value={lookup}
-              onChange={(event) => setLookup(event.target.value)}
-            />
-          </div>
-          <button type="submit" className="button quiet">
-            <Search size={16} aria-hidden="true" /> Find request
-          </button>
-        </form>
-        <FilterPanel
-          label="Filter requests"
-          active={
-            state
-              ? [
-                  state.window !== "Week",
-                  !!state.provider,
-                  !!state.model,
-                  !!state.keyName,
-                  state.showing.tag !== "AnyStatus",
-                ].filter(Boolean).length
-              : 0
-          }
-          className="log-filter-panel"
-        >
-        <FiltersForm key={filterSignature} initial={state ? machineDraft(state) : defaults} logs={logs} />
-        </FilterPanel>
-      </section>
+          <Card asChild>
+            <section aria-label="Request log controls">
+              <form
+                className="flex flex-wrap items-end gap-3"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const id = lookup.trim().toLowerCase();
+                  const trigger = document.activeElement;
+                  if (id) openDetail(id, trigger instanceof HTMLElement && event.currentTarget.contains(trigger) ? trigger : lookupRef.current);
+                }}
+              >
+                <div className="grid min-w-0 flex-1 basis-60 gap-1">
+                  <span className="text-sm font-medium text-muted-foreground">Find a request by reference</span>
+                  <SearchField
+                    ref={lookupRef}
+                    id="log-lookup-input"
+                    aria-label="Find a request by reference"
+                    placeholder="Paste a request reference"
+                    minLength={20}
+                    maxLength={80}
+                    pattern="[a-zA-Z0-9\-]{20,80}"
+                    spellCheck={false}
+                    autoComplete="off"
+                    required
+                    value={lookup}
+                    onChange={(event) => setLookup(event.target.value)}
+                  />
+                </div>
+                <Button type="submit" variant="outline">
+                  <Search size={16} aria-hidden="true" /> Find request
+                </Button>
+              </form>
+              <FilterPanel
+                label="Filter requests"
+                active={
+                  state
+                    ? [
+                        state.window !== "Week",
+                        !!state.provider,
+                        !!state.model,
+                        !!state.keyName,
+                        state.showing.tag !== "AnyStatus",
+                      ].filter(Boolean).length
+                    : 0
+                }
+                className="grid min-w-0 gap-3"
+              >
+                <FiltersForm key={filterSignature} initial={state ? machineDraft(state) : defaults} logs={logs} />
+              </FilterPanel>
+            </section>
+          </Card>
           <LogResults key={state ? windowDays[state.window] + state.provider + state.model + state.keyName + state.showing.tag : "loading"} rows={rows} error={logs.error} open={openDetail} />
-          {requestId && <RequestDetail key={requestId} id={requestId} row={detailRow} loaded={state !== undefined} close={closeDetail} />}
+          {requestId && <RequestDetail key={requestId} id={requestId} row={detailRow} loaded={state !== undefined} close={closeDetail} restoreFocus={restoreDetailFocus} />}
         </>
       )}
     </div>

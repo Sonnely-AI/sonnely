@@ -133,7 +133,6 @@
    flush underneath it. The console frame already pads its container; this
    keeps a consistent gap inside the data surfaces themselves. */
 @media (width <= 720px) {
-  .logs-legacy,
   .usage-legacy,
   .referrals-legacy,
   .workspace-surface {
