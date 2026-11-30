@@ -118,6 +118,13 @@ session-bound connection for its registered machines. The admin registry,
 CRM and referrals project each frame against the current operator roster, so
 a role change also updates what the open browser session can see.
 
+The [file store](apps/app/src/store.ts) uses Effect's `KeyValueStore.layerFileSystem`
+and replaces its direct writes with same-directory atomic renames. An upstream
+atomic write option would let Sonnely use the layer directly. Moving the
+[PostgreSQL store](apps/app/src/postgres-store.ts) to Effect's `KeyValueStore.layerSql`
+requires migrating existing `machine_state` rows to Effect's storage schema.
+Keep the advisory writer lock and file cutover guard around either SQL layer.
+
 The billing shell supplies the on-chain verifier with Effect's
 `HttpRouter.provideRequest`. Both recovery loops use scoped fibers supplied
 by the same application machine layer that serves HTTP requests.
