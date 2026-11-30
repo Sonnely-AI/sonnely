@@ -153,7 +153,7 @@ function openStreams() {
   for (const name of machineListeners.keys()) if (scopedMachines.has(name)) openConnection(name);
 }
 
-// spec/app/session.md, "Only an active session can sign out": machine state and streams are bound
+// spec/app/session.md, "Only an active session can sign out"
 let boundWallet: string | undefined;
 let walletBound = false;
 let walletGeneration = 0;

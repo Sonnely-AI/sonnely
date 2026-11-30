@@ -1,5 +1,4 @@
 // spec/app/nav.md, "Story: Move around"
-// The navigator of src/web/nav.vibe: pages open and are found again, across a page opened again.
 import { assert, layer } from "@effect/vitest"
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import { Machine } from "../gen/app__nav.effect.vibe"

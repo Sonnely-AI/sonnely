@@ -74,7 +74,7 @@ export function machineRegistration<T>(name: string, machine: MachineReader<T>, 
 
 const noStore = { "cache-control": "no-store" }
 
-// spec/app/admin/index.md, "Accounts are registered once": the first time the shell serves a
+// spec/app/admin/index.md, "Accounts are registered once"
 effect function observeFirstSeen(wallet: string) {
   if (wallet == "") return
   const found = try Effect.serviceOption(Admin.Machine)
@@ -120,7 +120,7 @@ effect function postEvent<T>(m: MachineLike<T>, policy: WritePolicy, scoping: Sc
   return try HttpServerResponse.json({ ok: true, state: scopedState(sent.success, wallet, scoping) }, { headers: noStore })
 }
 
-// spec/app/session.md, "Only an active session can sign out": a stream opened for one session is
+// spec/app/session.md, "Only an active session can sign out"
 function sessionBound<A>(frames: Stream.Stream<A>, sessions: Session.Machine.Shape, digest: string): Stream.Stream<A> {
   const revocation = sessions.changes.pipe(
     Stream.filter((state) => Session.activeWallet(state, digest, Date.now()) == ""),
