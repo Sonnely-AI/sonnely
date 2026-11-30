@@ -283,7 +283,7 @@ function HistorySidebar({
   return (
     <aside
       id="playground-history"
-      data-chat-part="sessions"
+      data-chat-part="sessions" className="[padding:19px_13px]"
       aria-label="Conversation history"
       onKeyDown={(event) => {
         if (event.key === "Escape") {
@@ -407,7 +407,7 @@ function ChatToolbar({
 }) {
   if (!controls.chat || !controls.mount) return null;
   return createPortal(
-    <div data-chat-part="controls">
+    <div data-chat-part="controls" className="flex flex-1 items-center flex-wrap gap-2 [min-inline-size:0]">
       <PlaygroundRoute
         model={model}
         provider={provider}
@@ -416,7 +416,7 @@ function ChatToolbar({
         disabled={busy}
         onChange={onRoute}
       />
-      <div data-chat-part="tools">
+      <div data-chat-part="tools" className="flex justify-end ms-auto flex-wrap">
         <Button
           variant="outline"
           size="sm"
@@ -527,10 +527,10 @@ function MessageList({
   stopped: boolean;
 }) {
   return (
-    <section data-chat-part="messages" aria-label="Messages">
-      {activeSample && <p data-chat-part="sample-note">Sample transcript</p>}
+    <section data-chat-part="messages" className="[margin:20px_0] [padding:12px_0] grid gap-3" aria-label="Messages">
+      {activeSample && <p data-chat-part="sample-note" className="mb-2.5">Sample transcript</p>}
       {keyedMessages(messages).map(({ key, message }, index) => (
-        <article data-chat-part="message" data-chat-role={message.role.toLowerCase()} key={key}>
+        <article data-chat-part="message" className="[padding:14px_18px] max-w-[94%] [overflow-wrap:anywhere] whitespace-pre-wrap" data-chat-role={message.role.toLowerCase()} key={key}>
           <div className="mb-1.5 font-mono text-xs text-muted-foreground">
             {message.role === "User" ? "You" : activeSample ? "Sonnely sample" : nameOf(message.model || fallbackModel)}
           </div>
@@ -560,7 +560,7 @@ function MessageList({
         </article>
       ))}
       {busy && (
-        <p data-chat-part="stream-state" aria-hidden="true">
+        <p data-chat-part="stream-state" className="flex items-center gap-2" aria-hidden="true">
           <span /> {messages.at(-1)?.role === "Assistant" ? "Streaming response…" : "Waiting for model…"}
         </p>
       )}
@@ -594,14 +594,14 @@ function ComposerPanel({
   return (
     <div data-chat-part="entry">
       {editing && (
-        <p data-chat-part="editing" role="status">
+        <p data-chat-part="editing" className="flex items-center justify-between gap-2.5 m-0 [padding:8px_14px]" role="status">
           <span>Editing an earlier message. Sending replaces it and anything after it.</span>
           <Button type="button" variant="ghost" size="sm" data-chat-part="history-save" className="underline underline-offset-4" onClick={onCancelEdit}>
             Cancel
           </Button>
         </p>
       )}
-      <form id="playground-message-form" data-chat-part="composer" onSubmit={onSubmit}>
+      <form id="playground-message-form" data-chat-part="composer" className="m-0 p-0" onSubmit={onSubmit}>
         <Textarea
           ref={composerRef}
           rows={3}
@@ -621,7 +621,7 @@ function ComposerPanel({
           }}
         />
       </form>
-      <div data-chat-part="composer-controls">
+      <div data-chat-part="composer-controls" className="flex items-center justify-between gap-2 p-2">
         {busy ? (
           <Button
             variant="outline"
@@ -916,7 +916,7 @@ function ChatPlayground({ local }: { local?: LocalChat }) {
   }
 
   return (
-    <div ref={noteModelHandoff} data-chat-part="layout" data-history={showHistory ? "open" : undefined}>
+    <div ref={noteModelHandoff} data-chat-part="layout" className="grid grid-cols-[232px_minmax(0,_1fr)] min-h-[calc(100dvh_-_109px)]" data-history={showHistory ? "open" : undefined}>
       <HistorySidebar
         activeId={state?.active}
         busy={busy}
@@ -931,7 +931,7 @@ function ChatPlayground({ local }: { local?: LocalChat }) {
         search={search}
         threads={threads}
       />
-      <section data-chat-part="main">
+      <section data-chat-part="main" className="min-h-[calc(100dvh_-_109px)] flex flex-col">
         <ChatToolbar
           busy={busy}
           controls={controls}

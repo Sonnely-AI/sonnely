@@ -4,6 +4,15 @@ import { Check, ChevronDown, Copy, SlidersHorizontal } from "lucide-react";
 import { Alert, Button, EmptyState, cn } from "@repo/ui";
 import "./data-rows.css";
 
+export const mobileCardTable = cn(
+  "max-[721px]:overflow-x-visible max-[721px]:border-0",
+  "max-[721px]:[&_table]:block max-[721px]:[&_table]:w-full max-[721px]:[&_tbody]:block max-[721px]:[&_tbody]:w-full max-[721px]:[&_thead]:sr-only",
+  "max-[721px]:[&_tbody_tr]:my-2 max-[721px]:[&_tbody_tr]:grid max-[721px]:[&_tbody_tr]:grid-cols-2 max-[721px]:[&_tbody_tr]:gap-x-3 max-[721px]:[&_tbody_tr]:gap-y-2 max-[721px]:[&_tbody_tr]:rounded-lg max-[721px]:[&_tbody_tr]:border max-[721px]:[&_tbody_tr]:border-border max-[721px]:[&_tbody_tr]:bg-card max-[721px]:[&_tbody_tr]:p-3",
+  "max-[721px]:[&_tr_:is(th,td)]:min-w-0 max-[721px]:[&_tr_:is(th,td)]:border-0 max-[721px]:[&_tr_:is(th,td)]:p-0 max-[721px]:[&_tr_:is(th,td)]:whitespace-normal max-[721px]:[&_tr_:is(th,td)]:wrap-anywhere",
+  "max-[721px]:[&_th[scope=row]]:col-span-full max-[721px]:[&_td[data-span]]:col-span-full max-[721px]:[&_td[data-label]]:grid max-[721px]:[&_td[data-label]]:content-start max-[721px]:[&_td[data-label]]:justify-items-start max-[721px]:[&_td[data-label]]:gap-1",
+  "max-[721px]:[&_td[data-label]]:before:font-mono max-[721px]:[&_td[data-label]]:before:text-xs max-[721px]:[&_td[data-label]]:before:tracking-[0.07em] max-[721px]:[&_td[data-label]]:before:text-muted-foreground max-[721px]:[&_td[data-label]]:before:uppercase max-[721px]:[&_td[data-label]]:before:content-[attr(data-label)]",
+);
+
 export const shorten = (wallet: string) => wallet.slice(0, 4) + "…" + wallet.slice(-4);
 
 export function creditDecimal(micros: number, minimumDecimals = 0) {

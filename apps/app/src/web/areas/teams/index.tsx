@@ -72,9 +72,9 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <Card asChild data-teams-part="panel" data-layout={layout}>
+    <Card asChild data-teams-part="panel" className="grid min-w-0 content-start gap-4 p-[clamp(1rem,_2vw,_1.35rem)]" data-layout={layout}>
       <section aria-label={title}>
-        <div data-teams-part="panel-head">
+        <div data-teams-part="panel-head" className="flex flex-wrap items-center justify-between [gap:0.6rem_1rem] min-h-[1.9rem]">
           <h2>{title}</h2>
           {aside}
         </div>
@@ -100,7 +100,7 @@ function FieldForm({
     submit(new FormData(event.currentTarget));
   }
   return (
-    <form data-teams-part="form" onSubmit={handle}>
+    <form data-teams-part="form" className="min-w-0 my-0" onSubmit={handle}>
       <fieldset disabled={pending}>
         <legend className="sr-only">{label}</legend>
         {children}
@@ -253,22 +253,22 @@ function ProjectWorkspace({
   }
 
   return (
-    <div data-teams-part="stack">
+    <div data-teams-part="stack" className="grid gap-[clamp(1rem,_1.7vw,_1.35rem)]">
       <Section
         title={project.name}
         aside={
           project.archived && (
-            <span data-teams-part="status" data-status="Archived">Archived</span>
+            <span data-teams-part="status" className="inline-flex items-center w-max [padding:4px_9px] whitespace-nowrap" data-status="Archived">Archived</span>
           )
         }
       >
-        <dl data-teams-part="metrics">
+        <dl data-teams-part="metrics" className="grid grid-cols-[repeat(auto-fit,_minmax(min(100%,_8.5rem),_1fr))] gap-3">
           <div><dt>Budget</dt><dd>{creditBalance(project.budget)}</dd></div>
           <div><dt>Used and held</dt><dd>{creditBalance(project.spent)}</dd></div>
           <div><dt>Budget remaining</dt><dd>{creditBalance(Math.max(project.budget - project.spent, 0))}</dd></div>
         </dl>
         <div
-          data-teams-part="budget-meter"
+          data-teams-part="budget-meter" className="h-[0.55rem] overflow-hidden"
           data-state={budgetState}
           role="meter"
           aria-label="Project budget used and held"
@@ -279,9 +279,9 @@ function ProjectWorkspace({
           <span style={{ width: `${budgetPercent}%` }} />
         </div>
         {canManage && (
-          <details data-teams-part="disclosure">
+          <details data-teams-part="disclosure" className="min-w-0 overflow-clip">
             <summary>Project settings</summary>
-            <div data-teams-part="disclosure-body">
+            <div data-teams-part="disclosure-body" className="grid gap-[0.85rem] p-[0.9rem]">
               <FieldForm
                 label="Save project"
                 pending={pending}
@@ -321,9 +321,9 @@ function ProjectWorkspace({
       {role !== "Member" && (
         <Section title="Project API keys">
           {canManage && (
-            <details data-teams-part="disclosure">
+            <details data-teams-part="disclosure" className="min-w-0 overflow-clip">
               <summary>New project key</summary>
-              <div data-teams-part="disclosure-body">
+              <div data-teams-part="disclosure-body" className="grid gap-[0.85rem] p-[0.9rem]">
                 <FieldForm label="Create project key" pending={pending} submit={(fields) => void createKey(fields)}>
                   <label>
                     Key name
@@ -340,7 +340,7 @@ function ProjectWorkspace({
             </details>
           )}
           {newKey && canManage && (
-            <div data-teams-part="new-key">
+            <div data-teams-part="new-key" className="grid gap-[0.72rem] p-[0.9rem]">
               <p role="status">Copy the new key now. This is its only display.</p>
               <code>{newKey}</code>
               <div data-teams-part="row">
@@ -354,7 +354,7 @@ function ProjectWorkspace({
               <p>Create a key to start project inference.</p>
             </EmptyState>
           ) : (
-            <div data-teams-part="table-wrap" tabIndex={0} aria-label="Project key table" role="region">
+            <div data-teams-part="table-wrap" className="overflow-x-auto w-full" tabIndex={0} aria-label="Project key table" role="region">
               <table>
                 <thead>
                   <tr>
@@ -368,14 +368,14 @@ function ProjectWorkspace({
                   {projectKeys.map((key) => (
                     <tr key={key.id}>
                       <th scope="row">
-                        <div data-teams-part="key-title">
+                        <div data-teams-part="key-title" className="grid gap-[0.28rem]">
                           <strong>{key.label}</strong>
                           <code>{key.prefix}…</code>
                         </div>
                       </th>
                       <td data-label="Used and held" data-teams-part="number">{creditBalance(key.spent)}</td>
                       <td data-label="Limits">
-                        <div data-teams-part="key-limits">
+                        <div data-teams-part="key-limits" className="grid gap-1 whitespace-normal">
                           <div>{key.cap === 0 ? "No lifetime cap" : creditBalance(key.cap) + " lifetime"}</div>
                           {key.dailyCap !== 0 && <div>{creditBalance(key.dailyCap)} daily</div>}
                           {key.expiresAt !== 0 && <div>Expires {date(key.expiresAt)}</div>}
@@ -407,7 +407,7 @@ function ProjectWorkspace({
             <p>Requests will appear here.</p>
           </EmptyState>
         ) : (
-          <div data-teams-part="table-wrap" tabIndex={0} aria-label="Project request table" role="region">
+          <div data-teams-part="table-wrap" className="overflow-x-auto w-full" tabIndex={0} aria-label="Project request table" role="region">
             <table>
               <thead>
                 <tr>
@@ -421,13 +421,13 @@ function ProjectWorkspace({
                   <tr key={row.id}>
                     <th scope="row" data-teams-part="request">
                       <div>{row.model}</div>
-                      <p data-teams-part="caption">{dateTime(row.time)}</p>
+                      <p data-teams-part="caption" className="my-1">{dateTime(row.time)}</p>
                       <code data-teams-part="reference">{row.id}</code>
                     </th>
                     <td data-label="Key">{row.keyName}</td>
                     <td data-label="Billing" data-span>
-                      <div data-teams-part="billing">
-                        <span data-teams-part="status" data-status={row.status}>{usageStatuses[row.status]}</span>
+                      <div data-teams-part="billing" className="flex flex-wrap items-center gap-[0.55rem]">
+                        <span data-teams-part="status" className="inline-flex items-center w-max [padding:4px_9px] whitespace-nowrap" data-status={row.status}>{usageStatuses[row.status]}</span>
                         {row.status !== "Failed" && <span data-teams-part="number">{creditBalance(row.cost)}</span>}
                       </div>
                     </td>
@@ -472,7 +472,7 @@ function TeamWorkspace({
 
   return (
     <>
-      <div data-teams-part="columns">
+      <div data-teams-part="columns" className="grid grid-cols-2 items-start gap-[clamp(1rem,_1.7vw,_1.35rem)]">
         <Section title="Projects">
           <p data-teams-part="caption">Project requests spend the credits of the wallet that created the key.</p>
           {projects.length > 0 && (
@@ -490,9 +490,9 @@ function TeamWorkspace({
           )}
           {!projects.length && <p data-teams-part="caption">No projects yet.</p>}
           {canManage && (
-            <details data-teams-part="disclosure" open={projects.length === 0}>
+            <details data-teams-part="disclosure" className="min-w-0 overflow-clip" open={projects.length === 0}>
               <summary>New project</summary>
-              <div data-teams-part="disclosure-body">
+              <div data-teams-part="disclosure-body" className="grid gap-[0.85rem] p-[0.9rem]">
                 <FieldForm
                   label="Create project"
                   pending={pending}
@@ -522,7 +522,7 @@ function TeamWorkspace({
           )}
         </Section>
         <Section title="Members">
-          <ul data-teams-part="list">
+          <ul data-teams-part="list" className="grid gap-2.5 m-0 p-0 list-none">
             {team.members.map((member) => {
               const self = member.wallet === wallet;
               const removable =
@@ -530,10 +530,10 @@ function TeamWorkspace({
                 (self || role === "Owner" || (role === "Admin" && member.role === "Member"));
               return (
                 <li key={member.wallet}>
-                  <div data-teams-part="member-identity">
+                  <div data-teams-part="member-identity" className="flex flex-wrap items-center [gap:0.35rem_0.65rem]">
                     <span data-teams-part="wallet" title={member.wallet}>{shorten(member.wallet)}</span>
                     <span data-teams-part="caption">{roles[member.role]}</span>
-                    {self && <span data-teams-part="self">You</span>}
+                    {self && <span data-teams-part="self" className="inline-flex items-center w-max [padding:4px_9px] whitespace-nowrap">You</span>}
                   </div>
                   <div data-teams-part="row">
                     {role === "Owner" && member.role !== "Owner" && (
@@ -585,9 +585,9 @@ function TeamWorkspace({
             })}
           </ul>
           {canManage && (
-            <details data-teams-part="disclosure">
+            <details data-teams-part="disclosure" className="min-w-0 overflow-clip">
               <summary>Invite a wallet</summary>
-              <div data-teams-part="disclosure-body">
+              <div data-teams-part="disclosure-body" className="grid gap-[0.85rem] p-[0.9rem]">
                 <FieldForm
                   label="Send invitation"
                   pending={pending}
@@ -627,10 +627,10 @@ function TeamWorkspace({
           {invites.length > 0 && (
             <>
               <h3>Pending invitations</h3>
-              <ul data-teams-part="list">
+              <ul data-teams-part="list" className="grid gap-2.5 m-0 p-0 list-none">
                 {invites.map((invite) => (
                   <li key={invite.wallet}>
-                    <div data-teams-part="member-identity">
+                    <div data-teams-part="member-identity" className="flex flex-wrap items-center [gap:0.35rem_0.65rem]">
                       <span data-teams-part="wallet" title={invite.wallet}>{shorten(invite.wallet)}</span>
                       <span data-teams-part="caption">{roles[invite.role]}</span>
                       <span data-teams-part="caption">Expires {date(invite.expiresAt)}</span>
@@ -725,7 +725,7 @@ function SignedInTeams({ wallet, retry }: { wallet: string; retry: () => void })
   }
 
   return (
-    <div data-teams-part="stack">
+    <div data-teams-part="stack" className="grid gap-[clamp(1rem,_1.7vw,_1.35rem)]">
       {teams.error && (
         <div data-teams-part="row">
           <p role="alert">{teams.error}</p>
@@ -755,9 +755,9 @@ function SignedInTeams({ wallet, retry }: { wallet: string; retry: () => void })
                 </select>
               </label>
             )}
-            <details data-teams-part="disclosure" open={!team}>
+            <details data-teams-part="disclosure" className="min-w-0 overflow-clip" open={!team}>
               <summary>New team</summary>
-              <div data-teams-part="disclosure-body">
+              <div data-teams-part="disclosure-body" className="grid gap-[0.85rem] p-[0.9rem]">
                 <FieldForm label="Create team" pending={pending} submit={createTeam}>
                   <label>
                     Team name
@@ -769,10 +769,10 @@ function SignedInTeams({ wallet, retry }: { wallet: string; retry: () => void })
           </Section>
           {invitations.length > 0 && (
             <Section title="Team invitations">
-              <ul data-teams-part="list">
+              <ul data-teams-part="list" className="grid gap-2.5 m-0 p-0 list-none">
                 {invitations.map((invite) => (
                   <li key={invite.teamId}>
-                    <div data-teams-part="member-identity">
+                    <div data-teams-part="member-identity" className="flex flex-wrap items-center [gap:0.35rem_0.65rem]">
                       <strong>{invite.teamName}</strong>
                       <span data-teams-part="caption">{roles[invite.role]}</span>
                       <span data-teams-part="caption">Expires {date(invite.expiresAt)}</span>
@@ -858,7 +858,7 @@ function TeamsSession() {
 
 export function TeamsWorkspace() {
   return (
-    <div data-teams-root>
+    <div data-teams-root className="grid gap-4.5 min-w-0 isolate">
       <TeamsSession />
     </div>
   );

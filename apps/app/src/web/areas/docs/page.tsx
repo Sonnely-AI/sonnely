@@ -88,11 +88,11 @@ export function DocsPage({ slug }: { slug: string }) {
   };
 
   return (
-    <div data-site-shell="" data-docs-part="shell" data-theme={theme} data-motion={motion ? "on" : "off"} data-collapsed={collapsed ? "" : undefined}>
+    <div data-site-shell="" data-docs-part="shell" className="isolate min-h-dvh bg-background font-sans text-foreground" data-theme={theme} data-motion={motion ? "on" : "off"} data-collapsed={collapsed ? "" : undefined}>
       <a href="#docs-page" data-docs-part="skip-link">
         Skip to documentation
       </a>
-      <div data-docs-part="backdrop" data-motion={motion ? "on" : "off"} aria-hidden="true">
+      <div data-docs-part="backdrop" className="pointer-events-none fixed inset-0 -z-1 overflow-hidden" data-motion={motion ? "on" : "off"} aria-hidden="true">
         <div data-docs-part="scene" />
         <AmbientVisualizer motion={motion} theme={theme} />
       </div>
@@ -105,14 +105,14 @@ export function DocsPage({ slug }: { slug: string }) {
           <Search size={15} aria-hidden="true" />
         </button>
       </div>
-      <div data-docs-part="layout">
+      <div data-docs-part="layout" className="relative z-1 grid min-h-[calc(100dvh-var(--site-header-height))] grid-cols-[267px_minmax(0,1fr)_250px] [@media(width<=820px)]:block [@media(width<=1180px)]:grid-cols-[240px_minmax(0,1fr)]">
         <Sidebar slug={slug} onCollapse={() => setCollapsed(true)} onOpenEnd={focusOpened} />
-        <main id="docs-page" data-docs-part="main" tabIndex={-1}>
-          <article data-docs-part="article">
+        <main id="docs-page" data-docs-part="main" className="min-w-0" tabIndex={-1}>
+          <article data-docs-part="article" className="mx-auto w-[min(836px,calc(100%-34px))] pt-[57px] pb-[90px] [@media(width<=820px)]:w-[min(836px,calc(100%-28px))] [@media(width<=820px)]:pt-6">
             <header data-docs-part="article-header" data-docs-page={kind}>
               <h1>{doc.title}</h1>
               <p data-docs-part="article-description">{doc.description}</p>
-              <div data-docs-part="page-actions">
+              <div data-docs-part="page-actions" className="mt-[23px] flex flex-wrap items-center gap-x-[18px] gap-y-2.5">
                 <CopyMarkdown slug={slug} />
                 <a data-docs-part="page-action" href={markdownUrl(slug)}>
                   View Markdown
@@ -137,7 +137,7 @@ export function DocsPage({ slug }: { slug: string }) {
             <div data-docs-part={kind === "guide" ? "guide" : undefined}>
               <Blocks blocks={blocks} />
             </div>
-            <footer data-docs-part="prev-next" data-single={before === "" || after === "" ? "" : undefined}>
+            <footer data-docs-part="prev-next" className="mt-[46px] grid grid-cols-2 gap-3 [@media(width<=820px)]:grid-cols-1" data-single={before === "" || after === "" ? "" : undefined}>
               {before === "" ? (
                 <span />
               ) : (
@@ -160,9 +160,9 @@ export function DocsPage({ slug }: { slug: string }) {
           </article>
         </main>
         {toc.length > 0 && (
-          <aside data-docs-part="toc" aria-label="On this page">
+          <aside data-docs-part="toc" className="sticky top-[var(--site-header-height)] h-[calc(100dvh-var(--site-header-height))] overflow-y-auto pt-14 pr-[18px] pb-10 pl-2 [font-size:13px] [@media(width<=1180px)]:hidden" aria-label="On this page">
             <p data-docs-part="toc-title">On this page</p>
-            <nav>
+            <nav className="grid gap-[3px]">
               {toc.map((h) => (
                 <a key={h.id} href={`#${h.id}`} data-docs-part={h.depth === 3 ? "toc-sub" : undefined}>
                   {h.title}
@@ -187,16 +187,17 @@ function Sidebar({ slug, onCollapse, onOpenEnd }: { slug: string; onCollapse: ()
   return (
     <aside
       data-docs-part="sidebar"
+      className="sticky top-[var(--site-header-height)] flex h-[calc(100dvh-var(--site-header-height))] flex-col overflow-x-hidden overflow-y-auto border-r border-border bg-background/88 pt-4 pr-3 pb-3 pl-[13px] [font-size:14px] [scrollbar-width:thin] [@media(width<=820px)]:relative [@media(width<=820px)]:top-0 [@media(width<=820px)]:h-auto [@media(width<=820px)]:border-r-0 [@media(width<=820px)]:border-b [@media(width<=820px)]:py-0 [@media(width<=820px)]:pt-3.5"
       aria-label="Documentation sidebar"
       data-open={open ? "" : undefined}
       onTransitionEnd={(event) => {
         if (event.target === event.currentTarget && event.propertyName === "opacity") onOpenEnd();
       }}
     >
-      <div data-docs-part="sidebar-inner">
-        <div data-docs-part="sidebar-head">
-        <div data-docs-part="sidebar-brandrow">
-          <a href="/docs" data-docs-part="sidebar-brand">
+      <div data-docs-part="sidebar-inner" className="flex min-w-0 grow flex-col [@media(width>820px)]:w-[242px] [@media(820px<width<=1180px)]:w-[215px]">
+        <div data-docs-part="sidebar-head" className="mb-2.5 grid gap-[9px] [@media(width<=820px)]:mb-0 [@media(width<=820px)]:pb-3.5">
+        <div data-docs-part="sidebar-brandrow" className="flex items-center justify-between gap-2">
+          <a href="/docs" data-docs-part="sidebar-brand" className="flex min-h-6 min-w-0 flex-1 items-center gap-2 font-[650]">
             <BookOpen size={18} /> Documentation
           </a>
           <button type="button" data-docs-part="sidebar-collapse" id="docs-sidebar-collapse" aria-label="Collapse sidebar" onClick={onCollapse}>
@@ -218,7 +219,7 @@ function Sidebar({ slug, onCollapse, onOpenEnd }: { slug: string; onCollapse: ()
           <ChevronDown size={16} aria-hidden="true" />
         </button>
       </div>
-      <nav data-docs-part="sidebar-nav" id="docs-sidebar-nav" aria-label="Documentation">
+      <nav data-docs-part="sidebar-nav" className="grid gap-1" id="docs-sidebar-nav" aria-label="Documentation">
         <a href="/docs" data-docs-part="sidebar-link" data-overview="" aria-current={slug === "index" ? "page" : undefined} onClick={close}>
           <BookOpen size={16} aria-hidden="true" />
           <span>Overview</span>
@@ -227,7 +228,7 @@ function Sidebar({ slug, onCollapse, onOpenEnd }: { slug: string; onCollapse: ()
         {sections.map((section) => {
           const Icon = sectionIcons[section as keyof typeof sectionIcons] ?? CircleHelp;
           return (
-            <section key={section}>
+            <section className="mt-1.5 grid gap-0.5" key={section}>
               <h2 data-docs-part="sidebar-section">
                 <Icon size={15} aria-hidden="true" /> {section}
               </h2>
@@ -247,8 +248,8 @@ function Sidebar({ slug, onCollapse, onOpenEnd }: { slug: string; onCollapse: ()
           );
         })}
       </nav>
-        <footer data-docs-part="sidebar-footer">
-          <nav aria-label="Sonnely links">
+        <footer data-docs-part="sidebar-footer" className="mt-auto grid gap-2.5 pt-2.5">
+          <nav aria-label="Sonnely links" className="flex flex-wrap gap-x-[11px] gap-y-[7px] text-xs text-muted-foreground [&_a]:inline-flex [&_a]:items-center [&_a]:gap-0.5">
             <a href="/">
               Sonnely <ArrowUpRight size={13} aria-hidden="true" />
             </a>
@@ -292,6 +293,7 @@ function SearchDocs() {
   return (
     <div
       data-docs-part="search"
+      className="relative flex items-center text-muted-foreground"
       onBlur={(event) => {
         if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
           setOpen(false);

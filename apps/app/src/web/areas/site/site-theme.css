@@ -3,17 +3,26 @@
 /** spec/app/site/index.md, "Story: Check the service status" **/
 [data-site-shell] {
   --site-header-height: 88px;
-  --focus-ring: var(--ring);
-  --control-edge: light-dark(#7c86a1, #7e7182);
-  --field-focus-edge: color-mix(in oklch, var(--focus-ring) 68%, var(--control-edge));
-  --field-focus-glow: color-mix(in oklch, var(--focus-ring) 15%, transparent);
   --site-mobile-header-height: calc(72px + env(safe-area-inset-top));
-  --surface: #0c0b0e;
-  --ink: #faf7f9;
-  --radius: 15px;
-  --font: "Geist Variable", inter, system-ui, sans-serif;
-  --mono: "Geist Mono Variable", ui-monospace, monospace;
-  --serif: "Instrument Serif", georgia, serif;
+  --field-focus-edge: color-mix(in oklch, var(--ring) 68%, var(--input));
+  --field-focus-glow: color-mix(in oklch, var(--ring) 15%, transparent);
+  --primary-hover: color-mix(in oklch, var(--primary) 85%, var(--art-black));
+  --effect-glass: light-dark(
+    color-mix(in srgb, var(--effect-glass-tone) 84%, transparent),
+    color-mix(in srgb, var(--effect-glass-tone) 82%, transparent)
+  );
+  --effect-rim: light-dark(
+    color-mix(in srgb, var(--effect-rim-tone) 95%, transparent),
+    color-mix(in srgb, var(--effect-rim-tone) 13%, transparent)
+  );
+  --effect-shadow: light-dark(
+    color-mix(in srgb, var(--effect-shadow-tone) 12%, transparent),
+    color-mix(in srgb, var(--effect-shadow-tone) 42%, transparent)
+  );
+  --effect-haze: light-dark(
+    color-mix(in srgb, var(--effect-haze-tone) 26%, transparent),
+    color-mix(in srgb, var(--effect-haze-tone) 21%, transparent)
+  );
 
   color-scheme: dark;
 }
@@ -26,6 +35,11 @@ html[data-initial-theme="light"] [data-site-shell] {
   color-scheme: light;
 }
 
+[data-site-shell] :is([data-motion-toggle="switch"], [data-request-tour-button]):disabled {
+  opacity: 0.48;
+  filter: saturate(0.3);
+}
+
 @media (prefers-color-scheme: light) {
   html[data-initial-theme="system"] [data-site-shell] {
     color-scheme: light;
@@ -33,5 +47,12 @@ html[data-initial-theme="light"] [data-site-shell] {
 
   [data-site-shell][data-theme="system"] {
     color-scheme: light;
+  }
+}
+
+@media (forced-colors: active) {
+  [data-site-shell] {
+    --shell-focus-color: Highlight;
+    --shell-control-border: ButtonText;
   }
 }

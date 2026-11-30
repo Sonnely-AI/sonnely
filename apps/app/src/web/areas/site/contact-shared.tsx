@@ -222,7 +222,7 @@ export function mailtoFor(destination: ContactDestination) {
 export function WalletGate({ request, compact = false }: { request: SupportRequestController; compact?: boolean }) {
   const wallet = request.sessionState.kind === "ready" ? request.sessionState.wallet : undefined;
   return (
-    <div data-contact={compact ? "wallet wallet-compact" : "wallet"}>
+    <div className="flex flex-wrap items-center gap-3 min-w-0 p-[11px_13px]" data-contact={compact ? "wallet wallet-compact" : "wallet"}>
       <WalletControl
         wallet={wallet}
         cluster={request.cluster}
@@ -230,7 +230,7 @@ export function WalletGate({ request, compact = false }: { request: SupportReque
         onSignIn={request.signIn}
         onSignOut={request.signOut}
       />
-      <div data-contact="wallet-copy">
+      <div className="min-w-0 grid gap-0.5" data-contact="wallet-copy">
         <span>
           {request.sessionState.kind === "ready"
             ? "Workspace attached"
@@ -300,7 +300,7 @@ export function ContactFields({ request, messageRows = 6 }: { request: SupportRe
 export function SubmitButton({ request, children = "Submit request" }: { request: SupportRequestController; children?: string }) {
   return (
     <Button
-      type="submit"
+      className="min-h-[43px] p-[9px_17px]" type="submit"
       size="lg"
       loading={request.submission.kind === "sending"}
       disabled={request.sessionState.kind !== "ready"}
@@ -314,28 +314,28 @@ export function SubmitButton({ request, children = "Submit request" }: { request
 export function SupportFeedback({ request }: { request: SupportRequestController }) {
   if (request.submission.kind === "failed") {
     return (
-      <div role="alert" data-contact="error">
+      <div className="p-[12px_14px]" role="alert" data-contact="error">
         <p>{request.submission.message}</p>
         <small>Nothing was lost. The message above is still editable.</small>
-        <div data-contact="error-actions">
-          <button type="button" data-contact="error-action" onClick={() => void request.submit()}>Try again</button>
-          <a data-contact="error-action" href={mailtoFor(request.destination)}>Email instead</a>
+        <div className="flex gap-2 mt-2.5" data-contact="error-actions">
+          <button className="inline-flex items-center min-h-[33px] p-[6px_10px]" type="button" data-contact="error-action" onClick={() => void request.submit()}>Try again</button>
+          <a className="inline-flex items-center min-h-[33px] p-[6px_10px]" data-contact="error-action" href={mailtoFor(request.destination)}>Email instead</a>
         </div>
       </div>
     );
   }
   if (request.submission.kind === "sent") {
     return (
-      <div role="status" data-contact="confirmation">
+      <div className="grid gap-[9px] p-3.5" role="status" data-contact="confirmation">
         <h3>Request received</h3>
         <p>Save this reference. The team can use it to find the thread when you write again.</p>
-        <code data-contact="reference">{request.submission.reference}</code>
+        <code className="inline-flex w-fit max-w-full p-[5px_9px]" data-contact="reference">{request.submission.reference}</code>
       </div>
     );
   }
   if (request.remoteError) {
     return (
-      <div role="alert" data-contact="error">
+      <div className="p-[12px_14px]" role="alert" data-contact="error">
         <p>{request.remoteError}</p>
         <small>Use the email fallback if the support channel stays unavailable.</small>
       </div>

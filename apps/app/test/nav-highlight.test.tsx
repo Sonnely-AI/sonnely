@@ -80,6 +80,67 @@ it("opens a public route at entry", async () => {
 });
 
 // spec/app/nav.md, "Story: Move around"
+it("keeps mobile site navigation operable through dismissal and route changes", async () => {
+  const { el } = renderApp("/pricing");
+  function trigger() {
+    const control = el.querySelector<HTMLButtonElement>('[data-chrome-part="mobile-menu-control"]');
+    if (!control) throw new Error("Expected the site menu control");
+    return control;
+  }
+  function openMenu() {
+    act(() => trigger().click());
+    expect(trigger().getAttribute("aria-expanded")).toBe("true");
+  }
+  function expectClosed() {
+    expect(trigger().getAttribute("aria-expanded")).toBe("false");
+    expect(el.querySelector('[data-chrome-part="nav-dismiss"]')).toBeNull();
+  }
+  await eventually(() => expect(trigger().getAttribute("aria-expanded")).toBe("false"));
+  openMenu();
+  const panelId = trigger().getAttribute("aria-controls");
+  const panel = panelId && document.getElementById(panelId);
+  const firstLink = panel && panel.querySelector<HTMLAnchorElement>('a[href="/models"]');
+  expect(firstLink).toBeTruthy();
+  if (!panel || !firstLink) throw new Error("Expected the navigation panel controlled by the menu");
+  expect(trigger().compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+  act(() => {
+    firstLink.focus();
+    firstLink.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  });
+  expectClosed();
+  expect(document.activeElement).toBe(trigger());
+
+  openMenu();
+  const dismiss = el.querySelector<HTMLButtonElement>('[data-chrome-part="nav-dismiss"]');
+  expect(dismiss?.tabIndex).toBe(-1);
+  act(() => dismiss?.click());
+  expectClosed();
+  expect(document.activeElement).toBe(trigger());
+
+  openMenu();
+  act(() => firstLink.click());
+  await eventually(() => {
+    expect(location.pathname).toBe("/models");
+    expectClosed();
+  });
+
+  openMenu();
+  act(() => history.back());
+  await eventually(() => {
+    expect(location.pathname).toBe("/pricing");
+    expectClosed();
+  });
+
+  openMenu();
+  act(() => el.querySelector<HTMLAnchorElement>('[data-chrome-part="site-header"] [data-chrome-part="brand"]')?.click());
+  await eventually(() => {
+    expect(location.pathname).toBe("/");
+    expectClosed();
+  });
+});
+
+// spec/app/nav.md, "Story: Move around"
 it("opens a console route at entry", async () => {
   const { el } = renderApp("/console/keys");
   await eventually(() => {

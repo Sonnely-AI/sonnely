@@ -29,6 +29,8 @@ const ICONS: Record<string, typeof Box> = {
   lifebuoy: LifeBuoy,
 };
 
+const guideGridClass = "mt-5 grid grid-cols-2 gap-4 [@media(width<=820px)]:grid-cols-1";
+
 export function Blocks({ blocks }: { blocks: Block[] }) {
   return (
     <>
@@ -65,7 +67,7 @@ function Block_({ block }: { block: Block }) {
       const content = <Blocks blocks={block.children} />;
       if (block.box === "guidegrid" || block.box === "next") {
         return (
-          <nav data-docs-box={block.box} aria-label={block.label}>
+          <nav data-docs-box={block.box} className={block.box === "guidegrid" ? guideGridClass : undefined} aria-label={block.label}>
             {content}
           </nav>
         );
@@ -77,15 +79,24 @@ function Block_({ block }: { block: Block }) {
           </aside>
         );
       }
-      return <div data-docs-box={block.box}>{content}</div>;
+      return (
+        <div
+          data-docs-box={block.box}
+          className={block.box === "start"
+            ? "mt-[18px] mb-11 grid grid-cols-[minmax(0,1.17fr)_repeat(2,minmax(0,1fr))] gap-3.5 [@media(width<=820px)]:grid-cols-1"
+            : block.box === "facts" ? "my-[18px]" : undefined}
+        >
+          {content}
+        </div>
+      );
     }
     case "card": {
       const Icon = ICONS[block.icon] ?? Box;
       return (
         <a data-docs-part="start-card" data-docs-primary={block.primary ? "" : undefined} href={block.href}>
           <Icon size={20} />
-          <span data-docs-part="start-card-title">{block.title}</span>
-          <span data-docs-part="start-card-description">{block.description}</span>
+          <span data-docs-part="start-card-title" className="text-[17px]/[1.2] font-[650]">{block.title}</span>
+          <span data-docs-part="start-card-description" className="text-sm/[1.45] text-muted-foreground">{block.description}</span>
         </a>
       );
     }
@@ -96,7 +107,7 @@ function Block_({ block }: { block: Block }) {
           <h3 id={block.id}>
             {Icon && <Icon size={16} />} {block.title}
           </h3>
-          <ul>
+          <ul className="m-0 grid list-none gap-0.5 p-0">
             {keyedBlocks(block.children).map(({ key, block: child }) => (
               <li key={key}>
                 <Block_ block={child} />
@@ -146,8 +157,8 @@ function Tabs({ block }: { block: Block & { kind: "tabs" } }) {
     tabRef.current[index]?.focus();
   };
   return (
-    <div data-docs-part="tabs">
-      <div data-docs-part="tabs-list" role="tablist">
+    <div data-docs-part="tabs" className="my-[18px] overflow-hidden rounded-md border border-border bg-card">
+      <div data-docs-part="tabs-list" className="flex gap-1 border-b border-border bg-secondary p-[7px]" role="tablist">
         {tabs.map((t, i) => (
           <button
             key={t.label}
@@ -174,6 +185,7 @@ function Tabs({ block }: { block: Block & { kind: "tabs" } }) {
       {tab && (
         <div
           data-docs-part="tab-panel"
+          className="px-3.5 pt-1 pb-3.5 focus-visible:outline-2 focus-visible:-outline-offset-3 focus-visible:outline-ring"
           role="tabpanel"
           id={panelId(active)}
           aria-labelledby={tabId(active)}
@@ -239,17 +251,17 @@ function ApiReference() {
     }
   };
   return (
-    <div data-docs-part="api-entry">
-      <div data-docs-part="api-base">
-        <div>
-          <span>
+    <div data-docs-part="api-entry" className="mb-[22px]">
+      <div data-docs-part="api-base" className="mb-[11px] flex flex-wrap items-center justify-between gap-x-[18px] gap-y-3 rounded-lg border border-border bg-secondary px-[18px] py-[17px]">
+        <div className="grid min-w-0 gap-[7px]">
+          <span className="flex items-center gap-[7px] font-mono text-xs font-[650] text-ring">
             <Braces size={16} aria-hidden="true" /> Base URL
           </span>
           <code>{baseUrl}</code>
         </div>
         <CopyBaseUrl value={baseUrl} />
       </div>
-      <div data-docs-part="endpoints" role="list" aria-label="API endpoints">
+      <div data-docs-part="endpoints" className="grid gap-[9px]" role="list" aria-label="API endpoints">
         {rows.map((endpoint) => {
           const expanded = open === endpoint.path;
           return (
@@ -264,7 +276,7 @@ function ApiReference() {
                 <span data-docs-part="http-method" data-method={endpoint.method}>
                   {endpoint.method}
                 </span>
-                <span>
+                <span className="grid min-w-0 gap-1">
                   <code>{endpoint.path}</code>
                   <small>{endpoint.description}</small>
                 </span>
@@ -340,8 +352,8 @@ function TryPanel({
   };
 
   return (
-    <div data-docs-part="tryit" id={`tryit-${endpoint.path.replaceAll("/", "-")}`}>
-      <div data-docs-part="tryit-url">
+    <div data-docs-part="tryit" className="grid gap-[13px] border-t border-border bg-secondary/62 px-4 pt-3.5 pb-4" id={`tryit-${endpoint.path.replaceAll("/", "-")}`}>
+      <div data-docs-part="tryit-url" className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
         <code>
           {endpoint.method} {baseUrl + endpoint.path}
         </code>
@@ -353,8 +365,8 @@ function TryPanel({
         </a>
       </div>
       {!isPublic && testable && (
-        <label data-docs-part="tryit-key">
-          <span>API key</span>
+        <label data-docs-part="tryit-key" className="grid gap-1.5">
+          <span className="font-mono text-xs font-[650] tracking-[0.06em] text-muted-foreground uppercase">API key</span>
           <Input
             type="password"
             value={apiKey}
@@ -366,14 +378,14 @@ function TryPanel({
         </label>
       )}
       {example !== undefined && (
-        <label data-docs-part="tryit-body">
-          <span>JSON body</span>
+        <label data-docs-part="tryit-body" className="grid gap-1.5">
+          <span className="font-mono text-xs font-[650] tracking-[0.06em] text-muted-foreground uppercase">JSON body</span>
           <Textarea value={body} onChange={(event) => setBody(event.target.value)} rows={Math.min(12, body.split("\n").length + 1)} spellCheck={false} />
         </label>
       )}
       {bodyError !== "" && <p data-docs-part="tryit-error">{bodyError}</p>}
       {testable ? (
-        <div data-docs-part="tryit-actions">
+        <div data-docs-part="tryit-actions" className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
           <button type="button" data-docs-part="tryit-send" disabled={sending} onClick={() => void send()}>
             <Play size={13} aria-hidden="true" /> {sending ? "Sending…" : `Send ${endpoint.method}`}
           </button>
@@ -386,7 +398,7 @@ function TryPanel({
         </p>
       )}
       {result !== null && (
-        <div data-docs-part="tryit-result" data-ok={result.ok ? "" : undefined}>
+        <div data-docs-part="tryit-result" className="overflow-hidden rounded-sm border border-border bg-background" data-ok={result.ok ? "" : undefined}>
           <span data-docs-part="tryit-status" data-ok={result.ok ? "" : undefined}>
             {result.status === 0 ? "Network error" : `HTTP ${result.status}`}
           </span>

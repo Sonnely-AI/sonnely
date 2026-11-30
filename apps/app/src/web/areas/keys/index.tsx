@@ -7,7 +7,6 @@ import type { Key } from "../../../../gen/app__keys.ts";
 import { reconnectMachine, useRemote } from "../../remote.ts";
 import { ConsoleFrame, useWorkspaceSession } from "../console/frame.tsx";
 import { CopyButton, WorkspaceHeading, creditBalance, date, day, parseCreditAmount } from "../console/bits.tsx";
-import "./keys.css";
 
 const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-";
 const panelClass = "rounded-lg border border-border bg-card p-4";
@@ -17,7 +16,8 @@ const metaClass = "text-xs text-muted-foreground";
 const headingClass = "text-base leading-6 font-medium outline-none";
 const fieldGroupClass = "grid min-w-0 gap-2";
 const tableHeadClass = "px-3 py-2.5 text-left font-medium whitespace-nowrap";
-const tableCellClass = "px-3 py-2.5 align-middle whitespace-nowrap";
+const tableCellClass = "px-3 py-2.5 align-middle whitespace-nowrap max-[921px]:min-w-0 max-[921px]:border-0 max-[921px]:p-0 max-[921px]:whitespace-normal max-[921px]:wrap-anywhere";
+const tableLabelClass = cn(tableCellClass, "max-[921px]:grid max-[921px]:content-start max-[921px]:justify-items-start max-[921px]:gap-1 max-[921px]:before:text-xs max-[921px]:before:text-muted-foreground max-[921px]:before:content-[attr(data-label)]");
 const copyButtonClass = "inline-flex h-8 items-center justify-center gap-2 rounded-md border border-input bg-background px-3 text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground";
 
 function secret() {
@@ -103,41 +103,41 @@ function KeysTable({
   onRevoke: (item: Key, control: HTMLButtonElement) => void;
 }) {
   return (
-    <div data-keys-table="" className="overflow-x-auto">
-      <table className="w-full border-collapse text-sm" aria-label="Workspace API keys">
-        <thead className="bg-secondary text-secondary-foreground">
+    <div data-keys-table="" className="overflow-x-auto max-[921px]:overflow-visible">
+      <table className="w-full border-collapse text-sm max-[921px]:block" aria-label="Workspace API keys">
+        <thead className="bg-secondary text-secondary-foreground max-[921px]:sr-only">
           <tr>
             {["Name", "Key", "Status", "Last used", "Created", "Daily / total", "Actions"].map((label) => (
               <th scope="col" className={tableHeadClass} key={label}>{label}</th>
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody className="max-[921px]:block max-[921px]:w-full">
           {rows.map((item) => {
             const status = keyStatus(item, now);
             return (
-              <tr className="border-t border-border" key={item.id}>
-                <th scope="row" className={cn(tableCellClass, "text-left font-medium")}>{item.label}</th>
-                <td data-label="Key" data-span="" className={tableCellClass}>
+              <tr className="border-t border-border max-[921px]:my-2.5 max-[921px]:grid max-[921px]:grid-cols-2 max-[921px]:gap-3 max-[921px]:rounded-lg max-[921px]:border max-[921px]:bg-card max-[921px]:p-3.5" key={item.id}>
+                <th scope="row" className={cn(tableCellClass, "text-left font-medium max-[921px]:col-span-full")}>{item.label}</th>
+                <td data-label="Key" data-span="" className={cn(tableLabelClass, "max-[921px]:col-span-full")}>
                   <code className="font-mono text-xs break-all">{item.prefix}…</code>
                 </td>
-                <td data-label="Status" className={tableCellClass}>
+                <td data-label="Status" className={tableLabelClass}>
                   <span className="grid min-w-0 justify-start gap-1">
                     <StatusPill status={status} />
                     {item.expiresAt !== 0 && item.status === "Active" ? <small className={metaClass}>Expires {date(item.expiresAt)} UTC</small> : null}
                   </span>
                 </td>
-                <td data-label="Last used" className={tableCellClass}>{item.lastUsedAt !== 0 ? date(item.lastUsedAt) : "Never"}</td>
-                <td data-label="Created" className={tableCellClass}>{date(item.createdAt)}</td>
-                <td data-label="Daily / total cap" className={tableCellClass}>
+                <td data-label="Last used" className={tableLabelClass}>{item.lastUsedAt !== 0 ? date(item.lastUsedAt) : "Never"}</td>
+                <td data-label="Created" className={tableLabelClass}>{date(item.createdAt)}</td>
+                <td data-label="Daily / total cap" className={tableLabelClass}>
                   <span className="grid gap-1">
                     {item.dailyCap !== 0 ? creditBalance(item.dailyCap) : "—"} / {item.cap !== 0 ? creditBalance(item.cap) : "—"}
                     <small className={metaClass}>Today {creditBalance(item.daySpent)}</small>
                   </span>
                 </td>
-                <td data-label="Actions" data-span="" data-keys-actions="" className={cn(tableCellClass, "text-right")}>
+                <td data-label="Actions" data-span="" data-keys-actions="" className={cn(tableLabelClass, "text-right max-[921px]:col-span-full max-[921px]:text-left max-[921px]:empty:hidden")}>
                   {item.status === "Active" && item.project === "" && (
-                    <span className="flex flex-wrap justify-end gap-2">
+                    <span className="flex flex-wrap justify-end gap-2 max-[921px]:[&_button]:min-h-11">
                       <Button type="button" variant="ghost" size="sm" aria-label={`Edit ${item.label}`} disabled={busy} onClick={(event) => onEdit(item, event.currentTarget)}>Edit</Button>
                       <Button type="button" variant="ghost" size="sm" aria-label={`Revoke ${item.label}`} disabled={busy} onClick={(event) => onRevoke(item, event.currentTarget)}>Revoke</Button>
                     </span>

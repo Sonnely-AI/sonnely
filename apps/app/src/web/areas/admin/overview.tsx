@@ -1,5 +1,5 @@
 // spec/app/admin/index.md, "What the admin reads elsewhere"
-import { Button } from "@repo/ui";
+import { Button, cn } from "@repo/ui";
 import { useState, type ComponentProps } from "react";
 import {
   ArrowRight,
@@ -11,7 +11,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { creditBalance, shorten } from "../console/bits.tsx";
-import { EmptyState, Skeleton } from "./ui.tsx";
+import { EmptyState, Skeleton, adminErrorClass, adminGridClass, adminMetricGridClass, adminPanelClass } from "./ui.tsx";
 import { useAdminRead } from "./use-admin-read.ts";
 import { CreditRecovery } from "./credit-recovery.tsx";
 import { models } from "./model-display.ts";
@@ -108,9 +108,9 @@ function FollowUpsDue() {
     (a, b) => (a.dueAt ?? Number.MAX_SAFE_INTEGER) - (b.dueAt ?? Number.MAX_SAFE_INTEGER),
   );
   return (
-    <section data-admin-overview-style="panel stack">
+    <section className={adminPanelClass}>
       <h2>Follow-ups due</h2>
-      <dl data-admin-overview-style="admin-metrics">
+      <dl className={adminMetricGridClass}>
         <div>
           <dt>Overdue</dt>
           <dd>{overdue.toLocaleString()}</dd>
@@ -124,14 +124,14 @@ function FollowUpsDue() {
           <dd>{rows.length.toLocaleString()}</dd>
         </div>
       </dl>
-      <div data-admin-overview-style="crm-records">
+      <div className="grid min-w-0 gap-2.5">
         {ordered.slice(0, 8).map((row) => {
           const late = row.dueAt !== undefined && row.dueAt < now;
           return (
-            <div key={row.id} data-admin-overview-style="crm-record crm-task">
-              <span>
+            <div key={row.id} className="flex min-w-0 items-center justify-between gap-3 rounded-md border border-border bg-popover px-3.5 py-3">
+              <span className="grid min-w-0 gap-0.5 [overflow-wrap:anywhere]">
                 <strong>{row.title}</strong>
-                <span className="text-sm text-muted-foreground" data-admin-overview-overdue={late || undefined}>
+                <span className={cn("text-sm", late ? "text-destructive" : "text-muted-foreground")}>
                   {row.name || shorten(row.wallet)} ·{" "}
                   {row.dueAt === undefined ? "No due date" : "Due " + new Date(row.dueAt).toLocaleString()}
                   {late ? " · Overdue" : ""}
@@ -207,7 +207,7 @@ function metricRows(data: AdminOverviewData) {
 
 function ModelTable({ rows, labelledBy }: { rows: ReturnType<typeof metricRows>["active"]; labelledBy: string }) {
   return (
-    <div data-admin-overview-style="table-wrap workspace-data-table" role="region" aria-labelledby={labelledBy} tabIndex={0}>
+    <div className="w-full overflow-x-auto focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(width<=600px)]:[&_td]:px-[7px] [@media(width<=600px)]:[&_th]:px-[7px] [@media(width<=600px)]:[&_th:first-child]:sticky [@media(width<=600px)]:[&_th:first-child]:left-0 [@media(width<=600px)]:[&_th:first-child]:bg-card [@media(width<=600px)]:[&_th[scope=row]]:min-w-28 [@media(width<=600px)]:[&_th[scope=row]]:whitespace-normal [@media(width<=600px)]:[&_th[scope=row]]:[overflow-wrap:anywhere]" role="region" aria-labelledby={labelledBy} tabIndex={0}>
       <table>
         <thead>
           <tr>
@@ -236,34 +236,36 @@ function ModelTable({ rows, labelledBy }: { rows: ReturnType<typeof metricRows>[
   );
 }
 
+const attentionClass = "flex cursor-pointer appearance-none items-center gap-2.5 rounded-sm border border-l-[3px] border-border border-l-ring bg-popover px-3.5 py-2.5 text-left text-[13px] text-foreground hover:bg-secondary disabled:cursor-wait disabled:opacity-60";
+
 function AttentionList({ attention, busy }: { attention: AttentionItem[]; busy: boolean }) {
   if (attention.length === 0) {
     return (
-      <p data-admin-overview-style="status admin-clear" role="status">
+      <p className="rounded-sm border border-border bg-accent px-4 py-3 text-foreground [overflow-wrap:anywhere]" role="status">
         Nothing needs action right now. Support, follow-ups, payouts, and held credits are clear.
       </p>
     );
   }
   return (
-    <div data-admin-overview-style="admin-attention" aria-label="Needs attention">
+    <div className="grid gap-1.5" aria-label="Needs attention">
       {attention.map((item) =>
         "href" in item ? (
-          <a key={item.label} data-admin-overview-style="attention-row" href={item.href}>
-            <item.Icon size={15} aria-hidden="true" />
-            <span>{item.label}</span>
-            <ArrowRight size={14} aria-hidden="true" data-admin-overview-style="attention-arrow" />
+          <a key={item.label} className={attentionClass} href={item.href}>
+            <item.Icon className="shrink-0 text-ring" size={15} aria-hidden="true" />
+            <span className="min-w-0 flex-1">{item.label}</span>
+            <ArrowRight size={14} aria-hidden="true" className="shrink-0 text-muted-foreground" />
           </a>
         ) : (
           <button
             key={item.label}
             type="button"
-            data-admin-overview-style="attention-row"
+            className={attentionClass}
             disabled={busy}
             onClick={() => document.getElementById(item.anchor)?.scrollIntoView({ behavior: "smooth", block: "start" })}
           >
-            <item.Icon size={15} aria-hidden="true" />
-            <span>{item.label}</span>
-            <ArrowRight size={14} aria-hidden="true" data-admin-overview-style="attention-arrow" />
+            <item.Icon className="shrink-0 text-ring" size={15} aria-hidden="true" />
+            <span className="min-w-0 flex-1">{item.label}</span>
+            <ArrowRight size={14} aria-hidden="true" className="shrink-0 text-muted-foreground" />
           </button>
         ),
       )}
@@ -273,42 +275,42 @@ function AttentionList({ attention, busy }: { attention: AttentionItem[]; busy: 
 
 function StatCards({ data, badges }: { data: AdminOverviewData; badges: NavBadges | undefined }) {
   return (
-    <dl data-admin-overview-style="stat-cards">
-      <div>
-        <dt>Requests · 30d</dt>
-        <dd>{data.stats.requests.toLocaleString()}</dd>
-        <dd data-admin-overview-style="stat-sub">
+    <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3">
+      <div className="grid content-start gap-1 rounded-md border border-border bg-popover px-3.5 py-3">
+        <dt className="text-xs text-muted-foreground">Requests · 30d</dt>
+        <dd className="font-mono text-[clamp(17px,2.2vw,24px)]/[1.15] font-semibold [overflow-wrap:anywhere]">{data.stats.requests.toLocaleString()}</dd>
+        <dd className="text-[11px] text-muted-foreground">
           {data.stats.requests
             ? Math.round((data.stats.complete / data.stats.requests) * 100) + "% completed"
             : "No traffic yet"}
         </dd>
       </div>
-      <div>
-        <dt>Customer spend · 30d</dt>
-        <dd>{creditBalance(data.stats.spendMicros)}</dd>
-        <dd data-admin-overview-style="stat-sub">
+      <div className="grid content-start gap-1 rounded-md border border-border bg-popover px-3.5 py-3">
+        <dt className="text-xs text-muted-foreground">Customer spend · 30d</dt>
+        <dd className="font-mono text-[clamp(17px,2.2vw,24px)]/[1.15] font-semibold [overflow-wrap:anywhere]">{creditBalance(data.stats.spendMicros)}</dd>
+        <dd className="text-[11px] text-muted-foreground">
           {data.stats.input.toLocaleString()} in · {data.stats.output.toLocaleString()} out
         </dd>
       </div>
-      <div>
-        <dt>USDC received · 30d</dt>
-        <dd>{creditBalance(data.depositMicros)}</dd>
-        <dd data-admin-overview-style="stat-sub">{data.deposits.toLocaleString()} deposits</dd>
+      <div className="grid content-start gap-1 rounded-md border border-border bg-popover px-3.5 py-3">
+        <dt className="text-xs text-muted-foreground">USDC received · 30d</dt>
+        <dd className="font-mono text-[clamp(17px,2.2vw,24px)]/[1.15] font-semibold [overflow-wrap:anywhere]">{creditBalance(data.depositMicros)}</dd>
+        <dd className="text-[11px] text-muted-foreground">{data.deposits.toLocaleString()} deposits</dd>
       </div>
-      <div>
-        <dt>Active wallets</dt>
-        <dd>{data.activeWallets.toLocaleString()}</dd>
-        <dd data-admin-overview-style="stat-sub">in 30 days</dd>
+      <div className="grid content-start gap-1 rounded-md border border-border bg-popover px-3.5 py-3">
+        <dt className="text-xs text-muted-foreground">Active wallets</dt>
+        <dd className="font-mono text-[clamp(17px,2.2vw,24px)]/[1.15] font-semibold [overflow-wrap:anywhere]">{data.activeWallets.toLocaleString()}</dd>
+        <dd className="text-[11px] text-muted-foreground">in 30 days</dd>
       </div>
-      <div>
-        <dt>New workspaces · 14d</dt>
-        <dd>{data.activation ? data.activation.joined.toLocaleString() : "—"}</dd>
-        <dd data-admin-overview-style="stat-sub">{data.activation ? data.activation.funded + " funded" : ""}</dd>
+      <div className="grid content-start gap-1 rounded-md border border-border bg-popover px-3.5 py-3">
+        <dt className="text-xs text-muted-foreground">New workspaces · 14d</dt>
+        <dd className="font-mono text-[clamp(17px,2.2vw,24px)]/[1.15] font-semibold [overflow-wrap:anywhere]">{data.activation ? data.activation.joined.toLocaleString() : "—"}</dd>
+        <dd className="text-[11px] text-muted-foreground">{data.activation ? data.activation.funded + " funded" : ""}</dd>
       </div>
-      <div>
-        <dt>Open support</dt>
-        <dd>{badges === undefined ? "—" : badges.openTickets.toLocaleString()}</dd>
-        <dd data-admin-overview-style="stat-sub">{data.tickets.toLocaleString()} in 30d</dd>
+      <div className="grid content-start gap-1 rounded-md border border-border bg-popover px-3.5 py-3">
+        <dt className="text-xs text-muted-foreground">Open support</dt>
+        <dd className="font-mono text-[clamp(17px,2.2vw,24px)]/[1.15] font-semibold [overflow-wrap:anywhere]">{badges === undefined ? "—" : badges.openTickets.toLocaleString()}</dd>
+        <dd className="text-[11px] text-muted-foreground">{data.tickets.toLocaleString()} in 30d</dd>
       </div>
     </dl>
   );
@@ -316,12 +318,12 @@ function StatCards({ data, badges }: { data: AdminOverviewData; badges: NavBadge
 
 function OverviewQueues({ data, busy, act }: { data: AdminOverviewData; busy: boolean; act: Act }) {
   return (
-    <div data-admin-overview-style="admin-grid">
+    <div className={adminGridClass}>
       <FollowUpsDue />
       <div id="admin-recovery">
         <CreditRecovery data={data.creditRecovery} busy={busy} act={act} />
       </div>
-      <section data-admin-overview-style="panel stack">
+      <section className={adminPanelClass}>
         <h2 id="admin-payouts">Profit payouts</h2>
         <p className="text-sm text-muted-foreground">
           Payout preparation, treasury approval and finality verification live on the payouts surface.
@@ -338,10 +340,10 @@ function OverviewQueues({ data, busy, act }: { data: AdminOverviewData; busy: bo
 
 function ActivationPanel({ activation }: { activation: NonNullable<AdminOverviewData["activation"]> }) {
   return (
-    <section data-admin-overview-style="panel stack">
+    <section className={adminPanelClass}>
       <h2>New workspaces · Last 14 days</h2>
       {activation.capped && <p className="text-sm text-muted-foreground">Showing the most recent 200 workspaces.</p>}
-      <dl data-admin-overview-style="admin-metrics">
+      <dl className={adminMetricGridClass}>
         {(
           [
             ["Wallets signed in", activation.joined],
@@ -364,9 +366,9 @@ function ActivationPanel({ activation }: { activation: NonNullable<AdminOverview
 
 function ActivityPanel({ data }: { data: AdminOverviewData }) {
   return (
-    <section data-admin-overview-style="panel stack">
+    <section className={adminPanelClass}>
       <h2>Activity over 30 days</h2>
-      <dl data-admin-overview-style="admin-metrics">
+      <dl className={adminMetricGridClass}>
         <div>
           <dt>Requests</dt>
           <dd>{data.stats.requests.toLocaleString()}</dd>
@@ -422,13 +424,13 @@ function ActivityPanel({ data }: { data: AdminOverviewData }) {
 function GatewayPanel({ gateway }: { gateway: NonNullable<AdminOverviewData["gateway"]> }) {
   if (gateway.state === "disabled") return null;
   return (
-    <section data-admin-overview-style="panel stack">
+    <section className={adminPanelClass}>
       <h2>UsageMax receipts</h2>
       {gateway.state === "unavailable" ? (
         <p className="text-sm text-muted-foreground">UsageMax reporting is unavailable. Local activity is shown above.</p>
       ) : (
         <>
-          <dl data-admin-overview-style="admin-metrics">
+          <dl className={adminMetricGridClass}>
             <div>
               <dt>Receipts returned</dt>
               <dd>{gateway.count.toLocaleString()}</dd>
@@ -472,9 +474,9 @@ function GatewayPanel({ gateway }: { gateway: NonNullable<AdminOverviewData["gat
 
 function TreasuryPanel({ data, busy, act }: { data: AdminOverviewData; busy: boolean; act: Act }) {
   return (
-    <section data-admin-overview-style="panel stack" id="admin-treasury">
+    <section className={adminPanelClass} id="admin-treasury">
       <h2>Treasury</h2>
-      <dl data-admin-overview-style="admin-metrics">
+      <dl className={adminMetricGridClass}>
         <div>
           <dt>Finalized treasury USDC</dt>
           <dd>{data.treasuryMicros === null ? "—" : creditBalance(data.treasuryMicros)}</dd>
@@ -528,7 +530,7 @@ function TreasuryPanel({ data, busy, act }: { data: AdminOverviewData; busy: boo
 
 function InferencePanel({ inference }: { inference: ReturnType<typeof metricRows> }) {
   return (
-    <section data-admin-overview-style="panel breakdown">
+    <section className={adminPanelClass}>
       <h2 id="admin-inference-by-model">Inference by model</h2>
       {inference.active.length ? (
         <ModelTable rows={inference.active} labelledBy="admin-inference-by-model" />
@@ -539,8 +541,8 @@ function InferencePanel({ inference }: { inference: ReturnType<typeof metricRows
         />
       )}
       {inference.extra.length > 0 && inference.active.length > 0 && (
-        <details data-admin-overview-style="admin-zero-rows">
-          <summary className="text-sm text-muted-foreground">
+        <details className="mt-2">
+          <summary className="cursor-pointer py-1.5 text-sm text-muted-foreground">
             {inference.extra.length} model{inference.extra.length === 1 ? "" : "s"} with no traffic
           </summary>
           <ModelTable rows={inference.extra} labelledBy="admin-inference-by-model" />
@@ -575,14 +577,14 @@ export function AdminOverview({ badges }: { wallet: string; badges: NavBadges | 
 
   if (!data) {
     if (read?.error && revision > 0) {
-      return <p data-admin-overview-style="error" role="alert">The action was saved, but platform activity could not be refreshed. {read.error}</p>;
+      return <p className={adminErrorClass} role="alert">The action was saved, but platform activity could not be refreshed. {read.error}</p>;
     }
     return read?.error ? (
       <p className="text-sm text-muted-foreground" role="status">
         Platform activity is unavailable.
       </p>
     ) : (
-      <section data-admin-overview-style="panel stack" aria-label="Loading platform activity">
+      <section className={adminPanelClass} aria-label="Loading platform activity">
         <Skeleton rows={8} />
       </section>
     );
@@ -593,21 +595,21 @@ export function AdminOverview({ badges }: { wallet: string; badges: NavBadges | 
   const inference = metricRows(data);
 
   return (
-    <div data-admin-overview-style="admin-overview">
+    <div className="grid min-w-0 gap-[18px]">
       {error && (
-        <p data-admin-overview-style="error" role="alert">
+        <p className={adminErrorClass} role="alert">
           {error}
         </p>
       )}
       {notice && (
-        <p data-admin-overview-style="status" role="status">
+        <p className="rounded-sm border border-border bg-accent px-3.5 py-[11px] text-foreground [overflow-wrap:anywhere]" role="status">
           {notice}
         </p>
       )}
       <AttentionList attention={attention} busy={busy} />
       <StatCards data={data} badges={badges} />
       <OverviewQueues data={data} busy={busy} act={act} />
-      <div data-admin-overview-style="admin-grid">
+      <div className={adminGridClass}>
         {data.activation && <ActivationPanel activation={data.activation} />}
         <ActivityPanel data={data} />
         {data.gateway && <GatewayPanel gateway={data.gateway} />}
