@@ -65,7 +65,7 @@ after a fresh administrator sign-in, then reload the customer’s console to
 confirm the prior session ended. Both actions record the administrator and
 target account in the audit log.
 
-The Overview at `/console/admin/overview` shows provider reconciliation and
+The Overview at `/console/admin` shows provider reconciliation and
 held-credit review when matching request data is available. The existing HTTP
 journeys seed these scenarios with a local provider fixture, including a
 second reconciliation and settlement attempt to verify that charges are
