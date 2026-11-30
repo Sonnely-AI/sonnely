@@ -3,7 +3,7 @@ import { ArrowUpRight } from "lucide-react";
 import { CorrespondenceHero } from "./chrome.tsx";
 import { ProductIcon } from "./icons.tsx";
 import { PlatformLinks } from "./products.tsx";
-import { textLink } from "./ui.ts";
+import { textLink, siteContainer } from "./ui.ts";
 
 const recoveryLinks = [
   ["/console/chat", "Open the console", "Try a sample request in the playground.", "Terminal"],
@@ -14,7 +14,7 @@ const recoveryLinks = [
 
 export function NotFound() {
   return (
-    <div data-container="site" data-cor-page="">
+    <div className={siteContainer} data-cor-page="">
       <CorrespondenceHero
         eyebrow="Lost correspondence · Sonnely"
         title="Nothing is at this address."
@@ -33,7 +33,7 @@ export function NotFound() {
           Sonnely home <ArrowUpRight size={15} aria-hidden="true" />
         </a>
       </CorrespondenceHero>
-      <section data-cor-terms="" aria-labelledby="notfound-recovery">
+      <section className="grid grid-cols-[minmax(180px,_0.32fr)_minmax(0,_1fr)] gap-[clamp(20px,_4vw,_42px)] mb-[clamp(28px,_4vw,_44px)]" data-cor-terms="" aria-labelledby="notfound-recovery">
         <header>
           <span>Where to go next</span>
           <h2 id="notfound-recovery">Open desks</h2>

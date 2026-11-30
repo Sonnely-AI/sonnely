@@ -5,7 +5,7 @@ import { Input } from "@repo/ui";
 import { creditBalance, formatRate, limits, requestCharge, routeRates } from "./data.ts";
 import { canonicalGroups, chatModels, chatModelRoute, liveStatuses, useLiveAvailability } from "./catalog-data.ts";
 import { CatalogCards } from "./catalog-cards.tsx";
-import { buttonAccent, buttonQuiet, eyebrow, sectionHead, textLink } from "./ui.ts";
+import { buttonAccent, buttonQuiet, eyebrow, sectionHead, textLink, siteContainer } from "./ui.ts";
 import "./pricing.css";
 
 const tokenPriced = (group: (typeof canonicalGroups)[number]) =>
@@ -58,8 +58,8 @@ function CostExample() {
           </span>
           <span data-pricing="estimate-note">uncached text request · final token rates</span>
         </div>
-        <div data-pricing="estimate-grid">
-          <div data-pricing="estimate-inputs">
+        <div className="grid" data-pricing="estimate-grid">
+          <div className="grid content-start" data-pricing="estimate-inputs">
             <label>
               <span>model</span>
               <select value={modelId} onChange={(event) => setModelId(event.target.value)}>
@@ -100,7 +100,7 @@ function CostExample() {
               />
             </label>
           </div>
-          <figure data-site-preview data-pricing="invoice" aria-label="Estimated charge">
+          <figure className="self-start" data-site-preview data-pricing="invoice" aria-label="Estimated charge">
             <figcaption>
               <Calculator size={14} aria-hidden="true" /> <strong>estimated charge</strong>
             </figcaption>
@@ -175,7 +175,7 @@ function PricingEssentials() {
           <h2 id="pricing-essentials-title">Before traffic starts.</h2>
         </div>
       </div>
-      <ul data-pricing="terms-grid" role="list">
+      <ul className="grid grid-cols-3 p-0" data-pricing="terms-grid" role="list">
         {terms.map(({ title, Icon, stage, copy, href, link }, index) => (
           <li key={title} data-gateway-tile data-reveal="rise">
             <div data-gateway-part="copy">
@@ -232,7 +232,7 @@ function PricingQuestions() {
     ["Do devnet payments create credits?", "Devnet payments verify the checkout path. Spendable credits require a verified mainnet payment."],
   ] as const;
   return (
-    <section data-site-section data-site-split data-site-faq data-pricing="faq" aria-labelledby="pricing-questions-title">
+    <section className="mb-0" data-site-section data-site-split data-site-faq data-pricing="faq" aria-labelledby="pricing-questions-title">
       <div data-site-intro data-reveal="rise">
         <p className={eyebrow}>Notes on settlement</p>
         <h2 id="pricing-questions-title">Pricing questions.</h2>
@@ -256,9 +256,9 @@ function PricingQuestions() {
 
 export function PricingPage() {
   return (
-    <div data-container="site" data-pricing="page">
-      <header data-pricing="hero">
-        <div data-pricing="hero-copy">
+    <div className={siteContainer} data-pricing="page">
+      <header className="grid items-end" data-pricing="hero">
+        <div className="grid justify-items-start min-w-0" data-pricing="hero-copy">
           <p className={eyebrow}>Rate card · Sonnely</p>
           <h1>
             Pay for what you use<span>.</span>
@@ -276,7 +276,7 @@ export function PricingPage() {
             </a>
           </div>
         </div>
-        <figure data-site-preview data-pricing="hero-facts" aria-label="Pricing at a glance">
+        <figure className="self-end" data-site-preview data-pricing="hero-facts" aria-label="Pricing at a glance">
           <figcaption>
             <ReceiptText size={14} aria-hidden="true" /> <strong>account summary</strong>
           </figcaption>

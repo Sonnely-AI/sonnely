@@ -1,14 +1,10 @@
 
-[data-site-shell] [data-chrome-part="nav-mobile-console"] {
-  display: none;
-}
-
 @media (width <= 820px) {
   [data-site-shell] [data-chrome-part="nav-mobile-console"] {
     display: block;
     margin-top: 4px;
     padding-top: 8px;
-    border-top: 1px solid var(--line);
+    border-top: 1px solid var(--border);
   }
 
   [data-site-shell] [data-chrome-part="nav-mobile-console"] a {

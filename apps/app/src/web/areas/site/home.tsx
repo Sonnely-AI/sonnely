@@ -56,6 +56,7 @@ import {
   modelMark,
   sectionHead,
   textLink,
+  siteContainer,
 } from "./ui.ts";
 
 const featured = (id: string): CatalogEntry | undefined =>
@@ -130,20 +131,20 @@ function RequestPath() {
 
   return (
     <section
-      ref={observeVisibility}
+      className="relative mx-auto" ref={observeVisibility}
       data-request-landscape=""
       id="request-path"
       aria-labelledby="request-path-title"
     >
       {looping && (
         <span
-          data-request-ticker=""
+          className="absolute" data-request-ticker=""
           aria-hidden="true"
           onAnimationIteration={() => activate((active + 1) % requestPathSteps.length, false)}
         />
       )}
       <div
-        data-request-stage=""
+        className="relative isolate w-full" data-request-stage=""
         data-step={active}
         style={
           {
@@ -162,12 +163,12 @@ function RequestPath() {
           <div data-request-track-progress="">
             <div data-request-track-line="" />
           </div>
-          <span data-request-pulse="" ref={pulseRef} />
+          <span className="absolute" data-request-pulse="" ref={pulseRef} />
         </div>
         <div data-request-stations="" role="group" aria-labelledby="request-path-title">
           {requestPathSteps.map(({ point, label, short, icon }, index) => (
             <button
-              type="button"
+              className="absolute grid place-items-center p-0" type="button"
               data-request-station=""
               key={label}
               style={{
@@ -179,16 +180,16 @@ function RequestPath() {
               aria-controls="request-path-detail"
               onClick={() => activate(index)}
             >
-              <span data-request-station-icon="">
+              <span className="grid place-items-center" data-request-station-icon="">
                 <ProductIcon name={icon} size={16} />
               </span>
-              <span data-request-station-label="">{short}</span>
+              <span className="absolute content-center" data-request-station-label="">{short}</span>
             </button>
           ))}
         </div>
       </div>
-      <div data-request-caption="">
-        <div data-request-caption-heading="">
+      <div className="grid items-center" data-request-caption="">
+        <div className="grid gap-1" data-request-caption-heading="">
           <h2 id="request-path-title">Follow the request</h2>
           <span data-request-step-count="">
             Step {active + 1} of {requestPathSteps.length}
@@ -208,7 +209,7 @@ function RequestPath() {
             </p>
           </div>
         </div>
-        <div data-request-caption-actions="">
+        <div className="grid items-center" data-request-caption-actions="">
           <a href={step.link} className={textLink}>
             <span>{step.action}</span> <ArrowUpRight size={15} />
           </a>
@@ -249,13 +250,13 @@ function HomeDemo() {
         <div>
           <h2 id="home-quickstart-heading">Your first API request.</h2>
         </div>
-        <div data-home-quickstart-aside="">
+        <div className="grid justify-items-start gap-1" data-home-quickstart-aside="">
           <p>
             <a href="/console/keys">Create an API key</a> and export it as{" "}
             <code>SONNELY_API_KEY</code>. Pick a language, then copy the example into your terminal
             or app.
           </p>
-          <div data-home-quickstart-links="">
+          <div className="flex flex-wrap" data-home-quickstart-links="">
             <a href="/docs/quickstart" className={textLink}>
               Read the quickstart <ArrowRight size={16} aria-hidden="true" />
             </a>
@@ -281,7 +282,7 @@ function HomeDemo() {
             example
           </span>
           <div
-            data-home-api-segments=""
+            className="relative isolate grid grid-cols-3" data-home-api-segments=""
             role="group"
             aria-labelledby="home-api-example-label"
             style={{ "--segment": active } as CSSProperties}
@@ -305,7 +306,7 @@ function HomeDemo() {
                 <i aria-hidden="true">→</i> request
               </span>
               <div
-                data-home-api-segments=""
+                className="relative isolate grid grid-cols-3" data-home-api-segments=""
                 role="group"
                 aria-label="Request language"
                 style={{ "--segment": demoLanguages.indexOf(language) } as CSSProperties}
@@ -326,7 +327,7 @@ function HomeDemo() {
             <pre data-home-api-code="" aria-label={language + " request"}>
               <code>
                 {lines.map((line, index) => (
-                  <span data-home-api-line="" key={line.offset}>
+                  <span className="grid" data-home-api-line="" key={line.offset}>
                     <span aria-hidden="true">{index + 1}</span>
                     <span>{highlighted ? <SyntaxTokens line={highlighted.tokens[index] ?? [line]} /> : line.content}</span>
                   </span>
@@ -587,7 +588,7 @@ function HomeModelList() {
           <span>Context window</span>
           <span>Input / output per 1M tokens</span>
         </div>
-        <ul data-home-model-list="" role="list">
+        <ul className="grid" data-home-model-list="" role="list">
           {featuredEntries.map((model) => {
             const route = chatRoute(model);
             const rates = route ? routeRates(route) : {};
@@ -610,7 +611,7 @@ function HomeModelList() {
                       <p>{model.summary}</p>
                     </div>
                   </div>
-                  <span data-home-model-route="">{routeLabels[model.privacy]}</span>
+                  <span className="justify-self-start" data-home-model-route="">{routeLabels[model.privacy]}</span>
                   <span data-home-model-context="">
                     {featuredType?.context ?? "—"} <span>tokens</span>
                   </span>
@@ -618,7 +619,7 @@ function HomeModelList() {
                     {formatRate(rates.Input ?? 0)} <span>/</span> {formatRate(rates.Output ?? 0)}
                     <small>input / output per 1M</small>
                   </span>
-                  <span data-home-model-action="">
+                  <span className="inline-flex justify-end items-center gap-1" data-home-model-action="">
                     Try <ArrowUpRight size={15} aria-hidden="true" />
                   </span>
                 </a>
@@ -661,26 +662,26 @@ function HomeWorkloads() {
       <div className={sectionHead}>
         <h2 id="workloads-heading">Start with a real task.</h2>
       </div>
-      <div data-home-workload-grid="">
+      <div className="grid grid-cols-3" data-home-workload-grid="">
         {workloads.map(({ icon: Icon, slug, title, prompt, model }, index) => {
           const entry = featuredEntries[model];
           const route = entry ? chatRoute(entry) : undefined;
           return (
-            <article data-workload-card="" key={title} data-reveal="rise">
-              <header data-workload-card-head="">
+            <article className="relative grid items-start" data-workload-card="" key={title} data-reveal="rise">
+              <header className="flex items-center gap-2" data-workload-card-head="">
                 <Icon size={14} aria-hidden="true" />
                 <span>
                   task/{String(index + 1).padStart(2, "0")} · {slug}
                 </span>
               </header>
               <h3>{title}</h3>
-              <blockquote data-workload-prompt="">
+              <blockquote className="flex items-start gap-2.5 self-stretch" data-workload-prompt="">
                 <span data-workload-prompt-mark="" aria-hidden="true">
                   ›
                 </span>
                 <span>
                   {prompt}
-                  <span data-workload-caret="" aria-hidden="true" />
+                  <span className="inline-block" data-workload-caret="" aria-hidden="true" />
                 </span>
               </blockquote>
               {entry && route && (
@@ -925,7 +926,7 @@ function HomeResources() {
             Read the journal <ArrowRight size={16} aria-hidden="true" />
           </a>
         </div>
-        <div data-home-resources="">
+        <div className="grid" data-home-resources="">
           {featuredArticles.map((slug) => {
             const article = articles.find((item) => item.slug === slug)!;
             return (
@@ -999,7 +1000,7 @@ export function Home() {
   return (
     <>
       <section data-home-hero="" aria-labelledby="home-hero-heading">
-        <div data-container="site" data-hero-intro="">
+        <div className={siteContainer} data-hero-intro="">
           <h1 id="home-hero-heading">
             Private AI<span>.</span>
           </h1>
@@ -1019,11 +1020,11 @@ export function Home() {
         </div>
         <RequestPath />
       </section>
-      <div data-container="site" data-home="">
+      <div className={siteContainer} data-home="">
         <HomeDemo />
-        <nav data-home-platform="" data-reveal="fade" aria-label="Platform integrations">
+        <nav className="grid grid-cols-3 gap-0" data-home-platform="" data-reveal="fade" aria-label="Platform integrations">
           <a href="/docs/billing">
-            <span data-home-platform-icon="">
+            <span className="grid place-items-center" data-home-platform-icon="">
               <Wallet size={18} aria-hidden="true" />
             </span>
             <span>
@@ -1033,7 +1034,7 @@ export function Home() {
             <ArrowUpRight size={14} aria-hidden="true" className={cardLinkArrow} />
           </a>
           <a href="/inference#routing">
-            <span data-home-platform-icon="">
+            <span className="grid place-items-center" data-home-platform-icon="">
               <Fingerprint size={18} aria-hidden="true" />
             </span>
             <span>
@@ -1043,7 +1044,7 @@ export function Home() {
             <ArrowUpRight size={14} aria-hidden="true" className={cardLinkArrow} />
           </a>
           <a href="/docs/api">
-            <span data-home-platform-icon="">
+            <span className="grid place-items-center" data-home-platform-icon="">
               <Terminal size={18} aria-hidden="true" />
             </span>
             <span>
@@ -1060,7 +1061,7 @@ export function Home() {
         <PlatformLinks />
         <HomeResources />
         <section
-          data-home-closing=""
+          className="items-end" data-home-closing=""
           aria-labelledby="home-closing-heading"
           data-reveal="fade"
         >

@@ -34,6 +34,7 @@ import {
   type CatalogRateKind,
   type CatalogStatus,
 } from "./catalog-cards.tsx";
+import { siteContainer } from "./ui.ts";
 
 const link = cn(focusRing, "inline-flex items-center gap-1 rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline");
 const eyebrow = "font-mono text-xs font-semibold uppercase tracking-widest text-primary";
@@ -291,7 +292,7 @@ export function ModelsPage() {
   const sonnelyModels = canonicalGroups.filter((group) => !group.catalogOnly).length;
   const inventoryModels = canonicalGroups.length - sonnelyModels;
   return (
-    <div data-container="site" className="pb-16 pt-8 md:pb-24 md:pt-10">
+    <div className={`${siteContainer} pb-16 pt-8 md:pb-24 md:pt-10`}>
       <header className="grid items-end gap-8 lg:grid-cols-3 lg:gap-12">
         <div className="grid min-w-0 justify-items-start gap-4 lg:col-span-2">
           <p className={eyebrow}>provider routes · final rates</p>

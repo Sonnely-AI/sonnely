@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { CorrespondenceHero } from "./chrome.tsx";
 import { termsVersion } from "./data.ts";
+import { siteContainer } from "./ui.ts";
 
 const documentLabel = "font-mono text-xs font-semibold uppercase tracking-widest text-primary";
 const sectionHeading = "scroll-mt-[calc(var(--site-header-height)+1rem)] font-serif text-3xl leading-tight font-normal";
@@ -27,7 +28,7 @@ function LegalPage({
   children: ReactNode;
 }) {
   return (
-    <div data-container="site" data-cor-page="">
+    <div className={siteContainer} data-cor-page="">
       <CorrespondenceHero
         eyebrow={eyebrow}
         title={title}

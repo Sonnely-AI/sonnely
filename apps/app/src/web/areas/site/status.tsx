@@ -6,7 +6,7 @@ import type { ProbeState, Report } from "../../../../gen/app__site.ts";
 import { useRemote } from "../../remote.ts";
 import { useSession } from "../../session.ts";
 import { CorrespondenceHero } from "./chrome.tsx";
-import { caption, textLink } from "./ui.ts";
+import { caption, textLink, siteContainer } from "./ui.ts";
 
 const checkExplanations: Record<string, string> = {
   "Account service": "The workspace store behind sign-in, API keys, and billing records.",
@@ -82,7 +82,7 @@ export function StatusPage() {
   const upCount = report ? services(report).filter(([, ok]) => ok).length : 0;
 
   return (
-    <div data-container="site" data-cor-page="">
+    <div className={siteContainer} data-cor-page="">
       <CorrespondenceHero
         eyebrow="Service status · Sonnely"
         title="Live checks, on the record."
@@ -184,7 +184,7 @@ export function StatusPage() {
         {(error || refreshError) && <p className={caption}>{error || refreshError}</p>}
       </section>
 
-      <section data-cor-terms="" aria-labelledby="status-notes">
+      <section className="grid grid-cols-[minmax(180px,_0.32fr)_minmax(0,_1fr)] gap-[clamp(20px,_4vw,_42px)] mb-[clamp(28px,_4vw,_44px)]" data-cor-terms="" aria-labelledby="status-notes">
         <header>
           <span>Reading this page</span>
           <h2 id="status-notes">Notes on checks</h2>

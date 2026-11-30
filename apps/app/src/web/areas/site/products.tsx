@@ -6,7 +6,7 @@ import { apiBasePath } from "./data.ts";
 import { entryActions, pages, platformLinks, traceStages } from "./content.ts";
 import { ProductIcon } from "./icons.tsx";
 import { Scene } from "./scene.tsx";
-import { buttonAccent, buttonQuiet, sectionHead, textLink } from "./ui.ts";
+import { buttonAccent, buttonQuiet, sectionHead, textLink, siteContainer } from "./ui.ts";
 import "./inference.css";
 
 const gatewayTraceSegmentKey = (name: string) => name.split(" ")[0].toLowerCase();
@@ -79,13 +79,13 @@ function Hero() {
   const [title, description] = pages.inference;
   const entry = entryActions.inference;
   return (
-    <header data-inference="hero">
+    <header className="grid grid-cols-[minmax(0,_1fr)_minmax(300px,_430px)] items-end gap-[26px_clamp(24px,_4vw,_64px)] py-[clamp(38px,_5.2vw,_76px)_clamp(28px,_3.6vw,_50px)]" data-inference="hero">
       <div data-inference="hero-copy">
         <h1>
           {title}
           <span>.</span>
         </h1>
-        <p data-inference="hero-description">{description}</p>
+        <p className="max-w-[44ch]" data-inference="hero-description">{description}</p>
         <div data-site-actions="">
           <a href={entry.section} className={buttonAccent}>
             {entry.label} <ArrowDown size={16} aria-hidden="true" />
@@ -95,14 +95,14 @@ function Hero() {
           </a>
         </div>
       </div>
-      <aside data-term="" data-inference="brief" data-scan aria-label="Inference at a glance">
+      <aside className="self-end" data-term="" data-inference="brief" data-scan aria-label="Inference at a glance">
         <div data-term-chrome="">
           <span data-term-path="">
             <Terminal size={13} aria-hidden="true" /> ~/inference
             <span data-term-caret="" aria-hidden="true" />
           </span>
         </div>
-        <dl data-inference="brief-rows">
+        <dl className="grid p-[9px_clamp(13px,_1.8vw,_20px)_13px]" data-inference="brief-rows">
           {inferenceBriefRows.map(([fact, value]) => (
             <div key={fact}>
               <dt>{fact}</dt>
@@ -117,7 +117,7 @@ function Hero() {
 
 function Facts({ rows }: { rows: readonly (readonly [string, string])[] }) {
   return (
-    <dl data-inference="facts">
+    <dl className="grid w-full" data-inference="facts">
       {rows.map(([label, value]) => (
         <div key={label}>
           <dt>{label}</dt>
@@ -140,7 +140,7 @@ function FactCard({
   label: string;
 }) {
   return (
-    <figure data-site-preview="" data-inference="factcard" aria-label={label} data-reveal="fade">
+    <figure className="min-w-0" data-site-preview="" data-inference="factcard" aria-label={label} data-reveal="fade">
       <figcaption>
         <ProductIcon name={icon} size={15} aria-hidden="true" /> <strong>{path}</strong>
       </figcaption>
@@ -172,7 +172,7 @@ function CodeWindow({
   label: string;
 }) {
   return (
-    <figure data-term="" data-inference="term" data-scan aria-label={label} data-reveal="fade">
+    <figure className="min-w-0" data-term="" data-inference="term" data-scan aria-label={label} data-reveal="fade">
       <div data-term-chrome="">
         <span data-term-path="">
           <Terminal size={13} aria-hidden="true" /> {path}
@@ -182,7 +182,7 @@ function CodeWindow({
           {tag}
         </span>
       </div>
-      <pre data-inference="code">
+      <pre className="p-[13px_clamp(13px,_1.8vw,_20px)_15px]" data-inference="code">
         <HighlightedCode source={source} language={language} />
       </pre>
     </figure>
@@ -209,10 +209,10 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section id={id} data-site-section="" data-inference="section" aria-labelledby={id + "-heading"}>
+    <section className="mt-[clamp(64px,_8.5vw,_120px)]" id={id} data-site-section="" data-inference="section" aria-labelledby={id + "-heading"}>
       <header className={sectionHead}>
         <div>
-          <p data-inference="stage">
+          <p className="flex items-center gap-[7px]" data-inference="stage">
             <ProductIcon name={icon} size={12} aria-hidden="true" /> {index} · {id}
           </p>
           <h2 id={id + "-heading"}>{title}</h2>
@@ -232,7 +232,7 @@ function TracePreview() {
   const [active, setActive] = useState(1);
   const selected = traceStages[active];
   return (
-    <figure data-inference="trace" data-reveal="fade">
+    <figure className="relative grid gap-[13px] p-[clamp(13px,_1.8vw,_20px)_clamp(15px,_2vw,_24px)]" data-inference="trace" data-reveal="fade">
       <figcaption data-gateway-trace-head="">
         <span data-gateway-trace-label="">
           <i data-gateway-trace-dot="" aria-hidden="true" /> example trace ·{" "}
@@ -256,7 +256,7 @@ function TracePreview() {
         ))}
         <span data-gateway-trace-scan="" />
       </div>
-      <ol data-inference="trace-stages">
+      <ol className="grid grid-cols-4 gap-[8px_14px] p-0" data-inference="trace-stages">
         {traceStages.map(({ name, start, end, icon }, index) => (
           <li key={name}>
             <button
@@ -272,7 +272,7 @@ function TracePreview() {
           </li>
         ))}
       </ol>
-      <div data-inference="trace-detail" id="inference-trace-detail" aria-live="polite">
+      <div className="grid gap-[5px] pt-3" data-inference="trace-detail" id="inference-trace-detail" aria-live="polite">
         <div>
           <strong>{selected.name.toLowerCase()}</strong>{" "}
           <span>
@@ -296,7 +296,7 @@ function Inference() {
         href="/models#available-models"
         action="Compare models and prices"
       >
-        <div data-inference="copy">
+        <div className="grid gap-[clamp(14px,_1.8vw,_20px)] justify-items-start min-w-0" data-inference="copy">
           <p>
             Every request runs on confidential compute selected by the gateway. Choose a model ID
             from the catalog; Sonnely routes it to an available attested execution environment and
@@ -332,7 +332,7 @@ function Inference() {
         href="/docs/streaming"
         action="Read the streaming guide"
       >
-        <div data-inference="copy">
+        <div className="grid gap-[clamp(14px,_1.8vw,_20px)] justify-items-start min-w-0" data-inference="copy">
           <p>
             Use the Sonnely SDK or a Chat Completions client with streaming enabled. Ask for final
             usage when consuming the stream. Set a cap for one request with{" "}
@@ -363,7 +363,7 @@ function Inference() {
         href="/docs/attestation"
         action="Review attestation evidence"
       >
-        <div data-inference="copy">
+        <div className="grid gap-[clamp(14px,_1.8vw,_20px)] justify-items-start min-w-0" data-inference="copy">
           <p>
             A trusted execution environment protects the model while it runs. Sonnely’s HTTPS
             gateway can read the request while forwarding it. Each route supplies its own evidence,
@@ -391,7 +391,7 @@ function Inference() {
         action="Read the usage guide"
         wide
       >
-        <div data-inference="copy">
+        <div className="grid gap-[clamp(14px,_1.8vw,_20px)] justify-items-start min-w-0" data-inference="copy">
           <p>
             See where a request spent time, from reserving credits and executing the request to
             evidence verification and settlement. A pending billing hold stays visible while it is
@@ -399,7 +399,7 @@ function Inference() {
           </p>
         </div>
         <TracePreview />
-        <div data-inference="copy">
+        <div className="grid gap-[clamp(14px,_1.8vw,_20px)] justify-items-start min-w-0" data-inference="copy">
           <p data-inference="note">
             Trace data contains timing, route, and billing metadata — never prompt or response
             text. Your own tokens and charges are in Usage and Request logs; fleet-wide traces and
@@ -415,7 +415,7 @@ function Inference() {
         href="/docs/observability"
         action="Read the usage guide"
       >
-        <div data-inference="copy">
+        <div className="grid gap-[clamp(14px,_1.8vw,_20px)] justify-items-start min-w-0" data-inference="copy">
           <p>
             Usage groups your workspace’s settled requests by model or UTC day: spend, tokens and
             request counts over the date range you choose. Export up to 100 settled requests as a
@@ -441,7 +441,7 @@ function Inference() {
         href="/docs/observability"
         action="Inspect request logs"
       >
-        <div data-inference="copy">
+        <div className="grid gap-[clamp(14px,_1.8vw,_20px)] justify-items-start min-w-0" data-inference="copy">
           <p>
             Every response carries an <code>X-Sonnely-Request-Id</code> header. Paste it into
             Request logs to see what the request was charged — charged, still reserved, or released
@@ -465,7 +465,7 @@ function Inference() {
         href="/docs/batch"
         action="Read the batch guide"
       >
-        <div data-inference="copy">
+        <div className="grid gap-[clamp(14px,_1.8vw,_20px)] justify-items-start min-w-0" data-inference="copy">
           <p>
             Upload up to 200 nonstreaming Chat Completions requests as JSONL and run them against
             your workspace credits, one at a time. The browser checkpoints progress, so an
@@ -499,10 +499,10 @@ const sections = [
 
 export function InferencePage() {
   return (
-    <div data-container="site" data-inference="page">
+    <div className={siteContainer} data-inference="page">
       <Hero />
-      <nav data-inference="nav" aria-label="On this page">
-        <span data-inference="nav-path" aria-hidden="true">
+      <nav className="sticky flex flex-wrap items-center gap-[4px_clamp(12px,_2vw,_22px)] py-[11px]" data-inference="nav" aria-label="On this page">
+        <span className="inline-flex items-center gap-1.5" data-inference="nav-path" aria-hidden="true">
           <Terminal size={12} /> ~/inference
         </span>
         {sections.map(([id, label], position) => (
@@ -512,7 +512,7 @@ export function InferencePage() {
         ))}
       </nav>
       <Inference />
-      <section data-inference="closing" aria-labelledby="inference-closing-heading">
+      <section className="min-h-[clamp(220px,_22vw,_300px)] p-[clamp(18px,_3.2vw,_44px)] items-end" data-inference="closing" aria-labelledby="inference-closing-heading">
         <Scene />
         <div>
           <h2 id="inference-closing-heading">Send your first request.</h2>
