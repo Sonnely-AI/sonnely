@@ -743,16 +743,8 @@
     flex: 0 1 auto;
   }
 
-[data-console-playground] [data-playground-endpoint-picker] svg {
-    position: absolute;
-    inset-inline-start: .75rem;
-    color: var(--ring);
-    pointer-events: none;
-  }
-
 [data-console-playground] [data-playground-request-toolbar] [data-playground-endpoint-picker] select {
     inline-size: min(19.5rem, 100%);
-    padding-inline-start: 2.25rem;
   }
 
 [data-console-playground] [data-chat-part="controls"] [data-chat-part="tools"] {

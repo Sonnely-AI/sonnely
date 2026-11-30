@@ -1,5 +1,4 @@
 import { createContext, useRef, useState, type ReactNode } from "react";
-import { Terminal } from "lucide-react";
 import { useConsoleShell } from "./frame.tsx";
 import { PlaygroundInference, workloadOptions, type Workload } from "./playground-inference.tsx";
 
@@ -42,8 +41,7 @@ export function Playground({ children, signedIn }: { children: ReactNode; signed
   return (
     <div data-playground-canvas data-playground-chat={chat ? "" : undefined} className={chat ? "flex min-h-0 min-w-0 flex-1 flex-col" : "min-w-0"}>
       <div data-playground-request-toolbar className="flex shrink-0 flex-wrap items-center gap-2.5 [padding:.625rem_clamp(.75rem,_2vw,_1.25rem)]">
-        <label data-playground-endpoint-picker className="relative [min-inline-size:0]">
-          <Terminal size={17} aria-hidden="true" />
+        <label data-playground-endpoint-picker className="min-w-0">
           <span className="sr-only">Endpoint</span>
           <select
             ref={endpointPickerRef}
