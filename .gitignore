@@ -6,8 +6,6 @@ dist/
 *.tgz
 .lemmascript/
 _apalache-out/
-!/packages/vibestack/src/gen/
-!/packages/vibestack/dist/gen/
 /.claude/
 /CLAUDE.md
 /.codex/skills
@@ -35,6 +33,3 @@ test/__traces__/
 .vercel/
 /test-results/
 /playwright-report/
-!packages/vibestack/dist/
-!packages/studio/
-!packages/studio/dist/
