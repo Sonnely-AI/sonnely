@@ -19,7 +19,9 @@ function bucketFor(method: string, path: string): Bucket | undefined {
   if (path == "/api/session/verify") return { name: "session-verify", attempts: sessionAttempts, walletAware: false }
   if (path == "/api/billing/intents/quote") return { name: "billing-intents-quote", attempts: intentQuoteAttempts, walletAware: true }
   if (path.startsWith("/api/billing/deposits")) return { name: "billing-deposits", attempts: sessionAttempts, walletAware: true }
-  if (path.startsWith("/api/machines/")) return { name: "machine-write", attempts: machineWriteAttempts, walletAware: true }
+  if (path.startsWith("/api/machines/") || path == "/api/session/referral") {
+    return { name: "machine-write", attempts: machineWriteAttempts, walletAware: true }
+  }
   return undefined
 }
 

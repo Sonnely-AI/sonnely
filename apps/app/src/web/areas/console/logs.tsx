@@ -91,14 +91,6 @@ const tableCellClass = "border-b border-border px-3 py-3 align-top whitespace-no
 
 const locationEvent = "sonnely:locationchange";
 
-function interceptLogsPopstate(event: Event) {
-  if (window.location.pathname !== logPath) return;
-  event.stopImmediatePropagation();
-  window.dispatchEvent(new Event(locationEvent));
-}
-
-if (typeof window !== "undefined") window.addEventListener("popstate", interceptLogsPopstate);
-
 function subscribeLocation(callback: () => void) {
   window.addEventListener("popstate", callback);
   window.addEventListener(locationEvent, callback);

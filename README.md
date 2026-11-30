@@ -136,6 +136,10 @@ results in IndexedDB. It checks that the persisted job and the generated server
 machine agree before it resumes. An interrupted request uses its original
 inference key and checkpoint ID so the gateway looks up the same attempt.
 
+[Server composition](apps/app/src/main.vibe) provides one scoped Effect
+`KeyValueStore` to the generated machines, background workers and readiness
+endpoint. Separately started PostgreSQL runtimes acquire their own writer lock.
+
 The [file store](apps/app/src/store.ts) uses Effect's `KeyValueStore.layerFileSystem`
 and replaces its direct writes with same-directory atomic renames. An upstream
 atomic write option would let Sonnely use the layer directly. Moving the

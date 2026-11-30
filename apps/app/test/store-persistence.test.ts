@@ -284,15 +284,15 @@ describe("machine state persistence (spec/app/usage.md, \"Story: Meter a request
     itWithDatabase("waits for the writer lock and hands it to a second instance after release", async () => {
       const url = databaseUrl();
       const schema = usePostgresSchema(url, "writer_lock");
-      const firstDir = tempDir("sonnely-pg-first-");
-      const secondDir = tempDir("sonnely-pg-second-");
+      const migrationDir = tempDir("sonnely-pg-writer-");
+      const options = { databaseUrl: url, migrationDir, schema };
       const firstScope = Scope.makeUnsafe();
       cleanups.push(async () => {
         if (firstScope.state._tag !== "Closed") await Effect.runPromise(Scope.close(firstScope, Exit.void));
       });
-      await Effect.runPromise(Layer.build(postgresStore({ databaseUrl: url, migrationDir: firstDir, schema })).pipe(Effect.provideService(Scope.Scope, firstScope)));
+      await Effect.runPromise(Layer.build(postgresStore(options)).pipe(Effect.provideService(Scope.Scope, firstScope)));
       let secondFinished = false;
-      const secondOutcome = Effect.runPromise(Effect.scoped(Layer.build(postgresStore({ databaseUrl: url, migrationDir: secondDir, schema })))).then(
+      const secondOutcome = Effect.runPromise(Effect.scoped(Layer.build(postgresStore(options)))).then(
         () => {
           secondFinished = true;
           return "acquired";

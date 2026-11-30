@@ -1,7 +1,6 @@
 // spec/app/usage.md, "Story: Meter a request"
 import * as Usage from "../../gen/app__usage.effect.vibe"
 import { sessionBoundSse } from "../machines.vibe"
-import { stateStore } from "../serve.vibe"
 import { authenticatedSession, authenticatedWallet } from "./session.vibe"
 import { memberProjectsFor } from "./teams.vibe"
 
@@ -76,8 +75,4 @@ export const usage = Usage.stored("usage")
 export effect function dispatch(input: unknown, by: unknown) {
   const machine = try Usage.Machine
   return try machine.receive(input, try Usage.decodeSender(by))
-}
-
-export function usageState(dir: string) {
-  return Layer.provide(usage, stateStore(dir))
 }

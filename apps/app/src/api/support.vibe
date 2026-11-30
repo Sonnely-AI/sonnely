@@ -4,7 +4,6 @@ import { Machine, stored } from "../../gen/app__support.effect.vibe"
 import * as Admin from "../../gen/app__admin.effect.vibe"
 import type { Tickets } from "../../gen/app__support.ts"
 import { machineRegistration, sessionBoundSse } from "../machines.vibe"
-import { stateStore } from "../serve.vibe"
 import "../support-model.ts"
 import { operatorRequired, operatorWithRoles } from "./admin.vibe"
 import { authenticatedSession, authenticatedWallet } from "./session.vibe"
@@ -97,8 +96,4 @@ export const support = stored("support")
 export effect function dispatch(input: unknown) {
   const machine = try Machine
   return try machine.receive(input)
-}
-
-export function supportState(dir: string) {
-  return Layer.provide(support, stateStore(dir))
 }

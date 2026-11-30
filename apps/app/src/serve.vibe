@@ -1,16 +1,13 @@
 module node {
   import { createServer } from "node:http"
-  import { readFileSync } from "node:fs"
   import { NodeHttpServer } from "@effect/platform-node"
   const drainUnderRailwaySigtermWindow = "25 seconds" as const
   export function listening(port: number, create = createServer) {
     return NodeHttpServer.layer(create, { port, gracefulShutdownTimeout: drainUnderRailwaySigtermWindow })
   }
-  export function indexHtml(web: string) {
-    return readFileSync(web + "/index.html")
-  }
 }
-import { indexHtml, listening } from node
+import { listening } from node
+import { HttpPlatform } from "effect/http/HttpPlatform"
 import { stateStore, store } from "./store.ts"
 import { validWallet } from "./api/session/signin.ts"
 
@@ -73,29 +70,23 @@ function isNavigationRequest(request: HttpServerRequest.HttpServerRequest) {
     ((request.headers["accept"] ?? "").includes("text/html") || !/\.[A-Za-z0-9]+$/.test(path))
 }
 
-const staticFiles = (web: string) => {
-  let index: Buffer | undefined
-  return Layer.unwrap(
-    Effect.map(HttpStaticServer.make({ root: web }), (app) =>
-      HttpRouter.add(
-        "GET",
-        "/*",
-        HttpEffect.withPreResponseHandler(
-          app.pipe(Effect.catch(HttpServerRespondable.toResponse)),
-          (request, response) =>
-            response.status === 404 && isNavigationRequest(request)
-              ? Effect.try(() => (index ??= indexHtml(web))).pipe(
-                  Effect.map((body) =>
-                    HttpServerResponse.uint8Array(body, { contentType: "text/html" })
-                  ),
-                  Effect.catch(() => Effect.succeed(response)),
-                )
-              : Effect.succeed(response),
-        ),
-      ),
+const staticFiles = (web: string) => Layer.unwrap(effect {
+  const app = try HttpStaticServer.make({ root: web })
+  const path = try Path.Path
+  const platform = try HttpPlatform
+  const index = path.join(web, "index.html")
+  return HttpRouter.add(
+    "GET",
+    "/*",
+    HttpEffect.withPreResponseHandler(
+      app.pipe(Effect.catch(HttpServerRespondable.toResponse)),
+      (request, response) =>
+        response.status === 404 && isNavigationRequest(request)
+          ? platform.fileResponse(index, { contentType: "text/html" }).pipe(Effect.catch(() => Effect.succeed(response)))
+          : Effect.succeed(response),
     ),
   )
-}
+})
 
 export function serve<
   ApiServices, ApiError, ApiRequirements,

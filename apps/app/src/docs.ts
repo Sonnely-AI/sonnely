@@ -9,16 +9,6 @@ export const decode = (line: string): string => line.replaceAll("§", "\\").repl
 
 export const bodyLines = (slug: string): string[] => bodyAt(slug).map(decode);
 
-export function docBefore(slug: string): string {
-  const index = docs.findIndex((doc) => doc.slug === slug);
-  return index > 0 ? docs[index - 1].slug : "";
-}
-
-export function docAfter(slug: string): string {
-  const index = docs.findIndex((doc) => doc.slug === slug);
-  return index >= 0 && index + 1 < docs.length ? docs[index + 1].slug : "";
-}
-
 export type Block =
   | { kind: "md"; lines: string[] }
   | { kind: "box"; box: string; label?: string; children: Block[] }

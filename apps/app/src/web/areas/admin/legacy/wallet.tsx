@@ -215,7 +215,8 @@ function customerDetail(id: string, states: AdminStates) {
   if (!customer) return null;
   const crm = crmOf(states);
   const profile = crm.profiles.find((row) => row.wallet === id);
-  const traces = (states.usage?.rows ?? []).filter(row => row.wallet === id).map(row => traceRow(row, id));
+  const usage = (states.usage?.rows ?? []).filter(row => row.wallet === id);
+  const traces = usage.map(row => traceRow(row, id));
   const tickets = supportRows(states.support).filter(row => row.account === id);
   const keys = (states["workspace-keys"]?.keys ?? []).filter(key => key.wallet === id).map(key => ({
     id: key.id,
@@ -247,7 +248,7 @@ function customerDetail(id: string, states: AdminStates) {
     acceptedAt: profile?.termsAcceptedAt || undefined,
     inviter,
     stats: {
-      totalSpend: traces.reduce((sum: number, row) => sum + row.cost, 0),
+      totalSpend: Usage.completeCost(usage),
       totalDeposits: deposits.reduce((sum: number, row) => sum + row.amount, 0),
       requestCount: traces.length,
       lastActiveAt: traces.at(-1)?.started,
@@ -270,30 +271,20 @@ function customerDetail(id: string, states: AdminStates) {
 
 function overview(states: AdminStates) {
   const usage = states.usage?.rows ?? [];
-  const complete = usage.filter(row => row.status === "Complete");
-  const failed = usage.filter(row => row.status === "Failed");
-  const held = usage.filter(row => row.status === "Pending" || row.status === "Unreported");
+  const { requests, complete, failed, input, output, spend } = Usage.totals(usage);
   const deposits = (states["billing-deposits"]?.intents ?? []).filter(row => row.status?.tag === "Finalized");
-  const spend = complete.reduce((sum: number, row) => sum + row.cost, 0);
-  const models: Record<string, { requests: number; complete: number; failed: number; held: number; spendMicros: number }> = {};
-  for (const row of usage) {
-    const metric = (models[row.model] ??= { requests: 0, complete: 0, failed: 0, held: 0, spendMicros: 0 });
-    metric.requests += 1;
-    if (row.status === "Complete") metric.complete += 1;
-    if (row.status === "Failed") metric.failed += 1;
-    if (row.status === "Pending" || row.status === "Unreported") metric.held += 1;
-    metric.spendMicros += row.cost;
-  }
+  const models = Object.fromEntries([...Map.groupBy(usage, row => row.model)].map(([model, rows]) => {
+    const counts = Usage.totals(rows);
+    return [model, {
+      requests: counts.requests,
+      complete: counts.complete,
+      failed: counts.failed,
+      held: counts.requests - counts.complete - counts.failed,
+      spendMicros: counts.spend,
+    }];
+  }));
   return {
-    stats: {
-      requests: usage.length,
-      complete: complete.length,
-      failed: failed.length,
-      held: held.length,
-      input: usage.reduce((sum: number, row) => sum + Math.max(0, row.input), 0),
-      output: usage.reduce((sum: number, row) => sum + Math.max(0, row.output), 0),
-      spendMicros: spend,
-    },
+    stats: { requests, complete, failed, held: requests - complete - failed, input, output, spendMicros: spend },
     deposits: deposits.length,
     depositMicros: deposits.reduce((sum: number, row) => sum + row.amount, 0),
     activeWallets: customersFrom(states).filter((row) => row.active).length,
@@ -339,41 +330,30 @@ async function crmRead(task: string) {
   if (view === "analytics") {
     const rows = states.usage?.rows ?? [];
     const days = Number(params.get("days") ?? 30);
-    const daily = Array.from({ length: days }, (_, index) => {
-      const day = new Date(Date.now() - (days - index - 1) * 86_400_000).toISOString().slice(0, 10);
-      const dayRows = rows.filter(row => new Date(row.time).toISOString().slice(0, 10) === day);
-      return { day, requests: dayRows.length, input: dayRows.reduce((n: number, row) => n + Math.max(0, row.input), 0), output: dayRows.reduce((n: number, row) => n + Math.max(0, row.output), 0), spendMicros: dayRows.reduce((n: number, row) => n + row.cost, 0) };
-    });
+    const now = Date.now();
+    const rowsByDay = Map.groupBy(rows, row => new Date(row.time).toISOString().slice(0, 10));
     return {
-      days: daily.map((row) => {
-        const dayRows = rows.filter((item) => new Date(item.time).toISOString().slice(0, 10) === row.day);
+      days: Array.from({ length: days }, (_, index) => {
+        const day = new Date(now - (days - index - 1) * 86_400_000).toISOString().slice(0, 10);
+        const { requests, complete: completed, spend } = Usage.totals(rowsByDay.get(day) ?? []);
+        const deposits = (states["billing-deposits"]?.intents ?? []).filter((item) => new Date(item.createdAt).toISOString().slice(0, 10) === day);
         return {
-          day: row.day,
-          requests: row.requests,
-          completed: dayRows.filter((item) => item.status === "Complete").length,
-          spend: row.spendMicros,
-          signups: customers.filter((item) => new Date(item.joined).toISOString().slice(0, 10) === row.day).length,
-          deposits: (states["billing-deposits"]?.intents ?? []).filter((item) => new Date(item.createdAt).toISOString().slice(0, 10) === row.day).length,
-          depositUsd: (states["billing-deposits"]?.intents ?? []).filter((item) => new Date(item.createdAt).toISOString().slice(0, 10) === row.day).reduce((sum, item) => sum + item.amount, 0),
+          day,
+          requests,
+          completed,
+          spend,
+          signups: customers.filter((item) => new Date(item.joined).toISOString().slice(0, 10) === day).length,
+          deposits: deposits.length,
+          depositUsd: deposits.reduce((sum, item) => sum + item.amount, 0),
         };
       }),
-      topModels: Object.entries(rows.reduce<Record<string, { model: string; requests: number; spend: number }>>((groups, row) => {
-        const group = (groups[row.model] ??= { model: row.model, requests: 0, spend: 0 });
-        group.requests += 1;
-        group.spend += row.cost;
-        return groups;
-      }, {})).map(([, row]) => row).sort((a, b) => b.spend - a.spend).slice(0, 8),
-      topCustomers: Object.entries(rows.reduce<Record<string, { id: string; requests: number; spend: number }>>((groups, row) => {
-        const id = row.wallet || "";
-        if (!id) return groups;
-        const group = (groups[id] ??= { id, requests: 0, spend: 0 });
-        group.requests += 1;
-        group.spend += row.cost;
-        return groups;
-      }, {})).map(([, group]) => {
-        const customer = customers.find((item) => item.id === group.id);
-        return { id: group.id, wallet: customer?.wallet ?? group.id, name: customer?.name ?? "", username: customer?.username ?? "", spend: group.spend, requests: group.requests };
-      }).filter((row) => row.spend > 0).sort((a, b) => b.spend - a.spend).slice(0, 8),
+      topModels: [...Map.groupBy(rows, row => row.model)].map(([model, group]) => ({
+        model, requests: group.length, spend: Usage.completeCost(group),
+      })).sort((a, b) => b.spend - a.spend).slice(0, 8),
+      topCustomers: [...Map.groupBy(rows, row => row.wallet)].map(([id, group]) => {
+        const customer = customers.find((item) => item.id === id);
+        return { id, wallet: customer?.wallet ?? id, name: customer?.name ?? "", username: customer?.username ?? "", spend: Usage.completeCost(group), requests: group.length };
+      }).filter((row) => row.id && row.spend > 0).sort((a, b) => b.spend - a.spend).slice(0, 8),
       providerSplit: Object.entries(rows.reduce<Record<string, number>>((groups, row) => {
         const provider = providerId(row.provider);
         groups[provider] = (groups[provider] ?? 0) + 1;

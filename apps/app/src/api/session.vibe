@@ -3,7 +3,6 @@ import * as Crm from "../../gen/app__admin__crm.effect.vibe"
 import * as Referrals from "../../gen/app__admin__referrals.effect.vibe"
 import * as Session from "../../gen/app__session.effect.vibe"
 import { sseResponse } from "../machines.vibe"
-import { stateStore } from "../serve.vibe"
 import * as signin from "./session/signin.ts"
 
 const noStore = { "cache-control": "no-store" }
@@ -253,6 +252,4 @@ export const sessionApi = Layer.unwrap(effect {
   )
 })
 
-export function sessionState(dir: string) {
-  return Layer.provide(Session.stored("session"), stateStore(dir))
-}
+export const sessionState = Session.stored("session")

@@ -35,6 +35,7 @@ function makeApi() {
     HttpRouter.add("POST", "/api/billing/deposits/prepare", ok),
     HttpRouter.add("POST", "/api/billing/intents/quote", ok),
     HttpRouter.add("POST", "/api/machines/console", ok),
+    HttpRouter.add("POST", "/api/session/referral", ok),
     HttpRouter.add("GET", "/api/machines/site", ok),
   );
   const appLayer = routes.pipe(
@@ -125,7 +126,8 @@ describe("rate limiting", () => {
       if (response.status != 200) throw new Error("attempt " + attempt + " was throttled early: " + response.status);
     }
     const refused = await handler(post("/api/machines/console", ip));
-    expect(refused.status).toBe(429);
+    const referral = await handler(post("/api/session/referral", ip));
+    expect({ machine: refused.status, referral: referral.status }).toEqual({ machine: 429, referral: 429 });
   });
 
   it("throttles intent quotes by wallet across source addresses", async () => {

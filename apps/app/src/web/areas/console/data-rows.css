@@ -133,8 +133,6 @@
    flush underneath it. The console frame already pads its container; this
    keeps a consistent gap inside the data surfaces themselves. */
 @media (width <= 720px) {
-  .usage-legacy,
-  .referrals-legacy,
   .workspace-surface {
     padding-block-end: 28px;
   }

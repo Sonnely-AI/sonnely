@@ -12,7 +12,6 @@ import * as intents from "./billing/intents.ts"
 import * as solana from "./billing/solana.ts"
 import { ReviewLock, billingOperations, resumeHeldReviews, reviewLock } from "./billing/reviews.vibe"
 import { machineRegistration, sessionBoundSse } from "../machines.vibe"
-import { stateStore } from "../serve.vibe"
 import { authenticatedSession, authenticatedWallet } from "./session.vibe"
 
 export error CheckoutUnavailable { reason: string }
@@ -592,10 +591,4 @@ export const billingApi = Layer.unwrap(effect {
   )
 })
 
-export function billingState(dir: string) {
-  const storage = stateStore(dir)
-  return Layer.provideMerge(
-    Layer.mergeAll(Ledger.stored("billing-ledger"), Deposits.stored("billing-deposits"), billingOperations, reviewLock),
-    storage,
-  )
-}
+export const billingState = Layer.mergeAll(ledgerMachine(), depositsMachine(), billingOperations, reviewLock)

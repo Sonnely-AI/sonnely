@@ -9,7 +9,6 @@ import * as Referrals from "../../gen/app__admin__referrals.effect.vibe"
 import * as WorkspaceKeys from "../../gen/app__keys.effect.vibe"
 import * as Session from "../../gen/app__session.effect.vibe"
 import { listedOperator, machineStreamRegistration, sessionBoundSse } from "../machines.vibe"
-import { stateStore } from "../serve.vibe"
 import { authenticatedSession, authenticatedWallet } from "./session.vibe"
 
 const noStore = { "cache-control": "no-store" }
@@ -432,17 +431,11 @@ export const adminApi = Layer.unwrap(effect {
   )
 })
 
-export function adminState(dir: string) {
-  return Layer.mergeAll(
-    Layer.provide(Admin.stored("admin"), stateStore(dir)),
-    Layer.provide(Crm.stored("admin-crm"), stateStore(dir)),
-    Layer.provide(Referrals.stored("admin-referrals"), stateStore(dir)),
-  )
-}
-
 export const admin = Admin.stored("admin")
 
 export const referrals = Referrals.stored("admin-referrals")
+
+export const adminState = Layer.mergeAll(admin, Crm.stored("admin-crm"), referrals)
 
 export effect function dispatch(input: unknown, by: unknown) {
   const machine = try Admin.Machine

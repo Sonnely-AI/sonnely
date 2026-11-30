@@ -145,6 +145,24 @@ it("uses browser history between public and console pages", async () => {
 });
 
 // spec/app/nav.md, "Story: Move around"
+it("returns to Request logs with the browser Back button", async () => {
+  const { el, runtime } = renderApp("/console/logs");
+  await eventually(() => {
+    expect(el.querySelector("nav[aria-label='Workspace navigation'] a[aria-current='page']")?.getAttribute("href")).toBe("/console/logs");
+  });
+  await act(async () => {
+    await navigate(runtime, { tag: "Pricing" });
+  });
+  await eventually(() => {
+    expect(el.querySelector("nav[aria-label='Main navigation'] a[aria-current='page']")?.getAttribute("href")).toBe("/pricing");
+  });
+  act(() => history.back());
+  await eventually(() => {
+    expect([location.pathname, el.querySelector("nav[aria-label='Workspace navigation'] a[aria-current='page']")?.getAttribute("href")]).toEqual(["/console/logs", "/console/logs"]);
+  });
+});
+
+// spec/app/nav.md, "Story: Move around"
 it("keeps the API reference mounted when the browser visits a section anchor", async () => {
   const { el, runtime } = renderApp("/");
   await act(async () => {

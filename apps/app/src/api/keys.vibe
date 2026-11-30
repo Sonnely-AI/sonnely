@@ -3,7 +3,6 @@ import * as Keys from "../../gen/app__keys.effect.vibe"
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import * as Teams from "../../gen/app__teams.effect.vibe"
 import { sessionBoundSse } from "../machines.vibe"
-import { stateStore } from "../serve.vibe"
 import { authenticatedSession, authenticatedWallet } from "./session.vibe"
 import { managedProjectsFor } from "./teams.vibe"
 
@@ -107,8 +106,4 @@ export const keys = Layer.effect(Keys.Machine, effect {
 export effect function dispatch(input: unknown, by: unknown) {
   const machine = try Keys.Machine
   return try machine.receive(input, try Keys.decodeSender(by))
-}
-
-export function keysState(dir: string) {
-  return Layer.provide(keys, stateStore(dir))
 }
