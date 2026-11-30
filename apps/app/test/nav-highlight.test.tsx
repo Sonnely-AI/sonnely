@@ -115,16 +115,18 @@ it("keeps the API reference mounted when the browser visits a section anchor", a
   await act(async () => {
     await navigate(runtime, { tag: "Doc", slug: "api" });
   });
-  await eventually(() => {
-    expect(el.querySelector("#list-models")).not.toBeNull();
-  });
-  await act(async () => {
-    history.pushState(null, "", "#list-models");
-    dispatchEvent(new PopStateEvent("popstate"));
-    await runtime.context();
-  });
-  expect([location.pathname, location.hash, el.querySelector("#list-models")?.id])
-    .toEqual(["/docs/api", "#list-models", "list-models"]);
+  for (const section of ["list-models", "request-limits"]) {
+    await eventually(() => {
+      expect(el.querySelector(`#${section}`)).not.toBeNull();
+    });
+    await act(async () => {
+      history.pushState(null, "", `#${section}`);
+      dispatchEvent(new PopStateEvent("popstate"));
+      await runtime.context();
+    });
+    expect([location.pathname, location.hash, el.querySelector(`#${section}`)?.id])
+      .toEqual(["/docs/api", `#${section}`, section]);
+  }
 });
 
 // spec/app/nav.md, "Story: Move around"

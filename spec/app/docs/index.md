@@ -817,7 +817,7 @@ pure val bodies: List[List[str]] = List(
         "",
         "On success, `X-Sonnely-Provider` identifies the serving provider. JSON completions also include `sonnely_provider`. Use [Request logs](/console/logs) to review the attempted providers and the original request reference. In Playground, set the first and optional second fallback in the model picker.",
         "",
-        "## Chat Completions limits",
+        "## Request limits",
         "",
         "The gateway accepts up to 36,000 bytes of JSON, up to 32 messages with roles `system`, `user`, or `assistant`, and up to 12,000 characters per message. `max_tokens` accepts integers from 1 to 2,048.",
         "",
