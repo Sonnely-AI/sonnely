@@ -1,5 +1,4 @@
-// After-shots for docs pages: index / guide / reference × desktop|mobile × light|dark,
-// plus interaction evidence (nav disclosure, mini-toc, table scroll region).
+import { format } from "node:util";
 import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
 
@@ -18,7 +17,7 @@ const variants = [
   ["desktop", "dark", { width: 1440, height: 900 }],
   ["mobile", "light", { width: 390, height: 844 }],
   ["mobile", "dark", { width: 390, height: 844 }],
-];
+] as const;
 
 const browser = await chromium.launch({ headless: true });
 const failures = [];
@@ -26,10 +25,10 @@ for (const [viewportName, theme, viewport] of variants) {
   for (const [name, path] of routes) {
     const context = await browser.newContext({ viewport, colorScheme: theme });
     await context.addInitScript((t) => {
-      try { localStorage.setItem("sonnely.theme", t); } catch {}
+      try { localStorage.setItem("sonnely.theme", t); } catch { return; }
     }, theme);
     const page = await context.newPage();
-    const errors = [];
+    const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
     await page.goto(base + path, { waitUntil: "networkidle", timeout: 30_000 });
@@ -39,15 +38,11 @@ for (const [viewportName, theme, viewport] of variants) {
     await context.close();
   }
 }
-
-// Interaction evidence on mobile light
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" });
 await context.addInitScript(() => {
-  try { localStorage.setItem("sonnely.theme", "light"); } catch {}
+  try { localStorage.setItem("sonnely.theme", "light"); } catch { return; }
 });
 const page = await context.newPage();
-
-// 1. Nav disclosure open on quickstart
 await page.goto(base + "/docs/quickstart", { waitUntil: "networkidle" });
 await page.waitForTimeout(700);
 await page.click("[data-docs-part='nav-toggle']");
@@ -55,15 +50,11 @@ await page.waitForTimeout(350);
 await page.screenshot({ path: `${out}/interaction-nav-open-mobile-light.png` });
 await page.click("[data-docs-part='nav-toggle']");
 await page.waitForTimeout(250);
-
-// 2. Mini-toc open on the API reference
 await page.goto(base + "/docs/api", { waitUntil: "networkidle" });
 await page.waitForTimeout(700);
 await page.click("[data-docs-part='minitoc'] summary");
 await page.waitForTimeout(350);
 await page.screenshot({ path: `${out}/interaction-minitoc-open-mobile-light.png` });
-
-// 3. Table scroll region mid-scroll on providers
 await page.goto(base + "/docs/providers", { waitUntil: "networkidle" });
 await page.waitForTimeout(700);
 const scrolled = await page.evaluate(() => {
@@ -75,9 +66,7 @@ const scrolled = await page.evaluate(() => {
 });
 await page.waitForTimeout(350);
 await page.screenshot({ path: `${out}/interaction-table-scroll-mobile-light.png` });
-console.log("table scroll region:", JSON.stringify(scrolled));
-
-// 4. Code block scroll region on quickstart
+process.stdout.write(format("table scroll region:", JSON.stringify(scrolled)) + "\n");
 await page.goto(base + "/docs/quickstart", { waitUntil: "networkidle" });
 await page.waitForTimeout(700);
 const codeScroll = await page.evaluate(() => {
@@ -91,9 +80,7 @@ const codeScroll = await page.evaluate(() => {
 });
 await page.waitForTimeout(350);
 await page.screenshot({ path: `${out}/interaction-code-scroll-mobile-light.png` });
-console.log("code scroll region:", JSON.stringify(codeScroll));
-
-// 5. Anchor jump lands below the header
+process.stdout.write(format("code scroll region:", JSON.stringify(codeScroll)) + "\n");
 await page.goto(base + "/docs/api", { waitUntil: "networkidle" });
 await page.waitForTimeout(500);
 await page.click("[data-docs-part='minitoc'] summary");
@@ -103,15 +90,13 @@ const href = await link?.getAttribute("href");
 await link?.click();
 await page.waitForTimeout(600);
 const anchorCheck = await page.evaluate((h) => {
-  const target = document.querySelector(h);
+  const target = h ? document.querySelector(h) : null;
   if (!target) return "missing";
   const top = target.getBoundingClientRect().top;
   return { hash: h, top: Math.round(top), visible: top > 0 && top < window.innerHeight };
 }, href ?? "");
-console.log("anchor jump:", JSON.stringify(anchorCheck));
+process.stdout.write(format("anchor jump:", JSON.stringify(anchorCheck)) + "\n");
 await page.screenshot({ path: `${out}/interaction-anchor-jump-mobile-light.png` });
-
-// 6. Nav collapse state on a fresh page: article near top
 await page.goto(base + "/docs/sdks", { waitUntil: "networkidle" });
 await page.waitForTimeout(600);
 const preamble = await page.evaluate(() => {
@@ -124,12 +109,12 @@ const preamble = await page.evaluate(() => {
     toggleVisible: toggle ? getComputedStyle(toggle).display !== "none" : null,
   };
 });
-console.log("mobile preamble:", JSON.stringify(preamble));
+process.stdout.write(format("mobile preamble:", JSON.stringify(preamble)) + "\n");
 
 await context.close();
 await browser.close();
 if (failures.length) {
-  console.error("CONSOLE ERRORS:\n" + failures.join("\n"));
+  process.stderr.write(format("CONSOLE ERRORS:\n" + failures.join("\n")) + "\n");
   process.exit(1);
 }
-console.log("shots captured, zero console errors");
+process.stdout.write(format("shots captured, zero console errors") + "\n");
