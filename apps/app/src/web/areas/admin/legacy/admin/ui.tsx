@@ -6,7 +6,7 @@ import {
   cn,
 } from "@repo/ui";
 import { useCallback, useState, useSyncExternalStore, type ReactNode } from "react";
-import { scheduleRetry } from "../../../../retry-delay.vibe";
+import { scheduleAfter } from "../../../../schedule.vibe";
 
 const pillTones = {
   ok: "border-ok/40 text-ok",
@@ -82,10 +82,10 @@ function pollingSnapshot() {
   return {
     read: () => clock,
     subscribe(ms: number, notify: () => void) {
-      let cancel = scheduleRetry(ms, tick);
+      let cancel = scheduleAfter(ms, tick);
 
       function tick() {
-        cancel = scheduleRetry(ms, tick);
+        cancel = scheduleAfter(ms, tick);
         clock = { revision: clock.revision + 1, at: Date.now() };
         notify();
       }

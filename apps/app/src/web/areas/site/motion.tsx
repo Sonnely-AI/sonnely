@@ -1,8 +1,10 @@
 // spec/app/site/index.md, "Story: Check the service status"
+import { Button } from "@repo/ui";
 import { AudioLines } from "lucide-react";
 import { useCallback, useSyncExternalStore } from "react";
 import { motionKey, motionChangeEvent, reducedQuery, useAmbientMotion, setMotionPaused } from "./chrome.tsx";
 import type { Theme } from "./chrome.tsx";
+import { scheduleAfter } from "../../schedule.vibe";
 
 const reduced = () => matchMedia(reducedQuery).matches;
 
@@ -32,15 +34,20 @@ export function MotionSwitch({ icon = false }: { icon?: boolean }) {
     window.dispatchEvent(new Event(motionChangeEvent));
   }
 
+  const Control = icon ? Button : "button";
+  const appearance = icon ? { variant: "outline", size: "sm" } as const : {};
+
   return (
-    <button
+    <Control
+      {...appearance}
       type="button"
       role="switch"
       aria-label="Ambient motion"
       aria-checked={motion}
       disabled={systemReduced}
       title={systemReduced ? "Disabled by your device’s reduced-motion setting" : undefined}
-      className={icon ? "button quiet small footer-motion" : "toggle"}
+      data-chrome-action={icon ? "motion-toggle" : undefined}
+      data-motion-toggle={icon ? "footer" : "switch"}
       onClick={toggle}
     >
       {icon ? (
@@ -50,7 +57,7 @@ export function MotionSwitch({ icon = false }: { icon?: boolean }) {
       ) : (
         <span />
       )}
-    </button>
+    </Control>
   );
 }
 
@@ -71,7 +78,7 @@ function startVisualizer(canvas: HTMLCanvasElement, motion: boolean, theme: Them
     const systemLight = matchMedia("(prefers-color-scheme: light)");
     let width = 0;
     let height = 0;
-    let frame = 0;
+    let cancelFrame: (() => void) | undefined;
     let lastPaint = 0;
     let lastScroll = -10_000;
     let scrollPosition = window.scrollY;
@@ -81,10 +88,13 @@ function startVisualizer(canvas: HTMLCanvasElement, motion: boolean, theme: Them
     let drift = 0;
     let edgePhase = 0;
     let tint = "";
+    let echoTint = "";
     let light = false;
 
     function queue() {
-      if (!frame && !document.hidden && !contrast.matches) frame = requestAnimationFrame(paint);
+      if (!cancelFrame && !document.hidden && !contrast.matches) {
+        cancelFrame = scheduleAfter(40, () => paint(performance.now()));
+      }
     }
 
     function size() {
@@ -94,7 +104,9 @@ function startVisualizer(canvas: HTMLCanvasElement, motion: boolean, theme: Them
       field.width = Math.round(width * ratio);
       field.height = Math.round(height * ratio);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      tint = getComputedStyle(field).color;
+      const palette = getComputedStyle(field);
+      tint = palette.color;
+      echoTint = palette.getPropertyValue("--primary").trim() || tint;
       light = theme === "light" || (theme === "system" && systemLight.matches);
       queue();
     }
@@ -118,18 +130,14 @@ function startVisualizer(canvas: HTMLCanvasElement, motion: boolean, theme: Them
 
     function onVisibility() {
       if (document.hidden) {
-        cancelAnimationFrame(frame);
-        frame = 0;
+        cancelFrame?.();
+        cancelFrame = undefined;
       } else queue();
     }
 
     function paint(now: number) {
-      frame = 0;
-      if (!width || !height || contrast.matches) return;
-      if (now - lastPaint < 36) {
-        queue();
-        return;
-      }
+      cancelFrame = undefined;
+      if (!width || !height || document.hidden || contrast.matches) return;
       const elapsed = Math.min(42, now - lastPaint);
       lastPaint = now;
       const scroll = window.scrollY;
@@ -203,7 +211,7 @@ function startVisualizer(canvas: HTMLCanvasElement, motion: boolean, theme: Them
           }
         }
       }
-      ctx.fillStyle = light ? "#5876e2" : "#f17c68";
+      ctx.fillStyle = echoTint;
       ctx.globalAlpha = light ? 0.29 : 0.2;
       ctx.fill(echo);
       ctx.fillStyle = tint;
@@ -230,7 +238,7 @@ function startVisualizer(canvas: HTMLCanvasElement, motion: boolean, theme: Them
 
     return () => {
       resize.disconnect();
-      cancelAnimationFrame(frame);
+      cancelFrame?.();
       window.removeEventListener("scroll", onScroll, true);
       document.removeEventListener("visibilitychange", onVisibility);
       contrast.removeEventListener("change", size);
@@ -243,5 +251,5 @@ export function AmbientVisualizer({ motion, theme }: { motion: boolean; theme: T
     (canvas: HTMLCanvasElement | null) => (canvas ? startVisualizer(canvas, motion, theme) : undefined),
     [motion, theme],
   );
-  return <canvas ref={start} className="ambient-visualizer" aria-hidden="true" />;
+  return <canvas ref={start} data-ambient-visualizer="" aria-hidden="true" />;
 }

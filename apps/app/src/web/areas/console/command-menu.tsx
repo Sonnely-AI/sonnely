@@ -16,7 +16,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button, Input } from "@repo/ui";
-import { scheduleRetry } from "../../retry-delay.vibe";
+import { scheduleAfter } from "../../schedule.vibe";
 
 const recentKey = "sonnely.palette.recent";
 type Recent = { title: string; path: string };
@@ -121,7 +121,7 @@ function OpenCommandMenu({ onClose, pages, onToggleTheme, inviteUrl }: Omit<Comm
       await navigator.clipboard.writeText(inviteUrl);
       if (!host.isConnected || !host.open) return;
       setCopied(true);
-      cancelDismissalRef.current = scheduleRetry(900, () => {
+      cancelDismissalRef.current = scheduleAfter(900, () => {
         if (host.isConnected && host.open) host.close();
       });
     } catch {

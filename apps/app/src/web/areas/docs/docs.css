@@ -20,11 +20,11 @@
   opacity: 0.29;
 }
 
-[data-docs-part="backdrop"] .ambient-visualizer {
+[data-docs-part="backdrop"] [data-ambient-visualizer] {
   opacity: 0.42;
 }
 
-[data-docs-part="backdrop"][data-motion="off"] .ambient-visualizer {
+[data-docs-part="backdrop"][data-motion="off"] [data-ambient-visualizer] {
   visibility: hidden;
 }
 

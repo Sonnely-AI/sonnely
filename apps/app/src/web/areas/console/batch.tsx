@@ -443,16 +443,216 @@ function BatchWorkspace({ wallet, machine }: { wallet: string; machine: Remote<B
   return <BatchWorkspaceLoaded boot={use(readBoot(wallet))} wallet={wallet} machine={machine} />;
 }
 
+type BatchOperation = "importing" | "running" | "clearing";
+type BatchActivity = BatchOperation | "idle";
+type BatchScope = "all" | "remaining" | "attention" | "completed";
+type BatchIssues = { count: number; lines: BatchIssue[] };
+type BatchRowEntry = { row: BatchRow; index: number };
+
+type BatchViewState = {
+  saved: BatchJob | undefined;
+  ready: boolean;
+  activity: BatchActivity;
+  busy: boolean;
+  pausing: boolean;
+  confirmClear: boolean;
+  message: string;
+  error: string;
+  machineError: string | undefined;
+  machineReady: boolean;
+  issues: BatchIssues | undefined;
+  scope: BatchScope;
+  inferenceKeyReady: boolean;
+  keyDraft: string;
+  keyError: string;
+  rows: BatchRow[];
+  filtered: BatchRowEntry[];
+  completed: number;
+  processed: number;
+  remaining: number;
+  attention: number;
+  estimate: number;
+};
+
+type BatchViewActions = {
+  importBatch: (event: ChangeEvent<HTMLInputElement>) => Promise<void>;
+  reload: () => Promise<void>;
+  submitKey: (event: FormEvent<HTMLFormElement>) => void;
+  forgetKey: () => void;
+  run: (jobId: string, retryIndex?: number) => Promise<void>;
+  clearBatch: (jobId: string) => Promise<void>;
+  pause: () => void;
+  setScope: (scope: BatchScope) => void;
+  setConfirmClear: (confirm: boolean) => void;
+  setKeyDraft: (keyDraft: string) => void;
+  noteUploader: (node: HTMLInputElement | null) => void;
+  noteSummary: (node: HTMLHeadingElement | null) => void;
+};
+
+async function sendMachine(machine: Remote<Batch>, index: number, row: BatchRow) {
+  if (row.status === "succeeded") return machine.send({ type: "succeed", index });
+  if (row.status === "failed") return machine.send({ type: "failed", index, detail: row.detail ?? "" });
+  if (row.status === "blocked") return machine.send({ type: "block", index, detail: row.detail ?? "" });
+  if (row.status === "interrupted") return machine.send({ type: "interrupt", index, detail: row.detail ?? "" });
+  if (row.status === "review") return machine.send({ type: "review", index, detail: row.detail ?? "" });
+  return true;
+}
+
+function BatchWorkspaceView({ state, actions }: { state: BatchViewState; actions: BatchViewActions }) {
+  const {
+    saved,
+    ready,
+    activity,
+    busy,
+    pausing,
+    confirmClear,
+    message,
+    error,
+    machineError,
+    machineReady,
+    issues,
+    scope,
+    inferenceKeyReady,
+    keyDraft,
+    keyError,
+    rows,
+    filtered,
+    completed,
+    processed,
+    remaining,
+    attention,
+    estimate,
+  } = state;
+  const {
+    importBatch,
+    reload,
+    submitKey,
+    forgetKey,
+    run,
+    clearBatch,
+    pause,
+    setScope,
+    setConfirmClear,
+    setKeyDraft,
+    noteUploader,
+    noteSummary,
+  } = actions;
+
+  return (
+    <div className="telemetry-legacy batch-legacy">
+      <WorkspaceHeading icon={Files} title="Batch" description="Run a JSONL file through private inference and save the results on this device.">
+        <a className="button quiet" href="/docs/batch">Batch guide <ArrowUpRight size={15} aria-hidden="true" /></a>
+      </WorkspaceHeading>
+      <p aria-live="polite" className="batch-message">{message}</p>
+      {error && <p role="alert" className="error">{error}</p>}
+      {machineError && <p role="alert" className="error">The batch machine reported: {machineError}</p>}
+      {!saved ? (
+        <section className="panel batch-panel-section" aria-labelledby="batch-input-title">
+          <div className="batch-section-heading">
+            <div><h2 id="batch-input-title">Prepare a batch</h2><p className="caption">Upload up to 200 nonstreaming Chat Completions requests in one JSONL file, up to 4 MiB.</p></div>
+            <button className="button quiet" type="button" onClick={() => downloadFile("sonnely-batch-example.jsonl", JSON.stringify(example) + "\n")}><Download size={16} aria-hidden="true" /> Download example</button>
+          </div>
+          <label className="batch-upload">
+            <Upload size={18} aria-hidden="true" />
+            <span><strong>Choose JSONL file</strong><span className="caption">Each line needs a custom ID, endpoint, and request body.</span></span>
+            <input ref={noteUploader} type="file" accept=".jsonl,.ndjson,application/x-ndjson" aria-label="Choose JSONL file" disabled={busy || !ready || !machineReady} onChange={(event) => void importBatch(event)} />
+          </label>
+          {issues && <div role="alert" className="error batch-issues"><strong>Found {issues.count} {issues.count === 1 ? "issue" : "issues"} in this file.</strong><ul>{issues.lines.map((issue) => <li key={issue.line}>{issue.line ? "Line " + issue.line + " · " : ""}{issue.detail}</li>)}</ul>{issues.count > issues.lines.length && <p>Showing the first {issues.lines.length} issues.</p>}</div>}
+          {!ready && !error && <p role="status" className="caption">Opening this device’s batch storage…</p>}
+          {!ready && error && <button className="button quiet" type="button" onClick={() => void reload()}>Retry local storage</button>}
+        </section>
+      ) : (
+        <>
+          <section className="panel batch-panel-section" aria-labelledby="batch-key-title">
+            <div className="batch-section-heading">
+              <div>
+                <h2 id="batch-key-title">Inference key</h2>
+                <p className="caption">
+                  Batch rows authenticate with one of your workspace inference keys. The key you paste stays in this tab’s memory only: it is never
+                  saved to this device or sent anywhere but the batch endpoint.
+                </p>
+              </div>
+            </div>
+            {inferenceKeyReady ? (
+              <div className="batch-key-ready">
+                <p role="status"><KeyRound size={15} aria-hidden="true" /> Key ready for this tab.</p>
+                <button className="button quiet small" type="button" disabled={busy} onClick={forgetKey}>Use a different key</button>
+              </div>
+            ) : (
+              <form className="batch-key-form" onSubmit={submitKey}>
+                <label>
+                  Workspace inference key
+                  <input
+                    type="password"
+                    name="inference-key"
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder="sonnely_live_…"
+                    minLength={32}
+                    maxLength={100}
+                    required
+                    value={keyDraft}
+                    onChange={(event) => setKeyDraft(event.target.value)}
+                  />
+                </label>
+                <div className="batch-actions">
+                  <button className="button accent" type="submit">Use this key</button>
+                  <a className="button quiet" href="/console/keys">Create a key <ArrowUpRight size={14} aria-hidden="true" /></a>
+                </div>
+                {keyError && <p role="alert" className="error">{keyError}</p>}
+              </form>
+            )}
+          </section>
+          <section className="panel batch-panel-section" aria-labelledby="batch-summary-title">
+            <div className="batch-section-heading">
+              <div><h2 id="batch-summary-title" ref={noteSummary} tabIndex={-1}>{saved.filename}</h2><p className="caption">This batch and its checkpoints are stored in this browser for your wallet.</p></div>
+              <div className="batch-actions">
+                {activity === "running" ? <button className="button quiet" type="button" disabled={pausing} onClick={pause}><Pause size={16} aria-hidden="true" /> {pausing ? "Pausing…" : "Pause batch"}</button> : <button className="button accent" type="button" disabled={busy || !remaining || confirmClear || !inferenceKeyReady} title={inferenceKeyReady ? undefined : "Paste an inference key first"} onClick={() => void run(saved.id)}><Play size={16} aria-hidden="true" /> {rows.every((row) => row.status === "queued") ? "Run batch" : "Resume batch"}</button>}
+                <button className="button quiet" type="button" disabled={busy} onClick={() => void reload()}><RefreshCw size={16} aria-hidden="true" /> Refresh saved batch</button>
+              </div>
+            </div>
+            <dl className="batch-stats"><div><dt>Requests</dt><dd>{rows.length}</dd></div><div><dt>Completed</dt><dd>{completed}</dd></div><div><dt>Needs attention</dt><dd>{attention}</dd></div><div><dt>Estimated max reservation</dt><dd>{creditBalance(estimate)}</dd></div></dl>
+            <progress aria-label="Batch rows processed" max={rows.length} value={processed} className="batch-progress" />
+            <p className="caption">Requests run one at a time at standard inference rates. Pausing lets the current request finish. Resume dispatches queued and blocked rows. Retry an interrupted row individually to keep its original checkpoint key.</p>
+          </section>
+          <section className="panel batch-panel-section" aria-labelledby="batch-rows-title">
+            <div className="batch-section-heading"><div><h2 id="batch-rows-title">Requests</h2><p className="caption">Filter by status or export the saved results and checkpoints.</p></div><label className="batch-filter">Show<select value={scope} onChange={(event) => setScope(event.target.value as typeof scope)}><option value="all">All requests</option><option value="remaining">Queued and blocked</option><option value="attention">Needs attention</option><option value="completed">Completed</option></select></label></div>
+            <div className="batch-rows">
+              {filtered.map(({ row, index }) => (
+                <article className="batch-row" key={row.customId}>
+                  <div className="batch-request-name"><strong>{row.customId}</strong><span className="caption">{row.body.model} · {providerNames[row.body.provider.only[0]] ?? row.body.provider.only[0]}</span></div>
+                  <div><span className="batch-badge" data-status={row.status}>{row.status === "sending" && activity === "running" ? "In progress" : statusLabels[row.status]}</span>{row.detail && <p className="caption">{row.detail}</p>}</div>
+                  <div className="batch-actions">
+                    {row.reference && <a className="text-link" href={"/console/logs?request=" + encodeURIComponent(row.reference)}>Request details <ArrowUpRight size={14} aria-hidden="true" /></a>}
+                    {(row.status === "interrupted" || row.status === "sending") && activity !== "running" && <button className="button quiet small" type="button" disabled={busy || confirmClear || !inferenceKeyReady} title={inferenceKeyReady ? undefined : "Paste an inference key first"} onClick={() => void run(saved.id, index)}>Retry interrupted request<span className="visually-hidden"> {row.customId}</span></button>}
+                  </div>
+                </article>
+              ))}
+              {!filtered.length && <p className="caption">No requests match this status.</p>}
+            </div>
+            <div className="batch-actions">
+              <button className="button quiet" type="button" disabled={!completed} onClick={() => downloadFile("sonnely-batch-results.jsonl", batchExport(saved, "results"))}><Download size={16} aria-hidden="true" /> Download results</button>
+              <button className="button quiet" type="button" disabled={completed === rows.length} onClick={() => downloadFile("sonnely-batch-checkpoints.jsonl", batchExport(saved, "needs-attention"))}><Download size={16} aria-hidden="true" /> Download errors and status</button>
+              {!confirmClear && <button className="button quiet" type="button" disabled={busy} onClick={() => setConfirmClear(true)}>Clear saved batch</button>}
+            </div>
+            {confirmClear && <div className="batch-notice"><p>Clearing removes this device’s results and checkpoints. Export any files you want to keep first.</p><div className="batch-actions"><button className="button quiet" type="button" disabled={busy} onClick={() => setConfirmClear(false)}>Keep batch</button><button className="button accent" type="button" disabled={busy} onClick={() => void clearBatch(saved.id)}>Clear this batch</button></div></div>}
+          </section>
+        </>
+      )}
+    </div>
+  );
+}
+
 function BatchWorkspaceLoaded({ boot, wallet, machine }: { boot: BatchBoot; wallet: string; machine: Remote<Batch> }) {
   const [saved, setSaved] = useState<BatchJob | undefined>(boot.job);
   const [ready, setReady] = useState(!boot.error);
-  const [activity, setActivity] = useState<"importing" | "running" | "clearing" | "idle">("idle");
+  const [activity, setActivity] = useState<BatchActivity>("idle");
   const [pausing, setPausing] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState(boot.error);
-  const [issues, setIssues] = useState<{ count: number; lines: BatchIssue[] }>();
-  const [scope, setScope] = useState<"all" | "remaining" | "attention" | "completed">("all");
+  const [issues, setIssues] = useState<BatchIssues>();
+  const [scope, setScope] = useState<BatchScope>("all");
   const [inferenceKey, setInferenceKey] = useState("");
   const [keyDraft, setKeyDraft] = useState("");
   const [keyError, setKeyError] = useState("");
@@ -485,7 +685,7 @@ function BatchWorkspaceLoaded({ boot, wallet, machine }: { boot: BatchBoot; wall
     }
   }
 
-  async function operate(kind: "importing" | "running" | "clearing", perform: (signal: AbortSignal) => Promise<void>) {
+  async function operate(kind: BatchOperation, perform: (signal: AbortSignal) => Promise<void>) {
     if (taskRef.current) return;
     const controller = new AbortController();
     taskRef.current = controller;
@@ -530,16 +730,7 @@ function BatchWorkspaceLoaded({ boot, wallet, machine }: { boot: BatchBoot; wall
     });
   }
 
-  async function sendMachine(index: number, row: BatchRow) {
-    if (row.status === "succeeded") return machine.send({ type: "succeed", index });
-    if (row.status === "failed") return machine.send({ type: "failed", index, detail: row.detail ?? "" });
-    if (row.status === "blocked") return machine.send({ type: "block", index, detail: row.detail ?? "" });
-    if (row.status === "interrupted") return machine.send({ type: "interrupt", index, detail: row.detail ?? "" });
-    if (row.status === "review") return machine.send({ type: "review", index, detail: row.detail ?? "" });
-    return true;
-  }
-
-  function useKey(event: FormEvent<HTMLFormElement>) {
+  function submitKey(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const key = keyDraft.trim();
     if (!keyShape.test(key)) {
@@ -556,6 +747,11 @@ function BatchWorkspaceLoaded({ boot, wallet, machine }: { boot: BatchBoot; wall
     setInferenceKey("");
     setKeyDraft("");
     setKeyError("");
+  }
+
+  function pause() {
+    taskRef.current?.abort();
+    setPausing(true);
   }
 
   async function run(jobId: string, retryIndex?: number) {
@@ -596,7 +792,7 @@ function BatchWorkspaceLoaded({ boot, wallet, machine }: { boot: BatchBoot; wall
         const result = await sendBatchRow(wallet, key, job.id, index, row);
         job = replaceRow(started, index, result);
         await writeBatch(wallet, job);
-        if (!(await sendMachine(index, result))) {
+        if (!(await sendMachine(machine, index, result))) {
           setError("The batch machine rejected a row update, so the progress display may be out of sync. Refresh the saved batch.");
         }
         setSaved(job);
@@ -652,106 +848,45 @@ function BatchWorkspaceLoaded({ boot, wallet, machine }: { boot: BatchBoot; wall
   });
 
   return (
-    <div className="telemetry-legacy batch-legacy">
-      <WorkspaceHeading icon={Files} title="Batch" description="Run a JSONL file through private inference and save the results on this device.">
-        <a className="button quiet" href="/docs/batch">Batch guide <ArrowUpRight size={15} aria-hidden="true" /></a>
-      </WorkspaceHeading>
-      <p aria-live="polite" className="batch-message">{message}</p>
-      {error && <p role="alert" className="error">{error}</p>}
-      {machine.error && <p role="alert" className="error">The batch machine reported: {machine.error}</p>}
-      {!saved ? (
-        <section className="panel batch-panel-section" aria-labelledby="batch-input-title">
-          <div className="batch-section-heading">
-            <div><h2 id="batch-input-title">Prepare a batch</h2><p className="caption">Upload up to 200 nonstreaming Chat Completions requests in one JSONL file, up to 4 MiB.</p></div>
-            <button className="button quiet" type="button" onClick={() => downloadFile("sonnely-batch-example.jsonl", JSON.stringify(example) + "\n")}><Download size={16} aria-hidden="true" /> Download example</button>
-          </div>
-          <label className="batch-upload">
-            <Upload size={18} aria-hidden="true" />
-            <span><strong>Choose JSONL file</strong><span className="caption">Each line needs a custom ID, endpoint, and request body.</span></span>
-            <input ref={noteUploader} type="file" accept=".jsonl,.ndjson,application/x-ndjson" aria-label="Choose JSONL file" disabled={busy || !ready || !machine.state} onChange={(event) => void importBatch(event)} />
-          </label>
-          {issues && <div role="alert" className="error batch-issues"><strong>Found {issues.count} {issues.count === 1 ? "issue" : "issues"} in this file.</strong><ul>{issues.lines.map((issue) => <li key={issue.line}>{issue.line ? "Line " + issue.line + " · " : ""}{issue.detail}</li>)}</ul>{issues.count > issues.lines.length && <p>Showing the first {issues.lines.length} issues.</p>}</div>}
-          {!ready && !error && <p role="status" className="caption">Opening this device’s batch storage…</p>}
-          {!ready && error && <button className="button quiet" type="button" onClick={() => void reload()}>Retry local storage</button>}
-        </section>
-      ) : (
-        <>
-          <section className="panel batch-panel-section" aria-labelledby="batch-key-title">
-            <div className="batch-section-heading">
-              <div>
-                <h2 id="batch-key-title">Inference key</h2>
-                <p className="caption">
-                  Batch rows authenticate with one of your workspace inference keys. The key you paste stays in this tab’s memory only: it is never
-                  saved to this device or sent anywhere but the batch endpoint.
-                </p>
-              </div>
-            </div>
-            {inferenceKey ? (
-              <div className="batch-key-ready">
-                <p role="status"><KeyRound size={15} aria-hidden="true" /> Key ready for this tab.</p>
-                <button className="button quiet small" type="button" disabled={busy} onClick={forgetKey}>Use a different key</button>
-              </div>
-            ) : (
-              <form className="batch-key-form" onSubmit={useKey}>
-                <label>
-                  Workspace inference key
-                  <input
-                    type="password"
-                    name="inference-key"
-                    autoComplete="off"
-                    spellCheck={false}
-                    placeholder="sonnely_live_…"
-                    minLength={32}
-                    maxLength={100}
-                    required
-                    value={keyDraft}
-                    onChange={(event) => setKeyDraft(event.target.value)}
-                  />
-                </label>
-                <div className="batch-actions">
-                  <button className="button accent" type="submit">Use this key</button>
-                  <a className="button quiet" href="/console/keys">Create a key <ArrowUpRight size={14} aria-hidden="true" /></a>
-                </div>
-                {keyError && <p role="alert" className="error">{keyError}</p>}
-              </form>
-            )}
-          </section>
-          <section className="panel batch-panel-section" aria-labelledby="batch-summary-title">
-            <div className="batch-section-heading">
-              <div><h2 id="batch-summary-title" ref={noteSummary} tabIndex={-1}>{saved.filename}</h2><p className="caption">This batch and its checkpoints are stored in this browser for your wallet.</p></div>
-              <div className="batch-actions">
-                {activity === "running" ? <button className="button quiet" type="button" disabled={pausing} onClick={() => { taskRef.current?.abort(); setPausing(true); }}><Pause size={16} aria-hidden="true" /> {pausing ? "Pausing…" : "Pause batch"}</button> : <button className="button accent" type="button" disabled={busy || !remaining || confirmClear || !inferenceKey} title={inferenceKey ? undefined : "Paste an inference key first"} onClick={() => void run(saved.id)}><Play size={16} aria-hidden="true" /> {rows.every((row) => row.status === "queued") ? "Run batch" : "Resume batch"}</button>}
-                <button className="button quiet" type="button" disabled={busy} onClick={() => void reload()}><RefreshCw size={16} aria-hidden="true" /> Refresh saved batch</button>
-              </div>
-            </div>
-            <dl className="batch-stats"><div><dt>Requests</dt><dd>{rows.length}</dd></div><div><dt>Completed</dt><dd>{completed}</dd></div><div><dt>Needs attention</dt><dd>{attention}</dd></div><div><dt>Estimated max reservation</dt><dd>{creditBalance(estimate)}</dd></div></dl>
-            <progress aria-label="Batch rows processed" max={rows.length} value={processed} className="batch-progress" />
-            <p className="caption">Requests run one at a time at standard inference rates. Pausing lets the current request finish. Resume dispatches queued and blocked rows. Retry an interrupted row individually to keep its original checkpoint key.</p>
-          </section>
-          <section className="panel batch-panel-section" aria-labelledby="batch-rows-title">
-            <div className="batch-section-heading"><div><h2 id="batch-rows-title">Requests</h2><p className="caption">Filter by status or export the saved results and checkpoints.</p></div><label className="batch-filter">Show<select value={scope} onChange={(event) => setScope(event.target.value as typeof scope)}><option value="all">All requests</option><option value="remaining">Queued and blocked</option><option value="attention">Needs attention</option><option value="completed">Completed</option></select></label></div>
-            <div className="batch-rows">
-              {filtered.map(({ row, index }) => (
-                <article className="batch-row" key={row.customId}>
-                  <div className="batch-request-name"><strong>{row.customId}</strong><span className="caption">{row.body.model} · {providerNames[row.body.provider.only[0]] ?? row.body.provider.only[0]}</span></div>
-                  <div><span className="batch-badge" data-status={row.status}>{row.status === "sending" && activity === "running" ? "In progress" : statusLabels[row.status]}</span>{row.detail && <p className="caption">{row.detail}</p>}</div>
-                  <div className="batch-actions">
-                    {row.reference && <a className="text-link" href={"/console/logs?request=" + encodeURIComponent(row.reference)}>Request details <ArrowUpRight size={14} aria-hidden="true" /></a>}
-                    {(row.status === "interrupted" || row.status === "sending") && activity !== "running" && <button className="button quiet small" type="button" disabled={busy || confirmClear || !inferenceKey} title={inferenceKey ? undefined : "Paste an inference key first"} onClick={() => void run(saved.id, index)}>Retry interrupted request<span className="visually-hidden"> {row.customId}</span></button>}
-                  </div>
-                </article>
-              ))}
-              {!filtered.length && <p className="caption">No requests match this status.</p>}
-            </div>
-            <div className="batch-actions">
-              <button className="button quiet" type="button" disabled={!completed} onClick={() => downloadFile("sonnely-batch-results.jsonl", batchExport(saved, "results"))}><Download size={16} aria-hidden="true" /> Download results</button>
-              <button className="button quiet" type="button" disabled={completed === rows.length} onClick={() => downloadFile("sonnely-batch-checkpoints.jsonl", batchExport(saved, "needs-attention"))}><Download size={16} aria-hidden="true" /> Download errors and status</button>
-              {!confirmClear && <button className="button quiet" type="button" disabled={busy} onClick={() => setConfirmClear(true)}>Clear saved batch</button>}
-            </div>
-            {confirmClear && <div className="batch-notice"><p>Clearing removes this device’s results and checkpoints. Export any files you want to keep first.</p><div className="batch-actions"><button className="button quiet" type="button" disabled={busy} onClick={() => setConfirmClear(false)}>Keep batch</button><button className="button accent" type="button" disabled={busy} onClick={() => void clearBatch(saved.id)}>Clear this batch</button></div></div>}
-          </section>
-        </>
-      )}
-    </div>
+    <BatchWorkspaceView
+      state={{
+        saved,
+        ready,
+        activity,
+        busy,
+        pausing,
+        confirmClear,
+        message,
+        error,
+        machineError: machine.error,
+        machineReady: machine.state !== undefined,
+        issues,
+        scope,
+        inferenceKeyReady: inferenceKey !== "",
+        keyDraft,
+        keyError,
+        rows,
+        filtered,
+        completed,
+        processed,
+        remaining,
+        attention,
+        estimate,
+      }}
+      actions={{
+        importBatch,
+        reload,
+        submitKey,
+        forgetKey,
+        run,
+        clearBatch,
+        pause,
+        setScope,
+        setConfirmClear,
+        setKeyDraft,
+        noteUploader,
+        noteSummary,
+      }}
+    />
   );
 }

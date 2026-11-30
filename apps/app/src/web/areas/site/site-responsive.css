@@ -612,7 +612,7 @@ html:has([data-chrome-part="site-header"]) { scroll-padding-block-start: var(--s
 }
 
 @media (prefers-contrast: more) {
-[data-site-shell] .ambient-visualizer { display: none }
+[data-site-shell] [data-ambient-visualizer] { display: none }
 }
 
 @media (prefers-reduced-motion: no-preference) {

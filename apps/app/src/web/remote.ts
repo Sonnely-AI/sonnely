@@ -1,6 +1,6 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { z } from "zod";
-import { scheduleRetry } from "./retry-delay.vibe";
+import { scheduleAfter } from "./schedule.vibe";
 
 export interface Remote<T> {
   state: T | undefined;
@@ -124,7 +124,7 @@ function openConnection(key: StreamKey, previousDelay = 0) {
       const delay = Math.min(Math.max(previousDelay * 2, 1000), 30_000);
       const pending: Connection = {
         kind: "backoff",
-        cancel: scheduleRetry(delay, () => {
+        cancel: scheduleAfter(delay, () => {
           if (connections.get(key) !== pending) return;
           connections.delete(key);
           if (hasListeners(key)) openConnection(key, delay);
