@@ -1,8 +1,8 @@
-/* eslint-disable better-tailwindcss/no-unknown-classes -- these controls intentionally use the migrated billing class names */
 // spec/app/billing/deposits.md, "Story: Open a payment intent"
 import { Check, Copy } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
+import { Alert, Button } from "@repo/ui";
 import type { Intent } from "../../../../gen/app__billing__deposits.ts";
 
 const scale = 1_000_000;
@@ -126,11 +126,7 @@ export function focusHeading(node: HTMLHeadingElement | null) {
 }
 
 export function Failure({ message }: { message: string | undefined }) {
-  return message ? (
-    <p className="error" role="alert">
-      {message}
-    </p>
-  ) : null;
+  return message ? <Alert variant="destructive" className="bg-secondary">{message}</Alert> : null;
 }
 
 export function CopyButton({ value, label = "Copy", text = label }: { value: string; label?: string; text?: string }) {
@@ -144,9 +140,9 @@ export function CopyButton({ value, label = "Copy", text = label }: { value: str
     }
   }
   return (
-    <button type="button" className="button quiet small" onClick={() => void copy()} aria-label={status || label}>
-      {status === "Copied" ? <Check size={15} /> : <Copy size={15} />}
+    <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => void copy()} aria-label={status || label}>
+      {status === "Copied" ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
       <span>{status || text}</span>
-    </button>
+    </Button>
   );
 }
