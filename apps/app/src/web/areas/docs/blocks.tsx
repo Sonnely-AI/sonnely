@@ -482,7 +482,7 @@ const codeClasses = [
 const tableClasses = [
   "[&_[data-streamdown=table-wrapper]]:max-w-full [&_[data-streamdown=table-wrapper]]:overflow-x-auto [&_[data-streamdown=table-wrapper]]:rounded-[var(--radius)] [&_[data-streamdown=table-wrapper]]:border-border [&_[data-streamdown=table-wrapper]]:bg-card [&_[data-streamdown=table-wrapper]]:[scrollbar-width:thin]",
   "[&_[data-streamdown=table-wrapper]>div:has(>table)]:max-h-none! [&_[data-streamdown=table-wrapper]>div:has(>table)]:overflow-x-auto [&_[data-streamdown=table-wrapper]>div:has(>table)]:[scrollbar-width:thin]",
-  "[&_[data-streamdown=table-wrapper]_table]:w-max [&_[data-streamdown=table-wrapper]_table]:min-w-full [&_[data-streamdown=table]]:text-sm [&_[data-streamdown=table]_:not(pre)>code]:text-[inherit]",
+  "[&_[data-streamdown=table-wrapper]_table]:w-max [&_[data-streamdown=table-wrapper]_table]:min-w-full [&_[data-streamdown=table]]:text-sm [&_[data-streamdown=table]_:not(pre)>code]:[font-size:inherit]",
   "[&_[data-streamdown=table]_th]:bg-secondary [&_[data-streamdown=table]_th]:text-xs [&_[data-streamdown=table]_th]:tracking-[0.04em] [&_[data-streamdown=table]_th]:text-muted-foreground [&_[data-streamdown=table]_th]:uppercase",
 ];
 
