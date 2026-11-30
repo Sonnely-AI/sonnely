@@ -133,7 +133,7 @@ export function DocsPage({ slug }: { slug: string }) {
         <main id="docs-page" data-docs-part="main" className="min-w-0" tabIndex={-1}>
           <article data-docs-part="article" className="mx-auto w-[min(836px,calc(100%-34px))] pt-[57px] pb-[90px] [@media(width<=820px)]:w-[min(836px,calc(100%-28px))] [@media(width<=820px)]:pt-6">
             <header data-docs-part="article-header" data-docs-page={kind} className="mb-6 rounded-xl border border-border bg-linear-to-br from-accent/55 via-card via-52% to-card p-[clamp(24px,3.5vw,42px)] shadow-sm [@media(width<=820px)]:p-[22px]">
-              <h1 className="max-w-[14ch] text-[clamp(42px,4.7vw,58px)]/[1.02] tracking-[-0.055em]">{doc.title}</h1>
+              <h1 className="max-w-[14ch] text-[clamp(42px,4.7vw,58px)]">{doc.title}</h1>
               <p data-docs-part="article-description" className="mt-3.5 max-w-[64ch] text-[clamp(15px,1.4vw,18px)] text-muted-foreground">{doc.description}</p>
               <div data-docs-part="page-actions" className="mt-[23px] flex flex-wrap items-center gap-x-[18px] gap-y-2.5">
                 <CopyButton variant="secondary" data-docs-part="page-action" className="min-h-[34px] gap-[7px] rounded-control border border-border px-2.5 py-1.5 text-[13px] hover:text-ring" value={pageMarkdown(slug)} label="Copy Markdown" />
