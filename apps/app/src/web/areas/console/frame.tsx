@@ -38,7 +38,7 @@ import { useBillingCluster, WalletControl } from "./wallet.tsx";
 import { browserJson } from "../../browser-transport.vibe";
 
 const workspaceRailClass = cn(([
-  "flex flex-col sticky top-3 [height:calc(100dvh_-_24px)] [padding:19px_13px_13px] rounded-panel overflow-auto",
+  "flex flex-col sticky top-3 [height:calc(100dvh_-_24px)] [padding:19px_13px_13px] rounded-panel overflow-auto border border-border",
   "[[data-console-part='rail']&[data-console-rail-open]]:animate-surface-enter",
   "[@media(width<=720px)]:[inset:auto_10px_calc(80px_+_env(safe-area-inset-bottom))] [@media(width<=720px)]:[max-height:calc(100dvh_-_158px_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))] [@media(width<=720px)]:w-auto [@media(width<=720px)]:max-w-115 [@media(width<=720px)]:[margin-inline:auto]",
 ].join(" ")), ([
@@ -103,7 +103,7 @@ const balanceClass = cn(([
 ].join(" ")));
 
 const workspaceHeaderClass = cn(([
-  "sticky top-3 z-6 h-[63px] flex items-center justify-between gap-2 [padding:0_15px_0_20px] rounded-xl",
+  "sticky top-3 z-6 h-[63px] flex items-center justify-between gap-2 [padding:0_15px_0_20px] rounded-xl border border-border",
   "[@media(width<=365px)]:gap-[5px] [@media(width<=365px)]:[padding-inline:7px]",
   "[@media(width<=720px)]:[padding-inline:11px] [@media(width<=720px)]:h-14.5 [@media(width<=720px)]:top-2",
 ].join(" ")), ([
@@ -197,7 +197,7 @@ const mobileMenuGlyphClass = ([
   "[@media(width<=720px)_and_(prefers-reduced-motion:no-preference)]:[&_>_span]:[transition:transform_180ms_var(--ease-standard),_opacity_120ms_ease]",
 ].join(" "));
 
-const workspaceDockClass = cn("hidden", ([
+const workspaceDockClass = cn("hidden border border-border", ([
   "[&:is([data-console-part='rail'],_[data-console-part='console-bar'],_[data-console-part='mobile-dock'])]:[backdrop-filter:none] [&:is([data-console-part='rail'],_[data-console-part='console-bar'],_[data-console-part='mobile-dock'])]:shadow-none",
   "[@media(width<=720px)]:bg-background",
   "[@media(width<=720px)]:grid [@media(width<=720px)]:grid-cols-[repeat(4,_minmax(0,_1fr))] [@media(width<=720px)]:gap-[3px] [@media(width<=720px)]:fixed [@media(width<=720px)]:z-11 [@media(width<=720px)]:[inset:auto_9px_calc(9px_+_env(safe-area-inset-bottom))] [@media(width<=720px)]:w-auto [@media(width<=720px)]:max-w-115 [@media(width<=720px)]:[margin-inline:auto] [@media(width<=720px)]:p-[5px] [@media(width<=720px)]:rounded-xl",
