@@ -1,7 +1,7 @@
 // spec/app/nav.md, "Story: Move around"
 import { Effect, Exit, Layer, ManagedRuntime } from "effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
-import { useCallback, useContext, useRef, useState } from "react";
+import { use, useCallback, useRef, useState } from "react";
 import { Machine } from "../../gen/app__nav.effect.vibe";
 import { useMachine } from "../../gen/app__nav.react.ts";
 import type { Page } from "../../gen/app__nav.ts";
@@ -128,7 +128,7 @@ function attachBrowserNavigation(root: HTMLDivElement, runtime: NavRuntime, path
 
 /** @model spec/app/nav.md */
 export function App({ path }: AppProps) {
-  const runtime = useContext(NavigationRuntime);
+  const runtime = use(NavigationRuntime);
   const [owned, setOwned] = useState<NavRuntime>();
   const attach = useCallback((node: HTMLDivElement | null) => {
     if (node === null || runtime !== null) return;

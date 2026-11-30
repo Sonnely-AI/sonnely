@@ -38,6 +38,8 @@ const sectionIcons = {
 } as const;
 
 const sidebarKey = "sonnely.docs.sidebar";
+const sidebarLinkClass = "group/sidebar-link flex min-h-7 items-center gap-[7px] rounded-control py-0.5 pr-[7px] pl-[9px] text-[13.5px]/[1.35] text-muted-foreground hover:bg-secondary hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:font-[570] aria-[current=page]:text-foreground [@media(width<=820px)]:min-h-9";
+const sidebarChevronClass = "text-ring opacity-0 group-hover/sidebar-link:opacity-100 group-focus-visible/sidebar-link:opacity-100 group-aria-[current=page]/sidebar-link:opacity-100";
 
 function readSidebarCollapsed(): boolean {
   try {
@@ -109,12 +111,12 @@ export function DocsPage({ slug }: { slug: string }) {
         <Sidebar slug={slug} onCollapse={() => setCollapsed(true)} onOpenEnd={focusOpened} />
         <main id="docs-page" data-docs-part="main" className="min-w-0" tabIndex={-1}>
           <article data-docs-part="article" className="mx-auto w-[min(836px,calc(100%-34px))] pt-[57px] pb-[90px] [@media(width<=820px)]:w-[min(836px,calc(100%-28px))] [@media(width<=820px)]:pt-6">
-            <header data-docs-part="article-header" data-docs-page={kind}>
-              <h1>{doc.title}</h1>
-              <p data-docs-part="article-description">{doc.description}</p>
+            <header data-docs-part="article-header" data-docs-page={kind} className="mb-6 rounded-xl border border-border bg-linear-to-br from-accent/55 via-card via-52% to-card p-[clamp(24px,3.5vw,42px)] shadow-sm [@media(width<=820px)]:p-[22px]">
+              <h1 className="max-w-[14ch] text-[clamp(42px,4.7vw,58px)]/[1.02] tracking-[-0.055em]">{doc.title}</h1>
+              <p data-docs-part="article-description" className="mt-3.5 max-w-[64ch] text-[clamp(15px,1.4vw,18px)] text-muted-foreground">{doc.description}</p>
               <div data-docs-part="page-actions" className="mt-[23px] flex flex-wrap items-center gap-x-[18px] gap-y-2.5">
-                <CopyButton variant="ghost" data-docs-part="page-action" value={pageMarkdown(slug)} label="Copy Markdown" />
-                <a data-docs-part="page-action" href={markdownUrl(slug)}>
+                <CopyButton variant="secondary" data-docs-part="page-action" className="min-h-[34px] gap-[7px] rounded-control border border-border px-2.5 py-1.5 text-[13px] hover:text-ring" value={pageMarkdown(slug)} label="Copy Markdown" />
+                <a data-docs-part="page-action" className="inline-flex min-h-[34px] items-center py-1.5 text-[13px] hover:text-ring" href={markdownUrl(slug)}>
                   View Markdown
                 </a>
               </div>
@@ -161,10 +163,10 @@ export function DocsPage({ slug }: { slug: string }) {
         </main>
         {toc.length > 0 && (
           <aside data-docs-part="toc" className="sticky top-[var(--site-header-height)] h-[calc(100dvh-var(--site-header-height))] overflow-y-auto pt-14 pr-[18px] pb-10 pl-2 [font-size:13px] [@media(width<=1180px)]:hidden" aria-label="On this page">
-            <p data-docs-part="toc-title">On this page</p>
+            <p data-docs-part="toc-title" className="mb-2.5 flex items-center gap-[7px] font-semibold"><List size={15} aria-hidden="true" className="text-muted-foreground" /> On this page</p>
             <nav className="grid gap-[3px]">
               {toc.map((h) => (
-                <a key={h.id} href={`#${h.id}`} data-docs-part={h.depth === 3 ? "toc-sub" : undefined}>
+                <a key={h.id} href={`#${h.id}`} className="rounded-compact px-2 py-1 text-muted-foreground first:bg-accent first:text-foreground hover:text-foreground data-[docs-part=toc-sub]:ml-[13px]" data-docs-part={h.depth === 3 ? "toc-sub" : undefined}>
                   {h.title}
                 </a>
               ))}
@@ -220,28 +222,29 @@ function Sidebar({ slug, onCollapse, onOpenEnd }: { slug: string; onCollapse: ()
         </button>
       </div>
       <nav data-docs-part="sidebar-nav" className="grid gap-1" id="docs-sidebar-nav" aria-label="Documentation">
-        <a href="/docs" data-docs-part="sidebar-link" data-overview="" aria-current={slug === "index" ? "page" : undefined} onClick={close}>
+        <a href="/docs" data-docs-part="sidebar-link" className={`${sidebarLinkClass} border border-border bg-secondary font-semibold text-foreground`} aria-current={slug === "index" ? "page" : undefined} onClick={close}>
           <BookOpen size={16} aria-hidden="true" />
-          <span>Overview</span>
-          <ChevronRight size={14} data-docs-part="sidebar-chevron" aria-hidden="true" />
+          <span className="flex-1">Overview</span>
+          <ChevronRight size={14} data-docs-part="sidebar-chevron" className={sidebarChevronClass} aria-hidden="true" />
         </a>
         {sections.map((section) => {
           const Icon = sectionIcons[section as keyof typeof sectionIcons] ?? CircleHelp;
           return (
             <section className="mt-1.5 grid gap-0.5" key={section}>
-              <h2 data-docs-part="sidebar-section">
-                <Icon size={15} aria-hidden="true" /> {section}
+              <h2 data-docs-part="sidebar-section" className="mb-0.5 flex min-h-[26px] items-center gap-[7px] rounded-control bg-secondary px-2 font-mono text-xs font-[650] tracking-[0.07em] text-muted-foreground uppercase">
+                <Icon size={15} aria-hidden="true" className="text-ring" /> {section}
               </h2>
               {docsIn(section).map((d) => (
                 <a
                   key={d.slug}
                   href={`/docs/${d.slug}`}
                   data-docs-part="sidebar-link"
+                  className={sidebarLinkClass}
                   aria-current={d.slug === slug ? "page" : undefined}
                   onClick={close}
                 >
-                  <span>{d.title}</span>
-                  <ChevronRight size={14} data-docs-part="sidebar-chevron" aria-hidden="true" />
+                  <span className="flex-1">{d.title}</span>
+                  <ChevronRight size={14} data-docs-part="sidebar-chevron" className={sidebarChevronClass} aria-hidden="true" />
                 </a>
               ))}
             </section>
@@ -300,17 +303,17 @@ function SearchDocs() {
         aria-controls={showResults ? "docs-search-results" : undefined}
       />
       {query !== "" && (
-        <button type="button" data-docs-part="search-clear" aria-label="Clear search" onClick={() => setQuery("")}>
+        <button type="button" data-docs-part="search-clear" className="absolute top-1/2 right-1.25 grid size-6 -translate-y-1/2 place-items-center rounded-compact p-0 text-[17px]/none text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground" aria-label="Clear search" onClick={() => setQuery("")}>
           ×
         </button>
       )}
       {showResults && (
-        <div data-docs-part="search-results" id="docs-search-results" role="region" aria-label="Documentation search results">
-          {results.length === 0 && <p data-docs-part="search-empty">No results for “{query}”.</p>}
+        <div data-docs-part="search-results" className="absolute top-[calc(100%+7px)] left-0 z-40 max-h-[330px] w-[min(360px,74vw)] overflow-auto rounded-sm border border-border bg-popover shadow-lg" id="docs-search-results" role="region" aria-label="Documentation search results">
+          {results.length === 0 && <p data-docs-part="search-empty" className="p-3 text-[13px] text-muted-foreground">No results for “{query}”.</p>}
           {results.map((r) => (
-            <a key={r.id} href={r.url} onClick={() => setOpen(false)}>
+            <a key={r.id} href={r.url} className="grid gap-0.75 px-3 py-2.5 text-[13px] hover:bg-accent focus-visible:bg-accent" onClick={() => setOpen(false)}>
               <strong>{r.type === "page" ? r.content.split(" — ")[0] : docTitle(r.url)}</strong>
-              <span>{r.content}</span>
+              <span className="line-clamp-2 text-muted-foreground">{r.content}</span>
             </a>
           ))}
         </div>
