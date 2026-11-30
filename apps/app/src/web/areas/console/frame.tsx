@@ -236,6 +236,9 @@ const workspaceFrameClass = cn(cn("contents", ([
   "[@media(width<=720px)]:block [@media(width<=720px)]:p-2 [@media(width<=720px)]:[padding-bottom:calc(88px_+_env(safe-area-inset-bottom))]",
 ].join(" ")));
 
+const consoleViewportClass = cn(workspaceFrameClass, "[&:has([data-console-playground]:not([hidden])_[data-playground-chat])]:[block-size:max(100dvh,_23rem)]",
+  "[@media(width<=720px)]:[&:has([data-console-playground]:not([hidden])_[data-playground-chat])]:flex [@media(width<=720px)]:[&:has([data-console-playground]:not([hidden])_[data-playground-chat])]:flex-col [@media(width<=720px)]:[&:has([data-console-playground]:not([hidden])_[data-playground-chat])]:[block-size:max(100dvh,_calc(27.5rem_+_env(safe-area-inset-bottom)))]");
+
 const workspaceSceneClass = cn(workspaceScene, "[mask-image:radial-gradient(ellipse_96%_85%_at_77%_12%,currentcolor_18%,transparent_91%)]");
 
 const consolePartClass = cn(([
@@ -451,7 +454,7 @@ function ConsoleHeader({
 }) {
   const PageIcon = selected.Icon;
   return (
-    <header className={workspaceHeaderClass} data-console-part="console-bar" data-console-glass="">
+    <header className={cn(workspaceHeaderClass, "[[data-console-part='console-stage']:has([data-console-playground]:not([hidden])_[data-playground-chat])_>_&]:shrink-0")} data-console-part="console-bar" data-console-glass="">
       <div data-console-part="crumb" className={crumbClass} inert={navOpen}>
         <span className={compactBrandClass} data-console-part="compact-brand">
           <Brand />
@@ -733,7 +736,7 @@ export function ConsoleFrame({ section, children }: { section: Section; children
   const inviteUrl = profile?.referral ? `${window.location.origin}/console?ref=${profile.referral}` : undefined;
   return (
     <div className={siteShell} ref={attachConsole} data-site-shell="" data-area="console" data-theme={theme} data-motion={motion ? "on" : "off"}>
-      <div data-console-part="console" className={workspaceFrameClass}>
+      <div data-console-part="console" className={consoleViewportClass}>
       <a className={siteSkipLink} href="#console-content" data-console-part="skip" inert={navOpen}>
         Skip to workspace
       </a>
@@ -750,7 +753,7 @@ export function ConsoleFrame({ section, children }: { section: Section; children
         openSetup={() => setSetupOpen(true)}
       />
       {navOpen && <Button className={cn("hidden", "[@media(width<=720px)]:block [@media(width<=720px)]:fixed [@media(width<=720px)]:z-5 [@media(width<=720px)]:inset-0 [@media(width<=720px)]:[border:none] [@media(width<=720px)]:[touch-action:none] [@media(width<=720px)]:bg-console-dialog-scrim/54")} variant="ghost" size="auto" type="button" data-console-part="nav-scrim" tabIndex={-1} aria-hidden="true" onPointerDown={(event) => event.preventDefault()} onClick={closeNavigation} />}
-      <div className={cn("min-w-0", "[@media(width>720px)]:border [@media(width>720px)]:border-border [@media(width>720px)]:rounded-lg")} ref={attachStage} data-console-part="console-stage">
+      <div className={cn(cn("min-w-0", "[@media(width>720px)]:border [@media(width>720px)]:border-border [@media(width>720px)]:rounded-lg"), "[&:has([data-console-playground]:not([hidden])_[data-playground-chat])]:flex [&:has([data-console-playground]:not([hidden])_[data-playground-chat])]:flex-col [&:has([data-console-playground]:not([hidden])_[data-playground-chat])]:[min-block-size:0] [&:has([data-console-playground]:not([hidden])_[data-playground-chat])]:[flex:1]")} ref={attachStage} data-console-part="console-stage">
         <ConsoleHeader
           selected={selected}
           profile={profile}
@@ -774,7 +777,7 @@ export function ConsoleFrame({ section, children }: { section: Section; children
           }}
           inviteUrl={inviteUrl}
         />
-        <main className={consolePartClass} id="console-content" tabIndex={-1} data-console-part={selected.id === "chat" ? "console-chat" : "console-content"} inert={navOpen}>
+        <main className={cn(consolePartClass, "[&[data-console-part='console-chat']:has([data-console-playground]:not([hidden])_[data-playground-chat])]:flex [&[data-console-part='console-chat']:has([data-console-playground]:not([hidden])_[data-playground-chat])]:flex-col [&[data-console-part='console-chat']:has([data-console-playground]:not([hidden])_[data-playground-chat])]:[min-block-size:0] [&[data-console-part='console-chat']:has([data-console-playground]:not([hidden])_[data-playground-chat])]:[flex:1]")} id="console-content" tabIndex={-1} data-console-part={selected.id === "chat" ? "console-chat" : "console-content"} inert={navOpen}>
           <ConsoleShellContext value={shell}>
             <SessionContext value={session}>
               {selected.id !== "chat" && notices}
