@@ -39,16 +39,20 @@ const statuses = {
   Unreported: "border-warn/48 bg-warn/10 text-warn",
 } satisfies Record<Status, string>;
 const tableRegion = "w-full overflow-x-auto focus-visible:rounded-detail focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(width<=720px)]:overflow-x-visible";
-const teamTable = [
-  "text-left text-[0.82rem] [&_:is(th,td)]:align-top [&_:is(th,td)]:py-[0.86rem] [&_thead_th]:py-[0.72rem]",
-  "[&_tbody_tr]:transition-colors [&_tbody_tr]:duration-[160ms] [@media(width>720px)]:[&_tbody_tr:hover]:bg-accent/30",
-  "[@media(width<=720px)]:block [@media(width<=720px)]:[&_tbody]:block [@media(width<=720px)]:[&_tbody]:w-full [@media(width<=720px)]:[&_thead]:sr-only",
-  "[@media(width<=720px)]:[&_tbody_tr]:my-2.5 [@media(width<=720px)]:[&_tbody_tr]:grid [@media(width<=720px)]:[&_tbody_tr]:grid-cols-2 [@media(width<=720px)]:[&_tbody_tr]:gap-x-3.5 [@media(width<=720px)]:[&_tbody_tr]:gap-y-[11px] [@media(width<=720px)]:[&_tbody_tr]:rounded-sm [@media(width<=720px)]:[&_tbody_tr]:border [@media(width<=720px)]:[&_tbody_tr]:border-border [@media(width<=720px)]:[&_tbody_tr]:bg-card [@media(width<=720px)]:[&_tbody_tr]:px-3.5 [@media(width<=720px)]:[&_tbody_tr]:py-[13px]",
-  "[@media(width<=720px)]:[&_tbody_tr_:is(th,td)]:min-w-0 [@media(width<=720px)]:[&_tbody_tr_:is(th,td)]:border-0 [@media(width<=720px)]:[&_tbody_tr_:is(th,td)]:p-0 [@media(width<=720px)]:[&_tbody_tr_:is(th,td)]:whitespace-normal [@media(width<=720px)]:[&_tbody_tr_:is(th,td)]:[overflow-wrap:anywhere]",
-  "[@media(width<=720px)]:[&_th[scope=row]]:col-span-full [@media(width<=720px)]:[&_th[scope=row]]:font-[550] [@media(width<=720px)]:[&_td[data-span]]:col-span-full",
-  "[@media(width<=720px)]:[&_td[data-label]]:grid [@media(width<=720px)]:[&_td[data-label]]:content-start [@media(width<=720px)]:[&_td[data-label]]:justify-items-start [@media(width<=720px)]:[&_td[data-label]]:gap-[3px]",
-  "[@media(width<=720px)]:[&_td[data-label]]:before:font-mono [@media(width<=720px)]:[&_td[data-label]]:before:text-[10.5px] [@media(width<=720px)]:[&_td[data-label]]:before:font-[540] [@media(width<=720px)]:[&_td[data-label]]:before:tracking-[0.07em] [@media(width<=720px)]:[&_td[data-label]]:before:text-muted-foreground [@media(width<=720px)]:[&_td[data-label]]:before:uppercase [@media(width<=720px)]:[&_td[data-label]]:before:content-[attr(data-label)]",
+const teamTable = "text-left text-[0.82rem] [&_:is(th,td)]:py-[0.86rem] [&_thead_th]:py-[0.72rem] [@media(width<=720px)]:block [@media(width<=720px)]:[&_tbody_tr_:is(th,td)]:p-0";
+const teamTableHead = "[@media(width<=720px)]:sr-only";
+const teamTableBody = "[@media(width<=720px)]:block [@media(width<=720px)]:w-full";
+const teamTableRow = [
+  "transition-colors duration-[160ms] [@media(width>720px)]:[&:hover]:bg-accent/30",
+  "[@media(width<=720px)]:my-2.5 [@media(width<=720px)]:grid [@media(width<=720px)]:grid-cols-2 [@media(width<=720px)]:gap-x-3.5 [@media(width<=720px)]:gap-y-[11px] [@media(width<=720px)]:rounded-sm [@media(width<=720px)]:border [@media(width<=720px)]:border-border [@media(width<=720px)]:bg-card [@media(width<=720px)]:px-3.5 [@media(width<=720px)]:py-[13px]",
 ].join(" ");
+const teamTableCell = "align-top [@media(width<=720px)]:min-w-0 [@media(width<=720px)]:border-0 [@media(width<=720px)]:wrap-anywhere [@media(width<=720px)]:whitespace-normal";
+const teamRowHeading = cn(teamTableCell, "[@media(width<=720px)]:col-span-full [@media(width<=720px)]:font-[550]");
+const teamLabeledCell = cn(
+  teamTableCell,
+  "[@media(width<=720px)]:data-[span]:col-span-full [@media(width<=720px)]:grid [@media(width<=720px)]:content-start [@media(width<=720px)]:justify-items-start [@media(width<=720px)]:gap-[3px]",
+  "[@media(width<=720px)]:before:font-mono [@media(width<=720px)]:before:text-[10.5px] [@media(width<=720px)]:before:font-[540] [@media(width<=720px)]:before:tracking-[0.07em] [@media(width<=720px)]:before:text-muted-foreground [@media(width<=720px)]:before:uppercase [@media(width<=720px)]:before:content-[attr(data-label)]",
+);
 
 const sevenDays = 7 * 86_400_000;
 const budgetWarningRatio = 0.8;
@@ -387,25 +391,25 @@ function ProjectWorkspace({
           ) : (
             <div data-teams-part="table-wrap" className={tableRegion} tabIndex={0} aria-label="Project key table" role="region">
               <Table className={teamTable}>
-                <thead>
+                <thead className={teamTableHead}>
                   <tr>
-                    <th scope="col">Key</th>
-                    <th scope="col">Usage</th>
-                    <th scope="col">Limits</th>
-                    {canManage && <th scope="col" data-teams-part="actions-head" className="text-right [@media(width<=720px)]:text-left">Actions</th>}
+                    <th scope="col" className="align-top">Key</th>
+                    <th scope="col" className="align-top">Usage</th>
+                    <th scope="col" className="align-top">Limits</th>
+                    {canManage && <th scope="col" data-teams-part="actions-head" className="text-right align-top [@media(width<=720px)]:text-left">Actions</th>}
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className={teamTableBody}>
                   {projectKeys.map((key) => (
-                    <tr key={key.id}>
-                      <th scope="row">
+                    <tr className={teamTableRow} key={key.id}>
+                      <th scope="row" className={teamRowHeading}>
                         <div data-teams-part="key-title" className="grid gap-[0.28rem] [@media(width>720px)]:min-w-44">
                           <strong className="font-[620]">{key.label}</strong>
                           <code className={readonlyKey}>{key.prefix}…</code>
                         </div>
                       </th>
-                      <td data-label="Used and held" data-teams-part="number" className="font-[570] tabular-nums">{creditBalance(key.spent)}</td>
-                      <td data-label="Limits">
+                      <td data-label="Used and held" data-teams-part="number" className={cn(teamLabeledCell, "font-[570] tabular-nums")}>{creditBalance(key.spent)}</td>
+                      <td className={teamLabeledCell} data-label="Limits">
                         <div data-teams-part="key-limits" className="grid gap-1 text-[0.78rem] whitespace-normal text-muted-foreground [&>div:first-child]:text-foreground">
                           <div>{key.cap === 0 ? "No lifetime cap" : creditBalance(key.cap) + " lifetime"}</div>
                           {key.dailyCap !== 0 && <div>{creditBalance(key.dailyCap)} daily</div>}
@@ -413,7 +417,7 @@ function ProjectWorkspace({
                         </div>
                       </td>
                       {canManage && (
-                        <td data-label="Actions" data-span data-teams-part="table-actions" className="text-right [@media(width<=720px)]:text-left">
+                        <td data-label="Actions" data-span data-teams-part="table-actions" className={cn(teamLabeledCell, "text-right [@media(width<=720px)]:text-left")}>
                           <ConfirmAction
                             label="Revoke key"
                             message={`Revoke ${key.label} immediately?`}
@@ -440,23 +444,23 @@ function ProjectWorkspace({
         ) : (
           <div data-teams-part="table-wrap" className={tableRegion} tabIndex={0} aria-label="Project request table" role="region">
             <Table className={teamTable}>
-              <thead>
+              <thead className={teamTableHead}>
                 <tr>
-                  <th scope="col">Request</th>
-                  <th scope="col">Key</th>
-                  <th scope="col">Billing</th>
+                  <th scope="col" className="align-top">Request</th>
+                  <th scope="col" className="align-top">Key</th>
+                  <th scope="col" className="align-top">Billing</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className={teamTableBody}>
                 {requests.map((row) => (
-                  <tr key={row.id}>
-                    <th scope="row" data-teams-part="request" className="[@media(width>720px)]:min-w-64">
+                  <tr className={teamTableRow} key={row.id}>
+                    <th scope="row" data-teams-part="request" className={cn(teamRowHeading, "[@media(width>720px)]:min-w-64")}>
                       <div className="font-[570] [overflow-wrap:anywhere]">{row.model}</div>
                       <p data-teams-part="caption" className={teamCaption}>{dateTime(row.time)}</p>
                       <code data-teams-part="reference" className={readonlyKey}>{row.id}</code>
                     </th>
-                    <td data-label="Key">{row.keyName}</td>
-                    <td data-label="Billing" data-span>
+                    <td className={teamLabeledCell} data-label="Key">{row.keyName}</td>
+                    <td className={teamLabeledCell} data-label="Billing" data-span>
                       <div data-teams-part="billing" className="flex flex-wrap items-center gap-[0.55rem] [@media(width<=720px)]:flex-col [@media(width<=720px)]:items-start [@media(width<=720px)]:gap-[0.35rem]">
                         <span data-teams-part="status" className={cn(statusPill, statuses[row.status])} data-status={row.status}>{usageStatuses[row.status]}</span>
                         {row.status !== "Failed" && <span data-teams-part="number" className="font-[570] tabular-nums">{creditBalance(row.cost)}</span>}

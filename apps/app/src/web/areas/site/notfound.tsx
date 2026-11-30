@@ -1,6 +1,6 @@
 // spec/app/nav.md, "Story: Move around"
 import { ArrowUpRight } from "lucide-react";
-import { CorrespondenceHero, correspondenceHeading, correspondenceLabel, correspondenceLinks, correspondencePage } from "./CorrespondenceHero.tsx";
+import { CorrespondenceHero, correspondenceAction, correspondenceHeading, correspondenceLabel, correspondenceNotes, correspondencePage } from "./CorrespondenceHero.tsx";
 import { ProductIcon } from "./icons.tsx";
 import { PlatformLinks } from "./products.tsx";
 import { textLink } from "./ui.ts";
@@ -29,22 +29,22 @@ export function NotFound() {
         actionsLabel="Recovery actions"
         asideLabel="Address"
       >
-        <a href="/">
+        <a className={correspondenceAction} href="/">
           Sonnely home <ArrowUpRight size={15} aria-hidden="true" />
         </a>
       </CorrespondenceHero>
-      <section className={correspondenceLinks} data-cor-terms="" aria-labelledby="notfound-recovery">
-        <header>
+      <section className={correspondenceNotes.root} data-cor-terms="" aria-labelledby="notfound-recovery">
+        <header className={correspondenceNotes.header}>
           <span className={correspondenceLabel}>Where to go next</span>
           <h2 className={correspondenceHeading} id="notfound-recovery">Open desks</h2>
         </header>
-        <div>
+        <div className={correspondenceNotes.cards}>
           {recoveryLinks.map(([href, label, description, icon]) => (
-            <article key={href}>
-              <ProductIcon name={icon} size={19} />
-              <h3>{label}</h3>
-              <p>{description}</p>
-              <a href={href}>
+            <article className={correspondenceNotes.card} key={href}>
+              <ProductIcon className="text-primary" name={icon} size={19} />
+              <h3 className={correspondenceNotes.title}>{label}</h3>
+              <p className={correspondenceNotes.copy}>{description}</p>
+              <a className={correspondenceAction} href={href}>
                 {label} <ArrowUpRight size={14} aria-hidden="true" />
               </a>
             </article>

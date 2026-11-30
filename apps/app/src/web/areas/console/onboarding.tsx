@@ -26,70 +26,36 @@ const onboardingBrandClass = cn("pointer-events-none w-fit", ([
   "[@media(width>=691px)]:[--wordmark-ink:var(--onboarding-scene-ink)] [@media(width>=691px)]:flex [@media(width>=691px)]:items-center [@media(width>=691px)]:[gap:0.65rem]",
 ].join(" ")));
 
-const onboardingOrbitClass = cn("grid place-items-center justify-self-center w-38 aspect-square relative isolate", ([
-  "[&::after]:[content:''] [&::after]:absolute [&::after]:[inset:-1px] [&::after]:[border-radius:inherit] [&::after]:border [&::after]:border-transparent [&::after]:[border-top-color:var(--onboarding-scene-accent)] [&::after]:border-r-onboarding-scene-accent/26 [&::after]:animate-workspace-onboarding-orbit",
-  "rounded-full bg-radial from-onboarding-scene-orbit/32 to-transparent to-68% border border-dashed border-onboarding-scene-rim/42",
+const onboardingOrbitClass = [
+  "relative isolate grid w-38 aspect-square place-items-center justify-self-center rounded-full border border-dashed border-onboarding-scene-rim/42 bg-radial from-onboarding-scene-orbit/32 to-transparent to-68%",
   "[@media(width<=690px)]:w-[3.9rem]",
-  "motion-reduce:[&::after]:animate-none",
-].join(" ")));
+].join(" ");
 
-const onboardingOrbitCoreClass = cn("grid place-items-center w-[4.9rem] aspect-square", ([
-  "rounded-panel bg-onboarding-scene-core/94 border border-solid border-onboarding-scene-rim/42 shadow-lg text-onboarding-scene-core-ink",
+const onboardingOrbitCoreClass = [
+  "grid w-[4.9rem] aspect-square place-items-center rounded-panel border border-onboarding-scene-rim/42 bg-onboarding-scene-core/94 text-onboarding-scene-core-ink shadow-lg",
   "[@media(width<=690px)]:w-[3.2rem] [@media(width<=690px)]:rounded-lg",
-  "[@media(width<=690px)]:[&_svg]:w-[23px]",
-].join(" ")));
+].join(" ");
 
-const onboardingNodesClass = cn("grid gap-[0.3rem]", ([
-  "[&_div]:flex [&_div]:items-center [&_div]:[gap:0.65rem] [&_div]:[padding:0.55rem_0.65rem] [&_div]:text-onboarding-scene-muted [&_div]:border [&_div]:border-transparent [&_div]:rounded-sm [&_div]:text-[0.84rem] [&_div]:[transition:background_180ms,_border-color_180ms]",
-  "[&_div[data-current='true']]:border-onboarding-scene-rim/42 [&_div[data-current='true']]:text-onboarding-scene-ink [&_div[data-current='true']]:bg-onboarding-scene-current/85",
-  "[@media(width<=690px)]:flex [@media(width<=690px)]:flex-wrap [@media(width<=690px)]:justify-center",
-  "[@media(width<=690px)]:[&_div]:[padding:0.35rem] [@media(width<=690px)]:[&_div]:text-[0.7rem]",
-  "[@media(width<=690px)]:[&_div_span]:hidden",
-  "[@media(width<=690px)]:[&_div[data-current='true']_span]:inline",
-  "motion-reduce:[&_div]:[transition:none]",
-].join(" ")));
+const onboardingNodeClass = [
+  "flex items-center [gap:0.65rem] rounded-sm border [padding:0.55rem_0.65rem] text-[0.84rem]",
+  "motion-safe:[transition:background_180ms,_border-color_180ms]",
+  "[@media(width<=690px)]:p-[0.35rem] [@media(width<=690px)]:text-[0.7rem]",
+].join(" ");
 
-const onboardingProgressClass = cn("m-0 p-0 flex flex-wrap items-center [gap:0.35rem_0.8rem] list-none", ([
-  "[&_li]:inline-flex [&_li]:items-center [&_li]:[gap:0.25rem]",
-  "[&_li[aria-current]]:text-foreground [&_li[aria-current]]:underline [&_li[aria-current]]:[text-underline-offset:0.35rem] [&_li[aria-current]]:[text-decoration-color:var(--ring)]",
-  "text-muted-foreground text-[0.72rem] font-[650]",
+const onboardingProgressClass = [
+  "m-0 flex list-none flex-wrap items-center [gap:0.35rem_0.8rem] p-0 text-[0.72rem] font-[650] text-muted-foreground",
   "[@media(width<=360px)]:[gap:0.2rem_0.45rem]",
-].join(" ")));
+].join(" ");
 
-const onboardingCloseClass = cn("grid place-items-center min-w-11 min-h-11", ([
-  "rounded-sm text-muted-foreground [background-color:var(--effect-glass)] border border-border",
-  "[&:hover]:text-foreground [&:hover]:bg-secondary",
-].join(" ")));
-
-const onboardingStepClass = cn("my-auto [padding-block:1.6rem_0.75rem] grid gap-4", ([
+const onboardingStepClass = [
+  "my-auto grid gap-4 [padding-block:1.6rem_0.75rem]",
   "[&_h2]:text-foreground [&_h2]:m-0 [&_h2]:text-[clamp(1.9rem,_4vw,_3.2rem)] [&_h2]:tracking-[-0.055em] [&_h2]:leading-[1.03] [&_h2]:[outline:none] [&_h2]:[text-wrap:balance]",
   "[&_p]:m-0 [&_p]:text-muted-foreground",
-  "animate-workspace-onboarding-step",
+  "motion-safe:animate-workspace-onboarding-step",
   "[@media(width<=690px)]:[padding-block:1.1rem_0.35rem]",
-  "motion-reduce:animate-none",
-].join(" ")));
+].join(" ");
 
-const formClass = cn("gap-4", ([
-  "[&_input]:w-full",
-  "[&_button]:[justify-self:start]",
-  "grid [gap:0.6rem]",
-  "[&_label]:grid [&_label]:[gap:0.6rem]",
-].join(" ")));
-
-const onboardingTourNoteClass = ([
-  "animate-workspace-onboarding-note",
-  "motion-reduce:animate-none",
-].join(" "));
-
-const onboardingTourClass = cn("flex flex-wrap gap-[0.4rem]", ([
-  "[&_button]:inline-flex [&_button]:items-center [&_button]:[gap:0.35rem] [&_button]:[padding:0.45rem_0.6rem] [&_button]:min-h-11 [&_button]:rounded-sm [&_button]:text-foreground [&_button]:[background-color:var(--effect-glass)] [&_button]:border [&_button]:border-border [&_button]:text-[0.8rem]",
-  "[&_button[aria-pressed='true']]:text-foreground [&_button[aria-pressed='true']]:border-ring [&_button[aria-pressed='true']]:bg-ring/14",
-].join(" ")));
-
-const errorClass = ([
-  "[&:is(.error,_[data-onboarding-part='error'],_[data-wallet-error])]:[border:1px_solid] [&:is(.error,_[data-onboarding-part='error'],_[data-wallet-error])]:[padding:11px_14px] [&:is(.error,_[data-onboarding-part='error'],_[data-wallet-error])]:rounded-control [&:is(.error,_[data-onboarding-part='error'],_[data-wallet-error])]:[overflow-wrap:anywhere]",
-  "[&:is(.error,_[data-terms='error'],_[data-onboarding-part='error'],_[data-wallet-error])]:text-destructive [&:is(.error,_[data-terms='error'],_[data-onboarding-part='error'],_[data-wallet-error])]:bg-destructive/13 [&:is(.error,_[data-terms='error'],_[data-onboarding-part='error'],_[data-wallet-error])]:border-destructive/42",
-].join(" "));
+const tourButtonClass = "inline-flex min-h-11 items-center gap-[0.35rem] rounded-sm border [padding:0.45rem_0.6rem] text-[0.8rem] leading-[calc(10/7)] text-foreground hover:text-foreground";
 
 const tour = [
   { name: "Playground", detail: "Compare models and send a private inference request.", href: "/console/chat", Icon: MessageSquare },
@@ -196,17 +162,21 @@ export function Onboarding({
           </div>
           <div data-onboarding-part="stage" className={cn("grid gap-6 [padding-block:1rem_0]", "[@media(width<=690px)]:grid-cols-[auto_minmax(0,_1fr)] [@media(width<=690px)]:items-center [@media(width<=690px)]:[gap:0.5rem] [@media(width<=690px)]:p-0")}>
             <div data-onboarding-part="orbit" className={onboardingOrbitClass}>
+              <span className="absolute -inset-px [border-radius:inherit] border border-transparent border-r-onboarding-scene-accent/26 border-t-onboarding-scene-accent motion-safe:animate-workspace-onboarding-orbit" />
               <div data-onboarding-part="orbit-core" className={onboardingOrbitCoreClass}>
-                <ActiveIcon size={36} strokeWidth={1.4} />
+                <ActiveIcon className="[@media(width<=690px)]:w-[23px]" size={36} strokeWidth={1.4} />
               </div>
             </div>
-            <div data-onboarding-part="nodes" className={onboardingNodesClass}>
-              {tour.map(({ name, Icon }, index) => (
-                <div key={name} data-current={index === page}>
-                  <Icon size={15} />
-                  <span>{name}</span>
-                </div>
-              ))}
+            <div data-onboarding-part="nodes" className="grid gap-[0.3rem] [@media(width<=690px)]:flex [@media(width<=690px)]:flex-wrap [@media(width<=690px)]:justify-center">
+              {tour.map(({ name, Icon }, index) => {
+                const current = index === page;
+                return (
+                  <div key={name} data-current={current} className={cn(onboardingNodeClass, current ? "border-onboarding-scene-rim/42 bg-onboarding-scene-current/85 text-onboarding-scene-ink" : "border-transparent text-onboarding-scene-muted")}>
+                    <Icon size={15} />
+                    <span className={current ? undefined : "[@media(width<=690px)]:hidden"}>{name}</span>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </aside>
@@ -214,15 +184,15 @@ export function Onboarding({
           <header data-onboarding-part="toolbar" className={cn("flex justify-between items-center gap-[0.65rem]", "[@media(width<=360px)]:items-start [@media(width<=360px)]:[gap:0.5rem]")}>
             <ol aria-label="Setup progress" data-onboarding-part="progress" className={onboardingProgressClass}>
               {["Connect", "Profile", "Get started"].map((label, index) => (
-                <li className={"[[data-onboarding-part='progress']_li&[data-done='true']_svg]:text-ring"} key={label} aria-current={index === progress ? "step" : undefined} data-done={index < progress}>
-                  {index < progress && <Check size={12} aria-hidden />}
+                <li className={cn("inline-flex items-center gap-1", index === progress && "text-foreground underline underline-offset-[0.35rem] decoration-ring")} key={label} aria-current={index === progress ? "step" : undefined} data-done={index < progress}>
+                  {index < progress && <Check size={12} className="text-ring" aria-hidden />}
                   {label}
                 </li>
               ))}
             </ol>
             <div data-onboarding-part="toolbar-controls" className="flex items-center flex-none gap-[0.45rem]">
               <ThemeSwitch choose={(next) => void onChooseTheme(next)} />
-              <Button variant="ghost" size="auto" data-onboarding-part="close" className={onboardingCloseClass} type="button" onClick={close} disabled={busy} aria-label="Close setup">
+              <Button variant="ghost" size="auto" data-onboarding-part="close" className="grid min-h-11 min-w-11 place-items-center rounded-sm border border-border [background-color:var(--effect-glass)] text-muted-foreground hover:bg-secondary hover:text-foreground" type="button" onClick={close} disabled={busy} aria-label="Close setup">
                 <X size={19} />
               </Button>
             </div>
@@ -248,13 +218,13 @@ export function Onboarding({
               </>
             )}
             {step === "profile" && (
-              <form data-onboarding-part="form" className={formClass} onSubmit={(event) => void saveProfile(event)}>
+              <form data-onboarding-part="form" className="grid gap-4" onSubmit={(event) => void saveProfile(event)}>
                 <p>Give your console a personal touch. You can change this anytime in Settings.</p>
-                <label>
+                <label className="grid gap-[0.6rem]">
                   Display name <span className="text-sm text-muted-foreground">Optional</span>
-                  <Input className="h-auto" value={name} onChange={(event) => setName(event.target.value)} maxLength={60} autoComplete="nickname" placeholder="Your name" />
+                  <Input className="h-auto w-full" value={name} onChange={(event) => setName(event.target.value)} maxLength={60} autoComplete="nickname" placeholder="Your name" />
                 </label>
-                <Button type="submit" size="touch" disabled={busy}>
+                <Button className="justify-self-start" type="submit" size="touch" disabled={busy}>
                   {busy ? "Saving…" : "Continue"} <ArrowRight size={16} aria-hidden />
                 </Button>
               </form>
@@ -280,12 +250,12 @@ export function Onboarding({
             )}
             {step === "tour" && (
               <>
-                <p className={onboardingTourNoteClass} key={page} data-onboarding-part="tour-note">
+                <p className="motion-safe:animate-workspace-onboarding-note" key={page} data-onboarding-part="tour-note">
                   {active.detail}
                 </p>
-                <div data-onboarding-part="tour-nav" className={onboardingTourClass} aria-label="Tour stops">
+                <div data-onboarding-part="tour-nav" className="flex flex-wrap gap-[0.4rem]" aria-label="Tour stops">
                   {tour.map(({ name, Icon }, index) => (
-                    <Button variant="ghost" size="auto" key={name} type="button" aria-pressed={index === page} onClick={() => setPage(index)}>
+                    <Button variant="ghost" size="auto" key={name} type="button" className={cn(tourButtonClass, index === page ? "border-ring bg-ring/14 hover:bg-ring/14" : "border-border [background-color:var(--effect-glass)] hover:[background-color:var(--effect-glass)]")} aria-pressed={index === page} onClick={() => setPage(index)}>
                       <Icon size={16} aria-hidden /> {name}
                     </Button>
                   ))}
@@ -303,7 +273,7 @@ export function Onboarding({
               </>
             )}
             {error && (
-              <p className={errorClass} data-onboarding-part="error" role="alert">
+              <p className="rounded-control border border-destructive/42 bg-destructive/13 px-3.5 py-[11px] wrap-anywhere [&[role]]:text-destructive" data-onboarding-part="error" role="alert">
                 {error}
               </p>
             )}

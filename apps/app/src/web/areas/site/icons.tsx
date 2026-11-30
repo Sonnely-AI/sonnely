@@ -31,7 +31,7 @@ const icons = {
   Wallet,
 } as const;
 
-export function ProductIcon({ name, size }: { name: string; size: number }) {
+export function ProductIcon({ name, size, className }: { name: string; size: number; className?: string }) {
   const Icon = (icons as Record<string, (typeof icons)[keyof typeof icons]>)[name] ?? Box;
-  return <Icon size={size} aria-hidden="true" />;
+  return <Icon className={className} size={size} aria-hidden="true" />;
 }

@@ -20,7 +20,7 @@ import {
   Terminal,
   Wallet,
 } from "lucide-react";
-import { useCallback, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { Fragment, useCallback, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { catalog } from "../../../../gen/app__models.ts";
 import type { CatalogEntry, Route } from "../../../../gen/app__models.ts";
 import { useAmbientMotion } from "./chrome.tsx";
@@ -47,17 +47,13 @@ import {
 } from "./content.ts";
 import { articles } from "./journal.ts";
 import { PlatformLinks } from "./products.tsx";
+import { PreviewCaption, PreviewFacts, PreviewMetric, sitePreview, splitPreviewBody } from "./preview.tsx";
 import { ProductIcon } from "./icons.tsx";
 import {
   cardLinkArrow,
   eyebrow,
-  markColors,
-  modelMark,
-  sectionHead,
   textLink,
   siteContainer,
-  sitePreview,
-  previewBody,
   siteQuestions,
   siteQuestion,
   siteQuestionSummary,
@@ -91,6 +87,13 @@ const demoSyntaxLanguages = {
   Python: "python",
   JavaScript: "javascript",
 } as const satisfies Record<DemoLanguage, SyntaxLanguage>;
+
+const homeSectionHeader = cn(
+  siteReveal,
+  "mb-[clamp(25px,3.65vw,47px)] flex items-end justify-between [gap:10px_28px] [@media(width<=600px)]:flex-wrap [@media(width<=600px)]:items-start",
+);
+const homeSectionTitle = "text-(length:--home-title) font-[660] leading-[1.04] tracking-[-0.055em] text-balance";
+const homeSectionLink = cn(textLink, "min-h-9 flex-none text-ring [@media(width<=780px)]:min-h-11");
 
 const track = `polygon(${[
   ...requestPathPoints.map(([x, y]) => `${x}% ${y}%`),
@@ -187,7 +190,7 @@ function RequestPath() {
           } as CSSProperties
         }
       >
-        <div className={"[[data-request-stage]_>_&]:absolute [[data-request-stage]_>_&]:[z-index:-2] [[data-request-stage]_>_&]:inset-0"} role="img" aria-label="Illustration of a Japanese forest village">
+        <div className="absolute inset-0 -z-2" role="img" aria-label="Illustration of a Japanese forest village">
           <Scene variant="hero" />
         </div>
         <div className={cn(
@@ -197,7 +200,6 @@ function RequestPath() {
           <div className={cn(
             "absolute inset-0",
             "[background:--alpha(var(--art-track)_/_58%)] [clip-path:var(--route-shape)]",
-            "[[data-request-track-progress]_&]:[background:var(--route)]",
           )} data-request-track-line="" />
           <div className={cn(
             "absolute inset-0",
@@ -205,8 +207,7 @@ function RequestPath() {
           )} data-request-track-progress="">
             <div className={cn(
               "absolute inset-0",
-              "[background:--alpha(var(--art-track)_/_58%)] [clip-path:var(--route-shape)]",
-              "[[data-request-track-progress]_&]:[background:var(--route)]",
+              "[background:var(--route)] [clip-path:var(--route-shape)]",
             )} data-request-track-line="" />
           </div>
           <span className={cn(
@@ -219,7 +220,7 @@ function RequestPath() {
           {requestPathSteps.map(({ point, label, short, icon }, index) => (
             <Button variant="ghost" size="auto"
               className={cn(
-                "absolute grid place-items-center p-0",
+                "group/station absolute grid place-items-center p-0",
                 "w-11 h-11 [transform:translate(-50%,_-50%)] border-0 rounded-full bg-transparent text-art-pure",
                 "focus-visible:[outline-color:var(--art-pure)] focus-visible:[outline-offset:1px]",
               )} type="button"
@@ -235,20 +236,18 @@ function RequestPath() {
               onClick={() => activate(index)}
             >
               <span className={cn(
-                "grid place-items-center",
-                "[border:1px_solid_--alpha(var(--art-pure)_/_58%)] [background:--alpha(var(--art-station)_/_84%)] shadow-station-control",
-                "w-8.5 h-8.5 rounded-full [transition:box-shadow_200ms,_background_200ms]",
-                "[[data-request-station][aria-pressed='true']_&]:[border-color:var(--route)] [[data-request-station][aria-pressed='true']_&]:bg-primary [[data-request-station][aria-pressed='true']_&]:shadow-station-selected",
-                "motion-safe:[[data-request-station][aria-pressed='true']_&::after]:absolute motion-safe:[[data-request-station][aria-pressed='true']_&::after]:inset-[3px] motion-safe:[[data-request-station][aria-pressed='true']_&::after]:[border:1px_solid_var(--route)] motion-safe:[[data-request-station][aria-pressed='true']_&::after]:rounded-full motion-safe:[[data-request-station][aria-pressed='true']_&::after]:content-[''] motion-safe:[[data-request-station][aria-pressed='true']_&::after]:pointer-events-none motion-safe:[[data-request-station][aria-pressed='true']_&::after]:animate-request-ripple",
+                "grid place-items-center w-8.5 h-8.5 rounded-full [transition:box-shadow_200ms,_background_200ms]",
+                active === index
+                  ? "[border:1px_solid_var(--route)] bg-primary shadow-station-selected motion-safe:after:absolute motion-safe:after:inset-[3px] motion-safe:after:[border:1px_solid_var(--route)] motion-safe:after:rounded-full motion-safe:after:content-[''] motion-safe:after:pointer-events-none motion-safe:after:animate-request-ripple"
+                  : "[border:1px_solid_--alpha(var(--art-pure)_/_58%)] [background:--alpha(var(--art-station)_/_84%)] shadow-station-control",
               )} data-request-station-icon="">
                 <ProductIcon name={icon} size={16} />
               </span>
               <span className={cn(
                 "absolute content-center",
                 "[border:1px_solid_--alpha(var(--art-pure)_/_58%)] [background:--alpha(var(--art-station)_/_84%)] shadow-station-control",
-                "[left:calc(100%_+_1px)] min-h-7 [padding:3px_8px] rounded-compact text-[12px] font-[570] whitespace-nowrap",
-                "[[data-request-station]:last-child_&]:left-auto [[data-request-station]:last-child_&]:[right:calc(100%_+_1px)]",
-                "[[data-request-station]:hover_&]:bg-art-station-hover",
+                "min-h-7 [padding:3px_8px] rounded-compact text-[12px] font-[570] whitespace-nowrap group-[:hover]/station:bg-art-station-hover",
+                index === requestPathSteps.length - 1 ? "[right:calc(100%_+_1px)]" : "[left:calc(100%_+_1px)]",
                 "[@media(width<=360px)]:min-h-[23px] [@media(width<=360px)]:[padding-inline:5px] [@media(width<=360px)]:text-[10px]",
               )} data-request-station-label="">{short}</span>
             </Button>
@@ -258,41 +257,30 @@ function RequestPath() {
       <div className={cn(
         "grid items-center",
         "grid-cols-[minmax(138px,_0.48fr)_minmax(0,_1.65fr)_minmax(264px,_0.9fr)] [gap:12px_clamp(12px,_2.5vw,_38px)] min-h-22 [padding:15px_clamp(14px,_2vw,_27px)] border border-border [border-top:0] [border-radius:0_0_var(--radius-xl)_var(--radius-xl)] [background:linear-gradient(180deg,_var(--popover),_var(--card))] shadow-request-caption",
-        "[&_h2]:text-foreground [&_h2]:text-[14px] [&_h2]:font-[620] [&_h2]:tracking-[-0.01em]",
-        "[&_p]:text-muted-foreground [&_p]:text-[14px]",
-        "[&_strong]:text-foreground [&_strong]:font-[580]",
-        "[&_a]:min-h-9",
         "[@media(width<=780px)]:min-h-41 [@media(width<=780px)]:grid-cols-[minmax(0,_1fr)] [@media(width<=780px)]:[align-content:start] [@media(width<=780px)]:gap-2 [@media(width<=780px)]:[padding-block:13px]",
-        "[@media(width<=780px)]:[&_a]:min-h-11",
-        "[&_a_svg]:[flex:none]",
       )} data-request-caption="">
         <div className={cn(
           "grid gap-1",
           "[@media(width<=780px)]:grid-cols-[1fr_auto] [@media(width<=780px)]:items-baseline",
         )} data-request-caption-heading="">
-          <h2 id="request-path-title">Follow the request</h2>
+          <h2 className="text-foreground text-[14px] font-[620] tracking-[-0.01em]" id="request-path-title">Follow the request</h2>
           <span className={"text-muted-foreground [font:500_11px_var(--font-mono)]"} data-request-step-count="">
             Step {active + 1} of {requestPathSteps.length}
           </span>
         </div>
-        <div className={cn(
-          "grid items-center",
-          "[&_>_*]:[grid-area:1_/_1]",
-        )} data-request-caption-copy="">
+        <div className="grid items-center" data-request-caption-copy="">
           <div className={cn(
-            "grid items-center",
-            "[&_>_p]:[grid-area:1_/_1]",
-            "[visibility:hidden] [user-select:none]",
+            "grid items-center [grid-area:1_/_1] invisible select-none",
           )} data-request-caption-measure="" aria-hidden="true">
             {requestPathSteps.map(({ label, description }) => (
-              <p key={label}>
-                <strong>{label}.</strong> {description}
+              <p className="text-muted-foreground text-[14px] [grid-area:1_/_1]" key={label}>
+                <strong className="text-foreground font-[580]">{label}.</strong> {description}
               </p>
             ))}
           </div>
-          <div id="request-path-detail" aria-live={looping ? "off" : "polite"} aria-atomic="true">
-            <p key={step.label}>
-              <strong>{step.label}.</strong> {step.description}
+          <div className="[grid-area:1_/_1]" id="request-path-detail" aria-live={looping ? "off" : "polite"} aria-atomic="true">
+            <p className="text-muted-foreground text-[14px]" key={step.label}>
+              <strong className="text-foreground font-[580]">{step.label}.</strong> {step.description}
             </p>
           </div>
         </div>
@@ -300,12 +288,11 @@ function RequestPath() {
           "grid items-center",
           "grid-cols-[minmax(0,_1fr)_auto] [gap:clamp(6px,_1.2vw,_16px)]",
         )} data-request-caption-actions="">
-          <a href={step.link} className={textLink}>
-            <span>{step.action}</span> <ArrowUpRight size={15} />
+          <a href={step.link} className={cn(textLink, "min-h-9 [@media(width<=780px)]:min-h-11")}>
+            <span>{step.action}</span> <ArrowUpRight size={15} className="flex-none" />
           </a>
           <Button className={cn(
-            "[&:is([data-motion-toggle='switch'],_[data-request-tour-button]):disabled]:opacity-48 [&:is([data-motion-toggle='switch'],_[data-request-tour-button]):disabled]:saturate-30",
-            "[[data-request-caption]_&]:min-h-11 [[data-request-caption]_&]:min-w-33 [[data-request-caption]_&]:[padding-inline:11px]",
+            "disabled:opacity-48 disabled:saturate-30 min-w-33 [padding-inline:11px]",
           )}
             type="button"
             variant="outline" size="touch"
@@ -339,35 +326,21 @@ function HomeDemo() {
 
   return (
     <section className={"[padding-block:clamp(30px,_4.6vw,_64px)_clamp(34px,_4.5vw,_60px)]"} data-home-quickstart="" id="quickstart" aria-labelledby="home-quickstart-heading">
-      <div className={cn(
-        sectionHead,
-        siteReveal,
-      )} data-reveal="rise">
+      <div className={cn(siteReveal, "mb-[clamp(22px,3.2vw,40px)] flex flex-wrap items-end justify-between [gap:12px_30px]")} data-reveal="rise">
         <div>
-          <h2 id="home-quickstart-heading">Your first API request.</h2>
+          <h2 className={homeSectionTitle} id="home-quickstart-heading">Your first API request.</h2>
         </div>
-        <div className={cn(
-          "grid justify-items-start gap-1",
-          "max-w-[42ch]",
-          "[&_>_p]:text-muted-foreground [&_>_p]:text-[0.9375rem] [&_>_p]:leading-[1.6]",
-          "[&_>_p_code]:text-foreground [&_>_p_code]:text-[0.86em] [&_>_p_code]:[overflow-wrap:anywhere]",
-          "[&_>_p_a]:text-foreground [&_>_p_a]:underline [&_>_p_a]:[text-decoration-color:var(--border)] [&_>_p_a]:[text-underline-offset:3px]",
-          "[&_>_p_a:hover]:[text-decoration-color:var(--ring)]",
-        )} data-home-quickstart-aside="">
-          <p>
-            <a href="/console/keys">Create an API key</a> and export it as{" "}
-            <code>SONNELY_API_KEY</code>. Pick a language, then copy the example into your terminal
+        <div className="grid max-w-[42ch] justify-items-start gap-1" data-home-quickstart-aside="">
+          <p className="text-muted-foreground text-[0.9375rem] leading-[1.6]">
+            <a href="/console/keys" className="text-foreground underline decoration-border underline-offset-3 [&:hover]:decoration-ring">Create an API key</a> and export it as{" "}
+            <code className="text-foreground text-[0.86em] [overflow-wrap:anywhere]">SONNELY_API_KEY</code>. Pick a language, then copy the example into your terminal
             or app.
           </p>
-          <div className={cn(
-            "flex flex-wrap",
-            "[gap:0_16px]",
-            "[&_.text-link]:min-h-10 [&_.text-link]:text-ring",
-          )} data-home-quickstart-links="">
-            <a href="/docs/quickstart" className={textLink}>
+          <div className="flex flex-wrap [gap:0_16px]" data-home-quickstart-links="">
+            <a href="/docs/quickstart" className={cn(textLink, "min-h-10 text-ring")}>
               Read the quickstart <ArrowRight size={16} aria-hidden="true" />
             </a>
-            <a href="/docs/sdks" className={textLink}>
+            <a href="/docs/sdks" className={cn(textLink, "min-h-10 text-ring")}>
               SDKs <ArrowUpRight size={14} aria-hidden="true" />
             </a>
           </div>
@@ -377,15 +350,14 @@ function HomeDemo() {
         <div className={terminalChrome} data-term-chrome="">
           <span className={terminalPath} data-term-path="">
             <Terminal size={13} aria-hidden="true" /> ~/quickstart
-            <span className={cn(terminalCaret, "[[data-quickstart-result]_&]:ms-[5px] [[data-quickstart-result]_&]:[translate:0_2.5px]")} data-term-caret="" aria-hidden="true" />
+            <span className={terminalCaret} data-term-caret="" aria-hidden="true" />
           </span>
           <span className={cn(
             "inline-flex items-center gap-2 min-w-0 [margin-inline-start:auto]",
-            "[&_code]:text-foreground [&_code]:[overflow-wrap:anywhere]",
             "[@media(width<=480px)]:[margin-inline-start:0] [@media(width<=480px)]:[flex-basis:100%]",
           )} data-quickstart-endpoint="">
             <span className={"[padding:2.5px_6px] rounded-compact bg-accent text-api-method-foreground font-[650] lowercase"} data-quickstart-method="">post</span>
-            <code>{apiBasePath}/chat/completions</code>
+            <code className="text-foreground [overflow-wrap:anywhere]">{apiBasePath}/chat/completions</code>
           </span>
         </div>
         <div className={"flex items-center flex-wrap [gap:8px_14px] [padding:9px_clamp(13px,_1.8vw,_20px)] [border-bottom:1px_solid_--alpha(var(--border)_/_66%)]"} data-quickstart-toolbar="">
@@ -432,10 +404,9 @@ function HomeDemo() {
             )} data-quickstart-pane-head="">
               <span className={cn(
                 "inline-flex items-center gap-[7px] [margin-inline-end:auto] text-muted-foreground [font:500_11.5px_var(--font-mono)] tracking-[0.05em] whitespace-nowrap",
-                "[&_>_i]:[font-style:normal] [&_>_i]:text-ring",
                 "[@media(width<=405px)]:[flex-basis:100%]",
               )} data-quickstart-pane-label="">
-                <i aria-hidden="true">→</i> request
+                <i className="not-italic text-ring" aria-hidden="true">→</i> request
               </span>
               <div
                 className={cn(
@@ -473,11 +444,9 @@ function HomeDemo() {
                   <span className={cn(
                     "grid",
                     "grid-cols-[2ch_minmax(0,_1fr)] [gap:clamp(9px,_1.2vw,_18px)] min-h-[1.75em]",
-                    "[&_>_:first-child]:text-muted-foreground [&_>_:first-child]:[font-variant-numeric:tabular-nums] [&_>_:first-child]:opacity-72 [&_>_:first-child]:text-right [&_>_:first-child]:[user-select:none]",
-                    "[&_>_:last-child]:whitespace-pre-wrap [&_>_:last-child]:[overflow-wrap:anywhere]",
                   )} data-home-api-line="" key={line.offset}>
-                    <span aria-hidden="true">{index + 1}</span>
-                    <span>{highlighted ? <SyntaxTokens line={highlighted.tokens[index] ?? [line]} /> : line.content}</span>
+                    <span className="text-muted-foreground tabular-nums opacity-72 text-right select-none" aria-hidden="true">{index + 1}</span>
+                    <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">{highlighted ? <SyntaxTokens line={highlighted.tokens[index] ?? [line]} /> : line.content}</span>
                   </span>
                 ))}
               </code>
@@ -493,10 +462,9 @@ function HomeDemo() {
             )} data-quickstart-pane-head="">
               <span className={cn(
                 "inline-flex items-center gap-[7px] [margin-inline-end:auto] text-muted-foreground [font:500_11.5px_var(--font-mono)] tracking-[0.05em] whitespace-nowrap",
-                "[&_>_i]:[font-style:normal] [&_>_i]:text-ring",
                 "[@media(width<=405px)]:[flex-basis:100%]",
               )} data-quickstart-pane-label="">
-                <i aria-hidden="true">←</i> response · sample
+                <i className="not-italic text-ring" aria-hidden="true">←</i> response · sample
               </span>
               <Button
                 variant="ghost" size="sm" className="h-8.5 rounded-compact px-2.5 font-mono text-xs aria-pressed:bg-accent aria-pressed:text-ring [@media(width<=780px)]:min-h-11"
@@ -509,27 +477,22 @@ function HomeDemo() {
             </div>
             <div className={cn(
               "[flex:1] [min-height:calc(2lh_+_8px)] [padding:14px_clamp(12px,_1.7vw,_18px)] text-foreground [font:480_13px_/_1.7_var(--font-mono)] [overflow-wrap:anywhere]",
-              "[&_pre]:text-[12px] [&_pre]:leading-[1.65] [&_pre]:whitespace-pre-wrap [&_pre]:[overflow-wrap:anywhere]",
-              "motion-safe:[[data-site-shell][data-motion='on']_&_>_:is(p,_pre)]:animate-site-response",
             )} data-quickstart-result="" aria-live="polite">
               {showJson ? (
-                <pre key={active} aria-label="Sample response JSON">
+                <pre className="text-xs leading-[1.65] whitespace-pre-wrap [overflow-wrap:anywhere] motion-safe:[[data-site-shell][data-motion='on']_&]:animate-site-response" key={active} aria-label="Sample response JSON">
                   <HighlightedCode source={JSON.stringify(sampleResponse, null, 2)} language="json" />
                 </pre>
               ) : (
-                <p key={active}>
+                <p className="motion-safe:[[data-site-shell][data-motion='on']_&]:animate-site-response" key={active}>
                   {example.output}
-                  <span className={cn(terminalCaret, "[[data-quickstart-result]_&]:ms-[5px] [[data-quickstart-result]_&]:[translate:0_2.5px]")} data-term-caret="" aria-hidden="true" />
+                  <span className={cn(terminalCaret, "ms-[5px] [translate:0_2.5px]")} data-term-caret="" aria-hidden="true" />
                 </p>
               )}
             </div>
             <div className={cn(
               "flex items-center flex-wrap [gap:5px_12px] mt-auto [padding:9px_clamp(12px,_1.7vw,_18px)] [border-top:1px_solid_--alpha(var(--border)_/_55%)] text-muted-foreground [font:500_11.5px_var(--font-mono)] tracking-[0.045em]",
-              "[&_>_span]:inline-flex [&_>_span]:items-center [&_>_span]:gap-[7px] [&_>_span]:min-w-0",
-              "[&_.text-link]:min-h-8.5 [&_.text-link]:[margin-inline-start:auto] [&_.text-link]:text-ring [&_.text-link]:font-mono [&_.text-link]:text-[11.5px] [&_.text-link]:tracking-[0.045em]",
-              "[@media(width<=780px)]:[&_.text-link]:min-h-11",
             )} data-quickstart-response-foot="">
-              <span>
+              <span className="inline-flex items-center gap-[7px] min-w-0">
                 <i className={cn(
                   "w-1.5 h-1.5 [flex:none] rounded-full bg-ring",
                   "motion-safe:[[data-site-shell][data-motion='on']_&]:animate-terminal-pulse",
@@ -537,7 +500,7 @@ function HomeDemo() {
               </span>
               {model && (
                 <a
-                  className={textLink}
+                  className={cn(textLink, "min-h-8.5 ms-auto text-ring font-mono text-[11.5px] tracking-[0.045em] [@media(width<=780px)]:min-h-11")}
                   href={modelPlaygroundHref(modelId, model.provider)}
                   aria-label={"Open in playground: " + model.name}
                 >
@@ -740,17 +703,13 @@ const capabilities = [
 
 function HomeCapabilities() {
   return (
-    <section className={cn(
-      "[padding:85px_0_0]",
-      "[@media(width<=930px)]:pt-16",
-      "[:is(.home,[data-home])_>_&]:[--home-section-gap:var(--home-gap)] [:is(.home,[data-home])_>_&]:relative [:is(.home,[data-home])_>_&]:pt-0 [:is(.home,[data-home])_>_&]:[margin-top:var(--home-section-gap)]",
-    )} data-site-section="" data-home-capabilities="" aria-labelledby="capabilities-heading">
-      <header className={sectionHead}>
+    <section className="relative mt-(--home-gap)" data-site-section="" data-home-capabilities="" aria-labelledby="capabilities-heading">
+      <header className={cn(homeSectionHeader, "[@media(width<=780px)]:grid [@media(width<=780px)]:gap-[9px]")}>
         <div>
-          <p className={eyebrow}>The gateway</p>
-          <h2 id="capabilities-heading">From request to receipt.</h2>
+          <p className={cn(eyebrow, "mb-2.5 text-ring")}>The gateway</p>
+          <h2 className={homeSectionTitle} id="capabilities-heading">From request to receipt.</h2>
         </div>
-        <p>Send a request, set a limit, and see what you were charged.</p>
+        <p className="max-w-[33ch] text-(length:--home-copy) leading-[1.55] text-muted-foreground">Send a request, set a limit, and see what you were charged.</p>
       </header>
       <GatewayTrace />
       <ul className={cn(
@@ -807,16 +766,18 @@ function HomeCapabilities() {
   );
 }
 
+const modelMarkColors: Record<string, string> = {
+  pearl: "text-foreground bg-secondary",
+  "signal-mark": "text-ring bg-accent",
+  smoke: "text-foreground bg-model-mark-smoke",
+};
+
 function HomeModelList() {
   return (
-    <section className={cn(
-      "[padding:85px_0_0]",
-      "[@media(width<=930px)]:pt-16",
-      "[:is(.home,[data-home])_>_&]:[--home-section-gap:var(--home-gap)] [:is(.home,[data-home])_>_&]:relative [:is(.home,[data-home])_>_&]:pt-0 [:is(.home,[data-home])_>_&]:[margin-top:var(--home-section-gap)]",
-    )} data-site-section="" data-home-models="" aria-labelledby="home-models-heading">
-      <div className={sectionHead}>
-        <h2 id="home-models-heading">Choose your model.</h2>
-        <a href="/models#available-models" className={textLink}>
+    <section className="relative mt-(--home-gap)" data-site-section="" data-home-models="" aria-labelledby="home-models-heading">
+      <div className={homeSectionHeader}>
+        <h2 className={homeSectionTitle} id="home-models-heading">Choose your model.</h2>
+        <a href="/models#available-models" className={homeSectionLink}>
           Compare models and pricing <ArrowRight size={16} aria-hidden="true" />
         </a>
       </div>
@@ -858,23 +819,21 @@ function HomeModelList() {
                   data-home-model-row=""
                 >
                   <div className={cn(
-                    "flex gap-[9px] items-center",
-                    "[&_>_div]:min-w-0",
-                    "[&_h3]:text-[15px] [&_h3]:[overflow-wrap:anywhere]",
-                    "[&_p]:text-muted-foreground [&_p]:font-normal [&_p]:text-[13px] [&_p]:mt-[3px] [&_p]:max-w-[42ch]",
-                    "[[data-home-model-row]_&]:gap-2.5",
-                    "[@media(width<=720px)]:[[data-home-model-row]_&]:[grid-column:1_/_4] [@media(width<=720px)]:[[data-home-model-row]_&]:items-start [@media(width<=720px)]:[[data-home-model-row]_&]:pb-0.5",
-                    "[[data-home-model-row]_&_p]:max-w-[none] [[data-home-model-row]_&_p]:mt-[1px] [[data-home-model-row]_&_p]:leading-[1.4]",
+                    "flex items-center gap-2.5",
+                    "[@media(width<=720px)]:col-span-3 [@media(width<=720px)]:items-start [@media(width<=720px)]:pb-0.5",
                   )} data-home-model-identity="">
                     <span
-                      className={modelMark + " " + (markColors[model.color] ?? markColors.smoke)}
+                      className={cn(
+                        "inline-grid size-8 flex-none place-items-center rounded-compact [font:600_14px_var(--font-mono)]",
+                        modelMarkColors[model.color] ?? modelMarkColors.smoke,
+                      )}
                       aria-hidden="true"
                     >
                       {model.mark || (model.name.match(/[a-z0-9]/i)?.[0].toUpperCase() ?? "•")}
                     </span>
-                    <div>
-                      <h3>{model.name}</h3>
-                      <p>{model.summary}</p>
+                    <div className="min-w-0">
+                      <h3 className="text-[15px] [overflow-wrap:anywhere]">{model.name}</h3>
+                      <p className="mt-px text-[13px] font-normal leading-[1.4] text-muted-foreground">{model.summary}</p>
                     </div>
                   </div>
                   <span className={cn(
@@ -884,22 +843,17 @@ function HomeModelList() {
                   )} data-home-model-route="">{routeLabels[model.privacy]}</span>
                   <span className={cn(
                     "[font:520_12px_var(--font-mono)] [font-variant-numeric:tabular-nums]",
-                    "[&_>_span]:text-muted-foreground",
-                    "[@media(width<=720px)]:[&_>_span]:static [@media(width<=720px)]:[&_>_span]:block [@media(width<=720px)]:[&_>_span]:w-auto [@media(width<=720px)]:[&_>_span]:h-auto [@media(width<=720px)]:[&_>_span]:[clip-path:none] [@media(width<=720px)]:[&_>_span]:text-[9px] [@media(width<=720px)]:[&_>_span]:whitespace-normal",
                     "[@media(width<=720px)]:text-[11px] [@media(width<=720px)]:[align-self:start]",
                   )} data-home-model-context="">
-                    {featuredType?.context ?? "—"} <span>tokens</span>
+                    {featuredType?.context ?? "—"} <span className="text-muted-foreground [@media(width<=720px)]:block [@media(width<=720px)]:text-[9px]">tokens</span>
                   </span>
                   <span className={cn(
                     "[font:520_12px_var(--font-mono)] [font-variant-numeric:tabular-nums]",
-                    "[&_>_:is(span,_small)]:text-muted-foreground",
-                    "[&_small]:absolute [&_small]:w-[1px] [&_small]:h-[1px] [&_small]:overflow-hidden [&_small]:[clip-path:inset(50%)] [&_small]:whitespace-nowrap",
                     "[@media(width<=720px)]:[grid-column:3_/_5]",
-                    "[@media(width<=720px)]:[&_small]:static [@media(width<=720px)]:[&_small]:block [@media(width<=720px)]:[&_small]:w-auto [@media(width<=720px)]:[&_small]:h-auto [@media(width<=720px)]:[&_small]:[clip-path:none] [@media(width<=720px)]:[&_small]:text-[9px] [@media(width<=720px)]:[&_small]:whitespace-normal",
                     "[@media(width<=720px)]:text-[11px] [@media(width<=720px)]:[align-self:start]",
                   )} data-home-model-rates="">
-                    {formatRate(rates.Input ?? 0)} <span>/</span> {formatRate(rates.Output ?? 0)}
-                    <small>input / output per 1M</small>
+                    {formatRate(rates.Input ?? 0)} <span className="text-muted-foreground">/</span> {formatRate(rates.Output ?? 0)}
+                    <small className="absolute size-px overflow-hidden whitespace-nowrap text-muted-foreground [clip-path:inset(50%)] [@media(width<=720px)]:static [@media(width<=720px)]:block [@media(width<=720px)]:size-auto [@media(width<=720px)]:[clip-path:none] [@media(width<=720px)]:text-[9px] [@media(width<=720px)]:whitespace-normal">input / output per 1M</small>
                   </span>
                   <span className={cn(
                     "inline-flex justify-end items-center gap-1",
@@ -945,14 +899,9 @@ const workloads = [
 
 function HomeWorkloads() {
   return (
-    <section className={cn(
-      "[padding:85px_0_0]",
-      "[@media(width<=930px)]:pt-16",
-      "[:is(.home,[data-home])_>_&]:[--home-section-gap:var(--home-gap)] [:is(.home,[data-home])_>_&]:relative [:is(.home,[data-home])_>_&]:pt-0 [:is(.home,[data-home])_>_&]:[margin-top:var(--home-section-gap)]",
-      "[:is(.home,[data-home])_>_&]:[--home-section-gap:clamp(64px,_8vw,_116px)]",
-    )} data-site-section="" data-home-workloads="" aria-labelledby="workloads-heading">
-      <div className={sectionHead}>
-        <h2 id="workloads-heading">Start with a real task.</h2>
+    <section className="relative mt-[clamp(64px,8vw,116px)]" data-site-section="" data-home-workloads="" aria-labelledby="workloads-heading">
+      <div className={homeSectionHeader}>
+        <h2 className={homeSectionTitle} id="workloads-heading">Start with a real task.</h2>
       </div>
       <div className={cn(
         "grid grid-cols-3",
@@ -1015,29 +964,12 @@ function HomeWorkloads() {
 function KeyPreview() {
   return (
     <>
-      <div className={cn(
-        "grid gap-1 [align-content:start] min-w-0",
-        "[&_strong]:text-foreground [&_strong]:[font:550_clamp(26px,_2.9vw,_38px)_/_1.05_var(--font-mono)] [&_strong]:[font-variant-numeric:tabular-nums] [&_strong]:tracking-[-0.02em]",
-        "[&_span]:text-muted-foreground [&_span]:[font:500_11.5px_var(--font-mono)] [&_span]:tracking-[0.045em] [&_span]:lowercase",
-        "[@media(width>=860px)]:[padding-block:6px]",
-      )} data-preview-part="hero">
-        <strong>$5.00</strong>
-        <span>daily cap</span>
-      </div>
-      <dl>
-        <div>
-          <dt>key</dt>
-          <dd>docs-assistant</dd>
-        </div>
-        <div>
-          <dt>lifetime cap</dt>
-          <dd>$75.00</dd>
-        </div>
-        <div>
-          <dt>expiry</dt>
-          <dd>30 days</dd>
-        </div>
-      </dl>
+      <PreviewMetric value="$5.00" label="daily cap" variant="workspace" />
+      <PreviewFacts rows={[
+        ["key", "docs-assistant"],
+        ["lifetime cap", "$75.00"],
+        ["expiry", "30 days"],
+      ]} />
     </>
   );
 }
@@ -1045,33 +977,16 @@ function KeyPreview() {
 function UsagePreview() {
   return (
     <>
-      <div className={cn(
-        "grid gap-1 [align-content:start] min-w-0",
-        "[&_strong]:text-foreground [&_strong]:[font:550_clamp(26px,_2.9vw,_38px)_/_1.05_var(--font-mono)] [&_strong]:[font-variant-numeric:tabular-nums] [&_strong]:tracking-[-0.02em]",
-        "[&_span]:text-muted-foreground [&_span]:[font:500_11.5px_var(--font-mono)] [&_span]:tracking-[0.045em] [&_span]:lowercase",
-        "[@media(width>=860px)]:[padding-block:6px]",
-      )} data-preview-part="hero">
-        <strong>$0.000193</strong>
-        <span>charge · glm 5.3 flash</span>
-        <div className={cn(
-          "flex gap-[3px] min-h-1.5 mt-3",
-          "[&_span]:rounded-compact [&_span]:[background:--alpha(var(--border)_/_62%)] [&_span]:[flex:1]",
-          "[&_span:first-child]:[flex:0_0_87%] [&_span:first-child]:bg-gradient-route-signal",
-        )} data-preview-usage-bar="" aria-hidden="true">
-          <span />
-          <span />
+      <PreviewMetric value="$0.000193" label="charge · glm 5.3 flash" variant="workspace">
+        <div className="mt-3 flex min-h-1.5 gap-[3px]" data-preview-usage-bar="" aria-hidden="true">
+          <span className="flex-[0_0_87%] rounded-compact bg-border/62 bg-gradient-route-signal" />
+          <span className="flex-1 rounded-compact bg-border/62" />
         </div>
-      </div>
-      <dl>
-        <div>
-          <dt>input tokens</dt>
-          <dd>1,240</dd>
-        </div>
-        <div>
-          <dt>output tokens</dt>
-          <dd>186</dd>
-        </div>
-      </dl>
+      </PreviewMetric>
+      <PreviewFacts rows={[
+        ["input tokens", "1,240"],
+        ["output tokens", "186"],
+      ]} />
     </>
   );
 }
@@ -1079,31 +994,12 @@ function UsagePreview() {
 function PaymentPreview() {
   return (
     <>
-      <div className={cn(
-        "grid gap-1 [align-content:start] min-w-0",
-        "[&_strong]:text-foreground [&_strong]:[font:550_clamp(26px,_2.9vw,_38px)_/_1.05_var(--font-mono)] [&_strong]:[font-variant-numeric:tabular-nums] [&_strong]:tracking-[-0.02em]",
-        "[&_span]:text-muted-foreground [&_span]:[font:500_11.5px_var(--font-mono)] [&_span]:tracking-[0.045em] [&_span]:lowercase",
-        "[@media(width>=860px)]:[padding-block:6px]",
-      )} data-preview-part="hero">
-        <strong>+$5.00</strong>
-        <span>compute credits</span>
-      </div>
-      <dl>
-        <div>
-          <dt>payment</dt>
-          <dd>5.00 usdc</dd>
-        </div>
-        <div>
-          <dt>network</dt>
-          <dd>solana mainnet</dd>
-        </div>
-        <div>
-          <dt>status</dt>
-          <dd>
-            finalized <Check size={12} aria-hidden="true" />
-          </dd>
-        </div>
-      </dl>
+      <PreviewMetric value="+$5.00" label="compute credits" variant="workspace" />
+      <PreviewFacts rows={[
+        ["payment", "5.00 usdc"],
+        ["network", "solana mainnet"],
+        ["status", <Fragment key="status">finalized <Check className="text-ring" size={12} aria-hidden="true" /></Fragment>],
+      ]} />
     </>
   );
 }
@@ -1174,14 +1070,10 @@ function WorkspacePreview() {
   }
 
   return (
-    <section className={cn(
-      "[padding:85px_0_0]",
-      "[@media(width<=930px)]:pt-16",
-      "[:is(.home,[data-home])_>_&]:[--home-section-gap:var(--home-gap)] [:is(.home,[data-home])_>_&]:relative [:is(.home,[data-home])_>_&]:pt-0 [:is(.home,[data-home])_>_&]:[margin-top:var(--home-section-gap)]",
-    )} data-site-section="" data-home-workspace="" aria-labelledby="workspace-title">
-      <div className={sectionHead}>
-        <h2 id="workspace-title">Keys, usage, and credits.</h2>
-        <a className={textLink} href="/pricing">
+    <section className="relative mt-(--home-gap)" data-site-section="" data-home-workspace="" aria-labelledby="workspace-title">
+      <div className={homeSectionHeader}>
+        <h2 className={homeSectionTitle} id="workspace-title">Keys, usage, and credits.</h2>
+        <a className={homeSectionLink} href="/pricing">
           See pricing <ArrowUpRight size={16} aria-hidden="true" />
         </a>
       </div>
@@ -1240,11 +1132,8 @@ function WorkspacePreview() {
                 <>
                   <div data-workspace-visual="" className="min-w-0">
                     <figure className={sitePreview} data-site-preview="">
-                      <figcaption>
-                        <Icon size={15} aria-hidden="true" /> <strong>{previewTitle}</strong>
-                        <small>example</small>
-                      </figcaption>
-                      <div className={previewBody} data-preview-part="body">
+                      <PreviewCaption icon={<Icon className="text-ring" size={15} aria-hidden="true" />} title={previewTitle} note="example" />
+                      <div className={splitPreviewBody} data-preview-part="body">
                         <Preview />
                       </div>
                     </figure>
@@ -1271,15 +1160,10 @@ const featuredArticles = ["read-a-gateway-trace", "choose-a-model", "credits-and
 function HomeResources() {
   return (
     <>
-      <section className={cn(
-        "[padding:85px_0_0]",
-        "[@media(width<=930px)]:pt-16",
-        "[:is(.home,[data-home])_>_&]:[--home-section-gap:var(--home-gap)] [:is(.home,[data-home])_>_&]:relative [:is(.home,[data-home])_>_&]:pt-0 [:is(.home,[data-home])_>_&]:[margin-top:var(--home-section-gap)]",
-        "[:is(.home,[data-home])_>_&]:[--home-section-gap:clamp(64px,_8vw,_116px)]",
-      )} data-site-section="" data-home-guides="" aria-labelledby="guides-heading">
-        <div className={sectionHead}>
-          <h2 id="guides-heading">Practical guides.</h2>
-          <a className={textLink} href="/blog">
+      <section className="relative mt-[clamp(64px,8vw,116px)]" data-site-section="" data-home-guides="" aria-labelledby="guides-heading">
+        <div className={homeSectionHeader}>
+          <h2 className={homeSectionTitle} id="guides-heading">Practical guides.</h2>
+          <a className={homeSectionLink} href="/blog">
             Read the journal <ArrowRight size={16} aria-hidden="true" />
           </a>
         </div>
@@ -1322,9 +1206,7 @@ function HomeResources() {
         </div>
       </section>
       <section className={cn(
-        "[padding:85px_0_0]",
-        "[@media(width<=930px)]:pt-16",
-        "[:is(.home,[data-home])_>_&]:[--home-section-gap:var(--home-gap)] [:is(.home,[data-home])_>_&]:relative [:is(.home,[data-home])_>_&]:pt-0 [:is(.home,[data-home])_>_&]:[margin-top:var(--home-section-gap)]",
+        "relative mt-(--home-gap)",
         siteSplit,
         "[&_summary]:min-h-[55px] [&_summary]:flex [&_summary]:items-center [&_summary]:justify-between [&_summary]:gap-[9px] [&_summary]:[padding-block:7px] [&_summary]:font-[620] [&_summary]:[list-style:none]",
         "[&_summary::-webkit-details-marker]:hidden",
@@ -1335,9 +1217,8 @@ function HomeResources() {
         <div className={cn(
           siteReveal,
           siteIntro,
-          "[:is(.home,[data-home])_&_h2]:text-[length:var(--home-title)] [:is(.home,[data-home])_&_h2]:font-[660] [:is(.home,[data-home])_&_h2]:leading-[1.04] [:is(.home,[data-home])_&_h2]:tracking-[-0.055em] [:is(.home,[data-home])_&_h2]:[text-wrap:balance]",
         )} data-site-intro="" data-reveal="rise">
-          <h2 id="questions-heading">Good to know.</h2>
+          <h2 className={homeSectionTitle} id="questions-heading">Good to know.</h2>
           <a className={textLink} href="/contact">
             Contact Sonnely <ArrowUpRight size={16} aria-hidden="true" />
           </a>
@@ -1394,11 +1275,7 @@ export function Home() {
     <>
       <section className={cn(
         "[padding-block:clamp(36px,_4.9vw,_74px)_clamp(40px,_6vw,_90px)]",
-        "[&_h1]:text-[clamp(80px,_11.4vw,_174px)] [&_h1]:font-[650] [&_h1]:leading-[0.84] [&_h1]:tracking-[-0.062em] [&_h1]:[word-spacing:0.055em] [&_h1]:[overflow-wrap:anywhere] [&_h1]:animate-home-heading",
-        "[@media(780px<width<=960px)]:[&_h1]:text-[clamp(76px,_11vw,_112px)]",
         "[@media(width<=780px)]:[padding-block:35px_46px]",
-        "[@media(width<=780px)]:[&_h1]:text-[clamp(66px,_17vw,_99px)]",
-        "[&_h1_span]:text-ring",
       )} data-home-hero="" aria-labelledby="home-hero-heading">
         <div className={cn(
           siteContainer,
@@ -1406,8 +1283,11 @@ export function Home() {
           "[@media(780px<width<=960px)]:grid-cols-[minmax(0,_1fr)_clamp(298px,_37vw,_330px)]",
           "[@media(width<=780px)]:grid-cols-[minmax(0,_1fr)] [@media(width<=780px)]:gap-[17px] [@media(width<=780px)]:pb-6",
         )} data-hero-intro="">
-          <h1 id="home-hero-heading">
-            Private AI<span>.</span>
+          <h1 className={cn(
+            "text-[clamp(80px,_11.4vw,_174px)] font-[650] leading-[0.84] tracking-[-0.062em] [word-spacing:0.055em] [overflow-wrap:anywhere] animate-home-heading",
+            "[@media(780px<width<=960px)]:text-[clamp(76px,_11vw,_112px)] [@media(width<=780px)]:text-[clamp(66px,_17vw,_99px)]",
+          )} id="home-hero-heading">
+            Private AI<span className="text-ring">.</span>
           </h1>
           <div className={"pb-0.5 animate-home-intro"} data-hero-content="">
             <p className={"text-muted-foreground text-[clamp(16px,_1.4vw,_19px)] leading-[1.55] max-w-[38ch]"} data-hero-description="">
@@ -1415,10 +1295,7 @@ export function Home() {
             </p>
             <div className={cn(
               "flex items-center flex-wrap gap-2.5",
-              "[:is(.hero,[data-home-hero])_&]:mt-4.5",
-              "[@media(width<=780px)]:[:is(.hero,[data-home-hero])_&]:mt-[15px]",
-              "[@media(width<=360px)]:[:is(.hero,[data-home-hero])_&]:gap-[7px]",
-              "[[data-home-closing]_&]:m-0",
+              "mt-4.5 [@media(width<=780px)]:mt-[15px] [@media(width<=360px)]:gap-[7px]",
             )} data-site-actions="">
               <Button asChild size="touch" className="min-h-11.5 rounded-full [@media(width<=360px)]:gap-1.5 [@media(width<=360px)]:px-3">
                 <a href="/console/chat">
@@ -1441,7 +1318,6 @@ export function Home() {
         "[html[data-initial-theme='light']_[data-site-shell]_&]:[--home-model-frame:transparent] [html[data-initial-theme='light']_[data-site-shell]_&]:[--home-model-row-gap:6px] [html[data-initial-theme='light']_[data-site-shell]_&]:[--home-model-row-outline:var(--border)]",
         "[@media(prefers-color-scheme:light)]:[[data-site-shell][data-theme='system']_&]:[--home-model-frame:transparent] [@media(prefers-color-scheme:light)]:[[data-site-shell][data-theme='system']_&]:[--home-model-row-gap:6px] [@media(prefers-color-scheme:light)]:[[data-site-shell][data-theme='system']_&]:[--home-model-row-outline:var(--border)]",
         "[@media(prefers-color-scheme:light)]:[html[data-initial-theme='system']_[data-site-shell]_&]:[--home-model-frame:transparent] [@media(prefers-color-scheme:light)]:[html[data-initial-theme='system']_[data-site-shell]_&]:[--home-model-row-gap:6px] [@media(prefers-color-scheme:light)]:[html[data-initial-theme='system']_[data-site-shell]_&]:[--home-model-row-outline:var(--border)]",
-        "[&_>_:is([data-product-index])]:grid [&_>_:is([data-product-index])]:[gap:clamp(16px,_2.8vw,_34px)]",
       )} data-home="">
         <HomeDemo />
         <nav className={cn(
@@ -1507,7 +1383,7 @@ export function Home() {
         <HomeModelList />
         <HomeWorkloads />
         <WorkspacePreview />
-        <PlatformLinks />
+        <PlatformLinks className="gap-[clamp(16px,2.8vw,34px)]" />
         <HomeResources />
         <section
           className={cn(
@@ -1521,7 +1397,7 @@ export function Home() {
           aria-labelledby="home-closing-heading"
           data-reveal="fade"
         >
-          <Scene />
+          <Scene variant="closing" />
           <div>
             <h2 id="home-closing-heading">Start in the console.</h2>
             <p>

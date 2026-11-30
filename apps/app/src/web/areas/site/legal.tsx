@@ -2,7 +2,7 @@
 import { cn, focusRing } from "@repo/ui";
 import type { ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
-import { CorrespondenceHero, correspondenceLetter, correspondencePage } from "./CorrespondenceHero.tsx";
+import { CorrespondenceHero, correspondenceAction, correspondenceLetter, correspondencePage } from "./CorrespondenceHero.tsx";
 import { termsVersion } from "./data.ts";
 
 const documentLabel = "font-mono text-xs font-semibold uppercase tracking-widest text-primary";
@@ -36,7 +36,7 @@ function LegalPage({
         actionsLabel="Legal documents"
         asideLabel="Document"
       >
-        <a href={other[0]}>
+        <a className={correspondenceAction} href={other[0]}>
           {other[1]} <ArrowUpRight size={15} aria-hidden="true" />
         </a>
       </CorrespondenceHero>

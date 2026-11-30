@@ -37,133 +37,36 @@ import { models, providerIds, providerNames, providerRoute, type ProviderId } fr
 import { PlaygroundRoute } from "./playground-route.tsx";
 import { readPlaygroundReply } from "./playground-stream.ts";
 
-const conversationHistoryClass = cn(cn("[padding:19px_13px]", "bg-card/58"), ([
-  "[[data-console-playground]_&]:[border-right:1px_solid_var(--border)] [[data-console-playground]_&]:bg-transparent",
-  "[[data-console-playground]_&_strong]:text-[13px]",
-  "[[data-console-playground]_&_input]:[margin:16px_0_10px] [[data-console-playground]_&_input]:text-[13px]",
-  "[[data-console-playground]_&_>_span]:text-[12px] [[data-console-playground]_&_>_span]:mt-2",
-  "[[data-console-playground]_[data-playground-canvas]_[data-chat-part='layout']_&]:hidden",
-  "[[data-console-playground]_[data-playground-canvas]_[data-chat-part='layout'][data-history='open']_&]:block [[data-console-playground]_[data-playground-canvas]_[data-chat-part='layout'][data-history='open']_&]:absolute [[data-console-playground]_[data-playground-canvas]_[data-chat-part='layout'][data-history='open']_&]:z-4 [[data-console-playground]_[data-playground-canvas]_[data-chat-part='layout'][data-history='open']_&]:[inset-block-start:.625rem] [[data-console-playground]_[data-playground-canvas]_[data-chat-part='layout'][data-history='open']_&]:[inset-inline-end:.625rem] [[data-console-playground]_[data-playground-canvas]_[data-chat-part='layout'][data-history='open']_&]:[inline-size:min(19rem,_calc(100%_-_1.25rem))] [[data-console-playground]_[data-playground-canvas]_[data-chat-part='layout'][data-history='open']_&]:[max-block-size:min(28rem,_65vh)] [[data-console-playground]_[data-playground-canvas]_[data-chat-part='layout'][data-history='open']_&]:overflow-auto [[data-console-playground]_[data-playground-canvas]_[data-chat-part='layout'][data-history='open']_&]:border [[data-console-playground]_[data-playground-canvas]_[data-chat-part='layout'][data-history='open']_&]:border-border [[data-console-playground]_[data-playground-canvas]_[data-chat-part='layout'][data-history='open']_&]:rounded-md [[data-console-playground]_[data-playground-canvas]_[data-chat-part='layout'][data-history='open']_&]:bg-card [[data-console-playground]_[data-playground-canvas]_[data-chat-part='layout'][data-history='open']_&]:shadow-sm",
-].join(" ")));
+const conversationHistoryClass = "absolute end-2.5 top-2.5 z-4 max-h-[min(28rem,_65vh)] w-[min(19rem,_calc(100%_-_1.25rem))] overflow-auto rounded-md border border-border bg-card px-[13px] py-[19px] shadow-sm";
 
-const threadItemClass = cn("my-1.5 grid grid-cols-[minmax(0,1fr)_auto] gap-1", ([
-  "[[data-console-playground]_&]:grid [[data-console-playground]_&]:grid-cols-[minmax(0,_1fr)_28px] [[data-console-playground]_&]:gap-1 [[data-console-playground]_&]:[margin:5px_0]",
-  "[[data-console-playground]_&_>_button:first-of-type]:border-0 [[data-console-playground]_&_>_button:first-of-type]:bg-transparent [[data-console-playground]_&_>_button:first-of-type]:[text-overflow:ellipsis] [[data-console-playground]_&_>_button:first-of-type]:overflow-hidden [[data-console-playground]_&_>_button:first-of-type]:whitespace-nowrap [[data-console-playground]_&_>_button:first-of-type]:text-left [[data-console-playground]_&_>_button:first-of-type]:p-[5px] [[data-console-playground]_&_>_button:first-of-type]:text-[13px] [[data-console-playground]_&_>_button:first-of-type]:rounded-compact",
-  "[[data-console-playground]_&_>_button[aria-current='true']]:bg-secondary",
-  "[[data-console-playground]_&_>_button:last-of-type]:w-7 [[data-console-playground]_&_>_button:last-of-type]:h-7",
-  "[[data-console-playground]_[data-playground-canvas]_&_button:first-child_time]:block [[data-console-playground]_[data-playground-canvas]_&_button:first-child_time]:[margin-block-start:.15rem] [[data-console-playground]_[data-playground-canvas]_&_button:first-child_time]:text-muted-foreground [[data-console-playground]_[data-playground-canvas]_&_button:first-child_time]:text-[.75rem]",
-].join(" ")));
+const toolsButtonClass = "min-h-11 [@media(width<=700px)]:w-11 [@media(width<=700px)]:px-0";
 
-const controlsClass = cn("flex flex-1 items-center flex-wrap gap-2 [min-inline-size:0]", ([
-  "[[data-console-playground]_&_button]:[min-block-size:2.75rem]",
-  "[@media(width<=700px)]:[[data-console-playground]_&]:grid [@media(width<=700px)]:[[data-console-playground]_&]:grid-cols-[minmax(0,_1fr)_auto]",
-].join(" ")));
+const conversationMessageClass = "max-w-[94%] whitespace-pre-wrap wrap-anywhere rounded-md border border-border px-[18px] py-3.5";
 
-const toolsClass = cn("flex justify-end ms-auto flex-wrap", ([
-  "[[data-console-playground]_&]:gap-2",
-  "[[data-console-playground]_[data-chat-part='controls']_&]:[gap:.375rem]",
-  "[@media(width<=700px)]:[[data-console-playground]_[data-chat-part='controls']_&]:[margin-inline-start:0]",
-  "[@media(width<=700px)]:[[data-console-playground]_[data-chat-part='controls']_&]:flex-nowrap",
-  "[@media(width<=700px)]:[[data-console-playground]_[data-chat-part='controls']_&_button]:[inline-size:2.75rem] [@media(width<=700px)]:[[data-console-playground]_[data-chat-part='controls']_&_button]:[padding-inline:0]",
-  "[@media(width<=700px)]:[[data-console-playground]_[data-chat-part='controls']_&_button_span]:hidden",
-].join(" ")));
+const markdownClass = [
+  "text-base leading-[1.65] wrap-anywhere",
+  "[&_:is(pre,_table)]:max-w-full [&_:is(pre,_table)]:overflow-auto",
+  "[&_[data-streamdown='code-block']]:max-w-full [&_[data-streamdown='code-block']]:border-border [&_[data-streamdown='code-block']]:bg-card",
+  "[&_[data-streamdown='code-block-header']]:border-b [&_[data-streamdown='code-block-header']]:border-border [&_[data-streamdown='code-block-header']]:px-2.5 [&_[data-streamdown='code-block-header']]:text-muted-foreground",
+  "[&_[data-streamdown='code-block-body']]:border-border [&_[data-streamdown='code-block-body']]:bg-background [&_[data-streamdown='code-block-body']]:[scrollbar-width:thin]",
+  "[&_[data-streamdown='code-block-body']_pre]:bg-transparent",
+].join(" ");
 
-const messageStampClass = cn("text-xs text-muted-foreground", ([
-  "[[data-console-playground]_&]:text-muted-foreground [[data-console-playground]_&]:text-[0.72rem]",
-  "[[data-console-playground]_&:empty]:hidden",
-].join(" ")));
+const historySaveClass = "min-h-6.5 border-0 bg-transparent px-[3px] text-ring underline underline-offset-3 enabled:cursor-pointer [@media(width<=720px)]:min-h-11";
 
-const conversationMessageClass = cn("[padding:14px_18px] max-w-[94%] [overflow-wrap:anywhere] whitespace-pre-wrap", ([
-  "[[data-console-playground]_&]:border [[data-console-playground]_&]:border-border [[data-console-playground]_&]:rounded-md",
-  "[[data-console-playground]_[data-chat-part='message']&[data-chat-role='user']]:[justify-self:end] [[data-console-playground]_[data-chat-part='message']&[data-chat-role='user']]:bg-secondary [[data-console-playground]_[data-chat-part='message']&[data-chat-role='user']]:[min-width:min(250px,_100%)]",
-  "[[data-console-playground]_[data-chat-part='message']&[data-chat-role='assistant']]:bg-card [[data-console-playground]_[data-chat-part='message']&[data-chat-role='assistant']]:[justify-self:start]",
-  "[[data-console-playground]_&_>_div:first-child]:text-[11px] [[data-console-playground]_&_>_div:first-child]:text-muted-foreground [[data-console-playground]_&_>_div:first-child]:mb-[7px]",
-].join(" ")));
+const conversationMessageFieldClass = [
+  "block min-h-24 max-h-60 resize-y rounded-none border-0 bg-transparent px-[17px] pt-4 pb-[9px] text-base shadow-none outline-none",
+  "focus-visible:border-transparent focus-visible:shadow-none focus-visible:ring-0 focus-visible:outline-none",
+  "[@media(height<=42rem),_(width<=720px)_and_(height<=48rem)]:min-h-12 [@media(height<=42rem),_(width<=720px)_and_(height<=48rem)]:h-[clamp(3rem,_11dvh,_6rem)] [@media(height<=42rem),_(width<=720px)_and_(height<=48rem)]:max-h-[22dvh]",
+].join(" ");
 
-const markdownClass = ([
-  "[[data-console-playground]_&:is([data-playground-markdown],[data-chat-part='markdown'])]:text-[1rem] [[data-console-playground]_&:is([data-playground-markdown],[data-chat-part='markdown'])]:leading-[1.65] [[data-console-playground]_&:is([data-playground-markdown],[data-chat-part='markdown'])]:[overflow-wrap:anywhere]",
-  "[[data-console-playground]_&:is([data-playground-markdown],[data-chat-part='markdown'])_:is(pre,_table)]:[max-inline-size:100%] [[data-console-playground]_&:is([data-playground-markdown],[data-chat-part='markdown'])_:is(pre,_table)]:overflow-auto",
-  "[[data-console-playground]_&:is([data-playground-markdown],[data-chat-part='markdown'])_[data-streamdown='code-block']]:max-w-full [[data-console-playground]_&:is([data-playground-markdown],[data-chat-part='markdown'])_[data-streamdown='code-block']]:border-border [[data-console-playground]_&:is([data-playground-markdown],[data-chat-part='markdown'])_[data-streamdown='code-block']]:bg-card",
-  "[[data-console-playground]_&:is([data-playground-markdown],[data-chat-part='markdown'])_[data-streamdown='code-block-header']]:[border-bottom:1px_solid_var(--border)] [[data-console-playground]_&:is([data-playground-markdown],[data-chat-part='markdown'])_[data-streamdown='code-block-header']]:[padding-inline:10px] [[data-console-playground]_&:is([data-playground-markdown],[data-chat-part='markdown'])_[data-streamdown='code-block-header']]:text-muted-foreground",
-  "[[data-console-playground]_&:is([data-playground-markdown],[data-chat-part='markdown'])_[data-streamdown='code-block-body']]:border-border [[data-console-playground]_&:is([data-playground-markdown],[data-chat-part='markdown'])_[data-streamdown='code-block-body']]:bg-background [[data-console-playground]_&:is([data-playground-markdown],[data-chat-part='markdown'])_[data-streamdown='code-block-body']]:[scrollbar-width:thin]",
-  "[[data-console-playground]_&:is([data-playground-markdown],[data-chat-part='markdown'])_[data-streamdown='code-block-body']_pre]:bg-transparent",
-].join(" "));
+const welcomeHeadingClass = "text-[clamp(1.75rem,_4vw,_3rem)] [[data-chat-part='welcome']_&]:mb-[5px] [[data-chat-part='welcome']_&]:leading-[1.1] [[data-chat-part='welcome']_&]:font-[560] [[data-chat-part='welcome']_&]:tracking-[-.045em]";
 
-const streamStateClass = cn("flex items-center gap-2", ([
-  "[[data-console-playground]_&]:text-muted-foreground [[data-console-playground]_&]:text-[.8125rem]",
-  "[[data-console-playground]_&_span]:[inline-size:.5rem] [[data-console-playground]_&_span]:[block-size:.5rem] [[data-console-playground]_&_span]:rounded-full [[data-console-playground]_&_span]:bg-ring",
-].join(" ")));
-
-const historySaveClass = cn("underline underline-offset-4", ([
-  "[[data-console-playground]_&]:[padding:0_3px] [[data-console-playground]_&]:border-0 [[data-console-playground]_&]:min-h-6.5 [[data-console-playground]_&]:bg-transparent [[data-console-playground]_&]:text-ring [[data-console-playground]_&]:underline [[data-console-playground]_&]:[text-underline-offset:3px]",
-  "[[data-console-playground]_&:not(:disabled)]:cursor-pointer",
-  "[@media(width<=720px)]:[[data-console-playground]_&]:min-h-11",
-].join(" ")));
-
-const conversationComposerClass = cn(cn("m-0 p-0", "[&:is([data-chat-part='composer'],_[data-admin-access],_[data-wallet-pop])]:shadow-none"), ([
-  "[[data-console-playground]_&_textarea]:block [[data-console-playground]_&_textarea]:bg-transparent [[data-console-playground]_&_textarea]:border-0 [[data-console-playground]_&_textarea]:[outline:none] [[data-console-playground]_&_textarea]:min-h-24 [[data-console-playground]_&_textarea]:max-h-60 [[data-console-playground]_&_textarea]:[padding:16px_17px_9px] [[data-console-playground]_&_textarea]:text-[1rem]",
-  "[[data-console-playground]_&_textarea:focus-visible]:[outline:none] [[data-console-playground]_&_textarea:focus-visible]:shadow-none",
-  "[@media(height<=42rem),_(width<=720px)_and_(height<=48rem)]:[[data-console-playground]_[data-playground-chat]_&_textarea]:[min-block-size:3rem] [@media(height<=42rem),_(width<=720px)_and_(height<=48rem)]:[[data-console-playground]_[data-playground-chat]_&_textarea]:[block-size:clamp(3rem,_11dvh,_6rem)] [@media(height<=42rem),_(width<=720px)_and_(height<=48rem)]:[[data-console-playground]_[data-playground-chat]_&_textarea]:[max-block-size:22dvh]",
-].join(" ")));
-
-const composerControlsClass = cn("flex items-center justify-between gap-2 p-2", ([
-  "[[data-console-playground]_&]:[border-top:1px_solid_var(--border)] [[data-console-playground]_&]:bg-card/60 [[data-console-playground]_&]:[border-radius:0_0_var(--radius-lg)_var(--radius-lg)]",
-  "[[data-console-playground]_[data-playground-canvas]_&]:justify-end [[data-console-playground]_[data-playground-canvas]_&]:[border-block-start:0] [[data-console-playground]_[data-playground-canvas]_&]:bg-transparent",
-].join(" ")));
-
-const startersClass = cn("mt-5 grid gap-2", ([
-  "[[data-console-playground]_&]:grid [[data-console-playground]_&]:gap-[9px] [[data-console-playground]_&]:mt-5.5",
-  "[[data-console-playground]_&_h2]:text-muted-foreground [[data-console-playground]_&_h2]:text-[0.78rem] [[data-console-playground]_&_h2]:font-[590]",
-].join(" ")));
-
-const promptsClass = cn("grid w-full gap-2 sm:grid-cols-3", ([
-  "[[data-console-playground]_&]:flex [[data-console-playground]_&]:items-center [[data-console-playground]_&]:justify-center [[data-console-playground]_&]:flex-wrap [[data-console-playground]_&]:gap-[7px] [[data-console-playground]_&]:mt-[21px]",
-  "[[data-console-playground]_[data-chat-part='starters']_&]:w-full [[data-console-playground]_[data-chat-part='starters']_&]:m-0 [[data-console-playground]_[data-chat-part='starters']_&]:gap-2 [[data-console-playground]_[data-chat-part='starters']_&]:grid [[data-console-playground]_[data-chat-part='starters']_&]:grid-cols-[repeat(3,_minmax(0,_1fr))]",
-  "[@media(width<=700px)]:[[data-console-playground]_[data-chat-part='starters']_&]:grid-cols-[minmax(0,_1fr)]",
-].join(" ")));
-
-const promptClass = cn("h-auto min-h-11 justify-start gap-2 rounded-md px-2.5 py-2 text-left", ([
-  "[[data-console-playground]_&]:border [[data-console-playground]_&]:border-border [[data-console-playground]_&]:bg-card [[data-console-playground]_&]:min-h-[37px] [[data-console-playground]_&]:[padding-block:6px]",
-  "[[data-console-playground]_&:hover]:bg-secondary",
-  "[[data-console-playground]_[data-chat-part='starters']_&]:min-h-11 [[data-console-playground]_[data-chat-part='starters']_&]:gap-2 [[data-console-playground]_[data-chat-part='starters']_&]:[padding:8px_10px] [[data-console-playground]_[data-chat-part='starters']_&]:rounded-control",
-  "[[data-console-playground]_[data-chat-part='starters']_&:hover]:bg-secondary",
-].join(" ")));
-
-const workloadShortcutsClass = cn("mt-4 flex flex-wrap gap-2", ([
-  "[[data-console-playground]_&]:flex [[data-console-playground]_&]:flex-wrap [[data-console-playground]_&]:[gap:.5rem] [[data-console-playground]_&]:[margin-block:1.125rem_0]",
-  "[[data-console-playground]_&_button]:[min-block-size:2.75rem] [[data-console-playground]_&_button]:[padding-inline:.875rem] [[data-console-playground]_&_button]:rounded-pill",
-  "[[data-console-playground]_&_svg]:text-ring",
-].join(" ")));
-
-const noteClass = cn("mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground", ([
-  "[[data-console-playground]_&]:mt-[13px] [[data-console-playground]_&]:text-center [[data-console-playground]_&]:flex [[data-console-playground]_&]:gap-1.5 [[data-console-playground]_&]:justify-center [[data-console-playground]_&]:items-center [[data-console-playground]_&]:text-[12px] [[data-console-playground]_&]:text-muted-foreground",
-  "[[data-console-playground]_[data-console-part='console']_&]:justify-start [[data-console-playground]_[data-console-part='console']_&]:flex-wrap [[data-console-playground]_[data-console-part='console']_&]:[margin:9px_3px_0] [[data-console-playground]_[data-console-part='console']_&]:[text-align:start]",
-  "[[data-console-playground]_&_svg]:[flex:none]",
-].join(" ")));
-
-const mainClass = cn("flex min-h-0 flex-1 flex-col", ([
-  "[[data-console-playground]_&]:[width:min(860px,_100%)] [[data-console-playground]_&]:[margin:auto] [[data-console-playground]_&]:[padding:24px_34px_28px]",
-  "[[data-console-playground]_[data-console-part='console']_&]:[width:min(900px,_100%)] [[data-console-playground]_[data-console-part='console']_&]:[margin:0_auto] [[data-console-playground]_[data-console-part='console']_&]:[padding:18px_clamp(14px,_3vw,_36px)_26px]",
-  "[@media(width<=720px)]:[[data-console-playground]_[data-console-part='console']_&]:[padding:12px_10px_22px]",
-  "[[data-console-playground]_[data-playground-canvas]_&]:[min-block-size:0]",
-  "[[data-console-playground]_[data-playground-canvas]_&]:[width:min(53rem,_100%)] [[data-console-playground]_[data-playground-canvas]_&]:[margin-inline:auto] [[data-console-playground]_[data-playground-canvas]_&]:[padding:clamp(2.25rem,_6vh,_4rem)_clamp(1rem,_4vw,_2rem)_1.5rem]",
-  "[@media(width<=700px)]:[[data-console-playground]_[data-playground-canvas]_&]:[padding-block-start:1.625rem]",
-  "[@media(height<=42rem),_(width<=720px)_and_(height<=48rem)]:[[data-console-playground]_[data-playground-chat]_&]:[padding-block:.625rem]",
-].join(" ")));
-
-const welcomeClass = cn("mb-5", ([
-  "[[data-console-playground]_[data-console-part='console']_&]:[margin:clamp(35px,_11svh,_115px)_0_20px] [[data-console-playground]_[data-console-part='console']_&]:p-0 [[data-console-playground]_[data-console-part='console']_&]:[text-align:start]",
-  "[[data-console-playground]_&_h2]:mb-[5px] [[data-console-playground]_&_h2]:text-[clamp(25px,_4.2vw,_43px)] [[data-console-playground]_&_h2]:font-[620] [[data-console-playground]_&_h2]:tracking-[-0.052em] [[data-console-playground]_&_h2]:leading-[1.1]",
-  "[@media(width<=720px)]:[[data-console-playground]_[data-console-part='console']_&]:[margin:clamp(26px,_6svh,_50px)_0_15px]",
-  "[[data-console-playground]_[data-playground-canvas]_&]:[margin:clamp(1rem,_9vh,_5rem)_0_1.25rem]",
-  "[@media(width<=700px)]:[[data-console-playground]_[data-playground-canvas]_&]:[margin-block-start:1rem]",
-  "[[data-console-playground]_[data-playground-canvas]_&_h2]:font-[560] [[data-console-playground]_[data-playground-canvas]_&_h2]:text-[clamp(1.75rem,_4vw,_3rem)] [[data-console-playground]_[data-playground-canvas]_&_h2]:tracking-[-.045em]",
-].join(" ")));
-
-const receiptOptInClass = cn("me-auto min-h-8 text-xs font-normal text-muted-foreground", ([
-  "[[data-console-playground]_&]:flex [[data-console-playground]_&]:items-center [[data-console-playground]_&]:gap-2 [[data-console-playground]_&]:text-muted-foreground [[data-console-playground]_&]:text-[0.8rem] [[data-console-playground]_&]:min-h-8 [[data-console-playground]_&]:[width:fit-content]",
-  "[[data-console-playground]_&_input]:[flex:none] [[data-console-playground]_&_input]:min-h-0 [[data-console-playground]_&_input]:w-4 [[data-console-playground]_&_input]:h-4 [[data-console-playground]_&_input]:p-0 [[data-console-playground]_&_input]:[accent-color:var(--ring)]",
-].join(" ")));
+const mainClass = [
+  "m-auto flex min-h-0 w-[min(53rem,_100%)] flex-1 flex-col [padding:clamp(2.25rem,_6vh,_4rem)_clamp(1rem,_4vw,_2rem)_1.5rem]",
+  "[@media(width<=700px)_and_(height>48rem)]:pt-[1.625rem]",
+  "[@media(height<=42rem),_(width<=720px)_and_(height<=48rem)]:py-2.5",
+].join(" ");
 
 const consolePlaygroundClass = ([
   "text-foreground bg-background font-sans text-[15px] leading-[1.5]",
@@ -189,15 +92,13 @@ const consolePlaygroundClass = ([
   "[&:not([hidden]):has([data-playground-chat])]:flex [&:not([hidden]):has([data-playground-chat])]:flex-col [&:not([hidden]):has([data-playground-chat])]:[min-block-size:0] [&:not([hidden]):has([data-playground-chat])]:[flex:1]",
 ].join(" "));
 
-const entryClass = cn("shrink-0", ([
-  "[[data-console-part='console'][data-motion='on']_&:is([data-console-part='console-content']_>_*,_[data-chat-part='entry'],_[data-playground-entry])]:animate-workspace-content-in",
-  "[[data-console-part='console'][data-motion='off']_&:is([data-console-part='console-content']_>_*,_[data-chat-part='entry'],_[data-playground-entry])]:animate-none",
-].join(" ")));
+const entryClass = [
+  "shrink-0 rounded-xl border border-border bg-card shadow-sm",
+  "focus-within:[border-color:var(--field-focus-edge)]",
+  "[[data-console-part='console'][data-motion='on']_&]:animate-workspace-content-in",
+].join(" ");
 
-const conversationLayoutClass = cn("flex min-h-0 flex-1 flex-col", ([
-  "bg-background/36 [border-radius:var(--radius)]",
-  "[@media(prefers-reduced-transparency:reduce),_(prefers-contrast:more)]:[&:is([data-console-part='console-bar'],_[data-chat-part='layout'])]:bg-background",
-].join(" ")));
+const conversationLayoutClass = "relative m-0 flex min-h-0 flex-1 flex-col rounded-lg border-0 bg-transparent";
 
 const nameOf = (model: string) => models.find((entry) => entry.id === model)?.name ?? model;
 
@@ -425,6 +326,7 @@ function HistorySidebar({
   onClose,
   onNew,
   onOpen,
+  open,
   onRemove,
   onSearch,
   search,
@@ -438,6 +340,7 @@ function HistorySidebar({
   onClose: () => void;
   onNew: () => void;
   onOpen: (id: string) => void;
+  open: boolean;
   onRemove: (id: string) => void;
   onSearch: (value: string) => void;
   search: string;
@@ -447,6 +350,7 @@ function HistorySidebar({
     <aside
       id="playground-history"
       data-chat-part="sessions" className={conversationHistoryClass}
+      hidden={!open}
       aria-label="Conversation history"
       onKeyDown={(event) => {
         if (event.key === "Escape") {
@@ -457,13 +361,13 @@ function HistorySidebar({
       }}
     >
       <div className="flex items-center justify-between gap-2">
-        <strong className="text-sm">Conversations</strong>
+        <strong className="text-[13px] leading-[calc(10/7)]">Conversations</strong>
         <Button type="button" variant="outline" size="icon" className="size-7" aria-label="New chat" onClick={onNew} disabled={busy}>
           <Plus size={18} />
         </Button>
       </div>
       <SearchField
-        className="mt-4 mb-2.5"
+        className="mt-4 mb-2.5 [&_input]:mt-4 [&_input]:mb-2.5 [&_input]:text-[13px]"
         aria-label="Search conversations"
         placeholder="Search conversations"
         value={search}
@@ -475,11 +379,11 @@ function HistorySidebar({
           .map((thread) => {
             const title = thread.messages[0]?.content || "Untitled chat";
             return (
-              <div data-chat-part="thread-item" className={threadItemClass} key={thread.id}>
+              <div data-chat-part="thread-item" className="my-[5px] grid grid-cols-[minmax(0,_1fr)_28px] gap-1" key={thread.id}>
                 <Button
                   type="button"
                   variant={thread.id === activeId ? "secondary" : "ghost"}
-                  className="h-auto min-h-0 justify-start overflow-hidden rounded-sm px-1.5 py-1 text-left text-[13px] font-normal"
+                  className={cn("h-auto min-h-0 justify-start truncate rounded-compact border-0 p-[5px] text-left text-[13px] font-normal", thread.id === activeId ? "bg-secondary" : "bg-transparent")}
                   disabled={busy}
                   aria-label={title}
                   aria-current={thread.id === activeId ? "true" : undefined}
@@ -516,7 +420,7 @@ function HistorySidebar({
           <CopyButton value={transcript(current, "txt")} label="Copy transcript" />
         </div>
       )}
-      <a data-chat-link className={cn("mt-7 inline-flex items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline", "[[data-console-playground]_[data-chat-part='sessions']_&]:mt-7")} href="/console/keys">
+      <a data-chat-link className="mt-7 inline-flex items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline" href="/console/keys">
         <KeyRound size={15} /> Set up API access
       </a>
     </aside>
@@ -570,7 +474,7 @@ function ChatToolbar({
 }) {
   if (!controls.chat || !controls.mount) return null;
   return createPortal(
-    <div data-chat-part="controls" className={controlsClass}>
+    <div data-chat-part="controls" className="flex min-w-0 flex-1 flex-wrap items-center gap-2 [&_button]:min-h-11 [@media(width<=700px)]:grid [@media(width<=700px)]:grid-cols-[minmax(0,_1fr)_auto]">
       <PlaygroundRoute
         model={model}
         provider={provider}
@@ -579,7 +483,7 @@ function ChatToolbar({
         disabled={busy}
         onChange={onRoute}
       />
-      <div data-chat-part="tools" className={toolsClass}>
+      <div data-chat-part="tools" className="ms-auto flex flex-wrap justify-end gap-1.5 [@media(width<=700px)]:ms-0 [@media(width<=700px)]:flex-nowrap">
         <Button
           variant="outline"
           size="sm"
@@ -587,12 +491,13 @@ function ChatToolbar({
           onClick={onHistory}
           ref={historyButtonRef}
           aria-label="History"
+          className={toolsButtonClass}
           aria-expanded={historyOpen}
           aria-controls="playground-history"
         >
           <History size={16} aria-hidden="true" /> <span className="max-md:hidden">History</span>
         </Button>
-        <Button variant="outline" size="sm" type="button" aria-label="New chat" onClick={onNew} disabled={busy}>
+        <Button variant="outline" size="sm" type="button" className={toolsButtonClass} aria-label="New chat" onClick={onNew} disabled={busy}>
           <Plus size={16} aria-hidden="true" /> <span className="max-md:hidden">New chat</span>
         </Button>
       </div>
@@ -631,7 +536,7 @@ function MessageFooter({
   if (activeSample) return message.role === "Assistant" ? <CopyButton value={message.content} label="Copy response" /> : null;
   return (
     <div data-chat-part="message-footer" className={cn("mt-2.5 flex items-center justify-between gap-2.5", "[[data-console-playground]_[data-console-part='console']_&]:flex [[data-console-playground]_[data-console-part='console']_&]:items-center [[data-console-playground]_[data-console-part='console']_&]:justify-between [[data-console-playground]_[data-console-part='console']_&]:gap-2.5 [[data-console-playground]_[data-console-part='console']_&]:mt-2.5")}>
-      <span data-chat-part="message-stamp" className={messageStampClass}>
+      <span data-chat-part="message-stamp" className="text-muted-foreground text-[0.72rem] empty:hidden">
         {stopped && isLast ? "Stopped · " : ""}
         {providerName}
       </span>
@@ -737,10 +642,10 @@ function MessageList({
 }) {
   return (
     <div data-chat-part="messages" className="grid gap-3 py-3">
-      {activeSample && <p data-chat-part="sample-note" className={cn("mb-2.5", "[[data-console-playground]_&]:text-muted-foreground [[data-console-playground]_&]:text-[0.78rem] [[data-console-playground]_&]:font-[590]")}>Sample transcript</p>}
+      {activeSample && <p data-chat-part="sample-note" className="mb-2.5 text-muted-foreground text-[0.78rem] font-[590]">Sample transcript</p>}
       {keyedMessages(messages).map(({ key, message }, index) => (
-        <article data-chat-part="message" className={conversationMessageClass} data-chat-role={message.role.toLowerCase()} key={key}>
-          <div className="mb-1.5 font-mono text-xs text-muted-foreground">
+        <article data-chat-part="message" className={cn(conversationMessageClass, message.role === "User" ? "min-w-[min(250px,_100%)] justify-self-end bg-secondary" : "justify-self-start bg-card")} data-chat-role={message.role.toLowerCase()} key={key}>
+          <div className="mb-[7px] font-mono text-[11px] leading-[1.3333] text-muted-foreground">
             {message.role === "User" ? "You" : activeSample ? "Sonnely sample" : nameOf(message.model || fallbackModel)}
           </div>
           {message.role === "Assistant" ? (
@@ -769,8 +674,8 @@ function MessageList({
         </article>
       ))}
       {busy && (
-        <p data-chat-part="stream-state" className={streamStateClass} aria-hidden="true">
-          <span /> {messages.at(-1)?.role === "Assistant" ? "Streaming response…" : "Waiting for model…"}
+        <p data-chat-part="stream-state" className="flex items-center gap-2 text-muted-foreground text-[.8125rem]" aria-hidden="true">
+          <span className="size-2 rounded-full bg-ring" /> {messages.at(-1)?.role === "Assistant" ? "Streaming response…" : "Waiting for model…"}
         </p>
       )}
     </div>
@@ -803,10 +708,7 @@ function ComposerPanel({
   text: string;
 }) {
   return (
-    <div data-chat-part="entry" className={cn(entryClass, ([
-      "[[data-console-playground]_&:is([data-playground-entry],[data-chat-part='entry']):has([data-chat-part='composer']):focus-within]:[border-color:var(--field-focus-edge)] [[data-console-playground]_&:is([data-playground-entry],[data-chat-part='entry']):has([data-chat-part='composer']):focus-within]:shadow-sm",
-      "[[data-console-playground]_&:is([data-playground-entry],[data-chat-part='entry'])]:bg-card [[data-console-playground]_&:is([data-playground-entry],[data-chat-part='entry'])]:border [[data-console-playground]_&:is([data-playground-entry],[data-chat-part='entry'])]:border-border [[data-console-playground]_&:is([data-playground-entry],[data-chat-part='entry'])]:rounded-xl [[data-console-playground]_&:is([data-playground-entry],[data-chat-part='entry'])]:shadow-sm",
-    ].join(" ")))}>
+    <div data-chat-part="entry" className={entryClass}>
       {editing && (
         <p data-chat-part="editing" className={cn("flex items-center justify-between gap-2.5 m-0 [padding:8px_14px]", "[[data-console-playground]_&]:[border-bottom:1px_solid_var(--border)] [[data-console-playground]_&]:text-muted-foreground [[data-console-playground]_&]:text-[0.78rem]")} role="status">
           <span>Editing an earlier message. Sending replaces it and anything after it.</span>
@@ -815,7 +717,7 @@ function ComposerPanel({
           </Button>
         </p>
       )}
-      <form id="playground-message-form" data-chat-part="composer" className={conversationComposerClass} onSubmit={onSubmit}>
+      <form id="playground-message-form" data-chat-part="composer" className="m-0 p-0 shadow-none" onSubmit={onSubmit}>
         <Textarea
           ref={composerRef}
           rows={3}
@@ -826,7 +728,7 @@ function ComposerPanel({
           enterKeyHint="send"
           placeholder="Ask a question or describe a task…"
           data-chat-part="composer-field"
-          className="min-h-24 max-h-60 resize-y rounded-none border-0 bg-transparent px-4 pb-2 pt-4 text-base shadow-none focus-visible:border-transparent focus-visible:ring-0"
+          className={conversationMessageFieldClass}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && ready && text.trim() && !busy && routeReady) {
               event.preventDefault();
@@ -835,14 +737,14 @@ function ComposerPanel({
           }}
         />
       </form>
-      <div data-chat-part="composer-controls" className={composerControlsClass}>
+      <div data-chat-part="composer-controls" className="flex items-center justify-end gap-2 rounded-b-lg p-2 [border-block-start:0]">
         {children}
         {busy ? (
           <Button
             variant="outline"
             type="button"
             data-chat-part="send"
-            className={cn("min-h-11 px-3.5", "[[data-console-playground]_&]:[flex:none] [[data-console-playground]_&]:min-h-11 [[data-console-playground]_&]:[padding-inline:13px]")}
+            className="min-h-11 flex-none px-[13px]"
             onClick={() => {
               composerRef.current?.focus({ preventScroll: true });
               abortRef.current?.abort();
@@ -858,7 +760,7 @@ function ComposerPanel({
             type="submit"
             form="playground-message-form"
             data-chat-part="send"
-            className={cn("min-h-11 px-3.5", "[[data-console-playground]_&]:[flex:none] [[data-console-playground]_&]:min-h-11 [[data-console-playground]_&]:[padding-inline:13px]")}
+            className="min-h-11 flex-none px-[13px]"
             aria-label="Send message"
             disabled={!ready || !text.trim() || !routeReady}
           >
@@ -873,11 +775,11 @@ function ComposerPanel({
 
 function EmptyPrompts({ onSelect }: { onSelect: (index: number) => void }) {
   return (
-    <section data-chat-part="starters" className={startersClass} aria-labelledby="playground-starters-title">
-      <h2 id="playground-starters-title" className="text-xs font-medium text-muted-foreground">
+    <section data-chat-part="starters" className="mt-5.5 grid gap-[9px]" aria-labelledby="playground-starters-title">
+      <h2 id="playground-starters-title" className={cn(welcomeHeadingClass, "text-muted-foreground")}>
         Try a sample
       </h2>
-      <div data-chat-part="prompts" className={promptsClass}>
+      <div data-chat-part="prompts" className="grid w-full grid-cols-3 gap-2 [@media(width<=700px)]:grid-cols-1">
         {samples.map(({ prompt, title, icon: Icon }, index) => (
           <Button
             type="button"
@@ -885,7 +787,7 @@ function EmptyPrompts({ onSelect }: { onSelect: (index: number) => void }) {
             key={prompt}
             aria-description={prompt}
             data-chat-part="prompt"
-            className={promptClass}
+            className="h-auto min-h-11 justify-start gap-2 rounded-control border border-border bg-card px-2.5 py-2 text-left hover:bg-secondary"
             onClick={() => onSelect(index)}
           >
             <Icon size={17} className="text-primary" aria-hidden="true" />
@@ -900,15 +802,15 @@ function EmptyPrompts({ onSelect }: { onSelect: (index: number) => void }) {
 
 function WorkloadShortcuts({ select }: { select: (endpoint: "audio/transcriptions" | "convert/file" | "redact") => void }) {
   return (
-    <div data-chat-part="workload-shortcuts" className={workloadShortcutsClass} aria-label="Other inference tasks" role="group">
-      <Button type="button" variant="outline" className="min-h-11 rounded-full px-3.5" onClick={() => select("audio/transcriptions")}>
-        <AudioLines size={17} className="text-primary" aria-hidden="true" /> Transcribe audio
+    <div data-chat-part="workload-shortcuts" className="mt-4.5 flex flex-wrap gap-2" aria-label="Other inference tasks" role="group">
+      <Button type="button" variant="outline" className="min-h-11 rounded-pill px-3.5" onClick={() => select("audio/transcriptions")}>
+        <AudioLines size={17} className="text-ring" aria-hidden="true" /> Transcribe audio
       </Button>
-      <Button type="button" variant="outline" className="min-h-11 rounded-full px-3.5" onClick={() => select("convert/file")}>
-        <FileText size={17} className="text-primary" aria-hidden="true" /> Convert a PDF
+      <Button type="button" variant="outline" className="min-h-11 rounded-pill px-3.5" onClick={() => select("convert/file")}>
+        <FileText size={17} className="text-ring" aria-hidden="true" /> Convert a PDF
       </Button>
-      <Button type="button" variant="outline" className="min-h-11 rounded-full px-3.5" onClick={() => select("redact")}>
-        <ShieldCheck size={17} className="text-primary" aria-hidden="true" /> Redact text
+      <Button type="button" variant="outline" className="min-h-11 rounded-pill px-3.5" onClick={() => select("redact")}>
+        <ShieldCheck size={17} className="text-ring" aria-hidden="true" /> Redact text
       </Button>
     </div>
   );
@@ -916,8 +818,8 @@ function WorkloadShortcuts({ select }: { select: (endpoint: "audio/transcription
 
 function ChatPrivacyNote({ historyOn, signedIn }: { historyOn: boolean; signedIn: boolean }) {
   return (
-    <p data-chat-part="note" className={noteClass}>
-      <BadgeCheck size={15} className="shrink-0" />
+    <p data-chat-part="note" className="flex flex-wrap items-center justify-center gap-1.5 text-center text-xs text-muted-foreground [&[data-chat-part]]:mt-[13px]">
+      <BadgeCheck size={15} className="flex-none" />
       {!signedIn
         ? "Connect a wallet to run live inference."
         : historyOn
@@ -1092,9 +994,8 @@ function ChatPlayground({ local }: { local?: LocalChat }) {
     setEditIndex(null);
     setLive(null);
   }
-
   return (
-    <div ref={noteModelHandoff} data-chat-part="layout" className={cn(conversationLayoutClass, "[[data-console-playground]_[data-playground-canvas]_&]:m-0 [[data-console-playground]_[data-playground-canvas]_&]:border-0 [[data-console-playground]_[data-playground-canvas]_&]:bg-transparent [[data-console-playground]_[data-playground-canvas]_&]:relative")} data-history={showHistory ? "open" : undefined}>
+    <div ref={noteModelHandoff} data-chat-part="layout" className={conversationLayoutClass} data-history={showHistory ? "open" : undefined}>
       <HistorySidebar
         activeId={state?.active}
         busy={busy}
@@ -1104,6 +1005,7 @@ function ChatPlayground({ local }: { local?: LocalChat }) {
         onClose={() => setShowHistory(false)}
         onNew={start}
         onOpen={openThread}
+        open={showHistory}
         onRemove={(id) => void chat.send({ type: "remove", id })}
         onSearch={setSearch}
         search={search}
@@ -1142,8 +1044,8 @@ function ChatPlayground({ local }: { local?: LocalChat }) {
               stopped={stoppedThread === current?.id}
             />
           ) : (
-            <div data-chat-part="welcome" className={welcomeClass}>
-              <h2 className="text-4xl leading-tight font-medium tracking-tight">What are you working on?</h2>
+            <div data-chat-part="welcome" className="[margin:clamp(1rem,_9vh,_5rem)_0_1.25rem] [@media(width<=700px)]:mt-4">
+              <h2 className={welcomeHeadingClass}>What are you working on?</h2>
               {ready ? <WorkloadShortcuts select={controls.select} /> : (
                 <EmptyPrompts onSelect={(index) => {
                   setSample(index);
@@ -1156,9 +1058,7 @@ function ChatPlayground({ local }: { local?: LocalChat }) {
           <ChatPrivacyNote historyOn={historyOn} signedIn={signedIn} />
           {error && <Alert variant="destructive">{error}</Alert>}
         </ChatTranscript>
-        <div role="status" className="sr-only">
-          {announcement}
-        </div>
+        <div role="status" className="sr-only">{announcement}</div>
         <ComposerPanel
           abortRef={abortRef}
           busy={busy}
@@ -1172,7 +1072,7 @@ function ChatPlayground({ local }: { local?: LocalChat }) {
           text={text}
         >
           {ready && (
-            <Label data-chat-part="receipt-opt-in" className={receiptOptInClass}>
+            <Label data-chat-part="receipt-opt-in" className="me-auto flex min-h-8 w-fit items-center gap-2 text-[0.8rem] font-normal text-muted-foreground">
               <Checkbox
                 checked={selection.receipt}
                 disabled={busy}
