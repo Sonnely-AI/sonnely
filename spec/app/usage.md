@@ -78,12 +78,13 @@ pure val rowsValues = Set(List()).union(Set(List(
 ## Story: Meter a request
 
 > As the gateway, I want to record each request's reserved cost when it
-> starts and its tokens and final outcome when it ends, so that the ledger
-> shows what was charged, released or held.
+> starts and its serving provider, tokens and final outcome when it ends, so
+> that the ledger shows what was charged, released or held.
 
 ### A request is recorded with a reserved cost
 
-Each request id is unique; the reserved cost is nonnegative.
+Each request id is unique. The pending row records the selected provider and
+the nonnegative reserved cost.
 
 ```quint
 pure def canRecord(u: Usage, by: str, id: str, time: int, keyName: str, keyId: str, project: str, model: str, provider: Provider, cost: int): bool =
@@ -98,26 +99,27 @@ pure def record(u: Usage, by: str, id: str, time: int, keyName: str, keyId: str,
 
 ### A pending request settles with its real usage
 
-Charging records the input and output tokens, the final charge and the
-provider's measurements; a cached token count never exceeds the input.
+Charging records the provider that served the request, including a successful
+fallback, with its input and output tokens, final charge and measurements. A
+cached token count never exceeds the input.
 
 ```quint
-pure def canCharge(u: Usage, by: str, id: str, input: int, output: int, cached: int, cost: int, providerMs: int): bool =
+pure def canCharge(u: Usage, by: str, id: str, input: int, output: int, cached: int, cost: int, providerMs: int, provider: Provider): bool =
   ownedRowWithId(u, id, by).some(r => r.status == Pending)
   and input >= 0 and output >= 0 and cost >= 0
   and cached >= -1 and cached <= input and providerMs >= -1
 
-pure def charge(u: Usage, by: str, id: str, input: int, output: int, cached: int, cost: int, providerMs: int): Usage =
+pure def charge(u: Usage, by: str, id: str, input: int, output: int, cached: int, cost: int, providerMs: int, provider: Provider): Usage =
   { rows: u.rows.listMap(r =>
-      if (r.id == id and r.wallet == by) { ...r, input: input, output: output, cached: cached, cost: cost, providerMs: providerMs, status: Complete }
+      if (r.id == id and r.wallet == by) { ...r, input: input, output: output, cached: cached, cost: cost, providerMs: providerMs, provider: provider, status: Complete }
       else r) }
 ```
 
 ### A pending request can fail or go under review
 
 A stream that dies after serving part of its answer never reports its usage:
-the row goes under review with what the shell estimated it served — tokens
-and the charge actually captured, never more than the reserve. The shell
+the row goes under review with the serving provider, estimated tokens and
+the charge actually captured, never more than the reserve. The shell
 estimates one token per four Unicode characters in the serialized input
 with framing allowance and in the served text, reasoning and tool calls.
 The size used to cap or reserve a request can be more conservative. A
@@ -129,11 +131,11 @@ pure def canRelease(u: Usage, by: str, id: str): bool = ownedRowWithId(u, id, by
 pure def release(u: Usage, by: str, id: str): Usage =
   { rows: u.rows.listMap(r => if (r.id == id and r.wallet == by) { ...r, cost: 0, status: Failed } else r) }
 
-pure def canUnreported(u: Usage, by: str, id: str, input: int, output: int, cost: int): bool =
+pure def canUnreported(u: Usage, by: str, id: str, input: int, output: int, cost: int, provider: Provider): bool =
   ownedRowWithId(u, id, by).some(r => r.status == Pending and input >= 0 and output >= 0 and cost >= 0 and cost <= r.cost)
 
-pure def unreported(u: Usage, by: str, id: str, input: int, output: int, cost: int): Usage =
-  { rows: u.rows.listMap(r => if (r.id == id and r.wallet == by) { ...r, input: input, output: output, cost: cost, status: Unreported } else r) }
+pure def unreported(u: Usage, by: str, id: str, input: int, output: int, cost: int, provider: Provider): Usage =
+  { rows: u.rows.listMap(r => if (r.id == id and r.wallet == by) { ...r, input: input, output: output, cost: cost, provider: provider, status: Unreported } else r) }
 ```
 
 ### Every usage row belongs to the wallet that metered it
@@ -189,13 +191,18 @@ pure def stepSettledRowsAreFixed(before: Usage, after: Usage): bool =
 
 ### A pending row can only settle, fail or go under review
 
+Its identity and original request details stay fixed. Only a completed or
+partially served request can replace the selected provider with the one that
+served it.
+
 ```quint
 pure def stepPendingSettles(before: Usage, after: Usage): bool =
   before.rows.every(r =>
     r.status != Pending
     or rowWithId(after, r.id).every(a =>
       a == r or (a.status != Pending and a.id == r.id and a.time == r.time and a.keyName == r.keyName
-                 and a.keyId == r.keyId and a.project == r.project and a.wallet == r.wallet and a.model == r.model and a.provider == r.provider)))
+                 and a.keyId == r.keyId and a.project == r.project and a.wallet == r.wallet and a.model == r.model
+                 and (a.provider == r.provider or a.status == Complete or a.status == Unreported))))
 ```
 
 ### A request can complete and one can be held

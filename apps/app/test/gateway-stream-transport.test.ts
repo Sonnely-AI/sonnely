@@ -99,13 +99,32 @@ const embeddingsHarness = (upstream: (url: string) => Promise<Response>, keyId: 
 };
 
 describe("gateway stream transport", () => {
-  // spec/app/gateway/requests.md, "Story: Serve a metered completion"
-  it("serves a live provider stream through the Node HTTP server", async () => {
+  // spec/app/gateway/requests.md, "Story: Serve a metered completion"; spec/app/usage.md, "A pending request settles with its real usage"
+  it.each([
+    { kind: "a direct stream", stream: true, fallback: false },
+    { kind: "a fallback stream", stream: true, fallback: true },
+    { kind: "a fallback completion", stream: false, fallback: true },
+  ])("serves and meters $kind through the Node HTTP server", async ({ stream, fallback }) => {
     process.env.NEAR_AI_API_KEY = "test-provider-key";
+    if (fallback) process.env.PHALA_AI_API_KEY = "rate-limited-test-key";
+    const attempts: string[] = [];
     const realFetch = globalThis.fetch;
     vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (url === "https://inference.phala.com/v1/chat/completions") {
+        attempts.push("phala");
+        return Promise.resolve(new Response(null, { status: 429 }));
+      }
       if (url === "https://cloud-api.near.ai/v1/chat/completions") {
+        attempts.push("near-ai");
+        if (!stream) return Promise.resolve(Response.json({
+          id: "node-completion",
+          object: "chat.completion",
+          created: 1,
+          model: "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+          choices: [{ index: 0, message: { role: "assistant", content: "transport" }, finish_reason: "stop" }],
+          usage: { prompt_tokens: 4, completion_tokens: 2, total_tokens: 6 },
+        }));
         return Promise.resolve(new Response(sseUpstream([
           'data: {"id":"node-stream","object":"chat.completion.chunk","created":1,"choices":[{"index":0,"delta":{"content":"transport"},"finish_reason":null}]}\n\n',
           'data: {"id":"node-stream","object":"chat.completion.chunk","created":1,"choices":[],"usage":{"prompt_tokens":4,"completion_tokens":2,"total_tokens":6}}\n\n',
@@ -121,7 +140,13 @@ describe("gateway stream transport", () => {
       yield* ledger.send({ type: "credit", wallet, detail: "transport-deposit", amount: 100_000 });
       const key = (yield* keys.get()).keys[0];
       if (!key) throw new Error("missing key");
-      const app = inferChat({ model: "deepseek-ai/DeepSeek-V4.1-Flash-1017", messages: [{ role: "user", content: "hello" }], stream: true, stream_options: { include_usage: true } }, key, wallet, "transport-ref");
+      const app = inferChat({
+        model: "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        messages: [{ role: "user", content: "hello" }],
+        stream,
+        ...(stream ? { stream_options: { include_usage: true } } : {}),
+        ...(fallback ? { provider: { only: ["phala", "near-ai"], allow_fallbacks: true } } : {}),
+      }, key, wallet, "transport-ref");
       const scope = yield* Scope.Scope;
       const handler = yield* NodeHttpServer.makeHandler(app, { scope });
       const server = yield* Effect.acquireRelease(
@@ -132,11 +157,14 @@ describe("gateway stream transport", () => {
       if (typeof address !== "object" || address === null) throw new Error("missing server address");
       const response = yield* Effect.promise(() => globalThis.fetch(`http://127.0.0.1:${address.port}/`, { headers: { accept: "text/event-stream" } }));
       const text = yield* Effect.promise(() => response.text());
-      return { status: response.status, text };
+      const usage = yield* Usage.Machine;
+      const row = (yield* usage.get()).rows.find((entry) => entry.id === "transport-ref");
+      return { status: response.status, provider: response.headers.get("x-sonnely-provider"), row, text };
     }));
     const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer()), Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv())));
-    expect(result.status).toBe(200);
-    expect(result.text).toContain("data: [DONE]");
+    expect(attempts).toEqual(fallback ? ["phala", "near-ai"] : ["near-ai"]);
+    expect(result).toMatchObject({ status: 200, provider: "near-ai", row: { provider: "NearAI", status: "Complete", input: 4, output: 2, cost: 4 } });
+    if (stream) expect(result.text).toContain("data: [DONE]");
     expect(result.text).toContain('"content":"transport"');
     expect(result.text).toContain('"prompt_tokens":4');
   });

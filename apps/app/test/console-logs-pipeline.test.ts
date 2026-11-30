@@ -41,7 +41,7 @@ describe("console logs pipeline", () => {
       yield* requests.send({ type: "open", ref: "ref-complete", key: keyRecord, endpoint: "ChatCompletions", model, stream: false });
       const usage = yield* Usage.Machine;
       yield* usage.send({ type: "record", id: "ref-complete", time: now - 500, keyName: "Console", keyId: "", project: "", model, provider: "NearAI", cost: 50 }, wallet);
-      yield* usage.send({ type: "charge", id: "ref-complete", input: 10, output: 5, cached: -1, cost: 42, providerMs: 120 }, wallet);
+      yield* usage.send({ type: "charge", provider: "NearAI", id: "ref-complete", input: 10, output: 5, cached: -1, cost: 42, providerMs: 120 }, wallet);
       yield* scanServed(yield* usage.get(), new Map());
       return yield* readLogs();
     });
@@ -95,7 +95,7 @@ describe("console logs pipeline", () => {
       yield* requests.send({ type: "open", ref: "ref-once", key: keyRecord, endpoint: "ChatCompletions", model, stream: false });
       const usage = yield* Usage.Machine;
       yield* usage.send({ type: "record", id: "ref-once", time: now, keyName: "Console", keyId: "", project: "", model, provider: "NearAI", cost: 50 }, wallet);
-      yield* usage.send({ type: "charge", id: "ref-once", input: 3, output: 2, cached: -1, cost: 5, providerMs: 40 }, wallet);
+      yield* usage.send({ type: "charge", provider: "NearAI", id: "ref-once", input: 3, output: 2, cached: -1, cost: 5, providerMs: 40 }, wallet);
       const state = yield* usage.get();
       yield* scanServed(state, new Map());
       yield* scanServed(state, new Map());
@@ -115,9 +115,9 @@ describe("console logs pipeline", () => {
       yield* requests.send({ type: "open", ref: "ref-after", key: keyRecord, endpoint: "ChatCompletions", model, stream: false });
       const usage = yield* Usage.Machine;
       yield* usage.send({ type: "record", id: "ref-retry", time: now, keyName: "ci", keyId: "", project: "", model, provider: "NearAI", cost: 50 }, wallet);
-      yield* usage.send({ type: "charge", id: "ref-retry", input: 3, output: 2, cached: -1, cost: 5, providerMs: 40 }, wallet);
+      yield* usage.send({ type: "charge", provider: "NearAI", id: "ref-retry", input: 3, output: 2, cached: -1, cost: 5, providerMs: 40 }, wallet);
       yield* usage.send({ type: "record", id: "ref-after", time: now, keyName: "ci", keyId: "", project: "", model, provider: "NearAI", cost: 50 }, other);
-      yield* usage.send({ type: "charge", id: "ref-after", input: 3, output: 2, cached: -1, cost: 5, providerMs: 40 }, other);
+      yield* usage.send({ type: "charge", provider: "NearAI", id: "ref-after", input: 3, output: 2, cached: -1, cost: 5, providerMs: 40 }, other);
       const kv = yield* KeyValueStore.KeyValueStore;
       yield* kv.set("console__logs:" + wallet, "corrupt state that cannot decode");
       const projected = new Map<string, Usage.Row["status"]>();
@@ -149,7 +149,7 @@ describe("console logs pipeline", () => {
       const usage = yield* Usage.Machine;
       for (const id of ["ref-release", "ref-collect"]) {
         yield* usage.send({ type: "record", id, time: now, keyName: "ci", keyId: "", project: "", model, provider: "NearAI", cost: 50 }, wallet);
-        yield* usage.send({ type: "unreported", id, input: 3, output: 2, cost: 40 }, wallet);
+        yield* usage.send({ type: "unreported", provider: "NearAI", id, input: 3, output: 2, cost: 40 }, wallet);
       }
       const projected = new Map<string, Usage.Row["status"]>();
       yield* scanServed(yield* usage.get(), projected);
@@ -183,7 +183,7 @@ describe("console logs pipeline", () => {
       yield* requests.send({ type: "open", ref: "ref-ancient", key: keyRecord, endpoint: "ChatCompletions", model, stream: false });
       const usage = yield* Usage.Machine;
       yield* usage.send({ type: "record", id: "ref-ancient", time: now - 8 * dayMs, keyName: "ci", keyId: "", project: "", model, provider: "NearAI", cost: 50 }, wallet);
-      yield* usage.send({ type: "charge", id: "ref-ancient", input: 3, output: 2, cached: -1, cost: 5, providerMs: 40 }, wallet);
+      yield* usage.send({ type: "charge", provider: "NearAI", id: "ref-ancient", input: 3, output: 2, cached: -1, cost: 5, providerMs: 40 }, wallet);
       yield* scanServed(yield* usage.get(), new Map());
       return yield* readLogs();
     });

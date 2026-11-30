@@ -173,7 +173,7 @@ async function seedStore(distribution: string) {
   for (const [reference, age, cost] of [["complete", 7_200_000, 12_480], ["pending", 2_100_000, 24_600], ["failed", 18_000_000, 8_200]] as const) {
     const id = `req-${runId}-${reference}`;
     usage = Usage.record(usage, wallet, id, now - age, "Launch key", keyId, projectId, "deepseek-ai/DeepSeek-V4.1-Flash-1017", "NearAI", cost);
-    if (reference === "complete") usage = Usage.charge(usage, wallet, id, 812, 348, -1, cost, 3210);
+    if (reference === "complete") usage = Usage.charge(usage, wallet, id, 812, 348, -1, cost, 3210, "NearAI");
     if (reference === "failed") usage = Usage.release(usage, wallet, id);
   }
   const crm = Crm.saveProfile(Crm.initial, wallet, "Ada Workspace", "ada_lovelace", now - 30 * dayMs, "later", "2026-11-21", now - 30 * dayMs, "", now);

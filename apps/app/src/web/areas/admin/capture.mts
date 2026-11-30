@@ -90,9 +90,9 @@ type Settlement = "complete" | "failed" | "pending" | "unreported";
 function usageRow(id: string, model: string, provider: Usage.Provider, time: number, cost: number, settled: Settlement) {
   machine("usage", { type: "record", id, time, keyName: "Launch key", keyId: customerA, project: "project-demo", model, provider, cost });
   if (settled === "complete")
-    machine("usage", { type: "charge", id, input: 812, output: 348, cached: -1, cost, providerMs: 3210 });
+    machine("usage", { type: "charge", provider, id, input: 812, output: 348, cached: -1, cost, providerMs: 3210 });
   if (settled === "failed") machine("usage", { type: "release", id });
-  if (settled === "unreported") machine("usage", { type: "unreported", id, input: 812, output: 348, cost });
+  if (settled === "unreported") machine("usage", { type: "unreported", provider, id, input: 812, output: 348, cost });
 }
 
 function seed() {

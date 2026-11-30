@@ -196,14 +196,14 @@ lemma pendingSettlesMap(u: Usage, after: Usage)
   requires alwaysRowsAreWellFormed(u)
   requires |after.rows| == |u.rows|
   requires forall j :: 0 <= j < |u.rows| ==> (after.rows[j].id == u.rows[j].id)
-  requires forall j :: 0 <= j < |u.rows| ==> ((after.rows[j] == u.rows[j]) || ((!after.rows[j].status.Pending?) && (after.rows[j].id == u.rows[j].id) && (after.rows[j].time == u.rows[j].time) && (after.rows[j].keyName == u.rows[j].keyName) && (after.rows[j].keyId == u.rows[j].keyId) && (after.rows[j].project == u.rows[j].project) && (after.rows[j].wallet == u.rows[j].wallet) && (after.rows[j].model == u.rows[j].model) && (after.rows[j].provider == u.rows[j].provider)))
+  requires forall j :: 0 <= j < |u.rows| ==> ((after.rows[j] == u.rows[j]) || ((!after.rows[j].status.Pending?) && (after.rows[j].id == u.rows[j].id) && (after.rows[j].time == u.rows[j].time) && (after.rows[j].keyName == u.rows[j].keyName) && (after.rows[j].keyId == u.rows[j].keyId) && (after.rows[j].project == u.rows[j].project) && (after.rows[j].wallet == u.rows[j].wallet) && (after.rows[j].model == u.rows[j].model) && ((after.rows[j].provider == u.rows[j].provider) || after.rows[j].status.Complete? || after.rows[j].status.Unreported?)))
   ensures stepPendingSettles(u, after)
 {
   forall r | r in u.rows && r.status.Pending?
-    ensures !(exists a :: a in rowWithId(after, r.id) && !((a == r) || ((!a.status.Pending?) && (a.id == r.id) && (a.time == r.time) && (a.keyName == r.keyName) && (a.keyId == r.keyId) && (a.project == r.project) && (a.wallet == r.wallet) && (a.model == r.model) && (a.provider == r.provider))))
+    ensures !(exists a :: a in rowWithId(after, r.id) && !((a == r) || ((!a.status.Pending?) && (a.id == r.id) && (a.time == r.time) && (a.keyName == r.keyName) && (a.keyId == r.keyId) && (a.project == r.project) && (a.wallet == r.wallet) && (a.model == r.model) && ((a.provider == r.provider) || a.status.Complete? || a.status.Unreported?))))
   {
     forall a | a in rowWithId(after, r.id)
-      ensures (a == r) || ((!a.status.Pending?) && (a.id == r.id) && (a.time == r.time) && (a.keyName == r.keyName) && (a.keyId == r.keyId) && (a.project == r.project) && (a.wallet == r.wallet) && (a.model == r.model) && (a.provider == r.provider))
+      ensures (a == r) || ((!a.status.Pending?) && (a.id == r.id) && (a.time == r.time) && (a.keyName == r.keyName) && (a.keyId == r.keyId) && (a.project == r.project) && (a.wallet == r.wallet) && (a.model == r.model) && ((a.provider == r.provider) || a.status.Complete? || a.status.Unreported?))
     {
       rowWithIdAll(after, r.id);
       var j :| 0 <= j < |after.rows| && after.rows[j] == a;
@@ -220,10 +220,10 @@ lemma pendingSettlesAppend(u: Usage, after: Usage, x: Row)
   ensures stepPendingSettles(u, after)
 {
   forall r | r in u.rows && r.status.Pending?
-    ensures !(exists a :: a in rowWithId(after, r.id) && !((a == r) || ((!a.status.Pending?) && (a.id == r.id) && (a.time == r.time) && (a.keyName == r.keyName) && (a.keyId == r.keyId) && (a.project == r.project) && (a.wallet == r.wallet) && (a.model == r.model) && (a.provider == r.provider))))
+    ensures !(exists a :: a in rowWithId(after, r.id) && !((a == r) || ((!a.status.Pending?) && (a.id == r.id) && (a.time == r.time) && (a.keyName == r.keyName) && (a.keyId == r.keyId) && (a.project == r.project) && (a.wallet == r.wallet) && (a.model == r.model) && ((a.provider == r.provider) || a.status.Complete? || a.status.Unreported?))))
   {
     forall a | a in rowWithId(after, r.id)
-      ensures (a == r) || ((!a.status.Pending?) && (a.id == r.id) && (a.time == r.time) && (a.keyName == r.keyName) && (a.keyId == r.keyId) && (a.project == r.project) && (a.wallet == r.wallet) && (a.model == r.model) && (a.provider == r.provider))
+      ensures (a == r) || ((!a.status.Pending?) && (a.id == r.id) && (a.time == r.time) && (a.keyName == r.keyName) && (a.keyId == r.keyId) && (a.project == r.project) && (a.wallet == r.wallet) && (a.model == r.model) && ((a.provider == r.provider) || a.status.Complete? || a.status.Unreported?))
     {
       rowWithIdAll(after, r.id);
       assert a.id != x.id;
@@ -367,16 +367,16 @@ lemma record_ensures(u: Usage, by_: string, id: string, time: int, keyName: stri
 
 // charge: the pending row with the id becomes complete with the reported usage.
 
-lemma charge_ensures(u: Usage, by_: string, id: string, input: int, output: int, cached: int, cost: int, providerMs: int)
-  ensures (inv(u) ==> canCharge(u, by_, id, input, output, cached, cost, providerMs) ==> alwaysPendingIsClean(charge(u, by_, id, input, output, cached, cost, providerMs)))
-  ensures (inv(u) ==> canCharge(u, by_, id, input, output, cached, cost, providerMs) ==> alwaysRowsAreWellFormed(charge(u, by_, id, input, output, cached, cost, providerMs)))
-  ensures (inv(u) ==> canCharge(u, by_, id, input, output, cached, cost, providerMs) ==> stepWalletNeverChanges(u, charge(u, by_, id, input, output, cached, cost, providerMs)))
-  ensures (inv(u) ==> canCharge(u, by_, id, input, output, cached, cost, providerMs) ==> stepRowsOnlyGrow(u, charge(u, by_, id, input, output, cached, cost, providerMs)))
-  ensures (inv(u) ==> canCharge(u, by_, id, input, output, cached, cost, providerMs) ==> stepSettledRowsAreFixed(u, charge(u, by_, id, input, output, cached, cost, providerMs)))
-  ensures (inv(u) ==> canCharge(u, by_, id, input, output, cached, cost, providerMs) ==> stepPendingSettles(u, charge(u, by_, id, input, output, cached, cost, providerMs)))
+lemma charge_ensures(u: Usage, by_: string, id: string, input: int, output: int, cached: int, cost: int, providerMs: int, provider: Provider)
+  ensures (inv(u) ==> canCharge(u, by_, id, input, output, cached, cost, providerMs, provider) ==> alwaysPendingIsClean(charge(u, by_, id, input, output, cached, cost, providerMs, provider)))
+  ensures (inv(u) ==> canCharge(u, by_, id, input, output, cached, cost, providerMs, provider) ==> alwaysRowsAreWellFormed(charge(u, by_, id, input, output, cached, cost, providerMs, provider)))
+  ensures (inv(u) ==> canCharge(u, by_, id, input, output, cached, cost, providerMs, provider) ==> stepWalletNeverChanges(u, charge(u, by_, id, input, output, cached, cost, providerMs, provider)))
+  ensures (inv(u) ==> canCharge(u, by_, id, input, output, cached, cost, providerMs, provider) ==> stepRowsOnlyGrow(u, charge(u, by_, id, input, output, cached, cost, providerMs, provider)))
+  ensures (inv(u) ==> canCharge(u, by_, id, input, output, cached, cost, providerMs, provider) ==> stepSettledRowsAreFixed(u, charge(u, by_, id, input, output, cached, cost, providerMs, provider)))
+  ensures (inv(u) ==> canCharge(u, by_, id, input, output, cached, cost, providerMs, provider) ==> stepPendingSettles(u, charge(u, by_, id, input, output, cached, cost, providerMs, provider)))
 {
-  if inv(u) && canCharge(u, by_, id, input, output, cached, cost, providerMs) {
-    var after := charge(u, by_, id, input, output, cached, cost, providerMs);
+  if inv(u) && canCharge(u, by_, id, input, output, cached, cost, providerMs, provider) {
+    var after := charge(u, by_, id, input, output, cached, cost, providerMs, provider);
     var tr :| tr in ownedRowWithId(u, id, by_) && tr.status.Pending?;
     ownedRowWithIdAll(u, id, by_);
     assert tr in u.rows && tr.id == id && tr.wallet == by_;
@@ -387,13 +387,13 @@ lemma charge_ensures(u: Usage, by_: string, id: string, input: int, output: int,
       ensures (!after.rows[i].status.Pending?) || ((((after.rows[i].input == 0) && (after.rows[i].output == 0)) && (after.rows[i].cached == -1)) && (after.rows[i].providerMs == -1))
       ensures after.rows[i].id == u.rows[i].id
       ensures (u.rows[i].status.Pending? || (after.rows[i] == u.rows[i]))
-      ensures ((after.rows[i] == u.rows[i]) || ((!after.rows[i].status.Pending?) && (after.rows[i].id == u.rows[i].id) && (after.rows[i].time == u.rows[i].time) && (after.rows[i].keyName == u.rows[i].keyName) && (after.rows[i].keyId == u.rows[i].keyId) && (after.rows[i].project == u.rows[i].project) && (after.rows[i].wallet == u.rows[i].wallet) && (after.rows[i].model == u.rows[i].model) && (after.rows[i].provider == u.rows[i].provider)))
+      ensures ((after.rows[i] == u.rows[i]) || ((!after.rows[i].status.Pending?) && (after.rows[i].id == u.rows[i].id) && (after.rows[i].time == u.rows[i].time) && (after.rows[i].keyName == u.rows[i].keyName) && (after.rows[i].keyId == u.rows[i].keyId) && (after.rows[i].project == u.rows[i].project) && (after.rows[i].wallet == u.rows[i].wallet) && (after.rows[i].model == u.rows[i].model) && ((after.rows[i].provider == u.rows[i].provider) || after.rows[i].status.Complete? || after.rows[i].status.Unreported?)))
     {
       if u.rows[i].id == id {
         var r := u.rows[i];
         var a := after.rows[i];
         sameIdIsSame(u, r, tr);
-        assert a == r.(input := input, output := output, cached := cached, cost := cost, providerMs := providerMs, status := Status.Complete);
+        assert a == r.(input := input, output := output, cached := cached, cost := cost, providerMs := providerMs, provider := provider, status := Status.Complete);
       }
     }
     rowsWFFromElems(after);
@@ -436,7 +436,7 @@ lemma release_ensures(u: Usage, by_: string, id: string)
       ensures (!after.rows[i].status.Pending?) || ((((after.rows[i].input == 0) && (after.rows[i].output == 0)) && (after.rows[i].cached == -1)) && (after.rows[i].providerMs == -1))
       ensures after.rows[i].id == u.rows[i].id
       ensures (u.rows[i].status.Pending? || (after.rows[i] == u.rows[i]))
-      ensures ((after.rows[i] == u.rows[i]) || ((!after.rows[i].status.Pending?) && (after.rows[i].id == u.rows[i].id) && (after.rows[i].time == u.rows[i].time) && (after.rows[i].keyName == u.rows[i].keyName) && (after.rows[i].keyId == u.rows[i].keyId) && (after.rows[i].project == u.rows[i].project) && (after.rows[i].wallet == u.rows[i].wallet) && (after.rows[i].model == u.rows[i].model) && (after.rows[i].provider == u.rows[i].provider)))
+      ensures ((after.rows[i] == u.rows[i]) || ((!after.rows[i].status.Pending?) && (after.rows[i].id == u.rows[i].id) && (after.rows[i].time == u.rows[i].time) && (after.rows[i].keyName == u.rows[i].keyName) && (after.rows[i].keyId == u.rows[i].keyId) && (after.rows[i].project == u.rows[i].project) && (after.rows[i].wallet == u.rows[i].wallet) && (after.rows[i].model == u.rows[i].model) && ((after.rows[i].provider == u.rows[i].provider) || after.rows[i].status.Complete? || after.rows[i].status.Unreported?)))
     {
       if u.rows[i].id == id {
         var r := u.rows[i];
@@ -465,16 +465,16 @@ lemma release_ensures(u: Usage, by_: string, id: string)
 
 // unreported: the pending row with the id becomes unreported.
 
-lemma unreported_ensures(u: Usage, by_: string, id: string, input: int, output: int, cost: int)
-  ensures (inv(u) ==> canUnreported(u, by_, id, input, output, cost) ==> alwaysPendingIsClean(unreported(u, by_, id, input, output, cost)))
-  ensures (inv(u) ==> canUnreported(u, by_, id, input, output, cost) ==> alwaysRowsAreWellFormed(unreported(u, by_, id, input, output, cost)))
-  ensures (inv(u) ==> canUnreported(u, by_, id, input, output, cost) ==> stepWalletNeverChanges(u, unreported(u, by_, id, input, output, cost)))
-  ensures (inv(u) ==> canUnreported(u, by_, id, input, output, cost) ==> stepRowsOnlyGrow(u, unreported(u, by_, id, input, output, cost)))
-  ensures (inv(u) ==> canUnreported(u, by_, id, input, output, cost) ==> stepSettledRowsAreFixed(u, unreported(u, by_, id, input, output, cost)))
-  ensures (inv(u) ==> canUnreported(u, by_, id, input, output, cost) ==> stepPendingSettles(u, unreported(u, by_, id, input, output, cost)))
+lemma unreported_ensures(u: Usage, by_: string, id: string, input: int, output: int, cost: int, provider: Provider)
+  ensures (inv(u) ==> canUnreported(u, by_, id, input, output, cost, provider) ==> alwaysPendingIsClean(unreported(u, by_, id, input, output, cost, provider)))
+  ensures (inv(u) ==> canUnreported(u, by_, id, input, output, cost, provider) ==> alwaysRowsAreWellFormed(unreported(u, by_, id, input, output, cost, provider)))
+  ensures (inv(u) ==> canUnreported(u, by_, id, input, output, cost, provider) ==> stepWalletNeverChanges(u, unreported(u, by_, id, input, output, cost, provider)))
+  ensures (inv(u) ==> canUnreported(u, by_, id, input, output, cost, provider) ==> stepRowsOnlyGrow(u, unreported(u, by_, id, input, output, cost, provider)))
+  ensures (inv(u) ==> canUnreported(u, by_, id, input, output, cost, provider) ==> stepSettledRowsAreFixed(u, unreported(u, by_, id, input, output, cost, provider)))
+  ensures (inv(u) ==> canUnreported(u, by_, id, input, output, cost, provider) ==> stepPendingSettles(u, unreported(u, by_, id, input, output, cost, provider)))
 {
-  if inv(u) && canUnreported(u, by_, id, input, output, cost) {
-    var after := unreported(u, by_, id, input, output, cost);
+  if inv(u) && canUnreported(u, by_, id, input, output, cost, provider) {
+    var after := unreported(u, by_, id, input, output, cost, provider);
     var tr :| tr in ownedRowWithId(u, id, by_) && tr.status.Pending?;
     ownedRowWithIdAll(u, id, by_);
     assert tr in u.rows && tr.id == id && tr.wallet == by_;
@@ -485,13 +485,13 @@ lemma unreported_ensures(u: Usage, by_: string, id: string, input: int, output: 
       ensures (!after.rows[i].status.Pending?) || ((((after.rows[i].input == 0) && (after.rows[i].output == 0)) && (after.rows[i].cached == -1)) && (after.rows[i].providerMs == -1))
       ensures after.rows[i].id == u.rows[i].id
       ensures (u.rows[i].status.Pending? || (after.rows[i] == u.rows[i]))
-      ensures ((after.rows[i] == u.rows[i]) || ((!after.rows[i].status.Pending?) && (after.rows[i].id == u.rows[i].id) && (after.rows[i].time == u.rows[i].time) && (after.rows[i].keyName == u.rows[i].keyName) && (after.rows[i].keyId == u.rows[i].keyId) && (after.rows[i].project == u.rows[i].project) && (after.rows[i].wallet == u.rows[i].wallet) && (after.rows[i].model == u.rows[i].model) && (after.rows[i].provider == u.rows[i].provider)))
+      ensures ((after.rows[i] == u.rows[i]) || ((!after.rows[i].status.Pending?) && (after.rows[i].id == u.rows[i].id) && (after.rows[i].time == u.rows[i].time) && (after.rows[i].keyName == u.rows[i].keyName) && (after.rows[i].keyId == u.rows[i].keyId) && (after.rows[i].project == u.rows[i].project) && (after.rows[i].wallet == u.rows[i].wallet) && (after.rows[i].model == u.rows[i].model) && ((after.rows[i].provider == u.rows[i].provider) || after.rows[i].status.Complete? || after.rows[i].status.Unreported?)))
     {
       if u.rows[i].id == id {
         var r := u.rows[i];
         var a := after.rows[i];
         sameIdIsSame(u, r, tr);
-        assert a == r.(input := input, output := output, cost := cost, status := Status.Unreported);
+        assert a == r.(input := input, output := output, cost := cost, provider := provider, status := Status.Unreported);
       }
     }
     rowsWFFromElems(after);
@@ -556,7 +556,7 @@ lemma resolveHeld_ensures(u: Usage, by_: string, id: string, cost: int, now: int
       ensures (!after.rows[i].status.Pending?) || ((((after.rows[i].input == 0) && (after.rows[i].output == 0)) && (after.rows[i].cached == -1)) && (after.rows[i].providerMs == -1))
       ensures after.rows[i].id == u.rows[i].id
       ensures (u.rows[i].status.Pending? || u.rows[i].status.Unreported? || (after.rows[i] == u.rows[i]))
-      ensures ((after.rows[i] == u.rows[i]) || ((!after.rows[i].status.Pending?) && (after.rows[i].id == u.rows[i].id) && (after.rows[i].time == u.rows[i].time) && (after.rows[i].keyName == u.rows[i].keyName) && (after.rows[i].keyId == u.rows[i].keyId) && (after.rows[i].project == u.rows[i].project) && (after.rows[i].wallet == u.rows[i].wallet) && (after.rows[i].model == u.rows[i].model) && (after.rows[i].provider == u.rows[i].provider)))
+      ensures ((after.rows[i] == u.rows[i]) || ((!after.rows[i].status.Pending?) && (after.rows[i].id == u.rows[i].id) && (after.rows[i].time == u.rows[i].time) && (after.rows[i].keyName == u.rows[i].keyName) && (after.rows[i].keyId == u.rows[i].keyId) && (after.rows[i].project == u.rows[i].project) && (after.rows[i].wallet == u.rows[i].wallet) && (after.rows[i].model == u.rows[i].model) && ((after.rows[i].provider == u.rows[i].provider) || after.rows[i].status.Complete? || after.rows[i].status.Unreported?)))
     {
       if u.rows[i].id == id {
         var r := u.rows[i];
