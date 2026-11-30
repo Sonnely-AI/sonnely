@@ -1,6 +1,6 @@
 // spec/app/nav.md, "Story: Move around"
 import { ArrowUpRight } from "lucide-react";
-import { CorrespondenceHero } from "./chrome.tsx";
+import { CorrespondenceHero } from "./CorrespondenceHero.tsx";
 import { ProductIcon } from "./icons.tsx";
 import { PlatformLinks } from "./products.tsx";
 import { textLink, siteContainer } from "./ui.ts";

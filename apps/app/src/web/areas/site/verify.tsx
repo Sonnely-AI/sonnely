@@ -10,7 +10,7 @@ import {
   verifyReceiptEvidence,
 } from "./receipt.ts";
 import { creditBalance, providerNames, providerOfSlug } from "./data.ts";
-import { CorrespondenceHero } from "./chrome.tsx";
+import { CorrespondenceHero } from "./CorrespondenceHero.tsx";
 import { monoSm, textLink, siteContainer } from "./ui.ts";
 
 const nearDocs = "https://docs.near.ai/cloud/verification/cloud-api/response-signatures";

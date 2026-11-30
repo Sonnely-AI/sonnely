@@ -2,7 +2,7 @@
 import { cn, focusRing } from "@repo/ui";
 import type { ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
-import { CorrespondenceHero } from "./chrome.tsx";
+import { CorrespondenceHero } from "./CorrespondenceHero.tsx";
 import { termsVersion } from "./data.ts";
 import { siteContainer } from "./ui.ts";
 

@@ -7,7 +7,7 @@ import { overall, routingUp } from "../../../../gen/app__site.effect.vibe";
 import type { ProbeState, Report } from "../../../../gen/app__site.ts";
 import { useRemote } from "../../remote.ts";
 import { useSession } from "../../session.ts";
-import { CorrespondenceHero } from "./chrome.tsx";
+import { CorrespondenceHero } from "./CorrespondenceHero.tsx";
 import { caption, textLink, siteContainer } from "./ui.ts";
 
 const checkExplanations: Record<string, string> = {
