@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import { useCallback, useSyncExternalStore } from "react";
 import { z } from "zod";
 import { parseState as parseAdmin } from "../../gen/app__admin.ts";
@@ -14,6 +15,7 @@ import { parseState as parseSite } from "../../gen/app__site.ts";
 import { parseState as parseTeams } from "../../gen/app__teams.ts";
 import { parseState as parseUsage } from "../../gen/app__usage.ts";
 import { parseSupportState } from "../support-model.ts";
+import { requestJson, subscribeEvents } from "./browser-transport.vibe";
 import { scheduleAfter } from "./schedule.vibe";
 
 export interface Remote<T> {
@@ -93,7 +95,7 @@ const machineListeners = new Map<MachineName, Set<() => void>>();
 const multiplexed = Symbol("multiplexed");
 type StreamKey = MachineName | typeof multiplexed;
 type Connection =
-  | { kind: "streaming"; source: EventSource }
+  | { kind: "streaming"; close: () => void }
   | { kind: "backoff"; cancel: () => void };
 const connections = new Map<StreamKey, Connection>();
 const scopedMachines = new Set<MachineName>(["workspace-keys", "usage"]);
@@ -151,55 +153,56 @@ function hasListeners(key: StreamKey): boolean {
 
 function openConnection(key: StreamKey, previousDelay = 0) {
   if (walletSuspended || connections.has(key)) return;
-  const next = new EventSource(key === multiplexed ? "/api/machines/stream" : `${base(key)}/stream`);
-  const live: Connection = { kind: "streaming", source: next };
-  connections.set(key, live);
   const current = () => connections.get(key) === live;
   const setError = (error: string | undefined) => {
     if (key === multiplexed) setStreamError(error);
     else updateMachine(key, { error });
   };
-
-  next.onopen = () => {
-    if (!current()) return;
-    previousDelay = 0;
-    setError(undefined);
-  };
-  next.onmessage = (message) => {
-    if (!current()) return;
-    if (key === multiplexed) {
-      const frame = parseFrame(String(message.data));
-      if (frame && isMachineName(frame.machine)) publish(frame.machine, frame.state);
-      return;
-    }
-    try {
-      publish(key, JSON.parse(String(message.data)));
-    } catch {
-      return;
-    }
-  };
-  next.onerror = () => {
-    if (!current()) return;
-    if (next.readyState === EventSource.CLOSED) {
-      const delay = Math.min(Math.max(previousDelay * 2, 1000), 30_000);
-      const pending: Connection = {
-        kind: "backoff",
-        cancel: scheduleAfter(delay, () => {
-          if (connections.get(key) !== pending) return;
-          connections.delete(key);
-          if (hasListeners(key)) openConnection(key, delay);
-        }),
-      };
-      connections.set(key, pending);
-    }
-    setError("stream disconnected");
-  };
+  const close = subscribeEvents(key === multiplexed ? "/api/machines/stream" : `${base(key)}/stream`, {
+    open: () => {
+      if (!current()) return;
+      previousDelay = 0;
+      setError(undefined);
+    },
+    message: (message) => {
+      if (!current()) return;
+      if (key === multiplexed) {
+        const frame = parseFrame(message);
+        if (frame && isMachineName(frame.machine)) publish(frame.machine, frame.state);
+        return;
+      }
+      try {
+        publish(key, JSON.parse(message));
+      } catch {
+        return;
+      }
+    },
+    error: (closed) => {
+      if (!current()) return;
+      if (closed) {
+        const delay = Math.min(Math.max(previousDelay * 2, 1000), 30_000);
+        live.close();
+        const pending: Connection = {
+          kind: "backoff",
+          cancel: scheduleAfter(delay, () => {
+            if (connections.get(key) !== pending) return;
+            connections.delete(key);
+            if (hasListeners(key)) openConnection(key, delay);
+          }),
+        };
+        connections.set(key, pending);
+      }
+      setError("stream disconnected");
+    },
+  });
+  const live = { kind: "streaming", close } satisfies Connection;
+  connections.set(key, live);
 }
 
 function closeConnection(key: StreamKey) {
   const connection = connections.get(key);
   connections.delete(key);
-  if (connection?.kind === "streaming") connection.source.close();
+  if (connection?.kind === "streaming") connection.close();
   else connection?.cancel();
   if (key === multiplexed) streamError = undefined;
 }
@@ -275,10 +278,9 @@ export function reconnectMachine(name: MachineName) {
 export async function readRemoteState<Name extends MachineName>(name: Name, wallet: string): Promise<MachineState[Name] | undefined> {
   const generation = walletGeneration;
   if (walletSuspended || boundWallet !== wallet) return undefined;
-  const response = await fetch(base(name), { cache: "no-store" });
+  const response = await Effect.runPromise(requestJson(base(name)));
   if (!response.ok) return undefined;
-  const state: unknown = await response.json().catch(() => undefined);
-  return generation === walletGeneration ? decode[name](state) : undefined;
+  return generation === walletGeneration ? decode[name](response.value) : undefined;
 }
 
 export function useRemote<Name extends MachineName>(name: Name, chatDigest?: string): Remote<MachineState[Name]> {
@@ -290,12 +292,12 @@ export function useRemote<Name extends MachineName>(name: Name, chatDigest?: str
       if (walletSuspended || (expectedWallet !== undefined && expectedWallet !== boundWallet)) return false;
       const generation = walletGeneration;
       try {
-        const response = await fetch(base(name), {
+        const response = await Effect.runPromise(requestJson(base(name), {
           method: "POST",
-          headers: { "content-type": "application/json", ...(chatDigest ? { "x-sonnely-chat-session": chatDigest } : {}) },
-          body: JSON.stringify(input),
-        });
-        const parsed = postAnswerSchema.safeParse(await response.json().catch(() => undefined));
+          headers: chatDigest ? { "x-sonnely-chat-session": chatDigest } : {},
+          value: input,
+        }));
+        const parsed = postAnswerSchema.safeParse(response.value);
         if (generation !== walletGeneration) return false;
         const answer = parsed.success ? parsed.data : undefined;
         if (!answer?.ok) {

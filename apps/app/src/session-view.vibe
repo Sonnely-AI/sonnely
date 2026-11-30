@@ -1,0 +1,22 @@
+// spec/app/session.md, "Only an active session can sign out"
+schema WorkspaceLogin {
+  digest: string
+  createdAt: number
+  expiresAt: number
+  state: "LoginActive" | "LoginEnded" | "LoginExpired"
+  current: boolean
+}
+
+schema SignedOut { tag: "SignedOut" }
+
+schema SignedIn {
+  tag: "SignedIn"
+  wallet: string
+  sessions?: WorkspaceLogin[]
+}
+
+export schema WorkspaceSession = SignedOut | SignedIn
+
+export function parseSession(value: unknown): WorkspaceSession | undefined {
+  return Option.getOrUndefined(Schema.decodeUnknownOption(WorkspaceSession)(value))
+}

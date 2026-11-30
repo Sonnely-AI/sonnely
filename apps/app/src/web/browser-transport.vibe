@@ -1,0 +1,47 @@
+// spec/app/session.md, "Only an active session can sign out"
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
+
+type BrowserRequest =
+  | { method: "GET" }
+  | { method: "POST"; value?: unknown; headers?: Record<string, string> }
+
+module browser {
+  export const browserFetch: typeof fetch = (input, init) => globalThis.fetch(input, init)
+
+  export interface StreamHandlers {
+    readonly open?: () => void
+    readonly message: (value: string) => void
+    readonly error: (closed: boolean) => void
+  }
+
+  export function listen(path: string, handlers: StreamHandlers): () => void {
+    const source = new EventSource(path)
+    source.onopen = () => handlers.open?.()
+    source.onmessage = (event) => handlers.message(String(event.data))
+    source.onerror = () => handlers.error(source.readyState === EventSource.CLOSED)
+    return () => source.close()
+  }
+}
+
+import { browserFetch, listen, type StreamHandlers } from browser
+
+export function subscribeEvents(path: string, handlers: StreamHandlers): () => void {
+  return runCallback(scoped(effect {
+    try acquireRelease(sync(() => listen(path, handlers)), (close) => sync(close))
+    try never
+  }))
+}
+
+export effect function requestJson(path: string, options: BrowserRequest = { method: "GET" }) {
+  provide FetchHttpClient.layer, FetchHttpClient.Fetch = browserFetch, FetchHttpClient.RequestInit = { cache: "no-store" }, HttpClient.TracerPropagationEnabled = false {
+    const request = options.method === "GET"
+      ? HttpClientRequest.get(path)
+      : HttpClientRequest.post(path, { headers: options.headers })
+    const encoded = options.method === "POST" && options.value !== undefined
+      ? try HttpClientRequest.bodyJson(request, options.value)
+      : request
+    const response = try HttpClient.execute(encoded)
+    const value = response.json catch () => undefined
+    return { ok: response.status >= 200 && response.status < 300, status: response.status, value }
+  }
+}

@@ -110,7 +110,7 @@ describe("session-bound streams (spec/app/session.md, \"Only an active session c
     sessionState = signedIn(walletA);
     vi.stubGlobal("EventSource", FakeEventSource);
     vi.stubGlobal("fetch", (input: unknown, init?: RequestInit) => {
-      const url = String(input);
+      const url = new URL(String(input), location.href).pathname;
       if (url === "/api/session/signout") {
         sessionState = { tag: "SignedOut" };
         return Promise.resolve(Response.json({ ok: true }));
@@ -128,6 +128,10 @@ describe("session-bound streams (spec/app/session.md, \"Only an active session c
     expect(machineSources("/api/machines/stream").length).toBe(1);
     const multiplexed = machineSources("/api/machines/stream")[0];
     const usageStream = machineSources("/api/machines/usage/stream")[0];
+    const sessionStream = machineSources("/api/session/stream")[0];
+    act(() => sessionStream.emit({ tag: "SignedIn", wallet: 42 }));
+    expect({ session: probe.session().state, error: probe.session().error })
+      .toEqual({ session: signedIn(walletA), error: "stream snapshot malformed" });
     act(() => {
       multiplexed.emit({ machine: "teams", state: { teams: [team] } });
       multiplexed.emit({ machine: "teams", state: { teams: [{ id: "incomplete" }] } });
