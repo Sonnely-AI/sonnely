@@ -10,6 +10,7 @@ import * as Referrals from "../../gen/app__admin__referrals.effect.vibe"
 import type { PaymentOrder } from "./billing/solana.ts"
 import * as quotes from "./billing/quotes.vibe"
 import * as solana from "./billing/solana.ts"
+import * as paymentRpc from "./billing/solana-rpc.vibe"
 import { ReviewLock, billingOperations, resumeHeldReviews, reviewLock } from "./billing/reviews.vibe"
 import { machineRegistration, sessionBoundSse } from "../machines.vibe"
 import { authenticatedSession, authenticatedWallet } from "./session.vibe"
@@ -58,13 +59,11 @@ const paymentVerifier = Layer.effect(PaymentVerifier, effect {
       if (rpc == "" || solana.genesisHashes[cluster] == undefined) {
         throw new VerificationUnavailable({ reason: "Payment verification is not configured." })
       }
-      return try tryPromise({
-        try: () => solana.findFinalizedPayment(rpc, wallet, order, cluster, signature),
-        catch: (e) =>
-          e instanceof solana.PaymentRejected
-            ? new PaymentMismatch({ reason: e.message })
-            : new VerificationUnavailable({ reason: "Solana RPC could not verify the payment." }),
-      })
+      return try Effect.mapError(paymentRpc.findPayment(rpc, wallet, order, cluster, "finalized", signature), (e) =>
+        e instanceof solana.PaymentRejected
+          ? new PaymentMismatch({ reason: e.message })
+          : new VerificationUnavailable({ reason: "Solana RPC could not verify the payment." }),
+      )
     },
   }
 })
@@ -131,14 +130,15 @@ effect function openDeposit() {
     atomic = quoted.atomic
     expiresAt = quoted.expiresAt
   }
-  const reference = solana.newReference()
+  const reference = paymentRpc.newReference() catch () => null
+  if (reference == null) return try reply({ ok: false, error: "Checkout is unavailable." }, 503)
   const deposits = try Deposits.Machine
   const event: Deposits.Event = { type: "open", reference, wallet, asset, amount, atomic, createdAt: now, expiresAt }
   const opened = deposits.send(event) catch (e) => e
   if (opened instanceof Deposits.Rejected) return try reply({ ok: false, error: "This payment could not be opened." }, 409)
   const order: PaymentOrder = { reference, recipient: config.recipient, mint: config.mint, asset, atomic }
   const uri = solana.paymentUri(order)
-  const qr = tryPromise({ try: () => solana.paymentQr(uri), catch: () => new CheckoutUnavailable({ reason: "qr" }) }) catch () => null
+  const qr = paymentRpc.paymentQr(uri) catch () => null
   const intent = { reference, wallet, asset, amount, atomic, createdAt: now, expiresAt, status: { tag: "Pending" } }
   return try reply({ ok: true, intent, uri, qr })
 }
@@ -179,23 +179,20 @@ effect function prepareDeposit() {
     asset: intent.asset,
     atomic: intent.atomic,
   }
-  const network = tryPromise({ try: () => solana.verifyCluster(config.rpc, config.cluster), catch: () => new VerificationUnavailable({ reason: "network" }) }) catch (e) => e
-  if (network instanceof VerificationUnavailable) {
+  const network = paymentRpc.verifyCluster(config.rpc, config.cluster) catch (e) => e
+  if (network instanceof solana.RpcUnavailable) {
     return try reply({ ok: false, error: "The configured Solana RPC is on a different network." }, 503)
   }
-  const submitted = tryPromise({
-    try: () => solana.findPayment(config.rpc, intent.wallet, order, config.cluster, "confirmed"),
-    catch: () => new VerificationUnavailable({ reason: "history" }),
-  }) catch (e) => e
-  if (submitted instanceof VerificationUnavailable) return try reply({ ok: false, error: "Solana RPC could not check the payment history." }, 503)
+  const submitted = paymentRpc.findPayment(config.rpc, intent.wallet, order, config.cluster, "confirmed") catch (e) => e
+  if (submitted instanceof Error) return try reply({ ok: false, error: "Solana RPC could not check the payment history." }, 503)
   if (submitted != null) return try reply({ ok: false, error: "This payment is on chain. Wait for finality before trying again." }, 409)
-  const height = tryPromise({ try: () => solana.finalizedBlockHeight(config.rpc), catch: () => new VerificationUnavailable({ reason: "height" }) }) catch (e) => e
-  if (height instanceof VerificationUnavailable) return try reply({ ok: false, error: "Solana finalized block height is unavailable." }, 503)
+  const height = paymentRpc.finalizedBlockHeight(config.rpc) catch (e) => e
+  if (height instanceof solana.RpcUnavailable) return try reply({ ok: false, error: "Solana finalized block height is unavailable." }, 503)
   const kv = try KeyValueStore.KeyValueStore
   const key = "billing-deposit-draft:" + reference
   const stored = kv.get(key) catch () => undefined
   const draft = typeof stored == "string" ? solana.decodePaymentDraft(stored) : undefined
-  if (draft != undefined && draft.lastValidBlockHeight >= (height as number)) {
+  if (draft != undefined && draft.lastValidBlockHeight >= height) {
     const reused = Effect.try({
       try: () => solana.paymentEnvelopeResponse(draft.transaction, version),
       catch: (e) => e,
@@ -203,14 +200,11 @@ effect function prepareDeposit() {
     if (reused instanceof solana.PaymentPreparationRejected) return try reply({ ok: false, error: reused.message }, 409)
     if (!(reused instanceof Error)) return try reply(reused)
   }
-  const prepared = tryPromise({
-    try: () => solana.preparePaymentEnvelope(config.rpc, intent.wallet, order, version),
-    catch: (e) => e,
-  }) catch (e) => e
+  const prepared = paymentRpc.preparePaymentEnvelope(config.rpc, intent.wallet, order, version) catch (e) => e
   if (prepared instanceof solana.PaymentPreparationRejected) return try reply({ ok: false, error: prepared.message }, 400)
   if (prepared instanceof Error) return try reply({ ok: false, error: "Solana RPC could not prepare the payment." }, 503)
-  try kv.set(key, solana.encodePaymentDraft(prepared as solana.PaymentDraft))
-  return try reply({ transaction: (prepared as solana.PaymentDraft).transaction })
+  try kv.set(key, solana.encodePaymentDraft(prepared))
+  return try reply({ transaction: prepared.transaction })
 }
 
 effect function dropDraft(reference: string) {
@@ -344,13 +338,10 @@ effect function recoverOne(config: BillingConfig, intent: Deposits.Intent, now: 
     asset: intent.asset,
     atomic: intent.atomic,
   }
-  const paid = tryPromise({
-    try: () => solana.findPayment(config.rpc, intent.wallet, order, config.cluster, "finalized"),
-    catch: (e) => e,
-  }) catch (e) => e
+  const paid = paymentRpc.findPayment(config.rpc, intent.wallet, order, config.cluster, "finalized") catch (e) => e
   nextChecks.set(intent.reference, nextCheckAt)
   if (paid instanceof Error || paid == null) return false
-  const found = paid as solana.VerifiedPayment
+  const found = paid
   const deposits = try Deposits.Machine
   const finalized = deposits.send({
     type: "finalize",
@@ -399,7 +390,7 @@ effect function sweepDeposits(nextChecks: Map<string, number>) {
     if (candidates.length < 48 && (nextCheckAt <= now || inFinalWindow)) candidates.push(intent)
   }
   if (candidates.length == 0) return { checked: 0, credited: 0 }
-  const network = tryPromise({ try: () => solana.verifyCluster(config.rpc, "mainnet"), catch: (e) => e }) catch (e) => e
+  const network = paymentRpc.verifyCluster(config.rpc, "mainnet") catch (e) => e
   if (network instanceof Error) return { checked: 0, credited: 0 }
   let credited = 0
   for (let offset = 0; offset < candidates.length; offset += 8) {

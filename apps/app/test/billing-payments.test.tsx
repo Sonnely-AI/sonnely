@@ -12,10 +12,9 @@ import {
 import {
   PaymentPreparationRejected,
   mints,
-  preparePaymentEnvelope,
-  verifyPayment,
   type PaymentOrder,
 } from "../src/api/billing/solana.ts";
+import { preparePaymentEnvelope, verifyPayment } from "../src/api/billing/solana-rpc.vibe";
 
 const rpc = "https://rpc.example.test";
 const genesis = "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d";
@@ -95,22 +94,22 @@ describe("Solana deposit verification", () => {
     });
 
     reportedGenesis = genesis.slice(0, 30);
-    await expect(verifyPayment(rpc, paymentSignature, payer, order, "mainnet")).rejects.toThrow("different network");
+    await expect(Effect.runPromise(verifyPayment(rpc, paymentSignature, payer, order, "mainnet"))).rejects.toThrow("different network");
     reportedGenesis = genesis;
-    await expect(verifyPayment(rpc, paymentSignature, payer, order, "mainnet")).resolves.toEqual({ signature: paymentSignature, blockTime: 1_799_999_999 });
+    await expect(Effect.runPromise(verifyPayment(rpc, paymentSignature, payer, order, "mainnet"))).resolves.toEqual({ signature: paymentSignature, blockTime: 1_799_999_999 });
     checked = false;
-    await expect(verifyPayment(rpc, paymentSignature, payer, order, "mainnet")).resolves.toEqual({ signature: paymentSignature, blockTime: 1_799_999_999 });
+    await expect(Effect.runPromise(verifyPayment(rpc, paymentSignature, payer, order, "mainnet"))).resolves.toEqual({ signature: paymentSignature, blockTime: 1_799_999_999 });
     transferReferencesOrder = false;
-    await expect(verifyPayment(rpc, paymentSignature, payer, order, "mainnet")).rejects.toThrow("transfer does not match");
+    await expect(Effect.runPromise(verifyPayment(rpc, paymentSignature, payer, order, "mainnet"))).rejects.toThrow("transfer does not match");
     transferReferencesOrder = true;
     payerSigned = false;
-    await expect(verifyPayment(rpc, paymentSignature, payer, order, "mainnet")).rejects.toThrow("request and wallet");
+    await expect(Effect.runPromise(verifyPayment(rpc, paymentSignature, payer, order, "mainnet"))).rejects.toThrow("request and wallet");
     payerSigned = true;
     received -= 1;
-    await expect(verifyPayment(rpc, paymentSignature, payer, order, "mainnet")).rejects.toThrow("requested amount");
+    await expect(Effect.runPromise(verifyPayment(rpc, paymentSignature, payer, order, "mainnet"))).rejects.toThrow("requested amount");
     received = order.atomic;
     finalized = false;
-    await expect(verifyPayment(rpc, paymentSignature, payer, order, "mainnet")).rejects.toThrow("required confirmation");
+    await expect(Effect.runPromise(verifyPayment(rpc, paymentSignature, payer, order, "mainnet"))).rejects.toThrow("required confirmation");
     vi.unstubAllGlobals();
   });
 });
@@ -131,7 +130,7 @@ describe("server-prepared deposits", () => {
   it("builds a v0 SOL transfer for the payer, recipient and reference", async () => {
     stubPreparationRpc();
     const solOrder: PaymentOrder = { ...order, asset: "SOL", atomic: 123_456 };
-    const prepared = await preparePaymentEnvelope(rpc, payer, solOrder, 0);
+    const prepared = await Effect.runPromise(preparePaymentEnvelope(rpc, payer, solOrder, 0));
     expect(prepared.lastValidBlockHeight).toBe(123);
     const transaction = getTransactionDecoder().decode(getBase64Encoder().encode(prepared.transaction));
     const message = getCompiledTransactionMessageDecoder().decode(transaction.messageBytes);
@@ -145,7 +144,7 @@ describe("server-prepared deposits", () => {
 
   it("builds a v1 USDC transfer with resource limits and the payment reference", async () => {
     stubPreparationRpc();
-    const prepared = await preparePaymentEnvelope(rpc, payer, order, 1);
+    const prepared = await Effect.runPromise(preparePaymentEnvelope(rpc, payer, order, 1));
     const transaction = getTransactionDecoder().decode(getBase64Encoder().encode(prepared.transaction));
     const message = getCompiledTransactionMessageDecoder().decode(transaction.messageBytes);
     expect(message.version).toBe(1);
@@ -157,8 +156,8 @@ describe("server-prepared deposits", () => {
 
   it("turns an insufficient USDC simulation into a wallet-balance error", async () => {
     stubPreparationRpc({ InstructionError: [1, { Custom: 1 }] });
-    await expect(preparePaymentEnvelope(rpc, payer, order, 0)).rejects.toBeInstanceOf(PaymentPreparationRejected);
-    await expect(preparePaymentEnvelope(rpc, payer, order, 0)).rejects.toThrow("needs 5 USDC");
+    await expect(Effect.runPromise(preparePaymentEnvelope(rpc, payer, order, 0))).rejects.toBeInstanceOf(PaymentPreparationRejected);
+    await expect(Effect.runPromise(preparePaymentEnvelope(rpc, payer, order, 0))).rejects.toThrow("needs 5 USDC");
     vi.unstubAllGlobals();
   });
 });

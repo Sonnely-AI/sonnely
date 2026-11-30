@@ -1,19 +1,11 @@
 // spec/app/billing/deposits.md, "A finalized transfer is bound to wallet, asset, exact amounts and reference"
-import { randomBytes } from "node:crypto";
-import bs58 from "bs58";
-import QRCode from "qrcode";
 import {
   AccountRole,
   address as solanaAddress,
   appendTransactionMessageInstructions,
   blockhash,
   compileTransaction,
-  createDefaultRpcTransport,
-  createNoopSigner,
-  createSolanaRpc,
-  createSolanaRpcFromTransport,
   createTransactionMessage,
-  estimateResourceLimitsFactory,
   getBase58Encoder,
   getBase64EncodedWireTransaction,
   getTransactionDecoder,
@@ -27,8 +19,9 @@ import {
   setTransactionMessageFeePayer,
   setTransactionMessageLifetimeUsingBlockhash,
   SOLANA_ERROR__TRANSACTION__FAILED_TO_ESTIMATE_COMPUTE_LIMIT,
+  type Address,
   type NoopSigner,
-  type RpcTransport,
+  type Signature,
   type TransactionMessage,
 } from "@solana/kit";
 import {
@@ -38,8 +31,8 @@ import {
   TRANSFER_SOL_DISCRIMINATOR,
 } from "@solana-program/system";
 import {
-  findAssociatedTokenPda,
-  getCreateAssociatedTokenIdempotentInstructionAsync,
+  type findAssociatedTokenPda,
+  type getCreateAssociatedTokenIdempotentInstructionAsync,
   getTokenSize,
   getTransferCheckedInstruction,
   getTransferCheckedInstructionDataDecoder,
@@ -75,12 +68,7 @@ export const mints: Record<string, string> = {
 };
 
 /** @throws {never} */
-export function newReference() {
-  return bs58.encode(randomBytes(32));
-}
-
-/** @throws {never} */
-export function isValidAddress(value: string) {
+export function isValidAddress(value: string): value is Address {
   try {
     return isAddress(value);
   } catch {
@@ -131,25 +119,6 @@ export function paymentUri(order: PaymentOrder): string {
   return "solana:" + order.recipient + "?" + payment.toString();
 }
 
-export async function paymentQr(uri: string) {
-  return QRCode.toDataURL(uri, { margin: 2, width: 220 });
-}
-
-async function readRpc<T>(plan: { send(options: { abortSignal: AbortSignal }): Promise<T> }) {
-  try {
-    return await plan.send({ abortSignal: AbortSignal.timeout(10_000) });
-  } catch {
-    throw new RpcUnavailable("Solana RPC could not verify the transaction.");
-  }
-}
-
-export async function verifyCluster(rpc: string, cluster: string) {
-  const expected = genesisHashes[cluster];
-  if (!expected) throw new RpcUnavailable("The configured Solana network is unsupported.");
-  const result = await readRpc(createSolanaRpc(rpc).getGenesisHash());
-  if (result !== expected) throw new RpcUnavailable("The configured Solana RPC is on a different network.");
-}
-
 export type PaymentTransactionVersion = 0 | 1;
 
 export type PaymentDraft = { transaction: string; lastValidBlockHeight: number };
@@ -176,8 +145,7 @@ export function decodePaymentDraft(raw: string): PaymentDraft | undefined {
 
 
 
-const prepareCommitment = "confirmed" as const;
-const rpcTimeout = 10_000;
+export const prepareCommitment = "confirmed" as const;
 const accountDataPage = 32 * 1024;
 const accountMetadataSize = 64;
 const maxComputeUnits = 1_400_000;
@@ -221,18 +189,11 @@ function validateSimulation(err: unknown, order: PaymentOrder) {
   );
 }
 
-function paymentRpc(url: string, order: PaymentOrder) {
-  const transport = createDefaultRpcTransport({ url });
-  const checkedTransport: RpcTransport = async <TResponse>(request: Parameters<RpcTransport>[0]) => {
-    const response = await transport<TResponse>(request);
-    if (simulationRequest.safeParse(request.payload).success) {
-      const simulation = simulationReply.safeParse(response);
-      if (!simulation.success) throw new RpcUnavailable("Solana RPC could not simulate the payment.");
-      validateSimulation(simulation.data.result.value.err, order);
-    }
-    return response;
-  };
-  return createSolanaRpcFromTransport(checkedTransport);
+export function validatePaymentRpcResponse(payload: unknown, result: unknown, order: PaymentOrder) {
+  if (!simulationRequest.safeParse(payload).success) return;
+  const simulation = simulationReply.safeParse(result);
+  if (!simulation.success) throw new RpcUnavailable("Solana RPC could not simulate the payment.");
+  validateSimulation(simulation.data.result.value.err, order);
 }
 
 function getPaymentTransactionVersion(encoded: string) {
@@ -252,119 +213,110 @@ export function paymentEnvelopeResponse(transaction: string, version: PaymentTra
   return { transaction };
 }
 
-async function paymentInstructions(order: PaymentOrder, payer: NoopSigner) {
-  const owner = solanaAddress(order.recipient);
-  const reference = { address: solanaAddress(order.reference), role: AccountRole.READONLY } as const;
-  if (order.asset === "SOL") {
-    const transfer = getTransferSolInstruction({
-      source: payer,
-      destination: owner,
-      amount: lamports(BigInt(order.atomic)),
-    });
-    return [{ ...transfer, accounts: [...transfer.accounts, reference] }];
-  }
-
-  const mint = solanaAddress(order.mint);
-  const [source, destination] = await Promise.all([
-    findAssociatedTokenPda({ owner: payer.address, mint, tokenProgram: TOKEN_PROGRAM_ADDRESS }),
-    findAssociatedTokenPda({ owner, mint, tokenProgram: TOKEN_PROGRAM_ADDRESS }),
-  ]);
-  const createRecipient = await getCreateAssociatedTokenIdempotentInstructionAsync({
-    payer,
-    owner,
-    mint,
-    ata: destination,
+export function solInstructions(order: PaymentOrder, payer: NoopSigner) {
+  const transfer = getTransferSolInstruction({
+    source: payer,
+    destination: solanaAddress(order.recipient),
+    amount: lamports(BigInt(order.atomic)),
   });
+  return [{ ...transfer, accounts: [...transfer.accounts, {
+    address: solanaAddress(order.reference),
+    role: AccountRole.READONLY,
+  } as const] }];
+}
+
+type AssociatedTokenAccount = Awaited<ReturnType<typeof findAssociatedTokenPda>>;
+type CreateRecipient = Awaited<ReturnType<typeof getCreateAssociatedTokenIdempotentInstructionAsync>>;
+
+export function tokenInstructions(
+  order: PaymentOrder,
+  payer: NoopSigner,
+  source: AssociatedTokenAccount,
+  destination: AssociatedTokenAccount,
+  createRecipient: CreateRecipient,
+) {
   const transfer = getTransferCheckedInstruction({
     source,
     destination,
-    mint,
+    mint: solanaAddress(order.mint),
     authority: payer,
     amount: BigInt(order.atomic),
     decimals: 6,
   });
-  return [createRecipient, { ...transfer, accounts: [...transfer.accounts, reference] }];
+  return [createRecipient, { ...transfer, accounts: [...transfer.accounts, {
+    address: solanaAddress(order.reference),
+    role: AccountRole.READONLY,
+  } as const] }];
 }
 
-export async function preparePaymentEnvelope(
-  rpcUrl: string,
-  wallet: string,
-  order: PaymentOrder,
-  version: PaymentTransactionVersion = 1,
+type PaymentInstructions = ReturnType<typeof solInstructions> | ReturnType<typeof tokenInstructions>;
+
+function draftMessage<TMessage extends TransactionMessage>(
+  message: TMessage,
+  payer: NoopSigner,
+  instructions: PaymentInstructions,
 ) {
-  const rpc = paymentRpc(rpcUrl, order);
-  const payer = createNoopSigner(solanaAddress(wallet));
-  const instructions = await paymentInstructions(order, payer);
-
-  function paymentMessage<TMessage extends TransactionMessage>(message: TMessage) {
-    return pipe(
-      message,
-      (tx) => setTransactionMessageFeePayer(payer.address, tx),
-      (tx) => appendTransactionMessageInstructions(instructions, tx),
-    );
-  }
-
-  async function estimateV1Message() {
-    const message = paymentMessage(createTransactionMessage({ version: 1 }));
-    const provisional = setTransactionMessageLifetimeUsingBlockhash(
-      { blockhash: blockhash("11111111111111111111111111111111"), lastValidBlockHeight: 0n },
-      message,
-    );
-    const estimate = resourceEstimate.parse(
-      await estimateResourceLimitsFactory({ rpc })(provisional, {
-        commitment: prepareCommitment,
-        abortSignal: AbortSignal.timeout(rpcTimeout),
-      }),
-    );
-    const recipientAccountHeadroom = order.asset === "SOL" ? 0 : getTokenSize() + accountMetadataSize;
-    const loadedAccountPages = Math.ceil(
-      (estimate.loadedAccountsDataSizeLimit + recipientAccountHeadroom) / accountDataPage,
-    );
-    return setTransactionMessageConfig(
-      {
-        computeUnitLimit: Math.min(maxComputeUnits, Math.ceil(estimate.computeUnitLimit * 1.15)),
-        loadedAccountsDataSizeLimit: Math.min(
-          maxLoadedAccountData,
-          Math.max(1, loadedAccountPages) * accountDataPage,
-        ),
-      },
-      message,
-    );
-  }
-
-  try {
-    const message =
-      version === 1 ? await estimateV1Message() : paymentMessage(createTransactionMessage({ version: 0 }));
-    const { value } = latestBlockhash.parse(
-      await rpc.getLatestBlockhash({ commitment: prepareCommitment }).send({ abortSignal: AbortSignal.timeout(rpcTimeout) }),
-    );
-    const ready = setTransactionMessageLifetimeUsingBlockhash(
-      { blockhash: blockhash(value.blockhash), lastValidBlockHeight: value.lastValidBlockHeight },
-      message,
-    );
-    const transaction = getBase64EncodedWireTransaction(compileTransaction(ready));
-    await rpc
-      .simulateTransaction(transaction, { encoding: "base64", commitment: prepareCommitment, sigVerify: false })
-      .send({ abortSignal: AbortSignal.timeout(rpcTimeout) });
-    return { transaction, lastValidBlockHeight: Number(value.lastValidBlockHeight) };
-  } catch (error) {
-    const failure = isSolanaError(error, SOLANA_ERROR__TRANSACTION__FAILED_TO_ESTIMATE_COMPUTE_LIMIT)
-      ? error.cause
-      : error;
-    if (failure instanceof PaymentPreparationRejected || failure instanceof RpcUnavailable) throw failure;
-    throw new RpcUnavailable("Solana RPC could not prepare the payment.");
-  }
+  return pipe(
+    message,
+    (tx) => setTransactionMessageFeePayer(payer.address, tx),
+    (tx) => appendTransactionMessageInstructions(instructions, tx),
+  );
 }
 
-export async function finalizedBlockHeight(rpc: string) {
-  const height = await readRpc(createSolanaRpc(rpc).getBlockHeight({ commitment: "finalized" }));
-  if (typeof height !== "bigint" || height < 0n || height > BigInt(Number.MAX_SAFE_INTEGER))
-    throw new RpcUnavailable("Solana finalized block height is unavailable.");
-  return Number(height);
+export function v1Draft(payer: NoopSigner, instructions: PaymentInstructions) {
+  return draftMessage(createTransactionMessage({ version: 1 }), payer, instructions);
+}
+
+export function v0Draft(payer: NoopSigner, instructions: PaymentInstructions) {
+  return draftMessage(createTransactionMessage({ version: 0 }), payer, instructions);
+}
+
+export function provisionalLifetime<TMessage extends TransactionMessage>(message: TMessage) {
+  return setTransactionMessageLifetimeUsingBlockhash(
+    { blockhash: blockhash("11111111111111111111111111111111"), lastValidBlockHeight: 0n },
+    message,
+  );
+}
+
+export function configureV1Draft(message: ReturnType<typeof v1Draft>, raw: unknown, asset: PaymentAsset) {
+  const estimate = resourceEstimate.parse(raw);
+  const recipientAccountHeadroom = asset === "SOL" ? 0 : getTokenSize() + accountMetadataSize;
+  const loadedAccountPages = Math.ceil(
+    (estimate.loadedAccountsDataSizeLimit + recipientAccountHeadroom) / accountDataPage,
+  );
+  return setTransactionMessageConfig(
+    {
+      computeUnitLimit: Math.min(maxComputeUnits, Math.ceil(estimate.computeUnitLimit * 1.15)),
+      loadedAccountsDataSizeLimit: Math.min(
+        maxLoadedAccountData,
+        Math.max(1, loadedAccountPages) * accountDataPage,
+      ),
+    },
+    message,
+  );
+}
+
+export function compileDraft<TMessage extends ReturnType<typeof v0Draft> | ReturnType<typeof v1Draft>>(message: TMessage, raw: unknown) {
+  const { value } = latestBlockhash.parse(raw);
+  const ready = setTransactionMessageLifetimeUsingBlockhash(
+    { blockhash: blockhash(value.blockhash), lastValidBlockHeight: value.lastValidBlockHeight },
+    message,
+  );
+  const transaction = getBase64EncodedWireTransaction(compileTransaction(ready));
+  return { transaction, lastValidBlockHeight: Number(value.lastValidBlockHeight) };
+}
+
+/** @throws {never} */
+export function preparationFailure(error: unknown) {
+  const failure = isSolanaError(error, SOLANA_ERROR__TRANSACTION__FAILED_TO_ESTIMATE_COMPUTE_LIMIT)
+    ? error.cause
+    : error;
+  if (failure instanceof PaymentPreparationRejected || failure instanceof RpcUnavailable) return failure;
+  return new RpcUnavailable("Solana RPC could not prepare the payment.");
 }
 
 const amount = z.string().regex(/^\d+$/);
-const signatureSchema = z.string().refine(isSignature);
+const signatureSchema = z.custom<Signature>((value) => typeof value === "string" && isSignature(value));
 const tokenBalance = z.object({
   accountIndex: z.int().nonnegative(),
   owner: address.optional(),
@@ -511,24 +463,12 @@ function verifyTransfer(result: z.infer<typeof transaction>, wallet: string, ord
 
 export type VerifiedPayment = { signature: string; blockTime: number };
 
-export async function verifyPayment(
-  rpc: string,
+export function validatePayment(
+  result: unknown,
   signature: string,
   wallet: string,
   order: PaymentOrder,
-  cluster: string,
-  commitment: "confirmed" | "finalized" = "finalized",
-  verifyNetwork = true,
-): Promise<VerifiedPayment> {
-  if (!isSignature(signature)) throw new PaymentRejected("This payment signature is invalid.");
-  if (verifyNetwork) await verifyCluster(rpc, cluster);
-  const result = await readRpc(
-    createSolanaRpc(rpc).getTransaction(signature, {
-      commitment,
-      encoding: "json",
-      maxSupportedTransactionVersion: 1,
-    }),
-  );
+): VerifiedPayment {
   const tx = transaction.safeParse(result);
   if (!tx.success || tx.data.meta.err !== null || tx.data.transaction.signatures[0] !== signature)
     throw new PaymentRejected("No successful payment was found at the required confirmation level.");
@@ -538,22 +478,12 @@ export async function verifyPayment(
 
 export type PaymentInspection = "pending" | "failed" | "mismatch" | "verified";
 
-export async function inspectPayment(
-  rpc: string,
+export function inspectTransaction(
+  result: unknown,
   signature: string,
   wallet: string,
   order: PaymentOrder,
-  cluster: string,
-): Promise<PaymentInspection> {
-  if (!isSignature(signature)) throw new PaymentRejected("This payment signature is invalid.");
-  await verifyCluster(rpc, cluster);
-  const result = await readRpc(
-    createSolanaRpc(rpc).getTransaction(signature, {
-      commitment: "finalized",
-      encoding: "json",
-      maxSupportedTransactionVersion: 1,
-    }),
-  );
+): PaymentInspection {
   if (result === null) return "pending";
   const tx = transaction.safeParse(result);
   if (!tx.success) throw new RpcUnavailable("Solana RPC returned an unreadable transaction.");
@@ -568,55 +498,26 @@ export async function inspectPayment(
   }
 }
 
-export async function findPaymentSignatures(rpc: string, reference: string, commitment: "confirmed" | "finalized" = "finalized") {
-  if (!isAddress(reference)) throw new PaymentRejected("This payment reference is invalid.");
-  const result = await readRpc(
-    createSolanaRpc(rpc).getSignaturesForAddress(reference, { commitment, limit: 20 }),
-  );
-  const parsed = z.array(z.object({ signature: signatureSchema, err: z.unknown() })).safeParse(result);
+const paymentSignatures = z.array(z.object({ signature: signatureSchema, err: z.unknown() }));
+
+export function decodePaymentSignatures(result: unknown) {
+  const parsed = paymentSignatures.safeParse(result);
   if (!parsed.success) throw new RpcUnavailable("Solana RPC could not check the payment history.");
   return parsed.data.filter((entry) => entry.err === null).map((entry) => entry.signature);
 }
 
-export async function findPayment(
-  rpc: string,
-  wallet: string,
-  order: PaymentOrder,
-  cluster: string,
-  commitment: "confirmed" | "finalized",
-  signature?: string,
-): Promise<VerifiedPayment | null> {
-  if (signature) {
-    return verifyPayment(rpc, signature, wallet, order, cluster, commitment);
-  }
-  await verifyCluster(rpc, cluster);
-  for (const candidate of await findPaymentSignatures(rpc, order.reference, commitment)) {
-    try {
-      const result = await readRpc(
-        createSolanaRpc(rpc).getTransaction(candidate, {
-          commitment,
-          encoding: "json",
-          maxSupportedTransactionVersion: 1,
-        }),
-      );
-      const tx = transaction.safeParse(result);
-      if (tx.success && tx.data.meta.err === null && tx.data.transaction.signatures[0] === candidate) {
-        verifyTransfer(tx.data, wallet, order);
-        return { signature: candidate, blockTime: Number(tx.data.blockTime) };
-      }
-    } catch (error) {
-      if (error instanceof RpcUnavailable) throw error;
-    }
-  }
-  return null;
+/** @throws {never} */
+export function paymentVerificationError(error: unknown) {
+  if (error instanceof PaymentRejected || error instanceof RpcUnavailable) return error;
+  return new RpcUnavailable("Solana RPC could not verify the transaction.");
 }
 
-export async function findFinalizedPayment(
-  rpc: string,
-  wallet: string,
-  order: PaymentOrder,
-  cluster: string,
-  signature?: string,
-): Promise<VerifiedPayment | null> {
-  return findPayment(rpc, wallet, order, cluster, "finalized", signature);
+
+/** @throws {never} */
+export function validateSignature(value: string): Signature | undefined {
+  try {
+    return isSignature(value) ? value : undefined;
+  } catch {
+    return undefined;
+  }
 }
