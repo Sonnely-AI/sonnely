@@ -1,6 +1,7 @@
-// spec/app/teams.md, "Story: Form a team"; spec/app/keys.md, "Story: Issue a key": teams, members and roles,
+// spec/app/teams.md, "Story: Form a team"; spec/app/keys.md, "Story: Issue a key"
 import { Activity, KeyRound, UsersRound } from "lucide-react";
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { Alert, Button, Card, Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger, EmptyState, Input } from "@repo/ui";
 import type { Page } from "../../../../gen/app__nav.ts";
 import { useSession } from "../../session.ts";
 import type { Project, Role, Team, Teams } from "../../../../gen/app__teams.ts";
@@ -8,7 +9,7 @@ import type { Key, Keys } from "../../../../gen/app__keys.ts";
 import type { Row, Status, Usage } from "../../../../gen/app__usage.ts";
 import { reconnectMachine, useRemote } from "../../remote.ts";
 import { ConsoleFrame } from "../console/frame.tsx";
-import { CopyButton, Empty, WorkspaceHeading, creditBalance, creditDecimal, date, dateTime, day, parseCreditAmount, shorten } from "../console/bits.tsx";
+import { CopyButton, WorkspaceHeading, creditBalance, creditDecimal, date, dateTime, day, parseCreditAmount, shorten } from "../console/bits.tsx";
 import "./teams.css";
 
 const roles: Record<Role, string> = { Owner: "Owner", Admin: "Admin", Member: "Member" };
@@ -59,15 +60,27 @@ async function sha256(text: string) {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-function Section({ title, aside, className = "", children }: { title: string; aside?: ReactNode; className?: string; children: ReactNode }) {
+function Section({
+  title,
+  aside,
+  layout,
+  children,
+}: {
+  title: string;
+  aside?: ReactNode;
+  layout?: "overview" | "overview-empty";
+  children: ReactNode;
+}) {
   return (
-    <section className={`panel teams-panel ${className}`} aria-label={title}>
-      <div className="teams-panel-head">
-        <h2>{title}</h2>
-        {aside}
-      </div>
-      {children}
-    </section>
+    <Card asChild data-teams-part="panel" data-layout={layout}>
+      <section aria-label={title}>
+        <div data-teams-part="panel-head">
+          <h2>{title}</h2>
+          {aside}
+        </div>
+        {children}
+      </section>
+    </Card>
   );
 }
 
@@ -87,13 +100,13 @@ function FieldForm({
     submit(new FormData(event.currentTarget));
   }
   return (
-    <form className="teams-form" onSubmit={handle}>
+    <form data-teams-part="form" onSubmit={handle}>
       <fieldset disabled={pending}>
-        <legend className="visually-hidden">{label}</legend>
+        <legend className="sr-only">{label}</legend>
         {children}
-        <button className="button accent" type="submit">
+        <Button type="submit" size="sm">
           {label}
-        </button>
+        </Button>
       </fieldset>
     </form>
   );
@@ -112,40 +125,30 @@ function ConfirmAction({
   pending: boolean;
   danger?: boolean;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
   return (
-    <>
-      <button
-        ref={trigger}
-        className="button quiet"
-        type="button"
-        disabled={pending}
-        onClick={() => dialog.current?.showModal()}
-      >
-        {label}
-      </button>
-      <dialog ref={dialog} className="panel teams-dialog" aria-label={label} onClose={() => trigger.current?.focus()}>
-        <h3>{label}</h3>
-        <p>{message}</p>
-        <div className="teams-row">
-          <button className="button quiet" type="button" autoFocus onClick={() => dialog.current?.close()}>
-            Cancel
-          </button>
-          <button
-            className={danger ? "button danger" : "button accent"}
-            type="button"
-            disabled={pending}
-            onClick={() => {
-              dialog.current?.close();
-              action();
-            }}
-          >
-            {label}
-          </button>
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm" disabled={pending}>
+          {label}
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogTitle>{label}</DialogTitle>
+        <p className="text-sm text-muted-foreground">{message}</p>
+        <div className="flex justify-end gap-2">
+          <DialogClose asChild>
+            <Button variant="outline" autoFocus>
+              Cancel
+            </Button>
+          </DialogClose>
+          <DialogClose asChild>
+            <Button variant={danger ? "destructive" : "primary"} disabled={pending} onClick={action}>
+              {label}
+            </Button>
+          </DialogClose>
         </div>
-      </dialog>
-    </>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -163,7 +166,7 @@ function MoneyInput({
   return (
     <label>
       {label}
-      <input
+      <Input
         type="number"
         name={name}
         inputMode="decimal"
@@ -182,7 +185,7 @@ function ProjectBudgetFields({ project }: { project?: Project }) {
     <>
       <label>
         Project name
-        <input name="name" defaultValue={project?.name} maxLength={60} required />
+        <Input name="name" defaultValue={project?.name} maxLength={60} required />
       </label>
       <MoneyInput label="Lifetime budget in USD" name="budget" initial={project?.budget} required />
     </>
@@ -198,6 +201,7 @@ function ProjectWorkspace({
   keysSend,
   teamsSend,
   pending,
+  now,
   run,
 }: {
   project: Project;
@@ -208,10 +212,10 @@ function ProjectWorkspace({
   keysSend: SendEvent;
   teamsSend: SendEvent;
   pending: boolean;
+  now: number;
   run: RunAction;
 }) {
   const [newKey, setNewKey] = useState<string>();
-  const [now] = useState(() => Date.now());
   const canManage = role !== "Member" && !project.archived;
   const projectKeys = keys.filter((key) => key.project === project.id && key.status === "Active");
   const requests = entries.filter((entry) => entry.project === project.id).slice(0, 30);
@@ -249,33 +253,22 @@ function ProjectWorkspace({
   }
 
   return (
-    <div className="teams-stack">
+    <div data-teams-part="stack">
       <Section
         title={project.name}
         aside={
           project.archived && (
-            <span className="pill teams-status" data-status="Archived">
-              Archived
-            </span>
+            <span data-teams-part="status" data-status="Archived">Archived</span>
           )
         }
       >
-        <dl className="teams-metrics">
-          <div>
-            <dt>Budget</dt>
-            <dd>{creditBalance(project.budget)}</dd>
-          </div>
-          <div>
-            <dt>Used and held</dt>
-            <dd>{creditBalance(project.spent)}</dd>
-          </div>
-          <div>
-            <dt>Budget remaining</dt>
-            <dd>{creditBalance(Math.max(project.budget - project.spent, 0))}</dd>
-          </div>
+        <dl data-teams-part="metrics">
+          <div><dt>Budget</dt><dd>{creditBalance(project.budget)}</dd></div>
+          <div><dt>Used and held</dt><dd>{creditBalance(project.spent)}</dd></div>
+          <div><dt>Budget remaining</dt><dd>{creditBalance(Math.max(project.budget - project.spent, 0))}</dd></div>
         </dl>
         <div
-          className="teams-budget-meter"
+          data-teams-part="budget-meter"
           data-state={budgetState}
           role="meter"
           aria-label="Project budget used and held"
@@ -286,9 +279,9 @@ function ProjectWorkspace({
           <span style={{ width: `${budgetPercent}%` }} />
         </div>
         {canManage && (
-          <details className="teams-disclosure">
+          <details data-teams-part="disclosure">
             <summary>Project settings</summary>
-            <div className="teams-disclosure-body">
+            <div data-teams-part="disclosure-body">
               <FieldForm
                 label="Save project"
                 pending={pending}
@@ -328,72 +321,68 @@ function ProjectWorkspace({
       {role !== "Member" && (
         <Section title="Project API keys">
           {canManage && (
-            <details className="teams-disclosure">
+            <details data-teams-part="disclosure">
               <summary>New project key</summary>
-              <div className="teams-disclosure-body">
+              <div data-teams-part="disclosure-body">
                 <FieldForm label="Create project key" pending={pending} submit={(fields) => void createKey(fields)}>
                   <label>
                     Key name
-                    <input name="name" maxLength={60} required />
+                    <Input name="name" maxLength={60} required />
                   </label>
                   <MoneyInput label="Lifetime key cap in USD" name="cap" />
                   <MoneyInput label="Daily key cap in USD" name="dailyCap" />
                   <label>
                     Expires at end of day UTC
-                    <input name="expiresOn" type="date" min={day(now)} />
+                    <Input name="expiresOn" type="date" min={day(now)} />
                   </label>
                 </FieldForm>
               </div>
             </details>
           )}
           {newKey && canManage && (
-            <div className="teams-new-key">
+            <div data-teams-part="new-key">
               <p role="status">Copy the new key now. This is its only display.</p>
               <code>{newKey}</code>
-              <div className="teams-row">
+              <div data-teams-part="row">
                 <CopyButton value={newKey} label="Copy project API key" />
-                <button className="button quiet" type="button" onClick={() => setNewKey(undefined)}>
-                  Done
-                </button>
+                <Button variant="outline" size="sm" onClick={() => setNewKey(undefined)}>Done</Button>
               </div>
             </div>
           )}
           {projectKeys.length === 0 ? (
-            <Empty title="No keys yet" icon={<KeyRound size={22} />}>
+            <EmptyState title="No keys yet" icon={<KeyRound size={22} />}>
               <p>Create a key to start project inference.</p>
-            </Empty>
+            </EmptyState>
           ) : (
-            <div className="table-wrap compact-table workspace-data-table data-rows" tabIndex={0} aria-label="Project key table" role="region">
+            <div data-teams-part="table-wrap" tabIndex={0} aria-label="Project key table" role="region">
               <table>
                 <thead>
                   <tr>
                     <th scope="col">Key</th>
                     <th scope="col">Usage</th>
                     <th scope="col">Limits</th>
-                    {canManage && <th scope="col" className="teams-actions-head">Actions</th>}
+                    {canManage && <th scope="col" data-teams-part="actions-head">Actions</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {projectKeys.map((key) => (
                     <tr key={key.id}>
                       <th scope="row">
-                        <div className="teams-key-title">
+                        <div data-teams-part="key-title">
                           <strong>{key.label}</strong>
                           <code>{key.prefix}…</code>
                         </div>
                       </th>
-                      <td data-label="Used and held" className="teams-number">
-                        {creditBalance(key.spent)}
-                      </td>
+                      <td data-label="Used and held" data-teams-part="number">{creditBalance(key.spent)}</td>
                       <td data-label="Limits">
-                        <div className="teams-key-limits">
+                        <div data-teams-part="key-limits">
                           <div>{key.cap === 0 ? "No lifetime cap" : creditBalance(key.cap) + " lifetime"}</div>
                           {key.dailyCap !== 0 && <div>{creditBalance(key.dailyCap)} daily</div>}
                           {key.expiresAt !== 0 && <div>Expires {date(key.expiresAt)}</div>}
                         </div>
                       </td>
                       {canManage && (
-                        <td data-label="Actions" data-span className="teams-table-actions">
+                        <td data-label="Actions" data-span data-teams-part="table-actions">
                           <ConfirmAction
                             label="Revoke key"
                             message={`Revoke ${key.label} immediately?`}
@@ -412,13 +401,13 @@ function ProjectWorkspace({
         </Section>
       )}
       <Section title="Recent project requests">
-        <p className="caption">Teammates can review every request made with this project's keys.</p>
+        <p data-teams-part="caption">Teammates can review every request made with this project's keys.</p>
         {requests.length === 0 ? (
-          <Empty title="No requests yet" icon={<Activity size={22} />}>
+          <EmptyState title="No requests yet" icon={<Activity size={22} />}>
             <p>Requests will appear here.</p>
-          </Empty>
+          </EmptyState>
         ) : (
-          <div className="table-wrap compact-table workspace-data-table data-rows" tabIndex={0} aria-label="Project request table" role="region">
+          <div data-teams-part="table-wrap" tabIndex={0} aria-label="Project request table" role="region">
             <table>
               <thead>
                 <tr>
@@ -430,18 +419,16 @@ function ProjectWorkspace({
               <tbody>
                 {requests.map((row) => (
                   <tr key={row.id}>
-                    <th scope="row" className="teams-request">
+                    <th scope="row" data-teams-part="request">
                       <div>{row.model}</div>
-                      <p className="caption">{dateTime(row.time)}</p>
-                      <code className="teams-reference">{row.id}</code>
+                      <p data-teams-part="caption">{dateTime(row.time)}</p>
+                      <code data-teams-part="reference">{row.id}</code>
                     </th>
                     <td data-label="Key">{row.keyName}</td>
                     <td data-label="Billing" data-span>
-                      <div className="teams-billing">
-                        <span className="pill teams-status" data-status={row.status}>
-                          {usageStatuses[row.status]}
-                        </span>
-                        {row.status !== "Failed" && <span className="teams-number">{creditBalance(row.cost)}</span>}
+                      <div data-teams-part="billing">
+                        <span data-teams-part="status" data-status={row.status}>{usageStatuses[row.status]}</span>
+                        {row.status !== "Failed" && <span data-teams-part="number">{creditBalance(row.cost)}</span>}
                       </div>
                     </td>
                   </tr>
@@ -463,6 +450,7 @@ function TeamWorkspace({
   keysSend,
   teamsSend,
   pending,
+  now,
   run,
 }: {
   team: Team;
@@ -472,6 +460,7 @@ function TeamWorkspace({
   keysSend: SendEvent;
   teamsSend: SendEvent;
   pending: boolean;
+  now: number;
   run: RunAction;
 }) {
   const [selectedProject, setSelectedProject] = useState("");
@@ -479,14 +468,13 @@ function TeamWorkspace({
   const canManage = role !== "Member";
   const projects = team.projects;
   const project = projects.find((entry) => entry.id === selectedProject) ?? projects[0];
-  const now = Date.now();
   const invites = team.invites.filter((invite) => invite.expiresAt > now);
 
   return (
     <>
-      <div className="teams-columns">
+      <div data-teams-part="columns">
         <Section title="Projects">
-          <p className="caption">Project requests spend the credits of the wallet that created the key.</p>
+          <p data-teams-part="caption">Project requests spend the credits of the wallet that created the key.</p>
           {projects.length > 0 && (
             <label>
               Project
@@ -500,11 +488,11 @@ function TeamWorkspace({
               </select>
             </label>
           )}
-          {!projects.length && <p className="caption">No projects yet.</p>}
+          {!projects.length && <p data-teams-part="caption">No projects yet.</p>}
           {canManage && (
-            <details className="teams-disclosure" open={projects.length === 0}>
+            <details data-teams-part="disclosure" open={projects.length === 0}>
               <summary>New project</summary>
-              <div className="teams-disclosure-body">
+              <div data-teams-part="disclosure-body">
                 <FieldForm
                   label="Create project"
                   pending={pending}
@@ -534,7 +522,7 @@ function TeamWorkspace({
           )}
         </Section>
         <Section title="Members">
-          <ul className="teams-list">
+          <ul data-teams-part="list">
             {team.members.map((member) => {
               const self = member.wallet === wallet;
               const removable =
@@ -542,16 +530,16 @@ function TeamWorkspace({
                 (self || role === "Owner" || (role === "Admin" && member.role === "Member"));
               return (
                 <li key={member.wallet}>
-                  <div className="teams-member-identity">
-                    <span className="teams-wallet" title={member.wallet}>{shorten(member.wallet)}</span>
-                    <span className="caption">{roles[member.role]}</span>
-                    {self && <span className="pill teams-self">You</span>}
+                  <div data-teams-part="member-identity">
+                    <span data-teams-part="wallet" title={member.wallet}>{shorten(member.wallet)}</span>
+                    <span data-teams-part="caption">{roles[member.role]}</span>
+                    {self && <span data-teams-part="self">You</span>}
                   </div>
-                  <div className="teams-row">
+                  <div data-teams-part="row">
                     {role === "Owner" && member.role !== "Owner" && (
-                      <button
-                        className="button quiet"
-                        type="button"
+                      <Button
+                        variant="outline"
+                        size="sm"
                         disabled={pending}
                         onClick={() =>
                           run(
@@ -569,7 +557,7 @@ function TeamWorkspace({
                         }
                       >
                         {member.role === "Admin" ? "Make member" : "Make admin"}
-                      </button>
+                      </Button>
                     )}
                     {removable && (
                       <ConfirmAction
@@ -597,9 +585,9 @@ function TeamWorkspace({
             })}
           </ul>
           {canManage && (
-            <details className="teams-disclosure">
+            <details data-teams-part="disclosure">
               <summary>Invite a wallet</summary>
-              <div className="teams-disclosure-body">
+              <div data-teams-part="disclosure-body">
                 <FieldForm
                   label="Send invitation"
                   pending={pending}
@@ -623,7 +611,7 @@ function TeamWorkspace({
                 >
                   <label>
                     Solana wallet address
-                    <input name="wallet" maxLength={44} required autoComplete="off" />
+                    <Input name="wallet" maxLength={44} required autoComplete="off" />
                   </label>
                   <label>
                     Team role
@@ -639,18 +627,18 @@ function TeamWorkspace({
           {invites.length > 0 && (
             <>
               <h3>Pending invitations</h3>
-              <ul className="teams-list">
+              <ul data-teams-part="list">
                 {invites.map((invite) => (
                   <li key={invite.wallet}>
-                    <div className="teams-member-identity">
-                      <span className="teams-wallet" title={invite.wallet}>{shorten(invite.wallet)}</span>
-                      <span className="caption">{roles[invite.role]}</span>
-                      <span className="caption">Expires {date(invite.expiresAt)}</span>
+                    <div data-teams-part="member-identity">
+                      <span data-teams-part="wallet" title={invite.wallet}>{shorten(invite.wallet)}</span>
+                      <span data-teams-part="caption">{roles[invite.role]}</span>
+                      <span data-teams-part="caption">Expires {date(invite.expiresAt)}</span>
                     </div>
                     {(role === "Owner" || invite.role === "Member") && canManage && (
-                      <button
-                        className="button quiet"
-                        type="button"
+                      <Button
+                        variant="outline"
+                        size="sm"
                         disabled={pending}
                         onClick={() =>
                           run(
@@ -662,7 +650,7 @@ function TeamWorkspace({
                         }
                       >
                         Cancel invite
-                      </button>
+                      </Button>
                     )}
                   </li>
                 ))}
@@ -682,6 +670,7 @@ function TeamWorkspace({
           keysSend={keysSend}
           teamsSend={teamsSend}
           pending={pending}
+          now={now}
           run={run}
         />
       )}
@@ -699,12 +688,14 @@ function SignedInTeams({ wallet, retry }: { wallet: string; retry: () => void })
   const [notice, setNotice] = useState("");
   const all = teams.state?.teams ?? [];
   const team = all.find(({ id }) => id === selectedTeam) ?? all[0];
-  const now = Date.now();
+  const now = teams.receivedAt ?? 0;
   const invitations = all.flatMap((entry) =>
     entry.invites
       .filter((invite) => invite.wallet === wallet && invite.expiresAt > now)
       .map((invite) => ({ ...invite, teamName: entry.name, teamId: entry.id })),
   );
+  const sendTeams: SendEvent = (input) => teams.send(input);
+  const sendKeys: SendEvent = (input) => keys.send(input);
 
   const run: RunAction = (send, event, success, message = "The change was not allowed.") => {
     if (pending) return;
@@ -726,7 +717,7 @@ function SignedInTeams({ wallet, retry }: { wallet: string; retry: () => void })
   function createTeam(fields: FormData) {
     const id = crypto.randomUUID();
     run(
-      teams.send,
+      sendTeams,
       { type: "createTeam", id, name: field(fields, "name").trim(), actor: wallet, now: Date.now() },
       () => setSelectedTeam(id),
       "Could not create the team.",
@@ -734,27 +725,24 @@ function SignedInTeams({ wallet, retry }: { wallet: string; retry: () => void })
   }
 
   return (
-    <div className="teams-stack">
+    <div data-teams-part="stack">
       {teams.error && (
-        <div className="teams-row">
+        <div data-teams-part="row">
           <p role="alert">{teams.error}</p>
-          <button className="button quiet" type="button" onClick={retry}>
+          <Button variant="outline" size="sm" onClick={retry}>
             Retry
-          </button>
+          </Button>
         </div>
       )}
       {!teams.state && !teams.error && <p role="status">Loading teams…</p>}
-      <p role="status" aria-live="polite" className={notice ? "caption" : "visually-hidden"}>
+      <p role="status" aria-live="polite" data-teams-part={notice ? "caption" : undefined}
+        className={notice ? undefined : "sr-only"}>
         {notice}
       </p>
-      {failure && (
-        <p role="alert" className="error">
-          {failure}
-        </p>
-      )}
+      {failure && <Alert variant="destructive">{failure}</Alert>}
       {teams.state && (
         <>
-          <Section title="Your teams" className={team ? "teams-overview-panel" : "teams-overview-panel teams-overview-empty"}>
+          <Section title="Your teams" layout={team ? "overview" : "overview-empty"}>
             {team && (
               <label>
                 Team
@@ -767,13 +755,13 @@ function SignedInTeams({ wallet, retry }: { wallet: string; retry: () => void })
                 </select>
               </label>
             )}
-            <details className="teams-disclosure" open={!team}>
+            <details data-teams-part="disclosure" open={!team}>
               <summary>New team</summary>
-              <div className="teams-disclosure-body">
+              <div data-teams-part="disclosure-body">
                 <FieldForm label="Create team" pending={pending} submit={createTeam}>
                   <label>
                     Team name
-                    <input name="name" maxLength={60} required />
+                    <Input name="name" maxLength={60} required />
                   </label>
                 </FieldForm>
               </div>
@@ -781,22 +769,22 @@ function SignedInTeams({ wallet, retry }: { wallet: string; retry: () => void })
           </Section>
           {invitations.length > 0 && (
             <Section title="Team invitations">
-              <ul className="teams-list">
+              <ul data-teams-part="list">
                 {invitations.map((invite) => (
                   <li key={invite.teamId}>
-                    <div className="teams-member-identity">
+                    <div data-teams-part="member-identity">
                       <strong>{invite.teamName}</strong>
-                      <span className="caption">{roles[invite.role]}</span>
-                      <span className="caption">Expires {date(invite.expiresAt)}</span>
+                      <span data-teams-part="caption">{roles[invite.role]}</span>
+                      <span data-teams-part="caption">Expires {date(invite.expiresAt)}</span>
                     </div>
-                    <div className="teams-row">
-                      <button
-                        className="button accent"
-                        type="button"
+                    <div data-teams-part="row">
+                      <Button
+                        variant="primary"
+                        size="sm"
                         disabled={pending}
                         onClick={() =>
                           run(
-                            teams.send,
+                            sendTeams,
                             { type: "respond", teamId: invite.teamId, actor: wallet, accept: true, now: Date.now() },
                             () => setSelectedTeam(invite.teamId),
                             "Could not accept the invitation.",
@@ -804,14 +792,14 @@ function SignedInTeams({ wallet, retry }: { wallet: string; retry: () => void })
                         }
                       >
                         Accept
-                      </button>
-                      <button
-                        className="button quiet"
-                        type="button"
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
                         disabled={pending}
                         onClick={() =>
                           run(
-                            teams.send,
+                            sendTeams,
                             { type: "respond", teamId: invite.teamId, actor: wallet, accept: false, now: Date.now() },
                             undefined,
                             "Could not decline the invitation.",
@@ -819,7 +807,7 @@ function SignedInTeams({ wallet, retry }: { wallet: string; retry: () => void })
                         }
                       >
                         Decline
-                      </button>
+                      </Button>
                     </div>
                   </li>
                 ))}
@@ -833,9 +821,10 @@ function SignedInTeams({ wallet, retry }: { wallet: string; retry: () => void })
               wallet={wallet}
               keys={keys.state?.keys ?? []}
               entries={usage.state?.rows ?? []}
-              keysSend={keys.send}
-              teamsSend={teams.send}
+              keysSend={sendKeys}
+              teamsSend={sendTeams}
               pending={pending}
+              now={now}
               run={run}
             />
           )}
@@ -869,7 +858,7 @@ function TeamsSession() {
 
 export function TeamsWorkspace() {
   return (
-    <div className="workspace-surface">
+    <div data-teams-root>
       <TeamsSession />
     </div>
   );
