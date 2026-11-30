@@ -1,6 +1,6 @@
-// spec/app/console/index.md: the frame every console section shares — the section rail, the session-aware
-import { createContext, useContext, useCallback, useRef, useState, type ReactNode } from "react";
-import { Fragment } from "react";
+// spec/app/console/index.md, "Story: Set up the workspace profile"
+import { Fragment, createContext, use, useCallback, useRef, useState, type ReactNode, type Ref } from "react";
+import { Button } from "@repo/ui";
 import {
   Activity,
   ArrowUpRight,
@@ -84,6 +84,7 @@ function forgetInvite() {
   try {
     sessionStorage.removeItem(inviteParamKey);
   } catch {
+    return;
   }
 }
 
@@ -140,9 +141,205 @@ export interface ConsoleShell {
 export const ConsoleShellContext = createContext<ConsoleShell | null>(null);
 
 export function useConsoleShell() {
-  const shell = useContext(ConsoleShellContext);
+  const shell = use(ConsoleShellContext);
   if (!shell) throw new Error("console shell surfaces render inside ConsoleFrame");
   return shell;
+}
+
+type ConsoleDestination = (typeof all)[number];
+
+function ConsoleRail({
+  attachNavigation, navOpen, visibleGroups, selected, profile, serviceEnabled, dismissNavigation, chooseTheme, openSetup,
+}: {
+  attachNavigation: Ref<HTMLElement>;
+  navOpen: boolean;
+  visibleGroups: typeof groups;
+  selected: ConsoleDestination;
+  profile: ConsoleProfile | null;
+  serviceEnabled: boolean;
+  dismissNavigation: () => void;
+  chooseTheme: ConsoleShell["chooseTheme"];
+  openSetup: () => void;
+}) {
+  const sidebar = (items: typeof all) =>
+    items.map(({ id, title, path, Icon }) => (
+      <a key={id} href={path} onClick={dismissNavigation} aria-current={id === selected.id ? "page" : undefined}>
+        <Icon size={18} aria-hidden="true" />
+        <span>{title}</span>
+      </a>
+    ));
+  return (
+    <aside ref={attachNavigation} id="console-navigation" data-console-part="rail" data-console-glass="" data-console-rail-open={navOpen ? "" : undefined}>
+      <div data-console-part="rail-top">
+        <Brand />
+        <p className="font-mono" data-console-part="rail-caption">Developer console</p>
+      </div>
+      <a data-console-part="rail-identity" href="/console/settings" onClick={dismissNavigation}>
+        <span data-console-part="rail-identity-icon">
+          <Wallet size={17} aria-hidden="true" />
+        </span>
+        <span>
+          <strong>{profile ? profile.name || shorten(profile.wallet) : "Your workspace"}</strong>
+          <small>{profile?.role === "admin" ? "Administrator" : profile ? "Solana wallet connected" : "Solana wallet access"}</small>
+        </span>
+      </a>
+      <nav aria-label="Workspace navigation" data-console-part="rail-nav">
+        {visibleGroups.map((group) => (
+          <Fragment key={group.label}>
+            <p className="font-mono" data-console-part="rail-group-label">{group.label}</p>
+            {sidebar(group.items)}
+          </Fragment>
+        ))}
+      </nav>
+      <div data-console-part="rail-bottom">
+        <span data-console-part="rail-theme">
+          <ThemeSwitch choose={(next) => void chooseTheme(next)} />
+        </span>
+        {serviceEnabled && (
+          <Button type="button" variant="outline" size="sm" data-console-part="rail-setup" onClick={openSetup}>
+            <Sparkles size={16} aria-hidden /> Workspace setup
+          </Button>
+        )}
+        <a href="/docs">
+          <BookOpen size={17} /> Documentation <ArrowUpRight size={13} />
+        </a>
+        <a href="/contact">
+          <CircleHelp size={17} /> Contact us <ArrowUpRight size={13} />
+        </a>
+        <a data-console-part="balance" href="/console/billing">
+          <span>Credit balance</span>
+          <b>{profile ? creditBalance(profile.balance) : "—"}</b>
+        </a>
+      </div>
+    </aside>
+  );
+}
+
+function ConsoleHeader({
+  selected, profile, chooseTheme, signedIn, cluster, checkingAccount, signIn, signOut, navOpen, toggleNavigation, showPalette,
+}: {
+  selected: ConsoleDestination;
+  profile: ConsoleProfile | null;
+  chooseTheme: ConsoleShell["chooseTheme"];
+  signedIn: string;
+  cluster: ReturnType<typeof useBillingCluster>;
+  checkingAccount: boolean;
+  signIn: ConsoleShell["signIn"];
+  signOut: ConsoleShell["signOut"];
+  navOpen: boolean;
+  toggleNavigation: (trigger: HTMLButtonElement) => void;
+  showPalette: () => void;
+}) {
+  const PageIcon = selected.Icon;
+  return (
+    <header data-console-part="console-bar" data-console-glass="">
+      <div data-console-part="crumb">
+        <span data-console-part="compact-brand">
+          <Brand />
+        </span>
+        <span>Workspace</span>
+        <span data-console-part="slash">/</span>
+        <strong data-console-part="crumb-page">
+          <PageIcon size={15} aria-hidden="true" /> {selected.title}
+        </strong>
+      </div>
+      <div data-console-part="bar-controls">
+        {profile && (
+          <a href="/console/billing" data-console-part="console-credit">
+            <Wallet size={16} aria-hidden="true" />
+            <span>Credits</span>
+            <strong>{creditBalance(profile.balance)}</strong>
+          </a>
+        )}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          data-console-part="command-toggle"
+          onClick={showPalette}
+          aria-label="Jump to ⌘ K"
+          aria-keyshortcuts="Meta+K Control+K"
+        >
+          <Search size={16} />
+          <span>Jump to</span>
+          <kbd aria-hidden="true">⌘ K</kbd>
+        </Button>
+        <span data-console-part="console-theme">
+          <ThemeSwitch choose={(next) => void chooseTheme(next)} />
+        </span>
+        <WalletControl wallet={signedIn || undefined} cluster={cluster} checkingAccount={checkingAccount} onSignIn={signIn} onSignOut={signOut} />
+        <button
+          type="button"
+          data-console-part="console-menu-toggle" data-console-menu-control=""
+          aria-expanded={navOpen}
+          aria-controls="console-navigation"
+          aria-label={navOpen ? "Close workspace menu" : "Open workspace menu"}
+          onClick={(event) => toggleNavigation(event.currentTarget)}
+        >
+          <span data-console-part="mobile-menu-glyph" aria-hidden="true">
+            <span />
+          </span>
+        </button>
+      </div>
+    </header>
+  );
+}
+
+function ConsoleDock({
+  selected, navOpen, dismissNavigation, toggleNavigation,
+}: {
+  selected: ConsoleDestination;
+  navOpen: boolean;
+  dismissNavigation: () => void;
+  toggleNavigation: (trigger: HTMLButtonElement) => void;
+}) {
+  return (
+    <nav data-console-part="mobile-dock" data-console-glass="" aria-label="Quick workspace navigation">
+      {all
+        .filter(({ id }) => ["chat", "models", "usage"].includes(id))
+        .map(({ id, path, Icon, title }) => (
+          <a key={id} href={path} data-console-part="dock-item" aria-current={id === selected.id ? "page" : undefined} onClick={dismissNavigation}>
+            <Icon size={20} aria-hidden />
+            <span>{title}</span>
+          </a>
+        ))}
+      <button data-console-part="dock-item" type="button" aria-expanded={navOpen} aria-controls="console-navigation" onClick={(event) => toggleNavigation(event.currentTarget)}>
+        <Menu size={20} aria-hidden />
+        <span>All pages</span>
+      </button>
+    </nav>
+  );
+}
+
+function useInviteCapture(signedIn: string, referrals: Remote<ReferralState>) {
+  const referralInFlightRef = useRef(new Set<string>());
+  // eslint-disable-next-line @typescript-eslint/unbound-method -- send is a stable useCallback closure held on the remote, not a this-bound method
+  const sendReferral = referrals.send;
+  const referralState = referrals.state;
+  return useCallback((stage: HTMLDivElement | null) => {
+    if (!stage) return;
+    stashInviteParam();
+    if (!signedIn || referralState === undefined) return;
+    const code = readInvite();
+    if (!code) return;
+    const alreadyReferred = referralState.signups.some((signup) => signup.wallet === signedIn);
+    const ownCode = referralState.codes.some((owned) => owned.code === code && owned.owner === signedIn);
+    if (alreadyReferred || ownCode) {
+      forgetInvite();
+      return;
+    }
+    const request = JSON.stringify([signedIn, code]);
+    if (referralInFlightRef.current.has(request)) return;
+    referralInFlightRef.current.add(request);
+    void sendReferral({ type: "signup", code, wallet: signedIn, joined: Date.now() }).then(
+      (ok) => {
+        if (ok && readInvite() === code) forgetInvite();
+      },
+      () => {},
+    ).finally(() => {
+      referralInFlightRef.current.delete(request);
+    });
+  }, [signedIn, referralState, sendReferral]);
 }
 
 export function ConsoleFrame({ section, children }: { section: Section; children: ReactNode }) {
@@ -158,8 +355,7 @@ export function ConsoleFrame({ section, children }: { section: Section; children
   const [navOpen, setNavOpen] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
   const [dismissedWallet, setDismissedWallet] = useState<string>();
-  const navToggle = useRef<HTMLButtonElement>(null);
-  const referralInFlight = useRef(new Set<string>());
+  const navToggleRef = useRef<HTMLButtonElement>(null);
   const selected = all.find((item) => item.section === section) ?? all[0];
   const signedIn = session.state?.tag === "SignedIn" ? session.state.wallet : "";
   const referral = signedIn ? referrals.state?.codes.find((code) => code.owner === signedIn)?.code ?? "" : "";
@@ -194,37 +390,11 @@ export function ConsoleFrame({ section, children }: { section: Section; children
     return () => document.removeEventListener("keydown", shortcut);
   }, []);
 
-  // eslint-disable-next-line @typescript-eslint/unbound-method -- send is a stable useCallback closure held on the remote, not a this-bound method
-  const sendReferral = referrals.send;
-  const referralState = referrals.state;
-  const attachStage = useCallback((stage: HTMLDivElement | null) => {
-    if (!stage) return;
-    stashInviteParam();
-    if (!signedIn || referralState === undefined) return;
-    const code = readInvite();
-    if (!code) return;
-    const alreadyReferred = referralState.signups.some((signup) => signup.wallet === signedIn);
-    const ownCode = referralState.codes.some((owned) => owned.code === code);
-    if (alreadyReferred || ownCode) {
-      forgetInvite();
-      return;
-    }
-    const request = JSON.stringify([signedIn, code]);
-    if (referralInFlight.current.has(request)) return;
-    referralInFlight.current.add(request);
-    void sendReferral({ type: "signup", code, wallet: signedIn, joined: Date.now() }).then(
-      (ok) => {
-        if (ok && readInvite() === code) forgetInvite();
-      },
-      () => {},
-    ).finally(() => {
-      referralInFlight.current.delete(request);
-    });
-  }, [signedIn, referralState, sendReferral]);
+  const attachStage = useInviteCapture(signedIn, referrals);
 
   const closeNavigation = useCallback(() => {
     setNavOpen(false);
-    navToggle.current?.focus();
+    navToggleRef.current?.focus();
   }, []);
 
   const attachNavigation = useCallback((panel: HTMLElement | null) => {
@@ -258,7 +428,7 @@ export function ConsoleFrame({ section, children }: { section: Section; children
   }, [closeNavigation, navOpen]);
 
   function toggleNavigation(trigger: HTMLButtonElement) {
-    navToggle.current = trigger;
+    navToggleRef.current = trigger;
     if (navOpen) closeNavigation();
     else setNavOpen(true);
   }
@@ -335,118 +505,42 @@ export function ConsoleFrame({ section, children }: { section: Section; children
     }))
     .filter((group) => group.items.length > 0);
   const visibleItems = visibleGroups.flatMap((group) => group.items);
-  const PageIcon = selected.Icon;
   const inviteUrl = profile?.referral ? `${window.location.origin}/console?ref=${profile.referral}` : undefined;
   const showSetup = Boolean(serviceEnabled && (setupOpen || (signedIn && crmProfile?.onboarding === "pending" && signedIn !== dismissedWallet)));
-  const sidebar = (items: typeof all) =>
-    items.map(({ id, title, path, Icon }) => (
-      <a key={id} href={path} onClick={() => setNavOpen(false)} aria-current={id === selected.id ? "page" : undefined}>
-        <Icon size={18} aria-hidden="true" />
-        <span>{title}</span>
-      </a>
-    ));
-
   return (
     <div ref={attachConsole} className="theme-root site" data-area="console" data-theme={theme} data-motion={motion ? "on" : "off"} style={accentTokenAliases}>
-      <div className="console">
+      <div data-console-part="console">
       <ShellRules />
-      <a href="#console-content" className="skip">
+      <a href="#console-content" data-console-part="skip">
         Skip to workspace
       </a>
-      <div className="workspace-scene" aria-hidden="true" />
-      <aside ref={attachNavigation} id="console-navigation" className={"rail glass" + (navOpen ? " rail-open" : "")}>
-        <div className="rail-top">
-          <Brand />
-          <p className="mono rail-caption">Developer console</p>
-        </div>
-        <a className="rail-identity" href="/console/settings" onClick={() => setNavOpen(false)}>
-          <span className="rail-identity-icon">
-            <Wallet size={17} aria-hidden="true" />
-          </span>
-          <span>
-            <strong>{profile ? profile.name || shorten(profile.wallet) : "Your workspace"}</strong>
-            <small>{profile?.role === "admin" ? "Administrator" : profile ? "Solana wallet connected" : "Solana wallet access"}</small>
-          </span>
-        </a>
-        <nav aria-label="Workspace navigation" className="rail-nav">
-          {visibleGroups.map((group) => (
-            <Fragment key={group.label}>
-              <p className="mono">{group.label}</p>
-              {sidebar(group.items)}
-            </Fragment>
-          ))}
-        </nav>
-        <div className="rail-bottom">
-          <span className="rail-theme">
-            <ThemeSwitch choose={(next) => void chooseTheme(next)} />
-          </span>
-          {serviceEnabled && (
-            <button type="button" className="button quiet small" onClick={() => setSetupOpen(true)}>
-              <Sparkles size={16} aria-hidden /> Workspace setup
-            </button>
-          )}
-          <a href="/docs">
-            <BookOpen size={17} /> Documentation <ArrowUpRight size={13} />
-          </a>
-          <a href="/contact">
-            <CircleHelp size={17} /> Contact us <ArrowUpRight size={13} />
-          </a>
-          <a className="balance" href="/console/billing">
-            <span>Credit balance</span>
-            <b>{profile ? creditBalance(profile.balance) : "—"}</b>
-          </a>
-        </div>
-      </aside>
-      {navOpen && <button type="button" className="nav-scrim" tabIndex={-1} aria-label="Close navigation" onClick={closeNavigation} />}
-      <div ref={attachStage} className="console-stage">
-        <header className="console-bar glass">
-          <div className="crumb">
-            <span className="compact-brand">
-              <Brand />
-            </span>
-            <span>Workspace</span>
-            <span className="slash">/</span>
-            <strong className="crumb-page">
-              <PageIcon size={15} aria-hidden="true" /> {selected.title}
-            </strong>
-          </div>
-          <div className="bar-controls">
-            {profile && (
-              <a href="/console/billing" className="console-credit">
-                <Wallet size={16} aria-hidden="true" />
-                <span>Credits</span>
-                <strong>{creditBalance(profile.balance)}</strong>
-              </a>
-            )}
-            <button
-              type="button"
-              className="button quiet small command-toggle"
-              onClick={() => setPalette(true)}
-              aria-label="Jump to ⌘ K"
-              aria-keyshortcuts="Meta+K Control+K"
-            >
-              <Search size={16} />
-              <span>Jump to</span>
-              <kbd aria-hidden="true">⌘ K</kbd>
-            </button>
-            <span className="console-theme">
-              <ThemeSwitch choose={(next) => void chooseTheme(next)} />
-            </span>
-            <WalletControl wallet={signedIn || undefined} cluster={cluster} checkingAccount={checkingAccount} onSignIn={signIn} onSignOut={signOut} />
-            <button
-              type="button"
-              className="mobile-menu-control console-menu-toggle"
-              aria-expanded={navOpen}
-              aria-controls="console-navigation"
-              aria-label={navOpen ? "Close workspace menu" : "Open workspace menu"}
-              onClick={(event) => toggleNavigation(event.currentTarget)}
-            >
-              <span className="mobile-menu-glyph" aria-hidden="true">
-                <span />
-              </span>
-            </button>
-          </div>
-        </header>
+      <div data-console-part="workspace-scene" aria-hidden="true" />
+      <ConsoleRail
+        attachNavigation={attachNavigation}
+        navOpen={navOpen}
+        visibleGroups={visibleGroups}
+        selected={selected}
+        profile={profile}
+        serviceEnabled={serviceEnabled}
+        dismissNavigation={() => setNavOpen(false)}
+        chooseTheme={chooseTheme}
+        openSetup={() => setSetupOpen(true)}
+      />
+      {navOpen && <button type="button" data-console-part="nav-scrim" tabIndex={-1} aria-label="Close navigation" onClick={closeNavigation} />}
+      <div ref={attachStage} data-console-part="console-stage">
+        <ConsoleHeader
+          selected={selected}
+          profile={profile}
+          chooseTheme={chooseTheme}
+          signedIn={signedIn}
+          cluster={cluster}
+          checkingAccount={checkingAccount}
+          signIn={signIn}
+          signOut={signOut}
+          navOpen={navOpen}
+          toggleNavigation={toggleNavigation}
+          showPalette={() => setPalette(true)}
+        />
         <CommandMenu
           open={palette}
           onClose={() => setPalette(false)}
@@ -457,19 +551,19 @@ export function ConsoleFrame({ section, children }: { section: Section; children
           }}
           inviteUrl={inviteUrl}
         />
-        <main id="console-content" tabIndex={-1} className={selected.id === "chat" ? "console-chat" : "console-content"}>
-          <ConsoleShellContext.Provider value={shell}>
-            <SessionContext.Provider value={session}>
+        <main id="console-content" tabIndex={-1} data-console-part={selected.id === "chat" ? "console-chat" : "console-content"}>
+          <ConsoleShellContext value={shell}>
+            <SessionContext value={session}>
               {session.error && (
-                <p role="alert" className="error">
+                <p role="alert" className="text-sm text-destructive">
                   {session.error}
                 </p>
               )}
               {serviceEnabled && !profile && selected.id === "chat" && (
-                <div className="workspace-setup-invite">
+                <div data-console-part="workspace-setup-invite">
                   <Sparkles size={16} aria-hidden />
                   <span>New to Sonnely?</span>
-                  <button type="button" className="text-link" onClick={() => setSetupOpen(true)}>
+                  <button type="button" data-console-part="text-link" onClick={() => setSetupOpen(true)}>
                     Set up your workspace <ArrowUpRight size={14} aria-hidden />
                   </button>
                 </div>
@@ -495,24 +589,11 @@ export function ConsoleFrame({ section, children }: { section: Section; children
                 />
               )}
               {children}
-            </SessionContext.Provider>
-          </ConsoleShellContext.Provider>
+            </SessionContext>
+          </ConsoleShellContext>
         </main>
       </div>
-      <nav className="mobile-dock glass" aria-label="Quick workspace navigation">
-        {all
-          .filter(({ id }) => ["chat", "models", "usage"].includes(id))
-          .map(({ id, path, Icon, title }) => (
-            <a key={id} href={path} className="dock-item" aria-current={id === selected.id ? "page" : undefined} onClick={() => setNavOpen(false)}>
-              <Icon size={20} aria-hidden />
-              <span>{title}</span>
-            </a>
-          ))}
-        <button className="dock-item" type="button" aria-expanded={navOpen} aria-controls="console-navigation" onClick={(event) => toggleNavigation(event.currentTarget)}>
-          <Menu size={20} aria-hidden />
-          <span>All pages</span>
-        </button>
-      </nav>
+      <ConsoleDock selected={selected} navOpen={navOpen} dismissNavigation={() => setNavOpen(false)} toggleNavigation={toggleNavigation} />
       <AmbientVisualizer motion={motion} theme={theme} />
       </div>
     </div>
@@ -522,7 +603,7 @@ export function ConsoleFrame({ section, children }: { section: Section; children
 export const SessionContext = createContext<WorkspaceSessionRemote | null>(null);
 
 export function useWorkspaceSession() {
-  const session = useContext(SessionContext);
+  const session = use(SessionContext);
   if (!session) throw new Error("console sections render inside ConsoleFrame");
   return session;
 }

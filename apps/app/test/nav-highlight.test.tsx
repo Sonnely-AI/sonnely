@@ -82,7 +82,7 @@ it("opens a public route at entry", async () => {
 it("opens a console route at entry", async () => {
   const { el } = renderApp("/console/keys");
   await eventually(() => {
-    expect(el.querySelector(".rail-nav a[aria-current='page']")?.getAttribute("href")).toBe("/console/keys");
+    expect(el.querySelector("nav[aria-label='Workspace navigation'] a[aria-current='page']")?.getAttribute("href")).toBe("/console/keys");
   });
 });
 
@@ -93,7 +93,7 @@ it("uses browser history between public and console pages", async () => {
     await navigate(runtime, { tag: "Console", section: "Keys", area: "" });
   });
   await eventually(() => {
-    expect(el.querySelector(".rail-nav a[aria-current='page']")?.getAttribute("href")).toBe("/console/keys");
+    expect(el.querySelector("nav[aria-label='Workspace navigation'] a[aria-current='page']")?.getAttribute("href")).toBe("/console/keys");
   });
   act(() => {
     history.back();
@@ -105,7 +105,7 @@ it("uses browser history between public and console pages", async () => {
     history.forward();
   });
   await eventually(() => {
-    expect(el.querySelector(".rail-nav a[aria-current='page']")?.getAttribute("href")).toBe("/console/keys");
+    expect(el.querySelector("nav[aria-label='Workspace navigation'] a[aria-current='page']")?.getAttribute("href")).toBe("/console/keys");
   });
 });
 

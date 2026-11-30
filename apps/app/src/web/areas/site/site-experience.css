@@ -59,7 +59,7 @@ html[data-initial-theme="light"]:not(.dark) [data-docs-part="shell"]{
   min-height: 44px;
 }
 
-.site .compact-brand,.site .mobile-dock{
+.site [data-console-part="compact-brand"],.site [data-console-part="mobile-dock"]{
   display: none;
 }
 
@@ -274,11 +274,11 @@ html[data-initial-theme="light"]:not(.dark) [data-docs-part="shell"]{
   outline-offset: 3px;
 }
 
-.site .console-theme{
+.site [data-console-part="console-theme"]{
   display: inline-flex;
 }
 
-.site .rail-theme{
+.site [data-console-part="rail-theme"]{
   display: none;
 }
 
@@ -440,7 +440,7 @@ html[data-initial-theme="light"]:not(.dark) [data-docs-part="shell"]{
   box-shadow: inset 0 1px var(--rim);
 }
 
-.site .console-chat > [data-terms="banner"]{
+.site [data-console-part="console-chat"] > [data-terms="banner"]{
   width: min(100%, 72rem);
   margin: 14px auto 0;
 }
