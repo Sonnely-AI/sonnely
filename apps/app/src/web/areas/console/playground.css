@@ -97,19 +97,6 @@
     font-size: 13px;
   }
 
-[data-console-playground] select {
-    appearance: none;
-    padding-inline-end: 34px;
-    background-image:
-      linear-gradient(45deg, transparent 48%, var(--muted-foreground) 52%),
-      linear-gradient(135deg, var(--muted-foreground) 48%, transparent 52%);
-    background-position:
-      right 18px center,
-      right 13px center;
-    background-size: 5px 5px;
-    background-repeat: no-repeat;
-  }
-
 [data-console-playground] .visually-hidden {
     position: absolute;
     width: 1px;
