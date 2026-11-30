@@ -1,6 +1,7 @@
 import { createServer, type RequestListener, type Server } from "node:http";
-import { ConfigProvider, Effect, Layer, Scope } from "effect";
+import { ConfigProvider, Effect, Stream, Layer, Scope } from "effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
+import { HttpServerResponse } from "effect/http";
 import { NodeHttpServer } from "@effect/platform-node";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as Admin from "../gen/app__admin.effect.vibe";
@@ -11,8 +12,9 @@ import * as Requests from "../gen/app__gateway__requests.effect.vibe";
 import * as Referrals from "../gen/app__admin__referrals.effect.vibe";
 import * as Teams from "../gen/app__teams.effect.vibe";
 import * as Usage from "../gen/app__usage.effect.vibe";
+import { chatStream } from "../src/api/gateway/chat-stream.vibe";
 import { inferChat, inferSpecialized } from "../src/api/gateway.vibe";
-import { chatSseNodeResponse, chatSseResponse, extractUsage, settleUsageCost, upstreamTimeouts, type StreamFinal } from "../src/api/gateway/providers.ts";
+import { extractUsage, settleUsageCost, upstreamTimeouts, type StreamFinal } from "../src/api/gateway/providers.ts";
 import type { ModelRoute } from "../gen/app__console__catalog.ts";
 
 const wallet = "stream-transport-wallet";
@@ -152,21 +154,33 @@ describe("gateway stream transport", () => {
       },
     });
     const settlements: Array<StreamFinal | undefined> = [];
-    const streamed = chatSseNodeResponse({
-      upstream,
-      model: "requested/model",
-      includeUsage: true,
-      rememberId: () => undefined,
-      settle: (usage) => {
-        settlements.push(usage);
-        return Promise.resolve(undefined);
-      },
-    });
-    const firstChunk = new Promise<unknown>((resolve) => streamed.body.once("data", resolve));
-    streamed.body.resume();
-    await firstChunk;
-    streamed.body.destroy();
-    await streamed.finished;
+    const completed = Promise.withResolvers<void>();
+    await Effect.runPromise(Effect.scoped(Effect.gen(function* () {
+      const app = Effect.succeed(HttpServerResponse.stream(chatStream({
+        upstream,
+        model: "requested/model",
+        includeUsage: true,
+        rememberId: () => undefined,
+        settle: (usage) => Effect.sync(() => {
+          settlements.push(usage);
+          completed.resolve();
+        }),
+      }), { contentType: "text/event-stream" }));
+      const scope = yield* Scope.Scope;
+      const handler = yield* NodeHttpServer.makeHandler(app, { scope });
+      const server = yield* Effect.acquireRelease(
+        Effect.promise(() => listen(handler)),
+        (open) => Effect.promise(() => close(open)),
+      );
+      const address = server.address();
+      if (typeof address !== "object" || address === null) throw new Error("missing server address");
+      const response = yield* Effect.promise(() => fetch(`http://127.0.0.1:${address.port}/`));
+      const reader = response.body?.getReader();
+      if (!reader) throw new Error("expected a stream response");
+      yield* Effect.promise(() => reader.read());
+      yield* Effect.promise(() => reader.cancel());
+      yield* Effect.promise(() => completed.promise);
+    })));
     expect(upstreamCancels).toBeGreaterThan(0);
     expect(settlements).toEqual([undefined]);
   });
@@ -181,18 +195,14 @@ describe("gateway stream transport", () => {
       },
     });
     const settlements: Array<StreamFinal | undefined> = [];
-    const streamed = chatSseResponse({
+    const streamed = new Response(Stream.toReadableStream(chatStream({
       upstream,
       model: "requested/model",
       includeUsage: true,
       rememberId: () => undefined,
-      settle: (usage) => {
-        settlements.push(usage);
-        return Promise.resolve(undefined);
-      },
-    });
-    const text = await streamed.response.text();
-    await streamed.finished;
+      settle: (usage) => Effect.sync(() => { settlements.push(usage); }),
+    })));
+    const text = await streamed.text();
     expect(text).toContain('"type":"sonnely_error"');
     expect(text).toContain('"code":502');
     expect(settlements).toEqual([undefined]);
@@ -213,20 +223,16 @@ describe("gateway stream transport", () => {
         },
       });
       const settlements: Array<StreamFinal | undefined> = [];
-      const streamed = chatSseResponse({
+      const streamed = new Response(Stream.toReadableStream(chatStream({
         upstream,
         model: "requested/model",
         includeUsage: true,
         rememberId: () => undefined,
-        settle: (usage) => {
-          settlements.push(usage);
-          return Promise.resolve(undefined);
-        },
-      });
-      const reading = streamed.response.text();
+        settle: (usage) => Effect.sync(() => { settlements.push(usage); }),
+      })));
+      const reading = streamed.text();
       await vi.advanceTimersByTimeAsync(upstreamTimeouts.streamIdleMs + 1_000);
       const text = await reading;
-      await streamed.finished;
       expect(text).toContain('"type":"sonnely_error"');
       expect(upstreamCancels).toBeGreaterThan(0);
       expect(settlements).toEqual([undefined]);
@@ -254,20 +260,16 @@ describe("gateway stream transport", () => {
         },
       });
       const settlements: Array<StreamFinal | undefined> = [];
-      const streamed = chatSseResponse({
+      const streamed = new Response(Stream.toReadableStream(chatStream({
         upstream,
         model: "requested/model",
         includeUsage: true,
         rememberId: () => undefined,
-        settle: (usage) => {
-          settlements.push(usage);
-          return Promise.resolve(undefined);
-        },
-      });
-      const reading = streamed.response.text();
+        settle: (usage) => Effect.sync(() => { settlements.push(usage); }),
+      })));
+      const reading = streamed.text();
       await vi.advanceTimersByTimeAsync(upstreamTimeouts.streamTotalMs + 2_000);
       const text = await reading;
-      await streamed.finished;
       expect(text).toContain('"type":"sonnely_error"');
       expect(text).toContain("total stream deadline");
       expect(upstreamCancels).toBeGreaterThan(0);

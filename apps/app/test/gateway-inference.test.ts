@@ -1,6 +1,5 @@
-import { Readable } from "node:stream";
-import { text as readStreamText } from "node:stream/consumers";
-import { ConfigProvider, Effect, Layer } from "effect";
+import { ConfigProvider, Effect, Stream, Layer } from "effect";
+import { HttpServerResponse } from "effect/http";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as Admin from "../gen/app__admin.effect.vibe";
@@ -11,9 +10,10 @@ import * as Requests from "../gen/app__gateway__requests.effect.vibe";
 import * as Referrals from "../gen/app__admin__referrals.effect.vibe";
 import * as Teams from "../gen/app__teams.effect.vibe";
 import * as Usage from "../gen/app__usage.effect.vibe";
+import { chatStream } from "../src/api/gateway/chat-stream.vibe";
 import { inferChat, openMeter, settleMeter } from "../src/api/gateway.vibe";
 import { callChatCandidates } from "../src/api/gateway/provider-io.vibe";
-import { chatSseResponse, keyStatusPayload, parseSpecialized, sliceTopResults, upstreamTimeouts, type ChatRoute, type StreamFinal } from "../src/api/gateway/providers.ts";
+import { keyStatusPayload, parseSpecialized, sliceTopResults, upstreamTimeouts, type ChatRoute, type StreamFinal } from "../src/api/gateway/providers.ts";
 
 const wallet = "test-wallet";
 const stateLayer = () =>
@@ -146,18 +146,14 @@ describe("gateway inference", () => {
     const body = new Response(sse).body;
     if (!body) throw new Error("missing stream");
     let final: StreamFinal | undefined;
-    const streamed = chatSseResponse({
+    const streamed = new Response(Stream.toReadableStream(chatStream({
       upstream: body,
       model: "requested/model",
       includeUsage: true,
       rememberId: () => undefined,
-      settle: (usage) => {
-        final = usage;
-        return Promise.resolve(undefined);
-      },
-    });
-    const text = await streamed.response.text();
-    await streamed.finished;
+      settle: (usage) => Effect.sync(() => { final = usage; }),
+    })));
+    const text = await streamed.text();
     expect(text).toContain('"model":"requested/model"');
     expect(text).toContain('"content":"hello"');
     expect(text).toContain('"prompt_tokens":3');
@@ -192,9 +188,7 @@ describe("gateway inference", () => {
       return { response, ledger, usage, requests, keys };
     });
     const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer()), Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv())));
-    const body = result.response.body;
-    if (body._tag !== "Raw" || !(body.body instanceof Readable)) throw new Error("expected a stream response");
-    const streamed = await readStreamText(body.body);
+    const streamed = await HttpServerResponse.toWeb(result.response).text();
     const state = await Effect.runPromise(Effect.gen(function* () {
       return {
         rows: (yield* result.usage.get()).rows,
@@ -238,9 +232,7 @@ describe("gateway inference", () => {
       return { response, ledger, usage, requests, keys };
     });
     const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer()), Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv())));
-    const body = result.response.body;
-    if (body._tag !== "Raw" || !(body.body instanceof Readable)) throw new Error("expected a stream response");
-    await readStreamText(body.body).catch(() => "");
+    await HttpServerResponse.toWeb(result.response).text();
     const state = await Effect.runPromise(Effect.gen(function* () {
       return {
         rows: (yield* result.usage.get()).rows,

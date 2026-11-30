@@ -1,0 +1,166 @@
+// spec/app/gateway/requests.md, "Story: Serve a metered completion"; spec/app/billing/ledger.md, "A failed reservation releases its whole hold"
+import { type ChatChunk, type StreamFinal, parseChatChunk, publicUsage, upstreamTimeouts } from "./providers.ts"
+
+module node {
+  import { createHash } from "node:crypto"
+  import { createParser } from "eventsource-parser"
+
+  export function sourceParser() {
+    const decoder = new TextDecoder("utf-8", { fatal: true })
+    const hash = createHash("sha256")
+    let pending: string[] = []
+    const parser = createParser({ onEvent: ({ data }) => pending.push(data) })
+    return {
+      feed(bytes?: Uint8Array) {
+        if (bytes) hash.update(bytes)
+        parser.feed(bytes ? decoder.decode(bytes, { stream: true }) : decoder.decode())
+        const events = pending
+        pending = []
+        return events
+      },
+      digest() { return hash.digest("hex") },
+    }
+  }
+}
+
+import { sourceParser } from node
+
+interface ChatStreamOptions {
+  upstream: ReadableStream<Uint8Array>
+  model: string
+  includeUsage: boolean
+  rememberId: (id: string) => void
+  settle: (usage: StreamFinal | undefined, firstTokenAt: number | undefined, servedOutputChars: number) => unknown!unknown
+}
+
+error ProviderStreamError { message: string }
+
+const incomplete = "The stream ended without complete provider usage. The reservation is pending reconciliation."
+const idleDeadline = "The provider stream sent no data for 60 seconds."
+const totalDeadline = "The provider stream exceeded its total stream deadline."
+const settlementFailure = "Sonnely could not finalize this stream. Check the usage ledger before retrying."
+const sizeLimit = 2_000_000
+
+function failed(cause: unknown) {
+  return new ProviderStreamError({ message: cause instanceof Error ? cause.message : incomplete })
+}
+
+function frame(data: string) {
+  return "data: " + data + "\n\n"
+}
+
+function errorFrame(error: ProviderStreamError) {
+  return frame(JSON.stringify({ error: { message: error.message, type: "sonnely_error", code: 502 } }))
+}
+
+function outputCharacters(chunk: ChatChunk) {
+  let length = 0
+  for (const { delta } of chunk.choices) {
+    length += Array.from(delta.content ?? "").length + Array.from(delta.reasoning_content ?? "").length
+    for (const call of delta.tool_calls ?? []) {
+      length += Array.from(call.id ?? "").length + Array.from(call.function?.name ?? "").length + Array.from(call.function?.arguments ?? "").length
+    }
+  }
+  return length
+}
+
+export function chatStream(options: ChatStreamOptions): Stream.Stream<Uint8Array> {
+  return Stream.unwrap(effect {
+    const parser = try Effect.try({ try: sourceParser, catch: failed })
+    let size = 0
+    let id: string | undefined
+    let firstTokenAt: number | undefined
+    let terminal: ChatChunk | undefined
+    let done = false
+    let settled = false
+    let servedOutputChars = 0
+
+    const settle = effect (final?: StreamFinal) => {
+      if (settled) return undefined
+      settled = true
+      return try Effect.mapError(options.settle(final, firstTokenAt, servedOutputChars), () => new ProviderStreamError({ message: settlementFailure }))
+    }
+
+    const chunks = Stream.fromReadableStream({ evaluate: () => options.upstream, onError: failed })
+      .pipe(
+        Stream.timeoutOrElse({ duration: upstreamTimeouts.streamIdleMs, orElse: () => Stream.fail(new ProviderStreamError({ message: idleDeadline })) }),
+        Stream.interruptWhen(effect {
+          try sleep(upstreamTimeouts.streamTotalMs)
+          throw new ProviderStreamError({ message: totalDeadline })
+        }),
+      )
+    const data = Stream.concat(
+      Stream.mapEffect(chunks, effect (bytes) => {
+        size += bytes.byteLength
+        if (size > sizeLimit) throw new ProviderStreamError({ message: "Stream exceeded the response size limit." })
+        return try Effect.try({ try: () => parser.feed(bytes), catch: failed })
+      }),
+      Stream.fromEffect(Effect.try({ try: () => parser.feed(), catch: failed })),
+    )
+    const events = Stream.flatMap(data, Stream.fromIterable)
+    const mapped = Stream.mapEffect(events, effect (event) => {
+      if (done || (terminal !== undefined && event !== "[DONE]"))
+        throw new ProviderStreamError({ message: incomplete })
+      if (event === "[DONE]") {
+        if (terminal === undefined) throw new ProviderStreamError({ message: incomplete })
+        done = true
+        return Option.none()
+      }
+      const chunk = try Effect.try({ try: () => parseChatChunk(event), catch: failed })
+      if (id === undefined) {
+        id = chunk.id
+        try Effect.try({ try: () => options.rememberId(chunk.id), catch: failed })
+      }
+      if (id !== chunk.id) throw new ProviderStreamError({ message: incomplete })
+      if (chunk.choices.length === 0 && chunk.usage) {
+        terminal = chunk
+        return Option.none()
+      }
+      if (firstTokenAt === undefined && chunk.choices.some(({ delta }) => delta.content || delta.reasoning_content || delta.tool_calls?.length)) {
+        firstTokenAt = try Clock.currentTimeMillis
+      }
+      servedOutputChars += outputCharacters(chunk)
+      return Option.some(frame(JSON.stringify({
+        id: chunk.id,
+        object: chunk.object,
+        created: chunk.created,
+        model: options.model,
+        choices: chunk.choices,
+        ...(options.includeUsage ? { usage: null } : {}),
+      })))
+    })
+    const answers = Stream.flatMap(mapped, (answer) => Option.isSome(answer) ? Stream.make(answer.value) : Stream.empty)
+    const finish = effect {
+      if (!done || !terminal?.usage) throw new ProviderStreamError({ message: incomplete })
+      const usage = terminal.usage
+      const responseHash = try Effect.try({ try: () => parser.digest(), catch: failed })
+      const receipt = try settle({
+        id: terminal.id,
+        ...(terminal.model ? { reportedModel: terminal.model } : {}),
+        usage,
+        responseHash,
+        ...(firstTokenAt === undefined ? {} : { firstTokenAt }),
+      })
+      const measured = try Effect.try({ try: () => publicUsage(usage), catch: failed })
+      const tail = !options.includeUsage && !receipt ? [] : [frame(JSON.stringify({
+        id: terminal.id,
+        object: terminal.object,
+        created: terminal.created,
+        model: options.model,
+        choices: [],
+        ...(options.includeUsage ? { usage: measured } : {}),
+        ...(receipt ? { sonnely_receipt: receipt } : {}),
+      }))]
+      return [...tail, frame("[DONE]")]
+    }
+    const output = Stream.concat(answers, Stream.flatMap(Stream.fromEffect(finish), Stream.fromIterable))
+    return output.pipe(
+      Stream.catch((error) => Stream.fromEffect(effect {
+        settle() catch () => undefined
+        return errorFrame(error)
+      })),
+      Stream.ensuring(Effect.ignore(settle())),
+      Stream.encodeText,
+    )
+  }).pipe(Stream.catch((error) => Stream.encodeText(Stream.make(errorFrame(error)))))
+}

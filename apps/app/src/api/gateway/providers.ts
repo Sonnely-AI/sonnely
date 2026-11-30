@@ -1,10 +1,7 @@
 import { createHash, createHmac } from "node:crypto";
-import { Readable } from "node:stream";
-import { createParser, type EventSourceMessage } from "eventsource-parser";
 import { verifyMessage } from "ethers";
 import { z } from "zod";
 import { catalog, type CatalogModel, type ModelRoute } from "../../../gen/app__console__catalog.ts";
-import { withinDeadline } from "./deadline.vibe";
 
 export type ProviderId = "near-ai" | "phala" | "tinfoil";
 export type ProviderKey = { provider: ProviderId; key: string };
@@ -302,55 +299,6 @@ export function verifyPhalaEvidence(payload: unknown, receiptId: string, complet
   return { status: "aci_payload_matched" as const, aci_receipt_id: receiptId, aci_keyset_digest: receipt.workload_keyset_digest, operator_route: selected, upstream_session_id: upstream.session_id };
 }
 
-function readSse(body: ReadableStream<Uint8Array>, onBytes?: (bytes: Uint8Array) => void) {
-  const reader = body.getReader();
-  const decoder = new TextDecoder("utf-8", { fatal: true });
-  const pending: string[] = [];
-  const parser = createParser({ onEvent: ({ data }: EventSourceMessage) => pending.push(data) });
-  const startedAt = Date.now();
-  let size = 0;
-  let ended = false;
-  const events = (async function* () {
-    const readWithIdleDeadline = async () => {
-      const totalRemaining = upstreamTimeouts.streamTotalMs - (Date.now() - startedAt);
-      if (totalRemaining <= 0) throw new Error("The provider stream exceeded its total stream deadline.");
-      return withinDeadline(
-        () => reader.read(),
-        Math.min(upstreamTimeouts.streamIdleMs, totalRemaining),
-        () => Date.now() - startedAt >= upstreamTimeouts.streamTotalMs
-          ? "The provider stream exceeded its total stream deadline."
-          : "The provider stream sent no data for 60 seconds.",
-      );
-    };
-    try {
-      for (;;) {
-        const { value, done } = await readWithIdleDeadline();
-        if (done) {
-          ended = true;
-          parser.feed(decoder.decode());
-        } else {
-          size += value.byteLength;
-          if (size > 2_000_000) throw new Error("Stream exceeded the response size limit.");
-          onBytes?.(value);
-          parser.feed(decoder.decode(value, { stream: true }));
-        }
-        yield* pending;
-        pending.length = 0;
-        if (done) break;
-      }
-    } finally {
-      if (!ended) void reader.cancel().catch(() => null);
-      reader.releaseLock();
-    }
-  })();
-  return {
-    events,
-    async cancel() {
-      await reader.cancel().catch(() => undefined);
-    },
-  };
-}
-
 const toolDelta = z.object({
   index: z.int().nonnegative(),
   id: callId.optional(),
@@ -374,160 +322,11 @@ const chunkSchema = z.object({
   })),
   usage: usageSchema.nullish(),
 });
-type Chunk = z.infer<typeof chunkSchema>;
+export type ChatChunk = z.infer<typeof chunkSchema>;
 export type StreamFinal = { id: string; reportedModel?: string; usage: UpstreamUsage; responseHash: string; firstTokenAt?: number };
-type ChatSseOptions = {
-  upstream: ReadableStream<Uint8Array>;
-  model: string;
-  includeUsage: boolean;
-  rememberId: (id: string) => void;
-  settle: (usage: StreamFinal | undefined, observedFirstTokenAt: number | undefined, servedOutputChars: number) => Promise<unknown>;
-};
 
-const chatSseHeaders = {
-  "Content-Type": "text/event-stream; charset=utf-8",
-  "Cache-Control": "no-store, no-transform",
-  "X-Accel-Buffering": "no",
-} as const;
-
-const asNodeWebStream = (body: ReadableStream<Uint8Array>) => {
-  if (typeof body.getReader !== "function" || typeof body.cancel !== "function") throw new TypeError("The chat stream is not a web ReadableStream.");
-  return body as Parameters<typeof Readable.fromWeb>[0];
-};
-
-function chatSseStream(options: ChatSseOptions) {
-  let readable = true;
-  let canceled = false;
-  let firstTokenAt: number | undefined;
-  let settlement: Promise<unknown> | undefined;
-  let finished!: Promise<void>;
-  let servedOutputChars = 0;
-  const settleOnce = (final?: StreamFinal, observedFirstTokenAt?: number) => {
-    settlement ??= Promise.resolve().then(() => options.settle(final, observedFirstTokenAt, servedOutputChars));
-    return settlement;
-  };
-  const encode = new TextEncoder();
-  const digest = createHash("sha256");
-  const source = readSse(options.upstream, (bytes) => digest.update(bytes));
-  const body = new ReadableStream<Uint8Array>({
-    start(controller) {
-      const send = (data: string) => {
-        if (readable) controller.enqueue(encode.encode("data: " + data + "\n\n"));
-      };
-      finished = (async () => {
-        let error = "The stream ended without complete provider usage. The reservation is pending reconciliation.";
-        try {
-          let id: string | undefined;
-          let terminal: Chunk | undefined;
-          let done = false;
-          let malformed = false;
-          try {
-            for await (const event of source.events) {
-              if (canceled) break;
-              if (event === "[DONE]") {
-                if (done || !terminal) malformed = true;
-                done = true;
-                continue;
-              }
-              if (done || terminal) {
-                malformed = true;
-                break;
-              }
-              const chunk = chunkSchema.parse(JSON.parse(event));
-              if (id && id !== chunk.id) {
-                malformed = true;
-                break;
-              }
-              if (!id) {
-                options.rememberId(chunk.id);
-                id = chunk.id;
-              }
-              if (!chunk.choices.length && chunk.usage) {
-                terminal = chunk;
-                continue;
-              }
-              if (firstTokenAt === undefined && chunk.choices.some(({ delta }) => delta.content || delta.reasoning_content || delta.tool_calls?.length)) firstTokenAt = Date.now();
-              for (const { delta } of chunk.choices) {
-                servedOutputChars += Array.from(delta.content ?? "").length + Array.from(delta.reasoning_content ?? "").length;
-                for (const call of delta.tool_calls ?? []) {
-                  servedOutputChars += Array.from(call.id ?? "").length + Array.from(call.function?.name ?? "").length + Array.from(call.function?.arguments ?? "").length;
-                }
-              }
-              send(JSON.stringify({
-                id: chunk.id,
-                object: chunk.object,
-                created: chunk.created,
-                model: options.model,
-                choices: chunk.choices,
-                ...(options.includeUsage ? { usage: null } : {}),
-              }));
-            }
-          } catch (readFailure) {
-            malformed = true;
-            if (readFailure instanceof Error) error = readFailure.message;
-          }
-          if (canceled) {
-            await settleOnce(undefined, firstTokenAt);
-            return;
-          }
-          if (malformed || !done || !terminal?.usage) {
-            await settleOnce(undefined, firstTokenAt);
-            throw new Error(error);
-          }
-          error = "Sonnely could not finalize this stream. Check the usage ledger before retrying.";
-          const receipt = await settleOnce({
-            id: terminal.id,
-            ...(terminal.model ? { reportedModel: terminal.model } : {}),
-            usage: terminal.usage,
-            responseHash: digest.digest("hex"),
-            ...(firstTokenAt === undefined ? {} : { firstTokenAt }),
-          });
-          if (options.includeUsage || receipt) {
-            send(JSON.stringify({
-              id: terminal.id,
-              object: terminal.object,
-              created: terminal.created,
-              model: options.model,
-              choices: [],
-              ...(options.includeUsage ? { usage: publicUsage(terminal.usage) } : {}),
-              ...(receipt ? { sonnely_receipt: receipt } : {}),
-            }));
-          }
-          send("[DONE]");
-        } catch (cause) {
-          if (!canceled) {
-            if (cause instanceof Error && cause.message !== error) error = cause.message;
-            send(JSON.stringify({ error: { message: error, type: "sonnely_error", code: 502 } }));
-          }
-        } finally {
-          if (readable) controller.close();
-        }
-      })();
-      return undefined;
-    },
-    async cancel() {
-      canceled = true;
-      readable = false;
-      await Promise.allSettled([source.cancel(), settleOnce(undefined, firstTokenAt)]);
-    },
-  });
-  return { finished, body, headers: chatSseHeaders };
-}
-
-export function chatSseResponse(options: ChatSseOptions) {
-  const stream = chatSseStream(options);
-  return {
-    finished: stream.finished,
-    response: new Response(stream.body, { headers: stream.headers }),
-  };
-}
-
-export function chatSseNodeResponse(options: ChatSseOptions) {
-  const stream = chatSseStream(options);
-  return {
-    finished: stream.finished,
-    body: Readable.fromWeb(asNodeWebStream(stream.body)),
-  };
+export function parseChatChunk(event: string) {
+  return chunkSchema.parse(JSON.parse(event));
 }
 
 const keyBudget = (cap: number, used: number) => ({
