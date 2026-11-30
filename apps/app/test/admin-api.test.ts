@@ -174,6 +174,9 @@ describe("admin API", () => {
       delta: 5_000,
       reason: "goodwill credit for the outage",
     };
+    const direct = await post(handler, "/api/machines/admin-crm", {
+      ...adjustment, type: "recordAdjustment", admin: operator, balanceBefore: 0, summary: adjustment.reason, now: 1,
+    });
     const first = await post(handler, "/api/admin/adjust", adjustment);
     const second = await post(handler, "/api/admin/adjust", adjustment);
     const distinct = await post(handler, "/api/admin/adjust", { ...adjustment, id: "adjustment-repeat-2", activityId: "activity-repeat-2" });
@@ -181,19 +184,21 @@ describe("admin API", () => {
     const ledger = (existsSync(join(dir, "billing-ledger")) ? JSON.parse(readFileSync(join(dir, "billing-ledger"), "utf8")) : Ledger.initial) as Ledger.Ledger;
     const crm = await crmResponse.json() as Crm.Crm;
     expect({
-      statuses: [first.status, second.status, distinct.status],
+      statuses: [direct.status, first.status, second.status, distinct.status],
+      replies: [await first.json(), await second.json()],
       ledgerAdjustments: ledger.entries.filter((entry) => entry.detail.startsWith("adjustment-repeat")),
       crmAdjustments: crm.adjustments.filter((row) => row.id.startsWith("adjustment-repeat")),
       crmActivities: crm.activities.filter((row) => row.kind === "adjust"),
     }).toEqual({
-      statuses: [200, 200, 200],
+      statuses: [403, 200, 200, 200],
+      replies: [{ ok: true, balanceAfter: 5_000 }, { ok: true, balanceAfter: 5_000 }],
       ledgerAdjustments: [
         { wallet: account, kind: "AdjustCredit", detail: adjustment.id, amount: 5_000 },
         { wallet: account, kind: "AdjustCredit", detail: "adjustment-repeat-2", amount: 5_000 },
       ],
       crmAdjustments: [
-        expect.objectContaining({ id: adjustment.id, account, delta: 5_000 }),
-        expect.objectContaining({ id: "adjustment-repeat-2", account, delta: 5_000 }),
+        expect.objectContaining({ id: adjustment.id, account, admin: operator, delta: 5_000 }),
+        expect.objectContaining({ id: "adjustment-repeat-2", account, admin: operator, delta: 5_000 }),
       ],
       crmActivities: [
         expect.objectContaining({ account, kind: "adjust" }),

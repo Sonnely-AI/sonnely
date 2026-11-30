@@ -825,8 +825,11 @@ describe("row-level access", () => {
     await postMachine(handler, "admin-referrals", { type: "issueCode", code: "code-b", wallet: walletB }, tokenB);
     const issued = await postMachine(handler, "admin-referrals", { type: "issueCode", code: "code-a", wallet: walletA }, tokenA);
     const issuedBody = JSON.stringify(await issued.json());
-    const saved = await postMachine(handler, "admin-crm", { type: "saveProfile", wallet: walletB, name: "B", username: "", joined: 1, onboarding: "pending", termsVersion: "", termsAcceptedAt: 0, inviter: "", now: 1 }, tokenB);
-    const savedBody = JSON.stringify(await saved.json());
+    const beforeSave = Date.now();
+    const saved = await postMachine(handler, "admin-crm", { type: "saveProfile", wallet: walletA, name: "B", username: "", joined: 1, onboarding: "pending", termsVersion: "", termsAcceptedAt: 0, inviter: "", now: 1 }, tokenB);
+    const afterSave = Date.now();
+    const savedReply: unknown = await saved.json();
+    const savedState = typeof savedReply === "object" && savedReply !== null && "state" in savedReply ? Crm.parseState(savedReply.state) : undefined;
     const refused = await postMachine(handler, "admin-referrals", { type: "issueCode", code: "code-a2", wallet: walletA }, tokenA);
     const refusedBody = JSON.stringify(await refused.json());
     expect({
@@ -834,9 +837,10 @@ describe("row-level access", () => {
       issuedLeak: issuedBody.includes("code-b"),
       issuedOwn: issuedBody.includes("code-a"),
       savedStatus: saved.status,
-      savedLeak: savedBody.includes(walletA),
+      savedWallets: savedState?.profiles.map(({ wallet }) => wallet),
+      savedServerTime: savedState?.profiles.every(({ updatedAt }) => updatedAt >= beforeSave && updatedAt <= afterSave),
       refusedLeak: refusedBody.includes("code-b") || refusedBody.includes('"state"'),
-    }).toEqual({ issuedStatus: 200, issuedLeak: false, issuedOwn: true, savedStatus: 200, savedLeak: false, refusedLeak: false });
+    }).toEqual({ issuedStatus: 200, issuedLeak: false, issuedOwn: true, savedStatus: 200, savedWallets: [walletB], savedServerTime: true, refusedLeak: false });
   });
 
   // spec/app/admin/referrals.md, "Story: Invite a wallet"; spec/app/session.md, "Story: Sign in with a wallet"
@@ -917,8 +921,8 @@ describe("row-level access", () => {
     });
   });
 
-  // spec/app/admin/operators.md, "Operator roles"
-  it("refuses role-crossing privileged writes while allowing each role its own", async () => {
+  // spec/app/admin/operators.md, "Operator roles"; spec/app/admin/crm.md, "An internal note is appended once"; spec/app/admin/crm.md, "A follow-up is created, completed and reopened without losing it"; spec/app/admin/crm.md, "Flags are one row per customer and flag"; spec/app/admin/crm.md, "Saved views belong to their operator"
+  it("refuses role-crossing writes and binds evidence for allowed CRM actions", async () => {
     const handler = makeApp();
     const supportGrant = await postMachine(handler, "admin", { type: "grant", wallet: walletOp, role: "Admin", at: 40 }, tokenOp);
     const supportSuspend = await postMachine(handler, "admin", { type: "suspend", id: walletA, at: 41 }, tokenOp);
@@ -934,12 +938,34 @@ describe("row-level access", () => {
       headers: { "content-type": "application/json", cookie: "sonnely_session=" + tokenFin },
       body: JSON.stringify({ id: "adj-2", activityId: "act-2", account: walletA, delta: 1000, reason: "finance goodwill credit" }),
     }));
-    const adminNote = await postMachine(handler, "admin-crm", { type: "addNote", id: "note-2", account: walletA, actor: walletAdm, note: "admin review complete", now: 44 }, tokenAdm);
+    const before = Date.now();
+    const adminNote = await postMachine(handler, "admin-crm", { type: "addNote", id: "note-2", account: walletA, actor: walletA, note: "admin review complete", now: 44 }, tokenAdm);
+    const task = await postMachine(handler, "admin-crm", { type: "createTask", id: "follow-up", activityId: "task-activity", account: walletA, assignee: walletOp, creator: walletA, title: "Review customer evidence", dueAt: before + 60_000, summary: "Review assigned", now: 1 }, tokenAdm);
+    const completed = await postMachine(handler, "admin-crm", { type: "completeTask", id: "follow-up" }, tokenAdm);
+    const flag = await postMachine(handler, "admin-crm", { type: "setFlag", activityId: "flag-set", account: walletA, flag: "review", note: "", admin: walletA, summary: "Review marked", now: 1 }, tokenAdm);
+    const unflag = await postMachine(handler, "admin-crm", { type: "removeFlag", activityId: "flag-removed", account: walletA, flag: "review", admin: walletA, summary: "Review cleared", now: 1 }, tokenAdm);
+    const segment = await postMachine(handler, "admin-crm", { type: "saveSegment", id: "segment-own", admin: walletA, name: "Review", definition: "flagged", now: 1 }, tokenAdm);
+    const after = Date.now();
+    const crm = Crm.parseState(await (await get(handler, "/api/machines/admin-crm", tokenAdm)).json());
+    const deleted = await postMachine(handler, "admin-crm", { type: "deleteSegment", id: "segment-own", admin: walletB }, tokenAdm);
+    const finished = Crm.parseState(await (await get(handler, "/api/machines/admin-crm", tokenAdm)).json());
+    const serverTime = (time: number) => time >= before && time <= after;
     expect({
       support: [supportGrant.status, supportSuspend.status, supportNote.status, supportAdjust.status],
       finance: [financeGrant.status, financeAdjust.status],
-      adminNoteStatus: adminNote.status,
-    }).toEqual({ support: [403, 403, 403, 403], finance: [403, 200], adminNoteStatus: 200 });
+      admin: [adminNote.status, task.status, completed.status, flag.status, unflag.status, segment.status, deleted.status],
+      evidence: crm?.activities.filter(({ kind }) => kind !== "adjust").map(({ id, actor, time }) => ({ id, actor, serverTime: serverTime(time) })),
+      tasks: crm?.tasks.map(({ creator, assignee, createdAt, doneAt }) => ({ creator, assignee, created: serverTime(createdAt), completed: serverTime(doneAt) })),
+      segments: crm?.segments.map(({ admin, createdAt }) => ({ admin, created: serverTime(createdAt) })),
+      remainingFlags: crm?.flags,
+      remainingSegments: finished?.segments,
+    }).toEqual({
+      support: [403, 403, 403, 403], finance: [403, 200], admin: [200, 200, 200, 200, 200, 200, 200],
+      evidence: ["note-2", "task-activity", "flag-set", "flag-removed"].map((id) => ({ id, actor: walletAdm, serverTime: true })),
+      tasks: [{ creator: walletAdm, assignee: walletOp, created: true, completed: true }],
+      segments: [{ admin: walletAdm, created: true }],
+      remainingFlags: [], remainingSegments: [],
+    });
   });
 
   // spec/app/support.md, "The customer can reply on their request"
@@ -1065,22 +1091,32 @@ describe("row-level access", () => {
     });
   });
 
-// spec/app/admin/index.md, "Accounts are registered once"
+  // spec/app/admin/index.md, "Accounts are registered once"; spec/app/admin/index.md, "Every admin change checks the sender"
   it("registers a wallet the first time it is served and moderates it end to end", async () => {
     const handler = makeApp();
     await get(handler, "/api/machines/teams", tokenB);
     const seen = await (await get(handler, "/api/machines/admin", tokenAdm)).json() as { records: { id: string; status: string }[] };
+    const before = Date.now();
+    const granted = await postMachine(handler, "admin", { type: "grant", wallet: walletB, role: "Support", at: 1 }, tokenAdm);
+    const registered = await postMachine(handler, "admin", { type: "register", id: "organization-audit", subject: "Org", at: 1 }, tokenAdm);
     const suspended = await postMachine(handler, "admin", { type: "suspend", id: walletB, at: 60 }, tokenAdm);
     const duringSuspension = await (await get(handler, "/api/machines/admin", tokenAdm)).json() as { records: { id: string; status: string }[] };
     const reinstated = await postMachine(handler, "admin", { type: "reinstate", id: walletB, at: 61 }, tokenAdm);
-    const after = await (await get(handler, "/api/machines/admin", tokenAdm)).json() as { records: { id: string; status: string }[] };
+    const revoked = await postMachine(handler, "admin", { type: "revoke", wallet: walletB }, tokenAdm);
+    const end = Date.now();
+    const after = Admin.parseState(await (await get(handler, "/api/machines/admin", tokenAdm)).json());
     expect({
       registered: seen.records.some((row) => row.id === walletB && row.status === "Active"),
+      auditWriteStatuses: [granted.status, registered.status, revoked.status],
       suspendStatus: suspended.status,
       during: duringSuspension.records.find((row) => row.id === walletB)?.status,
       reinstateStatus: reinstated.status,
-      after: after.records.find((row) => row.id === walletB)?.status,
-    }).toEqual({ registered: true, suspendStatus: 200, during: "Suspended", reinstateStatus: 200, after: "Active" });
+      after: after?.records.find((row) => row.id === walletB)?.status,
+      audit: after?.audit.map(({ act, actor, at }) => ({ act, actor, serverTime: at >= before && at <= end })),
+    }).toEqual({
+      registered: true, auditWriteStatuses: [200, 200, 200], suspendStatus: 200, during: "Suspended", reinstateStatus: 200, after: "Active",
+      audit: ["operators.grant", "account.register", "account.suspend", "account.reinstate", "operators.revoke"].map((act) => ({ act, actor: walletAdm, serverTime: true })),
+    });
   });
 
   function withDeadline<Value, Fallback>(read: () => Promise<Value>, ms: number, fallback: Fallback) {
