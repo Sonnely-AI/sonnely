@@ -1,4 +1,4 @@
-// spec/app/console/index.md: the settings machine, the workspace sub-machines and the catalog endpoint.
+// spec/app/console/index.md, "Story: Set up the workspace profile"
 import { Machine, stored, initial } from "../../gen/app__console.effect.vibe"
 import { catalog } from "../../gen/app__console__catalog.ts"
 import { fleetMachineApi } from "../machines.vibe"

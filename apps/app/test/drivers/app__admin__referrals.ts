@@ -1,4 +1,4 @@
-// spec/app/admin/referrals.md against the stored referrals machine, observed as what its store holds.
+// spec/app/admin/referrals.md, "Story: Invite a wallet"
 import { Effect, Layer } from "effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import { effectDriver } from "vibestack/testing";

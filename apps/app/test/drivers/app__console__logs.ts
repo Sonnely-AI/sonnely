@@ -1,4 +1,4 @@
-// spec/app/console/logs.md against the shell of src/api/console/logs.vibe, observed as what its store holds.
+// spec/app/console/logs.md, "Story: Review request activity"
 import { Effect, Layer } from "effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import { effectDriver } from "vibestack/testing";

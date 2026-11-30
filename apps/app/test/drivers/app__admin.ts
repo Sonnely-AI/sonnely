@@ -1,4 +1,4 @@
-// spec/app/admin/index.md against the stored admin machine, observed as what its store holds.
+// spec/app/admin/index.md, "Story: Grant and revoke access"
 import { Effect, Layer } from "effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import { effectDriver } from "vibestack/testing";

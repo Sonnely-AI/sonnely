@@ -1,4 +1,4 @@
-// spec/app/console/chat.md against the shell of src/api/console/chat.vibe, observed as what its store holds.
+// spec/app/console/chat.md, "Story: Converse with a model"
 import { Effect, Layer } from "effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import { effectDriver } from "vibestack/testing";

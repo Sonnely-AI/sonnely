@@ -1,4 +1,4 @@
-// spec/app/console/index.md against the shell of src/api/console.vibe, observed as what its store holds.
+// spec/app/console/index.md, "Story: Set up the workspace profile"
 import { Effect, Layer } from "effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import { effectDriver } from "vibestack/testing";

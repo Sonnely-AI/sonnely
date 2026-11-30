@@ -1,4 +1,4 @@
-// spec/app/console/batch.md against the shell of src/api/console/batch.vibe, observed as what its store holds.
+// spec/app/console/batch.md, "Story: Prepare and run a batch"
 import { Effect, Layer } from "effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import { effectDriver } from "vibestack/testing";
