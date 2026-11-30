@@ -405,14 +405,13 @@ export function ConsoleFrame({ section, children }: { section: Section; children
       }
       if (event.key !== "Tab") return;
       const focusable = [...navigation.querySelectorAll<HTMLElement>("a[href], :is(button, select):not([disabled])")].filter((element) => element.checkVisibility());
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (!first || !last) return;
-      const focused = document.activeElement;
-      if (!navigation.contains(focused) || focused === (event.shiftKey ? first : last)) {
-        event.preventDefault();
-        (event.shiftKey ? last : first).focus();
-      }
+      if (focusable.length === 0) return;
+      const current = focusable.findIndex((element) => element === document.activeElement);
+      const next = event.shiftKey
+        ? (current <= 0 ? focusable.length - 1 : current - 1)
+        : (current + 1) % focusable.length;
+      event.preventDefault();
+      focusable[next]?.focus();
     }
     function handleViewportChange({ matches }: MediaQueryListEvent) {
       if (!matches) setNavOpen(false);
