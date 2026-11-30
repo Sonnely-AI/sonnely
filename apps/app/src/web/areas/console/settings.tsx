@@ -7,7 +7,7 @@ import type { Chat } from "../../../../gen/app__console__chat.ts";
 import { useRemote, type Remote } from "../../remote.ts";
 import { ThemeSwitch } from "../site/chrome.tsx";
 import { MotionSwitch } from "../site/motion.tsx";
-import { useConsoleShell, type WorkspaceSessionRemote } from "./frame.tsx";
+import { useConsoleShell, useWorkspaceSession, type WorkspaceSessionRemote } from "./frame.tsx";
 import { CopyButton, Failure, WorkspaceHeading, date, shorten } from "./bits.tsx";
 
 const usernameHelp = "Use 3–24 letters, numbers, or underscores. Start with a letter.";
@@ -75,7 +75,8 @@ type ClearHistoryView =
   | { kind: "clearing" };
 
 function ClearHistoryPanel() {
-  const chat = useRemote<Chat>("console__chat");
+  const { privateChat } = useWorkspaceSession();
+  const chat = useRemote<Chat>("console__chat", privateChat?.digest);
   const [view, setView] = useState<ClearHistoryView>({ kind: "idle", message: "" });
   const threads = chat.state?.threads.length ?? 0;
   const busy = view.kind === "clearing";

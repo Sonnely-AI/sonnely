@@ -2,7 +2,7 @@ import * as Admin from "../gen/app__admin.effect.vibe"
 import * as Session from "../gen/app__session.effect.vibe"
 import * as Result from "effect/Result"
 import * as Schedule from "effect/Schedule"
-import { authenticatedSession, authenticatedWallet } from "./api/session.vibe"
+import { authenticatedChatSession, authenticatedSession, authenticatedWallet } from "./api/session.vibe"
 import { Fleet, fleetMachineNames, type FleetMachineName } from "./fleet.vibe"
 
 interface MachineRejection {
@@ -215,7 +215,9 @@ effect function postFleetEvent(fleet: Fleet.Shape, name: FleetMachineName, polic
   if (!request.headers["content-type"]?.startsWith("application/json")) {
     return try HttpServerResponse.json({ error: "send application/json" }, { status: 415, headers: noStore })
   }
-  const wallet = try authenticatedWallet()
+  const authorization = name == "console__chat" ? try authenticatedChatSession() : { wallet: try authenticatedWallet() }
+  if ("status" in authorization) return try HttpServerResponse.json({ ok: false, error: authorization.message }, { status: authorization.status, headers: noStore })
+  const { wallet } = authorization
   if (wallet == "") return try HttpServerResponse.json({ ok: false, error: "sign in required" }, { status: 401, headers: noStore })
   const input = (request.json catch () => undefined) as { type?: unknown } | undefined
   if (input == undefined || typeof input.type != "string" || !policy.events.includes(input.type as string)) {

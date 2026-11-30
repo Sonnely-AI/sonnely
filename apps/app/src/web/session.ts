@@ -1,7 +1,7 @@
 import { ManagedRuntime } from "effect";
 import { useSyncExternalStore } from "react";
 import { machine as chatMachine, type Machine as ChatMachine } from "../../gen/app__console__chat.effect.vibe";
-import { bindSessionWallet, type Remote } from "./remote.ts";
+import { bindSessionWallet, suspendSessionWallet, type Remote } from "./remote.ts";
 
 export type WorkspaceSession =
   | { tag: "SignedOut" }
@@ -13,30 +13,23 @@ export type WorkspaceSession =
 
 export interface PrivateChatSession {
   readonly key: string;
+  readonly digest: string | undefined;
   readonly runtime: ManagedRuntime.ManagedRuntime<ChatMachine, never>;
   readonly signal: AbortSignal;
 }
 
-type HeldChat = PrivateChatSession & { readonly release: () => void };
+type HeldChat = PrivateChatSession & { readonly controller: AbortController };
 
 export type SessionSnapshot = Remote<WorkspaceSession> & {
   refresh: () => Promise<WorkspaceSession | undefined>;
   privateChat?: PrivateChatSession;
+  revalidating?: boolean;
 };
 
 // spec/app/session.md, "Only an active session can sign out"; spec/app/console/index.md, "The chat-history choice toggles"
-function holdChat(key: string): HeldChat {
-  const runtime = ManagedRuntime.make(chatMachine());
-  const lifetime = new AbortController();
-  return {
-    key,
-    runtime,
-    signal: lifetime.signal,
-    release: () => {
-      lifetime.abort();
-      void runtime.dispose();
-    },
-  };
+function holdChat(key: string, digest: string | undefined, runtime = ManagedRuntime.make(chatMachine())): HeldChat {
+  const controller = new AbortController();
+  return { key, digest, runtime, controller, signal: controller.signal };
 }
 
 async function readSession(): Promise<WorkspaceSession> {
@@ -49,6 +42,8 @@ let current: SessionSnapshot & { privateChat?: HeldChat };
 const listeners = new Set<() => void>();
 let source: EventSource | undefined;
 let refreshGeneration = 0;
+let channel: BroadcastChannel | undefined;
+const sessionChanged = "changed";
 
 // spec/app/session.md, "Only an active session can sign out"
 let streamLogin: string | undefined;
@@ -69,9 +64,17 @@ function publish(state?: WorkspaceSession, error?: string) {
   const digest = signedIn?.sessions?.find((session) => session.current)?.digest;
   const login = signedIn && JSON.stringify([signedIn.wallet, digest]);
   const previous = current.privateChat;
-  const privateChat = previous?.key === login ? previous : login ? holdChat(login) : undefined;
-  current = { ...current, state, error, privateChat };
-  if (previous !== privateChat) previous?.release();
+  let privateChat: HeldChat | undefined;
+  if (login) {
+    privateChat = previous?.key === login
+      ? previous.signal.aborted ? holdChat(login, digest, previous.runtime) : previous
+      : holdChat(login, digest);
+  }
+  current = { ...current, state, error, privateChat, revalidating: false };
+  if (previous && previous.runtime !== privateChat?.runtime) {
+    previous.controller.abort();
+    void previous.runtime.dispose();
+  }
   if (state !== undefined) {
     bindSessionWallet(signedIn?.wallet);
     rekeyStream(login);
@@ -100,6 +103,7 @@ async function send(input: unknown) {
     if (!response.ok) throw new Error(`sign out failed (HTTP ${response.status})`);
     refreshGeneration += 1;
     publish({ tag: "SignedOut" });
+    notifySessionChange();
     await refresh();
     return true;
   } catch (cause) {
@@ -110,6 +114,10 @@ async function send(input: unknown) {
 
 function openStream() {
   void refresh();
+  connectStream();
+}
+
+function connectStream() {
   const opened = new EventSource("/api/session/stream");
   source = opened;
   opened.onmessage = (message) => {
@@ -125,9 +133,34 @@ function openStream() {
   };
 }
 
+function revalidateSession() {
+  source?.close();
+  source = undefined;
+  current = { ...current, state: undefined, error: undefined, revalidating: true };
+  current.privateChat?.controller.abort();
+  suspendSessionWallet();
+  listeners.forEach((listener) => listener());
+  void refresh().then(() => {
+    if (!source && !current.revalidating && listeners.size > 0) connectStream();
+  });
+}
+
+function openSessionChannel() {
+  if (channel || typeof window === "undefined" || typeof window.BroadcastChannel !== "function") return;
+  channel = new window.BroadcastChannel("sonnely-session");
+  channel.onmessage = (event) => {
+    if (event.data === sessionChanged) revalidateSession();
+  };
+}
+
+export function notifySessionChange() {
+  channel?.postMessage(sessionChanged);
+}
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  if (!source) openStream();
+  openSessionChannel();
+  if (!source && !current.revalidating) openStream();
   return () => {
     listeners.delete(listener);
     if (listeners.size === 0) {

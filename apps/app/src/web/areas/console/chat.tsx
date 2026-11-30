@@ -92,6 +92,7 @@ async function privateThreadMessages(login: PrivateChatSession, id: string) {
 async function streamReply({
   id,
   model,
+  digest,
   signal,
   includeReceipt,
   provider,
@@ -101,6 +102,7 @@ async function streamReply({
 }: {
   id: string;
   model: string;
+  digest: string;
   signal: AbortSignal;
   includeReceipt: boolean;
   provider: ProviderId;
@@ -110,7 +112,7 @@ async function streamReply({
 }) {
   const response = await fetch("/api/console/chat/stream", {
     method: "POST",
-    headers: { "content-type": "application/json", ...(includeReceipt ? { "X-Sonnely-Receipt": "v1" } : {}) },
+    headers: { "content-type": "application/json", "x-sonnely-chat-session": digest, ...(includeReceipt ? { "X-Sonnely-Receipt": "v1" } : {}) },
     body: JSON.stringify({ id, model, provider, fallbacks, ...(messages ? { messages } : {}) }),
     cache: "no-store",
     signal,
@@ -205,10 +207,12 @@ async function finishStream({
   const signal = AbortSignal.any([controller.signal, login.signal]);
   try {
     signal.throwIfAborted();
+    if (!login.digest) throw new Error("Sign in again to continue this chat.");
     const messages = historyOn ? undefined : await privateThreadMessages(login, id);
     const result = await streamReply({
       id,
       model: runModel,
+      digest: login.digest,
       signal,
       includeReceipt: selection.receipt,
       provider: selection.provider,
@@ -748,7 +752,7 @@ function ChatBelowComposer({
 
 function ChatPlayground({ local }: { local?: LocalChat }) {
   const settings = useRemote<ConsoleSettings>("console");
-  const remote = useRemote<Chat>("console__chat");
+  const remote = useRemote<Chat>("console__chat", local?.login.digest);
   const historyOn = settings.state?.history ?? true;
   const chat: ChatView = historyOn ? remote : local?.view ?? emptyChat;
   const controls = use(PlaygroundControls);
@@ -783,7 +787,7 @@ function ChatPlayground({ local }: { local?: LocalChat }) {
         { role: "Assistant" as const, content: activeSample.reply, model: "" },
       ]
     : [...storedMessages, ...liveMessages];
-  const ready = signedIn && settings.state !== undefined && state !== undefined;
+  const ready = signedIn && !local.login.signal.aborted && settings.state !== undefined && state !== undefined;
   const model = state?.model ?? models[0].id;
   const entry = models.find((item) => item.id === model) ?? models[0];
   const routeReady = Boolean(providerRoute(entry, selection.provider));
@@ -1008,9 +1012,9 @@ function SignedChat({ login }: { login: PrivateChatSession }) {
 }
 
 export function ChatSection() {
-  const { privateChat } = useWorkspaceSession();
+  const { privateChat, revalidating } = useWorkspaceSession();
   return (
-    <div data-console-playground="">
+    <div data-console-playground="" className={revalidating ? "hidden" : undefined}>
       <Playground key={privateChat?.key} signedIn={privateChat !== undefined}>
         {privateChat ? <SignedChat login={privateChat} /> : <ChatPlayground />}
       </Playground>

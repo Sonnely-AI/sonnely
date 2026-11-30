@@ -593,18 +593,21 @@ describe("row-level access", () => {
   // spec/app/console/chat.md, "Story: Converse with a model"
   it("writes to a wallet's own instance without touching another wallet's", async () => {
     const handler = makeApp();
-    const write = await handler(new Request("http://localhost/api/machines/console__chat", {
+    const writeToChat = (digest: string, thread: string) => handler(new Request("http://localhost/api/machines/console__chat", {
       method: "POST",
-      headers: { "content-type": "application/json", cookie: "sonnely_session=" + tokenB },
-      body: JSON.stringify({ type: "send", id: "thread-b", model: "m", text: "hello" }),
+      headers: { "content-type": "application/json", cookie: "sonnely_session=" + tokenB, "x-sonnely-chat-session": digest },
+      body: JSON.stringify({ type: "send", id: thread, model: "m", text: "hello" }),
     }));
+    const stale = await writeToChat(sessionDigest(tokenA), "stale-thread");
+    const write = await writeToChat(sessionDigest(tokenB), "thread-b");
     const a = await (await get(handler, "/api/machines/console__chat", tokenA)).json() as { threads: { id: string }[] };
     const b = await (await get(handler, "/api/machines/console__chat", tokenB)).json() as { threads: { id: string }[] };
     expect({
       writeOk: write.status,
+      staleStatus: stale.status,
       aIds: a.threads.map((t) => t.id),
       bIds: b.threads.map((t) => t.id),
-    }).toEqual({ writeOk: 200, aIds: ["thread-a"], bIds: ["thread-b"] });
+    }).toEqual({ writeOk: 200, staleStatus: 409, aIds: ["thread-a"], bIds: ["thread-b"] });
   });
 
   // spec/app/gateway/batch.md, "Story: Run a resumable batch"

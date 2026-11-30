@@ -6,7 +6,7 @@ import type { Endpoint as GatewayEndpoint } from "../../../gen/app__gateway__req
 import { fleetMachineApi } from "../../machines.vibe"
 import { Fleet } from "../../fleet.vibe"
 import { inferChat, inferSpecialized } from "../gateway.vibe"
-import { authenticatedWallet } from "../session.vibe"
+import { authenticatedChatSession, authenticatedWallet } from "../session.vibe"
 import { configuredProviders, stagingInference } from "../gateway/providers.ts"
 
 module playgroundNode {
@@ -91,8 +91,9 @@ effect function replyRoute() {
   if (!request.headers["content-type"]?.startsWith("application/json")) {
     return try HttpServerResponse.json({ error: "send application/json" }, { status: 415, headers: noStore })
   }
-  const wallet = try authenticatedWallet()
-  if (wallet == "") return try HttpServerResponse.json({ error: "Sign in with a Solana wallet." }, { status: 401, headers: noStore })
+  const authorization = try authenticatedChatSession()
+  if ("status" in authorization) return try HttpServerResponse.json({ error: authorization.message }, { status: authorization.status, headers: noStore })
+  const { wallet } = authorization
   const raw = request.json catch () => undefined
   const parsed = raw as { id?: unknown; model?: unknown; provider?: unknown; fallbacks?: unknown; messages?: unknown } | undefined
   if (!parsed || typeof parsed.id !== "string" || typeof parsed.model !== "string") {
@@ -119,8 +120,9 @@ effect function streamRoute() {
   if (!request.headers["content-type"]?.startsWith("application/json")) {
     return try HttpServerResponse.json({ error: "send application/json" }, { status: 415, headers: noStore })
   }
-  const wallet = try authenticatedWallet()
-  if (wallet == "") return try HttpServerResponse.json({ error: "Sign in with a Solana wallet." }, { status: 401, headers: noStore })
+  const authorization = try authenticatedChatSession()
+  if ("status" in authorization) return try HttpServerResponse.json({ error: authorization.message }, { status: authorization.status, headers: noStore })
+  const { wallet } = authorization
   const raw = request.json catch () => undefined
   const parsed = raw as { id?: unknown; model?: unknown; provider?: unknown; fallbacks?: unknown; messages?: unknown } | undefined
   if (!parsed || typeof parsed.id !== "string" || typeof parsed.model !== "string") {

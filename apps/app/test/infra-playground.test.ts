@@ -82,7 +82,7 @@ function seedPlainChat(dir: string, plain: boolean) {
 function postChat(handler: (request: Request) => Promise<Response>, path: "reply" | "stream") {
   return handler(new Request("http://localhost/api/console/chat/" + path, {
     method: "POST",
-    headers: { "content-type": "application/json", cookie: "sonnely_session=" + token },
+    headers: { "content-type": "application/json", cookie: "sonnely_session=" + token, "x-sonnely-chat-session": sessionDigest(token) },
     body: JSON.stringify({ id: "thread-plain", model: chatModel }),
   }));
 }
@@ -193,11 +193,14 @@ describe("playground inference honesty", () => {
       { role: "assistant", content: "first ephemeral answer" },
       { role: "user", content: "follow-up question" },
     ];
-    const response = await handler(new Request("http://localhost/api/console/chat/stream", {
+    const requestChat = (route: "reply" | "stream", digest?: string) => handler(new Request("http://localhost/api/console/chat/" + route, {
       method: "POST",
-      headers: { "content-type": "application/json", cookie: "sonnely_session=" + token },
+      headers: { "content-type": "application/json", cookie: "sonnely_session=" + token, ...(digest ? { "x-sonnely-chat-session": digest } : {}) },
       body: JSON.stringify({ id: "ephemeral-thread", model: chatModel, messages: inline }),
     }));
+    const stale = await requestChat("stream", sessionDigest("different-login"));
+    const missing = await requestChat("reply");
+    const response = await requestChat("stream", sessionDigest(token));
     await response.text();
     const machine = await handler(new Request("http://localhost/api/machines/console__chat", {
       headers: { cookie: "sonnely_session=" + token },
@@ -206,10 +209,14 @@ describe("playground inference honesty", () => {
     const sent = calls[0]?.messages ?? [];
     expect({
       status: response.status,
+      refused: [stale.status, missing.status],
+      calls: calls.length,
       forwarded: sent.filter((message) => message.role !== "system"),
       keptThreads: state.threads.length,
     }).toEqual({
       status: 200,
+      refused: [409, 409],
+      calls: 1,
       forwarded: inline,
       keptThreads: 0,
     });
@@ -220,12 +227,12 @@ describe("playground inference honesty", () => {
     const handler = makeApp();
     const malformed = await handler(new Request("http://localhost/api/console/chat/stream", {
       method: "POST",
-      headers: { "content-type": "application/json", cookie: "sonnely_session=" + token },
+      headers: { "content-type": "application/json", cookie: "sonnely_session=" + token, "x-sonnely-chat-session": sessionDigest(token) },
       body: JSON.stringify({ id: "ephemeral-thread", model: chatModel, messages: [{ role: "user", content: "" }] }),
     }));
     const unanswered = await handler(new Request("http://localhost/api/console/chat/stream", {
       method: "POST",
-      headers: { "content-type": "application/json", cookie: "sonnely_session=" + token },
+      headers: { "content-type": "application/json", cookie: "sonnely_session=" + token, "x-sonnely-chat-session": sessionDigest(token) },
       body: JSON.stringify({ id: "ephemeral-thread", model: chatModel, messages: [{ role: "user", content: "hi" }, { role: "assistant", content: "answered" }] }),
     }));
     expect({ malformed: malformed.status, unanswered: unanswered.status }).toEqual({ malformed: 400, unanswered: 409 });

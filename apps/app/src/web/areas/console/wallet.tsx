@@ -16,6 +16,7 @@ import {
 } from "@solana/wallet-standard-features";
 import { ChevronDown, Wallet as WalletIcon } from "lucide-react";
 import { shorten } from "./bits.tsx";
+import { notifySessionChange } from "../../session.ts";
 import { canAuthenticateWallet, isMobileAdapter, mobileAdapterName, registerMobileWallet, solanaWalletClients } from "./solana-wallet.ts";
 
 async function sessionRequest<T>(task: string, data?: unknown): Promise<T> {
@@ -177,6 +178,7 @@ export function WalletControl({
     }
     abortSignal.throwIfAborted();
     await sessionRequest("verify", { wallet: account.address, signature, signedMessage, signedMessageFormat });
+    notifySessionChange();
     if (!(await onSignIn(account.address))) throw new Error("The workspace session refused this wallet.");
     closeWallet();
   });

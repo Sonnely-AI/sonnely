@@ -59,6 +59,17 @@ effect function authenticatedWallet() {
 
 export { authenticatedSession, authenticatedWallet }
 
+// spec/app/session.md, "Only an active session can sign out"
+export effect function authenticatedChatSession() {
+  const request = try HttpServerRequest.HttpServerRequest
+  const { wallet, digest } = try authenticatedSession()
+  if (wallet == "") return { status: 401, message: "Sign in with a Solana wallet." } as const
+  if (request.headers["x-sonnely-chat-session"] != digest) {
+    return { status: 409, message: "Your browser session changed. Reopen Chat to continue." } as const
+  }
+  return { wallet }
+}
+
 function publicSession(state: Session.Sessions, digest: string, now: number) {
   const wallet = Session.activeWallet(state, digest, now)
   if (wallet == "") return { tag: "SignedOut" }

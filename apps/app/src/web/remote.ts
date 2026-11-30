@@ -90,7 +90,7 @@ function hasListeners(key: StreamKey): boolean {
 }
 
 function openConnection(key: StreamKey, previousDelay = 0) {
-  if (connections.has(key)) return;
+  if (walletSuspended || connections.has(key)) return;
   const next = new EventSource(key === multiplexed ? "/api/machines/stream" : `${base(key)}/stream`);
   const live: Connection = { kind: "streaming", source: next };
   connections.set(key, live);
@@ -156,6 +156,7 @@ function openStreams() {
 // spec/app/session.md, "Only an active session can sign out"
 let boundWallet: string | undefined;
 let walletBound = false;
+let walletSuspended = false;
 let walletGeneration = 0;
 
 export function bindSessionWallet(wallet: string | undefined) {
@@ -169,7 +170,18 @@ export function bindSessionWallet(wallet: string | undefined) {
   }
   boundWallet = wallet;
   walletBound = true;
+  walletSuspended = false;
   openStreams();
+}
+
+export function suspendSessionWallet() {
+  walletSuspended = true;
+  walletGeneration += 1;
+  closeStreams();
+  machineSnapshots.clear();
+  for (const listeners of machineListeners.values()) {
+    for (const notify of listeners) notify();
+  }
 }
 
 if (typeof window !== "undefined") {
@@ -202,25 +214,25 @@ export function reconnectMachine(name: string) {
 
 export async function readRemoteState<T>(name: string, wallet: string, parse: (input: unknown) => T | undefined) {
   const generation = walletGeneration;
-  if (boundWallet !== wallet) return undefined;
+  if (walletSuspended || boundWallet !== wallet) return undefined;
   const response = await fetch(base(name), { cache: "no-store" });
   if (!response.ok) return undefined;
   const state: unknown = await response.json();
   return generation === walletGeneration ? parse(state) : undefined;
 }
 
-export function useRemote<T>(name: string): Remote<T> {
+export function useRemote<T>(name: string, chatDigest?: string): Remote<T> {
   const subscribe = useCallback((notify: () => void) => subscribeMachine(name, notify), [name]);
   const snapshot = useSyncExternalStore(subscribe, () => machineSnapshot(name), () => emptySnapshot);
 
   const send = useCallback(
     async (input: unknown, expectedWallet?: string) => {
-      if (expectedWallet !== undefined && expectedWallet !== boundWallet) return false;
+      if (walletSuspended || (expectedWallet !== undefined && expectedWallet !== boundWallet)) return false;
       const generation = walletGeneration;
       try {
         const response = await fetch(base(name), {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          headers: { "content-type": "application/json", ...(chatDigest ? { "x-sonnely-chat-session": chatDigest } : {}) },
           body: JSON.stringify(input),
         });
         const parsed = postAnswerSchema.safeParse(await response.json().catch(() => undefined));
@@ -238,7 +250,7 @@ export function useRemote<T>(name: string): Remote<T> {
         return false;
       }
     },
-    [name],
+    [name, chatDigest],
   );
 
   return { state: snapshot.state as T | undefined, receivedAt: snapshot.receivedAt, send, error: snapshot.error };

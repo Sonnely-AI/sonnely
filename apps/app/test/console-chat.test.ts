@@ -43,7 +43,7 @@ function makeApp() {
 function post(handler: (request: Request) => Promise<Response>, body: unknown) {
   return handler(new Request("http://localhost/api/machines/console__chat", {
     method: "POST",
-    headers: { "content-type": "application/json", cookie: "sonnely_session=" + tokenA },
+    headers: { "content-type": "application/json", cookie: "sonnely_session=" + tokenA, "x-sonnely-chat-session": sessionDigest(tokenA) },
     body: JSON.stringify(body),
   }));
 }
