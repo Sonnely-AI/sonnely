@@ -1,6 +1,6 @@
 import { parseWalletChallenge } from "../../../session-view.vibe";
 import { browserJson } from "../../browser-transport.vibe";
-import { Button } from "@repo/ui";
+import { Button, textLinkClass } from "@repo/ui";
 // spec/app/session.md, "Story: Sign in with a wallet"
 import { useId, useRef, useState, useSyncExternalStore } from "react";
 import { z } from "zod";
@@ -258,7 +258,7 @@ export function WalletControl({
           ) : (
             <>
               <p>Open this page in your Solana wallet’s browser on mobile. On Seeker, use Chrome.</p>
-              <a className="text-link" data-wallet-guide="" href="/docs/quickstart#set-up-your-workspace">
+              <a className={textLinkClass} data-wallet-guide="" href="/docs/quickstart#set-up-your-workspace">
                 Wallet setup guide
               </a>
             </>

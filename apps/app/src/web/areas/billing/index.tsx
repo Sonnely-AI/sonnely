@@ -37,7 +37,6 @@ import {
   type IntentFund,
   type PaymentMeta,
 } from "./shared.tsx";
-import "./billing.css";
 
 type PaymentMethod = "usdc" | "sol" | "other";
 type BillingAction = "deposit" | "quote" | "prepare-swap" | "pay" | "confirm" | "resume";
@@ -1065,9 +1064,9 @@ function PaymentHistory({
             role="region"
             aria-labelledby="payment-history"
             tabIndex={0}
-            className="w-full overflow-x-auto rounded-md border border-border focus-visible:ring-2 focus-visible:ring-ring"
+            className="w-full overflow-x-auto rounded-md border border-border focus-visible:ring-2 focus-visible:ring-ring [@media(width<=720px)]:overflow-visible [@media(width<=720px)]:border-0"
           >
-            <Table className="w-full border-collapse text-left text-sm">
+            <Table mobileCards className="w-full border-collapse text-left text-sm">
               <thead className="bg-secondary font-mono text-xs uppercase tracking-wider text-secondary-foreground">
                 <tr>
                   <th className={tableHeadCellClass}>Date (UTC)</th>

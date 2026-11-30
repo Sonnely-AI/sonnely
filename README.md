@@ -167,6 +167,24 @@ state decoders. Authorized projections validate the fields they publish
 and use generated decoders for their nested data. Operator role changes
 update the admin registry, CRM and referral views on the open connection.
 
+The [browser transport](apps/app/src/web/browser-transport.vibe) owns HTTP,
+event-stream subscriptions and cross-tab channels. The [session schema](apps/app/src/session-view.vibe)
+types what the server emits and validates what the browser receives.
+[Device preferences](apps/app/src/web/device-store.vibe) use Effect’s Web
+Storage layer. The browser socket lifecycle for [realtime transcription](apps/app/src/web/areas/console/realtime.vibe)
+uses Effect Socket. Batch uses [scoped native IndexedDB and Web Locks](apps/app/src/web/areas/console/batch-storage.vibe)
+for existing per-wallet checkpoints and cross-tab writer exclusion. The
+stock persistence layer covers key-value storage and has no IndexedDB or
+Web Locks adapter at the pinned version.
+
+The app and Studio load the same [design tokens](packages/design-system/tokens.json)
+and [UI library](packages/ui/src/index.ts). React components use Tailwind
+utilities for their own layout and shared controls for actions, forms, and
+data tables. Product artwork, Markdown output, animation, and responsive
+compositions use selectors scoped to their own feature. Command navigation
+and onboarding use the browser’s modal top layer to preserve their
+feature-specific keyboard and dismissal behavior.
+
 [Wallet-scoped machines](apps/app/src/fleet.vibe) borrow from Effect's `RcMap`
 for the lifetime of a request or stream. Effect's `Cache` retains up to 200
 machines for reuse. A live request or subscriber keeps its instance even

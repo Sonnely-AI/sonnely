@@ -1,6 +1,5 @@
 // spec/app/admin/index.md, "Story: Grant and revoke access"
 import "../site/site.css";
-import "./admin.css";
 import { Button, Card } from "@repo/ui";
 import type { Page } from "../../../../gen/app__nav.ts";
 import { useAdmin, useSession } from "./data.ts";

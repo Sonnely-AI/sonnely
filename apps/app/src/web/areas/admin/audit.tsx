@@ -189,13 +189,12 @@ export function AdminLogs() {
         <>
           {page.page.length ? (
             <div
-              data-cards-wrap
-              className="overflow-x-auto rounded-md border border-border"
+              className="overflow-x-auto rounded-md border border-border [@media(width<=720px)]:overflow-visible [@media(width<=720px)]:border-0 [@media(width<=720px)]:bg-transparent [@media(width<=720px)]:p-0"
               role="region"
               aria-labelledby="logs-heading"
               tabIndex={0}
             >
-              <Table className="w-full" data-cards>
+              <Table className="w-full" mobileCards>
                 <thead>
                   <tr>
                     <th scope="col">Time (UTC)</th>

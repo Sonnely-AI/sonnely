@@ -272,8 +272,8 @@ function PayoutDeskLoaded({ first }: { first: Snapshot }) {
         {snapshot.payouts.length === 0 ? (
           <EmptyState title="No payouts" hint="Prepared, executed, verified, failed, and cancelled payouts will appear here." />
         ) : (
-          <div className="w-full overflow-x-auto" data-cards-wrap>
-            <Table data-cards aria-labelledby="payout-history">
+          <div className="w-full overflow-x-auto [@media(width<=720px)]:overflow-visible">
+            <Table mobileCards aria-labelledby="payout-history">
               <thead>
                 <tr>
                   <th>Reference</th>

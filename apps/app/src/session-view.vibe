@@ -32,7 +32,7 @@ schema SignInInput {
   expirationTime: string
 }
 
-schema WalletChallenge {
+export schema WalletChallenge {
   input: SignInInput
   message: Schema.NonEmptyString
 }

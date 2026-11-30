@@ -3,6 +3,7 @@ import type { TableProps } from "./Table.tsx";
 
 export const meta: ComponentMeta<TableProps> = {
   args: {
+    mobileCards: true,
     children: (
       <>
         <caption>Requests by endpoint</caption>
@@ -10,8 +11,8 @@ export const meta: ComponentMeta<TableProps> = {
           <tr><th scope="col">Endpoint</th><th scope="col">Requests</th></tr>
         </thead>
         <tbody>
-          <tr><th scope="row">Chat completions</th><td>42</td></tr>
-          <tr><th scope="row">Text embeddings</th><td>12</td></tr>
+          <tr><th scope="row" data-label="Endpoint">Chat completions</th><td data-label="Requests">42</td></tr>
+          <tr><th scope="row" data-label="Endpoint">Text embeddings</th><td data-label="Requests">12</td></tr>
         </tbody>
       </>
     ),

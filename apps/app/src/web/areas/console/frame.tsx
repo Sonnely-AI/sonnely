@@ -1,6 +1,6 @@
 // spec/app/console/index.md, "Story: Set up the workspace profile"
 import { Fragment, createContext, use, useCallback, useRef, useState, type ReactNode, type Ref } from "react";
-import { Button } from "@repo/ui";
+import { Button, textLinkClass } from "@repo/ui";
 import {
   Activity,
   ArrowUpRight,
@@ -484,7 +484,7 @@ export function ConsoleFrame({ section, children }: { section: Section; children
         <div data-console-part="workspace-setup-invite" className="flex flex-wrap items-center [gap:0.4rem_0.65rem] [padding:0.65rem_0.9rem]">
           <Sparkles size={16} aria-hidden />
           <span>New to Sonnely?</span>
-          <Button variant="ghost" size="auto" type="button" className="text-link" data-console-part="text-link" onClick={() => setSetupOpen(true)}>
+          <Button variant="ghost" size="auto" type="button" className={textLinkClass} data-console-part="text-link" onClick={() => setSetupOpen(true)}>
             Set up your workspace <ArrowUpRight size={14} aria-hidden />
           </Button>
         </div>

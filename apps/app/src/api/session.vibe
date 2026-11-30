@@ -3,6 +3,7 @@ import * as Crm from "../../gen/app__admin__crm.effect.vibe"
 import * as Referrals from "../../gen/app__admin__referrals.effect.vibe"
 import * as Session from "../../gen/app__session.effect.vibe"
 import { sseResponse } from "../machines.vibe"
+import type { WalletChallenge, WorkspaceSession } from "../session-view.vibe"
 import * as signin from "./session/signin.ts"
 import { getPublicKeyFromAddress, verifySignature } from "@solana/kit"
 import { verifySignIn } from "@solana/wallet-standard-util"
@@ -108,7 +109,7 @@ export effect function authenticatedChatSession() {
   return { wallet }
 }
 
-function publicSession(state: Session.Sessions, digest: string, now: number) {
+function publicSession(state: Session.Sessions, digest: string, now: number): WorkspaceSession {
   const wallet = Session.activeWallet(state, digest, now)
   if (wallet == "") return { tag: "SignedOut" }
   const sessions = state.logins
@@ -156,7 +157,7 @@ effect function postChallenge() {
   const sessions = try Session.Machine
   const issued = sessions.send({ type: "issue", nonce, wallet, domain: where.domain, uri: where.uri, issuedAt: now, expiresAt: now + challengeMs }) catch (e) => e
   if (issued instanceof Session.Rejected) return try reply({ ok: false, error: "This challenge could not be issued." }, 409)
-  const messageInput = {
+  const messageInput: WalletChallenge["input"] = {
     address: wallet,
     domain: where.domain,
     uri: where.uri,
@@ -166,7 +167,8 @@ effect function postChallenge() {
     issuedAt: new Date(now).toISOString(),
     expirationTime: new Date(now + challengeMs).toISOString(),
   }
-  const response = try reply({ input: messageInput, message: signin.signInMessage(messageInput) })
+  const challenge: WalletChallenge = { input: messageInput, message: signin.signInMessage(messageInput) }
+  const response = try reply(challenge)
   return HttpServerResponse.setCookieUnsafe(response, "sonnely_challenge", nonce, cookieOptions(where.secure, challengeMs))
 }
 
