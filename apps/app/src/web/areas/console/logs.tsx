@@ -2,7 +2,7 @@
 import { CopyButton } from "../../../components/CopyButton.tsx";
 import { Activity, ArrowUpRight, Download, List, RefreshCw, Search } from "lucide-react";
 import { useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import { Select, Alert, Button, Card, Dialog, DialogContent, DialogTitle, Input, Label, cn } from "@repo/ui";
+import { Table, Select, Alert, Button, Card, Dialog, DialogContent, DialogTitle, Input, Label, cn } from "@repo/ui";
 import type { LogEntry, Logs, LogStatus, Window } from "../../../../gen/app__console__logs.ts";
 import { catalog } from "../../../../gen/app__console__catalog.ts";
 import { visible } from "../../../../gen/app__console__logs.ts";
@@ -336,7 +336,7 @@ function LogResults({ rows, error, open }: { rows: LogRow[]; error: string | und
         {error && <Alert variant="destructive">{error}</Alert>}
         {!!shown.length && (
           <div data-log-part="card-table" className={cn(tableWrapClass, mobileCardTable)} role="region" aria-labelledby="request-log-table-heading" tabIndex={0}>
-            <table className={tableClass} aria-label="Request logs">
+            <Table className={tableClass} aria-label="Request logs">
               <thead>
                 <tr>
                   <th scope="col" className={tableHeadClass}>Request</th>
@@ -380,7 +380,7 @@ function LogResults({ rows, error, open }: { rows: LogRow[]; error: string | und
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
         )}
         {nextCursor && (

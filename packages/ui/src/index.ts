@@ -11,4 +11,5 @@ export * from "./components/Progress.tsx";
 export * from "./components/Select.tsx";
 export * from "./components/Skeleton.tsx";
 export * from "./components/Spinner.tsx";
+export * from "./components/Table.tsx";
 export * from "./components/Textarea.tsx";

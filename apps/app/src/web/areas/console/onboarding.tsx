@@ -4,7 +4,6 @@ import { Activity, ArrowLeft, ArrowRight, Check, KeyRound, MessageSquare, Wallet
 import { useState, type FormEvent } from "react";
 import type { Console } from "../../../../gen/app__console.ts";
 import { ThemeSwitch, type Theme } from "../site/chrome.tsx";
-import { caption } from "../site/ui.ts";
 import { TermsAcceptance } from "./terms-acceptance.tsx";
 import { WalletControl } from "./wallet.tsx";
 
@@ -168,7 +167,7 @@ export function Onboarding({
               <form data-onboarding-part="form" className="gap-4" onSubmit={(event) => void saveProfile(event)}>
                 <p>Give your console a personal touch. You can change this anytime in Settings.</p>
                 <label>
-                  Display name <span className={caption}>Optional</span>
+                  Display name <span className="text-sm text-muted-foreground">Optional</span>
                   <Input className="h-auto" value={name} onChange={(event) => setName(event.target.value)} maxLength={60} autoComplete="nickname" placeholder="Your name" />
                 </label>
                 <Button type="submit" size="touch" disabled={busy}>

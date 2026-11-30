@@ -50,40 +50,6 @@
     font-size: 13px;
   }
 
-[data-console-playground] .visually-hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-[data-console-playground] .text-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    font-weight: 560;
-    font-size: 13px;
-  }
-
-[data-console-playground] .panel {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-  }
-
-[data-console-playground] .caption {
-    color: var(--muted-foreground);
-    font-size: 13px;
-  }
-
-[data-console-playground] .caption a {
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
-
 [data-console-playground] [data-chat-part="sessions"] {
     border-right: 1px solid var(--border);
     background: transparent;

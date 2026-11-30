@@ -1,6 +1,6 @@
 // spec/app/usage.md, "Story: Roll usage up"
 import { CopyButton } from "../../../components/CopyButton.tsx";
-import { Select, cn } from "@repo/ui";
+import { Table, Select, cn } from "@repo/ui";
 import { useState } from "react";
 import { models, usd } from "./model-display.ts";
 import { shorten } from "../console/bits.tsx";
@@ -178,7 +178,7 @@ export function AdminAnalytics() {
                 aria-labelledby="analytics-top-customers"
                 tabIndex={0}
               >
-                <table className="w-full">
+                <Table className="w-full">
                   <thead>
                     <tr>
                       <th>Customer</th>
@@ -209,7 +209,7 @@ export function AdminAnalytics() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </Table>
               </div>
             ) : (
               <EmptyState
@@ -227,7 +227,7 @@ export function AdminAnalytics() {
                 aria-labelledby="analytics-top-models"
                 tabIndex={0}
               >
-                <table className="w-full">
+                <Table className="w-full">
                   <thead>
                     <tr>
                       <th>Model</th>
@@ -244,7 +244,7 @@ export function AdminAnalytics() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </Table>
               </div>
             ) : (
               <EmptyState
@@ -262,7 +262,7 @@ export function AdminAnalytics() {
                 aria-labelledby="analytics-provider-split"
                 tabIndex={0}
               >
-                <table className="w-full">
+                <Table className="w-full">
                   <thead>
                     <tr>
                       <th>Provider</th>
@@ -283,7 +283,7 @@ export function AdminAnalytics() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </Table>
               </div>
             ) : (
               <EmptyState

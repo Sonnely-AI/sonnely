@@ -2,7 +2,7 @@
 import { CopyButton } from "../../../components/CopyButton.tsx";
 import { SearchX } from "lucide-react";
 import { useState } from "react";
-import { Select, Button, EmptyState, Input, Label, Textarea, cn } from "@repo/ui";
+import { Table, Select, Button, EmptyState, Input, Label, Textarea, cn } from "@repo/ui";
 import { creditBalance, dateTime, parseCreditAmount, shorten } from "../console/bits.tsx";
 import { models } from "./model-display.ts";
 
@@ -57,7 +57,7 @@ export function CreditRecovery({
           aria-labelledby="credit-recovery-heading"
           tabIndex={0}
         >
-          <table>
+          <Table>
             <thead>
               <tr>
                 <th>Wallet</th>
@@ -92,7 +92,7 @@ export function CreditRecovery({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       ) : (
         <EmptyState title="No held credits" icon={<SearchX size={20} aria-hidden="true" />}>

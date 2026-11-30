@@ -51,11 +51,6 @@
     text-transform: uppercase;
   }
 
-  [data-site-shell] table[data-cards] td.num,
-  [data-site-shell] table[data-cards] th.num {
-    text-align: start;
-  }
-
   [data-site-shell] table[data-cards] th[scope="row"] {
     order: -1;
     white-space: normal;

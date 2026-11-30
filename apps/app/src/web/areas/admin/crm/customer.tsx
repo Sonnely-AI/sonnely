@@ -1,6 +1,6 @@
 // spec/app/admin/crm.md, "Story: Review customers"; spec/app/admin/index.md, "Story: Moderate accounts"; spec/app/session.md, "A reset ends the target wallet's sessions present at approval"; spec/app/keys.md, "Story: Revoke a key"
 import { CopyButton } from "../../../../components/CopyButton.tsx";
-import { Button, Input, Textarea, cn } from "@repo/ui";
+import { Table, Button, Input, Textarea, cn } from "@repo/ui";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import { creditBalance, parseCreditAmount } from "../../billing/shared.tsx";
@@ -181,7 +181,7 @@ function AccountActions({ id, data, refresh }: { id: string; data: CustomerDetai
       </form>
       {data.keys.length > 0 && (
         <div className={tableWrapClass}>
-          <table className="w-full">
+          <Table className="w-full">
             <thead>
               <tr>
                 <th>API key</th>
@@ -214,7 +214,7 @@ function AccountActions({ id, data, refresh }: { id: string; data: CustomerDetai
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
       <div className={actionsClass}>
@@ -613,7 +613,7 @@ function BillingPanel({ data }: { data: CustomerDetail }) {
       <CrmSection title="Recent payments">
         {data.deposits.length ? (
           <div className={tableWrapClass}>
-            <table className="w-full">
+            <Table className="w-full">
               <thead>
                 <tr>
                   <th>Time</th>
@@ -647,7 +647,7 @@ function BillingPanel({ data }: { data: CustomerDetail }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
         ) : (
           <p className={mutedClass}>No payment drafts.</p>
@@ -681,7 +681,7 @@ function KeysPanel({ data }: { data: CustomerDetail }) {
     <CrmSection title="API keys" open={data.keys.length > 0}>
       {data.keys.length ? (
         <div className={tableWrapClass}>
-          <table className="w-full">
+          <Table className="w-full">
             <thead>
               <tr>
                 <th>Name</th>
@@ -702,7 +702,7 @@ function KeysPanel({ data }: { data: CustomerDetail }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       ) : (
         <p className={mutedClass}>No API keys.</p>

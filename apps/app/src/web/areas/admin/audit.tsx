@@ -1,6 +1,6 @@
 // spec/app/admin/crm.md, "Story: Read the audit log"
 import { CopyButton } from "../../../components/CopyButton.tsx";
-import { Select, Button, Input } from "@repo/ui";
+import { Table, Select, Button, Input } from "@repo/ui";
 import { useState, type ComponentProps, type FormEvent } from "react";
 import { Download, Search } from "lucide-react";
 import type { Audit } from "../../../../gen/app__admin.ts";
@@ -195,7 +195,7 @@ export function AdminLogs() {
               aria-labelledby="logs-heading"
               tabIndex={0}
             >
-              <table className="w-full" data-cards>
+              <Table className="w-full" data-cards>
                 <thead>
                   <tr>
                     <th scope="col">Time (UTC)</th>
@@ -235,7 +235,7 @@ export function AdminLogs() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             </div>
           ) : (
             <EmptyState

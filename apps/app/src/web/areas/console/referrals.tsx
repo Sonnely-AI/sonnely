@@ -3,7 +3,7 @@ import { FailureNotice } from "../../../components/FailureNotice.tsx";
 import { CopyButton } from "../../../components/CopyButton.tsx";
 import { useCallback, useRef, useState } from "react";
 import { Users } from "lucide-react";
-import { Button, Card } from "@repo/ui";
+import { Table, Button, Card } from "@repo/ui";
 import { useConsoleShell } from "./frame.tsx";
 import { WorkspaceHeading, dateTime, shorten } from "./bits.tsx";
 
@@ -118,7 +118,7 @@ export function Referrals() {
                 {rows.filter((row) => row.stage === "Active").length} active
               </p>
               <div data-referral-rows className="w-full overflow-x-auto rounded-md border border-border">
-                <table className="w-full border-collapse text-sm">
+                <Table className="w-full border-collapse text-sm">
                   <thead className="bg-muted text-left text-muted-foreground">
                     <tr>
                       <th className="px-3 py-2 font-medium">Account</th>
@@ -150,7 +150,7 @@ export function Referrals() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </Table>
               </div>
             </>
           )}

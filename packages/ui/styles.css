@@ -1,2 +1,42 @@
 /* The classes of every component: an application's Tailwind entry imports this beside the theme. */
 @source "./src";
+
+@layer components {
+  .text-link {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(var(--spacing) * 1.75);
+    min-height: calc(var(--spacing) * 6);
+    font-size: 0.8125rem;
+    font-weight: 560;
+  }
+
+  .text-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8125rem;
+    text-align: start;
+  }
+
+  .data-table :where(th, td) {
+    padding: 0.8125rem 0.6875rem;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .data-table :where(thead th) {
+    color: var(--muted-foreground);
+    font: 540 0.6875rem var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+  }
+
+  .data-table :where(tbody tr:last-child > *) {
+    border-bottom: 0;
+  }
+}

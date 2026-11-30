@@ -2,7 +2,7 @@
 import { CopyButton } from "../../../components/CopyButton.tsx";
 import { ArrowUpRight, BarChart3, Download } from "lucide-react";
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { Select, Alert, Button, Card, cn } from "@repo/ui";
+import { Table, Select, Alert, Button, Card, cn } from "@repo/ui";
 import type { Page } from "../../../../gen/app__nav.ts";
 import { totals as rollUsage, within, type Row, type Status, type Totals } from "../../../../gen/app__usage.ts";
 import { catalog } from "../../../../gen/app__console__catalog.ts";
@@ -289,10 +289,10 @@ function UsageChart({
           </>
         ) : (
           <div className={cn(tableWrapClass, "max-h-80 overflow-y-auto")}>
-            <table className={tableClass}>
+            <Table className={tableClass}>
               <thead><tr><th scope="col" className={tableHeadClass}>Date (UTC)</th><th scope="col" className={tableHeadClass}>{metric}</th></tr></thead>
               <tbody>{series.map(({ time, value }) => <tr key={time}><th scope="row" className={cn(tableCellClass, "font-medium")}>{date(time)}</th><td className={tableCellClass}>{metricValue(value)}</td></tr>)}</tbody>
-            </table>
+            </Table>
           </div>
         )}
       </section>
@@ -327,7 +327,7 @@ function UsageBreakdown({
         </div>
         {entries.length ? (
           <div data-usage="card-table" className={cn(tableWrapClass, mobileCardTable)} role="region" aria-labelledby="request-breakdown" tabIndex={0}>
-            <table className={tableClass}>
+            <Table className={tableClass}>
               <thead><tr>{[group, "Requests", "Failed", "Input", "Cached input", "Output", "Spend", "Held"].map((value) => <th scope="col" className={tableHeadClass} key={value}>{value}</th>)}</tr></thead>
               <tbody>
                 {entries.map((entry) => (
@@ -343,7 +343,7 @@ function UsageBreakdown({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
         ) : <p className={captionClass}>{activityStatus}</p>}
       </section>
@@ -360,7 +360,7 @@ function RecentRequests({ rows }: { rows: Row[] }) {
           <a className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline" href="/console/logs">Open request logs <ArrowUpRight size={15} aria-hidden="true" /></a>
         </div>
         <div data-usage="card-table" className={cn(tableWrapClass, mobileCardTable)} role="region" aria-labelledby="recent-request-references" tabIndex={0}>
-          <table className={tableClass}>
+          <Table className={tableClass}>
             <thead><tr><th scope="col" className={tableHeadClass}>Request</th><th scope="col" className={tableHeadClass}>Tokens</th><th scope="col" className={tableHeadClass}>Billing</th></tr></thead>
             <tbody>
               {rows.slice(0, 25).map((row) => (
@@ -377,7 +377,7 @@ function RecentRequests({ rows }: { rows: Row[] }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
         <a className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline" href="/contact">Get help with a charge <ArrowUpRight size={15} aria-hidden /></a>
       </section>

@@ -40,7 +40,7 @@
       --site-reveal-shift: 0px;
     }
 
-    [data-site-shell][data-motion="on"] :is(.gateway-tile, [data-gateway-tile], .workload-card, .resource-row):nth-child(2n) {
+    [data-site-shell][data-motion="on"] :is([data-gateway-tile]):nth-child(2n) {
       animation-range: entry 6% entry 88%;
     }
 
@@ -62,18 +62,6 @@
   }
 }
 
-[data-site-shell] .page-pricing{
-  --market-art: url("/homepage/funding.webp");
-
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: clamp(34px, 5.2vw, 76px);
-}
-
-[data-site-shell] .page-pricing .price-cards{
-  gap: clamp(12px, 1.55vw, 22px);
-}
-
 [data-site-shell] .estimate{
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(218px, 0.66fr);
@@ -90,18 +78,6 @@
   display: flex;
   align-items: flex-start;
   gap: 12px;
-}
-
-[data-site-shell] .estimate-icon{
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  flex: 0 0 auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  color: var(--ring);
-  background: var(--accent);
 }
 
 [data-site-shell] .estimate h2{
@@ -135,38 +111,8 @@
   width: 100%;
 }
 
-[data-site-shell] .estimate-summary{
-  min-width: 0;
-  display: grid;
-  align-content: center;
-  gap: 7px;
-  padding: clamp(14px, 2.2vw, 26px);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: radial-gradient(ellipse at top right, var(--accent), transparent 78%), var(--card);
-}
-
-[data-site-shell] .estimate-summary dl{
-  margin-top: 10px;
-  border-top: 1px solid var(--border);
-}
-
-[data-site-shell] .estimate-summary dt{
-  color: var(--muted-foreground);
-}
-
-[data-site-shell] .estimate-summary dd{
-  font: 580 0.85rem var(--font-mono);
-}
-
 [data-site-shell] .estimate-inputs input[aria-invalid="true"]{
   border-color: var(--ring);
-}
-
-[data-site-shell] .estimate-summary output{
-  font: 630 clamp(20px, 3.4vw, 45px) var(--font-mono);
-  letter-spacing: -0.05em;
-  overflow-wrap: anywhere;
 }
 
 [data-site-shell] .estimate footer{
@@ -177,74 +123,6 @@
   gap: 4px 15px;
   padding-top: 7px;
   border-top: 1px solid var(--border);
-  font-size: 13px;
-}
-
-[data-site-shell] .reader-grid{
-  display: grid;
-  grid-template-columns: minmax(150px, 0.3fr) minmax(0, 1.7fr);
-  align-items: start;
-  gap: clamp(14px, 2.4vw, 34px);
-}
-
-[data-site-shell] .reader-toc{
-  display: grid;
-  gap: 5px;
-  position: sticky;
-  top: 104px;
-  padding: 13px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--popover);
-}
-
-[data-site-shell] .reader-toc strong{
-  padding: 3px 8px;
-  font-size: 12px;
-}
-
-[data-site-shell] .reader-toc a{
-  display: flex;
-  align-items: center;
-  min-height: 37px;
-  padding: 5px 8px;
-  border-radius: var(--radius-compact);
-  color: var(--muted-foreground);
-  font-size: 13px;
-}
-
-[data-site-shell] .reader-body{
-  min-width: 0;
-  display: grid;
-  gap: clamp(12px, 2vw, 23px);
-  padding: clamp(16px, 3vw, 34px);
-}
-
-[data-site-shell] .reader-body :is(p, li){
-  max-width: 74ch;
-  color: var(--muted-foreground);
-  line-height: 1.7;
-}
-
-[data-site-shell] .reader-body h2{
-  font-size: clamp(19px, 2.3vw, 29px);
-}
-
-[data-site-shell] .reader-body section > p{
-  margin-top: 9px;
-}
-
-[data-site-shell] .page-pricing .price-cards p{
-  margin-bottom: 12px;
-}
-
-[data-site-shell] .estimate-summary dl > div{
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 3px 12px;
-  padding-top: 9px;
   font-size: 13px;
 }
 
@@ -259,19 +137,6 @@
   color: var(--ring);
 }
 
-[data-site-shell] .reader-body p a{
-  color: var(--foreground);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-[data-site-shell] .page-pricing .price-cards > .benefit{
-  display: flex;
-  flex-direction: column;
-  align-items: start;
-  padding: clamp(18px, 2.35vw, 32px);
-}
-
 [data-site-shell] .pricing-questions{
   display: grid;
   grid-template-columns: minmax(0, 0.65fr) minmax(0, 1.35fr);
@@ -282,16 +147,6 @@
 [data-site-shell] .pricing-questions header a{
   min-height: 44px;
   color: var(--ring);
-}
-
-[data-site-shell] .reader-toc a:is(:hover, :focus-visible){
-  color: var(--foreground);
-  background: var(--accent);
-}
-
-[data-site-shell] .page-pricing .price-cards .text-link{
-  min-height: 44px;
-  margin-top: auto;
 }
 
 [data-site-shell] [data-chrome-part="site-footer"] [data-chrome-part="footer-brand"] > a{
@@ -310,10 +165,6 @@
 [data-site-shell] .pricing-questions :is(.faq,[data-site-questions]) details{
   border-radius: var(--radius-sm);
   background: var(--card);
-}
-
-[data-site-shell] .page-pricing :is(.faq,[data-site-questions]) details + details{
-  margin-top: 8px;
 }
 
 [data-site-shell] .pricing-questions :is(.faq,[data-site-questions]) summary{

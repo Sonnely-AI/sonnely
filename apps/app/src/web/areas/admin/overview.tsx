@@ -1,5 +1,5 @@
 // spec/app/admin/index.md, "What the admin reads elsewhere"
-import { Button, cn } from "@repo/ui";
+import { Table, Button, cn } from "@repo/ui";
 import { useState, type ComponentProps } from "react";
 import {
   ArrowRight,
@@ -208,7 +208,7 @@ function metricRows(data: AdminOverviewData) {
 function ModelTable({ rows, labelledBy }: { rows: ReturnType<typeof metricRows>["active"]; labelledBy: string }) {
   return (
     <div className="w-full overflow-x-auto focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(width<=600px)]:[&_td]:px-[7px] [@media(width<=600px)]:[&_th]:px-[7px] [@media(width<=600px)]:[&_th:first-child]:sticky [@media(width<=600px)]:[&_th:first-child]:left-0 [@media(width<=600px)]:[&_th:first-child]:bg-card [@media(width<=600px)]:[&_th[scope=row]]:min-w-28 [@media(width<=600px)]:[&_th[scope=row]]:whitespace-normal [@media(width<=600px)]:[&_th[scope=row]]:[overflow-wrap:anywhere]" role="region" aria-labelledby={labelledBy} tabIndex={0}>
-      <table>
+      <Table>
         <thead>
           <tr>
             <th>Model</th>
@@ -231,7 +231,7 @@ function ModelTable({ rows, labelledBy }: { rows: ReturnType<typeof metricRows>[
             </tr>
           ))}
         </tbody>
-      </table>
+      </Table>
     </div>
   );
 }

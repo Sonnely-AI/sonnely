@@ -1,9 +1,7 @@
 // spec/app/site/index.md, "Story: Check the service status"
 export const siteContainer = "mx-auto w-[min(1320px,calc(100%-96px))] [@media(width<=1120px)]:w-[calc(100%-64px)] [@media(width<=720px)]:w-[calc(100%-34px)]";
-export const caption = "caption";
+export const caption = "text-[13px] text-muted-foreground [&_a]:underline [&_a]:underline-offset-3";
 export const textLink = "text-link";
-export const pill = "caption";
-export const panel = "panel";
 export const sectionHead = "section-head";
 export const sectionIntro = "section-intro";
 export const eyebrow = "eyebrow";

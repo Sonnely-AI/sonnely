@@ -2,7 +2,7 @@
 import { CopyButton } from "../../../components/CopyButton.tsx";
 import { Activity, KeyRound, UsersRound } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Select, Alert, Button, Card, Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger, EmptyState, Input } from "@repo/ui";
+import { Table, Select, Alert, Button, Card, Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger, EmptyState, Input } from "@repo/ui";
 import type { Page } from "../../../../gen/app__nav.ts";
 import { useSession } from "../../session.ts";
 import type { Project, Role, Team } from "../../../../gen/app__teams.ts";
@@ -356,7 +356,7 @@ function ProjectWorkspace({
             </EmptyState>
           ) : (
             <div data-teams-part="table-wrap" className="overflow-x-auto w-full" tabIndex={0} aria-label="Project key table" role="region">
-              <table>
+              <Table>
                 <thead>
                   <tr>
                     <th scope="col">Key</th>
@@ -396,7 +396,7 @@ function ProjectWorkspace({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             </div>
           )}
         </Section>
@@ -409,7 +409,7 @@ function ProjectWorkspace({
           </EmptyState>
         ) : (
           <div data-teams-part="table-wrap" className="overflow-x-auto w-full" tabIndex={0} aria-label="Project request table" role="region">
-            <table>
+            <Table>
               <thead>
                 <tr>
                   <th scope="col">Request</th>
@@ -435,7 +435,7 @@ function ProjectWorkspace({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
         )}
       </Section>

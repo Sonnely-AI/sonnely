@@ -1,6 +1,6 @@
 // spec/app/admin/crm.md, "Story: Review customers"
 import { CopyButton } from "../../../../components/CopyButton.tsx";
-import { Select, Button, Checkbox, Input, cn } from "@repo/ui";
+import { Table, Select, Button, Checkbox, Input, cn } from "@repo/ui";
 import type { FormEvent } from "react";
 import { ChevronRight, Download } from "lucide-react";
 import { creditBalance, creditDecimal } from "../../billing/shared.tsx";
@@ -338,7 +338,7 @@ export function CustomersTable({
       aria-label="Customers"
       tabIndex={0}
     >
-      <table className="w-full" data-cards>
+      <Table className="w-full" data-cards>
         <thead>
           <tr>
             <th>
@@ -433,7 +433,7 @@ export function CustomersTable({
             );
           })}
         </tbody>
-      </table>
+      </Table>
     </div>
   );
 }
