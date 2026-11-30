@@ -163,42 +163,6 @@
   text-transform: uppercase;
 }
 
-[data-site-shell] [data-contact~="field"] input,[data-site-shell] [data-contact~="field"] textarea{
-  width: 100%;
-  min-height: 44px;
-  color: var(--foreground);
-  background: var(--background);
-  border-color: var(--border);
-  border-radius: var(--radius-control);
-  box-shadow: none;
-  transition: border-color var(--duration-base) var(--ease-standard), box-shadow var(--duration-base) var(--ease-standard);
-}
-
-[data-site-shell] [data-contact~="field"] textarea{
-  min-height: 168px;
-  padding-block: 10px;
-  resize: vertical;
-  line-height: 1.6;
-}
-
-[data-site-shell] [data-contact~="field"] input[aria-invalid="true"],[data-site-shell] [data-contact~="field"] textarea[aria-invalid="true"]{
-  border-color: color-mix(in oklch, var(--destructive) 62%, var(--border));
-}
-
-[data-site-shell] [data-contact~="field"] ::placeholder{
-  color: var(--muted-foreground);
-  opacity: 0.75;
-}
-
-[data-site-shell] [data-contact~="field"] input:hover,[data-site-shell] [data-contact~="field"] textarea:hover{
-  border-color: var(--shell-control-border, var(--input));
-}
-
-[data-site-shell] [data-contact~="field"] input:focus-visible,[data-site-shell] [data-contact~="field"] textarea:focus-visible{
-  border-color: var(--field-focus-edge);
-  box-shadow: 0 0 0 3px var(--field-focus-glow);
-}
-
 [data-site-shell] [data-contact~="safety"]{
   color: var(--muted-foreground);
   font-size: 12px;
@@ -214,24 +178,9 @@
 /* ---- actions ---- */
 
 [data-site-shell] [data-contact~="submit"]{
-  border: 1px solid transparent;
-  border-radius: var(--radius-control);
-  background: var(--primary);
-  color: var(--primary-foreground);
-  font-size: 13px;
-  font-weight: 550;
   box-shadow:
     inset 0 1px 0 color-mix(in srgb, var(--art-pure) 22%, transparent),
     0 6px 15px var(--effect-shadow);
-  transition: background 0.18s, transform 0.18s;
-}
-
-[data-site-shell] [data-contact~="submit"]:hover:not(:disabled){
-  background: var(--primary-hover);
-}
-
-[data-site-shell] [data-contact~="submit"]:active:not(:disabled){
-  transform: translateY(1px);
 }
 
 [data-site-shell] [data-contact~="email-link"]{

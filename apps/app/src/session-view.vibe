@@ -1,0 +1,42 @@
+// spec/app/session.md, "Only an active session can sign out"
+schema WorkspaceLogin {
+  digest: string
+  createdAt: number
+  expiresAt: number
+  state: "LoginActive" | "LoginEnded" | "LoginExpired"
+  current: boolean
+}
+
+schema SignedOut { tag: "SignedOut" }
+
+schema SignedIn {
+  tag: "SignedIn"
+  wallet: Schema.NonEmptyString
+  sessions?: WorkspaceLogin[]
+}
+
+export schema WorkspaceSession = SignedOut | SignedIn
+
+export function parseSession(value: unknown): WorkspaceSession | undefined {
+  return Option.getOrUndefined(Schema.decodeUnknownOption(WorkspaceSession)(value))
+}
+
+schema SignInInput {
+  address: Schema.NonEmptyString
+  domain: Schema.NonEmptyString
+  uri: Schema.NonEmptyString
+  statement: string
+  version: "1"
+  nonce: Schema.NonEmptyString
+  issuedAt: string
+  expirationTime: string
+}
+
+export schema WalletChallenge {
+  input: SignInInput
+  message: Schema.NonEmptyString
+}
+
+export function parseWalletChallenge(value: unknown): WalletChallenge | undefined {
+  return Option.getOrUndefined(Schema.decodeUnknownOption(WalletChallenge)(value))
+}

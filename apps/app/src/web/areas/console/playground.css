@@ -24,40 +24,13 @@
     letter-spacing: -0.035em;
   }
 
-[data-console-playground] a {
-    color: inherit;
-    text-decoration: none;
-  }
-
 [data-console-playground] p {
     line-height: 1.55;
-  }
-
-[data-console-playground] button,
-  [data-console-playground] input,
-  [data-console-playground] textarea,
-  [data-console-playground] select {
-    font: inherit;
-    color: inherit;
-  }
-
-[data-console-playground] button {
-    cursor: pointer;
-  }
-
-[data-console-playground] button:disabled {
-    opacity: 0.48;
-    cursor: not-allowed;
   }
 
 [data-console-playground] svg {
     flex-shrink: 0;
     vertical-align: middle;
-  }
-
-[data-console-playground] :focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 4px;
   }
 
 [data-console-playground] code,
@@ -70,130 +43,11 @@
     max-width: 100%;
   }
 
-[data-console-playground] input:not([type="checkbox"], [type="radio"]),
-  [data-console-playground] textarea,
-  [data-console-playground] select {
-    width: 100%;
-    border: 1px solid var(--input);
-    background: var(--card);
-    border-radius: var(--radius-control);
-    padding: 10px 12px;
-    min-height: 42px;
-  }
-
-[data-console-playground] textarea {
-    resize: vertical;
-  }
-
-[data-console-playground] ::placeholder {
-    color: var(--muted-foreground);
-    opacity: 1;
-  }
-
 [data-console-playground] form label {
     display: grid;
     gap: 6px;
     min-width: 0;
     font-size: 13px;
-  }
-
-[data-console-playground] .visually-hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-[data-console-playground] .button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 9px;
-    min-height: 43px;
-    padding: 9px 16px;
-    border: 1px solid transparent;
-    border-radius: var(--radius-control);
-    font-weight: 550;
-    font-size: 13px;
-    text-align: center;
-    white-space: nowrap;
-    transition:
-      background 0.18s,
-      border-color 0.18s,
-      transform 0.18s;
-  }
-
-[data-console-playground] .button:not(:disabled):active {
-    transform: translateY(1px);
-  }
-
-[data-console-playground] .button.accent {
-    background: var(--primary);
-    color: var(--primary-foreground);
-    border-color: transparent;
-    box-shadow:
-      inset 0 1px 0 color-mix(in srgb, var(--art-pure) 22%, transparent),
-      0 6px 15px var(--effect-shadow);
-  }
-
-[data-console-playground] .button.accent:not(:disabled):hover {
-    background: color-mix(in oklch, var(--primary) 85%, var(--art-black));
-  }
-
-[data-console-playground] .button.quiet {
-    background: var(--card);
-    border-color: var(--border);
-  }
-
-[data-console-playground] .button.quiet:hover {
-    background: var(--secondary);
-  }
-
-[data-console-playground] .button.small {
-    padding: 6px 9px;
-    min-height: 33px;
-    font-size: 12px;
-  }
-
-[data-console-playground] .icon-button {
-    display: grid;
-    place-items: center;
-    width: 34px;
-    height: 34px;
-    background: transparent;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-control);
-  }
-
-[data-console-playground] .icon-button:hover {
-    background: var(--secondary);
-  }
-
-[data-console-playground] .text-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    font-weight: 560;
-    font-size: 13px;
-  }
-
-[data-console-playground] .panel {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-  }
-
-[data-console-playground] .caption {
-    color: var(--muted-foreground);
-    font-size: 13px;
-  }
-
-[data-console-playground] .caption a {
-    text-decoration: underline;
-    text-underline-offset: 3px;
   }
 
 [data-console-playground] [data-chat-part="sessions"] {

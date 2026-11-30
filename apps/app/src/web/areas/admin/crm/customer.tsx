@@ -1,10 +1,10 @@
 // spec/app/admin/crm.md, "Story: Review customers"; spec/app/admin/index.md, "Story: Moderate accounts"; spec/app/session.md, "A reset ends the target wallet's sessions present at approval"; spec/app/keys.md, "Story: Revoke a key"
-import { Button, Input, Textarea, cn } from "@repo/ui";
+import { CopyButton } from "../../../../components/CopyButton.tsx";
+import { Table, Button, Input, Textarea, cn } from "@repo/ui";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import { creditBalance, parseCreditAmount } from "../../billing/shared.tsx";
 import { shorten } from "../../console/bits.tsx";
-import { CopyButton } from "../copy-button.tsx";
 import {
   addCustomerNote, adjustCustomerBalance, createFollowUp, readCustomer, readCustomerFlags, readFlags,
   resetCustomerSessions, setAccountSuspended, setCustomerFlag, updateFollowUp, type FollowUpAction,
@@ -181,7 +181,7 @@ function AccountActions({ id, data, refresh }: { id: string; data: CustomerDetai
       </form>
       {data.keys.length > 0 && (
         <div className={tableWrapClass}>
-          <table className="w-full">
+          <Table className="w-full">
             <thead>
               <tr>
                 <th>API key</th>
@@ -214,7 +214,7 @@ function AccountActions({ id, data, refresh }: { id: string; data: CustomerDetai
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
       <div className={actionsClass}>
@@ -498,7 +498,7 @@ function CustomerTabBar({
           },
         ] satisfies { id: RecordTab; label: string; badge?: number }[]
       ).map((item) => (
-        <button
+        <Button variant="ghost" size="auto"
           key={item.id}
           type="button"
           role="tab"
@@ -517,7 +517,7 @@ function CustomerTabBar({
           {item.badge ? (
             <span className={badgeClass}>{item.badge > 99 ? "99+" : item.badge}</span>
           ) : null}
-        </button>
+        </Button>
       ))}
     </div>
   );
@@ -613,7 +613,7 @@ function BillingPanel({ data }: { data: CustomerDetail }) {
       <CrmSection title="Recent payments">
         {data.deposits.length ? (
           <div className={tableWrapClass}>
-            <table className="w-full">
+            <Table className="w-full">
               <thead>
                 <tr>
                   <th>Time</th>
@@ -647,7 +647,7 @@ function BillingPanel({ data }: { data: CustomerDetail }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
         ) : (
           <p className={mutedClass}>No payment drafts.</p>
@@ -681,7 +681,7 @@ function KeysPanel({ data }: { data: CustomerDetail }) {
     <CrmSection title="API keys" open={data.keys.length > 0}>
       {data.keys.length ? (
         <div className={tableWrapClass}>
-          <table className="w-full">
+          <Table className="w-full">
             <thead>
               <tr>
                 <th>Name</th>
@@ -702,7 +702,7 @@ function KeysPanel({ data }: { data: CustomerDetail }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       ) : (
         <p className={mutedClass}>No API keys.</p>
@@ -809,7 +809,7 @@ function NotesPanel({
                 className="inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-sm"
               >
                 {flag}
-                <button
+                <Button variant="ghost" size="auto"
                   type="button"
                   className="text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
                   aria-label={"Remove flag " + flag}
@@ -817,7 +817,7 @@ function NotesPanel({
                   onClick={() => void unflagAccount(flag)}
                 >
                   ×
-                </button>
+                </Button>
               </span>
             ))
           ) : (

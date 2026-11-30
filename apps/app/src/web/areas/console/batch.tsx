@@ -1,7 +1,10 @@
 // spec/app/console/batch.md, "Story: Prepare and run a batch"
+import { waitUnlessAborted } from "../../schedule.vibe";
+import { loadBatchCheckpoint, saveBatchCheckpoint, withBatchWallet } from "./batch-storage.vibe";
+import { browserRequest } from "../../browser-transport.vibe";
 import { ArrowUpRight, Download, Files, KeyRound, Pause, Play, RefreshCw, Upload } from "lucide-react";
 import { Suspense, use, useCallback, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { Alert, Button, Card, Input, Label, Progress } from "@repo/ui";
+import { Select, Alert, Button, Card, Input, Label, Progress } from "@repo/ui";
 import { z } from "zod";
 import type { Batch } from "../../../../gen/app__console__batch.ts";
 import { catalog } from "../../../../gen/app__console__catalog.ts";
@@ -9,7 +12,6 @@ import { readRemoteState, useRemote, type Remote } from "../../remote.ts";
 import { useWorkspaceSession } from "./frame.tsx";
 import { WorkspaceHeading, creditBalance } from "./bits.tsx";
 import { providerIds, providerNames } from "./logs-shared.tsx";
-import "./batch.css";
 
 const batchLimits = { rows: 200, bytes: 4 * 1024 * 1024, delayMs: 5000 } as const;
 const batchEndpoint = "/v1/chat/completions";
@@ -152,18 +154,9 @@ function downloadFile(filename: string, text: string) {
   URL.revokeObjectURL(url);
 }
 
+const batchActionsClass = "flex flex-wrap items-center gap-2 [&>:is(button,a)]:min-h-11 [&>:is(button,a)]:max-w-full [&>:is(button,a)]:whitespace-normal";
+
 type BatchBoot = { job: BatchJob | undefined; error: string };
-
-const storeName = "wallets";
-
-function openBatchDatabase() {
-  return new Promise<IDBDatabase>((resolve, reject) => {
-    const opening = indexedDB.open("sonnely-batch-inference", 1);
-    opening.onupgradeneeded = () => opening.result.createObjectStore(storeName);
-    opening.onerror = () => reject(new Error("Batch storage is unavailable on this device."));
-    opening.onsuccess = () => resolve(opening.result);
-  });
-}
 
 function savedBatchJob(value: unknown): BatchJob | undefined {
   const parsed = batchJobSchema.safeParse(value);
@@ -171,24 +164,11 @@ function savedBatchJob(value: unknown): BatchJob | undefined {
 }
 
 async function readBatch(wallet: string) {
-  const database = await openBatchDatabase();
-  try {
-    return await new Promise<BatchJob | undefined>((resolve, reject) => {
-      const reading = database.transaction(storeName).objectStore(storeName).get(wallet);
-      reading.onsuccess = () => {
-        if (reading.result === undefined) {
-          resolve(undefined);
-          return;
-        }
-        const job = savedBatchJob(reading.result);
-        if (!job) reject(new Error("This device’s saved batch cannot be opened."));
-        else resolve(job);
-      };
-      reading.onerror = () => reject(new Error("Could not read this device’s saved batch."));
-    });
-  } finally {
-    database.close();
-  }
+  const checkpoint = await loadBatchCheckpoint(wallet);
+  if (checkpoint === undefined) return;
+  const job = savedBatchJob(checkpoint);
+  if (!job) throw new Error("This device’s saved batch cannot be opened.");
+  return job;
 }
 
 function rememberBatch(wallet: string, job: BatchJob | undefined, error = "") {
@@ -200,21 +180,8 @@ function rememberBatch(wallet: string, job: BatchJob | undefined, error = "") {
 }
 
 async function writeBatch(wallet: string, job?: BatchJob) {
-  const database = await openBatchDatabase();
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const writing = database.transaction(storeName, "readwrite");
-      if (job) writing.objectStore(storeName).put(job, wallet);
-      else writing.objectStore(storeName).delete(wallet);
-      writing.oncomplete = () => {
-        rememberBatch(wallet, job);
-        resolve();
-      };
-      writing.onerror = () => reject(new Error("Could not save this device’s batch checkpoint."));
-    });
-  } finally {
-    database.close();
-  }
+  await saveBatchCheckpoint(wallet, job);
+  rememberBatch(wallet, job);
 }
 
 function replaceRow(job: BatchJob, index: number, row: BatchRow) {
@@ -233,27 +200,10 @@ function resetInFlight(job: BatchJob) {
   return changed ? { ...job, rows } : job;
 }
 
-async function withBatchWallet<T>(wallet: string, work: () => Promise<T>) {
-  if (!navigator.locks) throw new Error("Open Batch in a browser that supports local workspace locking.");
-  return navigator.locks.request("sonnely-batch:" + wallet, { ifAvailable: true }, async (lock) => {
-    if (!lock) throw new Error("This wallet’s batch is open in another tab. Pause it there before continuing.");
-    return work();
-  });
-}
-
 function waitForBatchSlot(lastSentAt: number | undefined, signal: AbortSignal) {
   const delay = Math.max(0, (lastSentAt ?? 0) + batchLimits.delayMs - Date.now());
   if (!delay || signal.aborted) return;
-  return new Promise<void>((resolve) => {
-    const slot = AbortSignal.timeout(delay);
-    const done = () => {
-      slot.removeEventListener("abort", done);
-      signal.removeEventListener("abort", done);
-      resolve();
-    };
-    slot.addEventListener("abort", done, { once: true });
-    signal.addEventListener("abort", done, { once: true });
-  });
+  return waitUnlessAborted(delay, signal);
 }
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -361,7 +311,7 @@ function batchKeyError(httpStatus: number | undefined) {
 
 async function sendBatchRow(wallet: string, key: string, jobId: string, index: number, row: BatchRow): Promise<BatchRow> {
   try {
-    const response = await fetch("/api/sonnely/batch/chat", {
+    const response = await browserRequest("/api/sonnely/batch/chat", {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -405,7 +355,7 @@ export function BatchSection() {
   const wallet = session.state?.tag === "SignedIn" ? session.state.wallet : undefined;
   if (!wallet) {
     return (
-      <div data-batch-part="root" className="grid gap-4.5 min-w-0">
+      <div data-batch-part="root" className="grid min-w-0 gap-4.5 [@media(width<=720px)]:pb-7">
         <WorkspaceHeading icon={Files} title="Batch" description="Run a JSONL file through private inference and save the results on this device.">
           <Button asChild variant="outline">
             <a href="/docs/batch">Batch guide <ArrowUpRight size={15} aria-hidden="true" /></a>
@@ -565,13 +515,13 @@ function BatchWorkspaceView({ state, actions }: { state: BatchViewState; actions
   } = actions;
 
   return (
-    <div data-batch-part="root" className="grid gap-4.5 min-w-0">
+    <div data-batch-part="root" className="grid min-w-0 gap-4.5 [@media(width<=720px)]:pb-7">
       <WorkspaceHeading icon={Files} title="Batch" description="Run a JSONL file through private inference and save the results on this device.">
         <Button asChild variant="outline">
           <a href="/docs/batch">Batch guide <ArrowUpRight size={15} aria-hidden="true" /></a>
         </Button>
       </WorkspaceHeading>
-      <p aria-live="polite" data-batch-part="message" className="m-0">{message}</p>
+      <p aria-live="polite" data-batch-part="message" className="m-0 text-sm not-empty:my-2">{message}</p>
       {error && <Alert variant="destructive">{error}</Alert>}
       {machineError && <Alert variant="destructive">The batch machine reported: {machineError}</Alert>}
       {!saved ? (
@@ -586,18 +536,18 @@ function BatchWorkspaceView({ state, actions }: { state: BatchViewState; actions
                 <Download size={16} aria-hidden="true" /> Download example
               </Button>
             </div>
-            <Label data-batch-part="upload" className="relative flex items-center gap-3 min-h-19 p-3">
+            <Label data-batch-part="upload" className="relative flex min-h-19 cursor-pointer items-center gap-3 rounded-xl border border-dashed border-border p-3 hover:border-ring focus-within:border-ring [&>svg]:flex-none">
               <Upload size={18} aria-hidden="true" />
               <span data-batch-part="upload-copy" className="grid gap-0.5">
                 <strong>Choose JSONL file</strong>
                 <span className="text-sm text-muted-foreground">Each line needs a custom ID, endpoint, and request body.</span>
               </span>
-              <Input ref={noteUploader} type="file" accept=".jsonl,.ndjson,application/x-ndjson" aria-label="Choose JSONL file" disabled={busy || !ready || !machineReady} onChange={(event) => void importBatch(event)} />
+              <Input ref={noteUploader} className="absolute inset-0 size-full min-w-0 cursor-pointer opacity-0" type="file" accept=".jsonl,.ndjson,application/x-ndjson" aria-label="Choose JSONL file" disabled={busy || !ready || !machineReady} onChange={(event) => void importBatch(event)} />
             </Label>
             {issues && (
               <Alert variant="destructive" data-batch-part="issues" className="[overflow-wrap:anywhere] grid gap-1.5">
                 <strong>Found {issues.count} {issues.count === 1 ? "issue" : "issues"} in this file.</strong>
-                <ul>{issues.lines.map((issue) => <li key={issue.line}>{issue.line ? "Line " + issue.line + " · " : ""}{issue.detail}</li>)}</ul>
+                <ul className="m-0 ps-5">{issues.lines.map((issue) => <li key={issue.line}>{issue.line ? "Line " + issue.line + " · " : ""}{issue.detail}</li>)}</ul>
                 {issues.count > issues.lines.length && <p>Showing the first {issues.lines.length} issues.</p>}
               </Alert>
             )}
@@ -620,7 +570,7 @@ function BatchWorkspaceView({ state, actions }: { state: BatchViewState; actions
               </div>
               {inferenceKeyReady ? (
                 <div data-batch-part="key-ready" className="flex flex-wrap items-center gap-2.5">
-                  <p role="status"><KeyRound size={15} aria-hidden="true" /> Key ready for this tab.</p>
+                  <p role="status" className="m-0 flex items-center gap-[7px] text-sm text-ok"><KeyRound size={15} aria-hidden="true" /> Key ready for this tab.</p>
                   <Button variant="outline" size="sm" disabled={busy} onClick={forgetKey}>Use a different key</Button>
                 </div>
               ) : (
@@ -630,6 +580,7 @@ function BatchWorkspaceView({ state, actions }: { state: BatchViewState; actions
                   </Label>
                   <Input
                     id="batch-inference-key"
+                    className="font-mono"
                     type="password"
                     name="inference-key"
                     autoComplete="off"
@@ -642,7 +593,7 @@ function BatchWorkspaceView({ state, actions }: { state: BatchViewState; actions
                     invalid={keyError !== ""}
                     onChange={(event) => setKeyDraft(event.target.value)}
                   />
-                  <div data-batch-part="actions" className="flex flex-wrap items-center gap-2">
+                  <div data-batch-part="actions" className={batchActionsClass}>
                     <Button type="submit">Use this key</Button>
                     <Button asChild variant="outline">
                       <a href="/console/keys">Create a key <ArrowUpRight size={14} aria-hidden="true" /></a>
@@ -660,7 +611,7 @@ function BatchWorkspaceView({ state, actions }: { state: BatchViewState; actions
                   <h2 id="batch-summary-title" ref={noteSummary} tabIndex={-1} className="text-lg font-semibold">{saved.filename}</h2>
                   <p className="text-sm text-muted-foreground">This batch and its checkpoints are stored in this browser for your wallet.</p>
                 </div>
-                <div data-batch-part="actions" className="flex flex-wrap items-center gap-2">
+                <div data-batch-part="actions" className={batchActionsClass}>
                   {activity === "running" ? (
                     <Button variant="outline" disabled={pausing} onClick={pause}>
                       <Pause size={16} aria-hidden="true" /> {pausing ? "Pausing…" : "Pause batch"}
@@ -675,7 +626,7 @@ function BatchWorkspaceView({ state, actions }: { state: BatchViewState; actions
                   </Button>
                 </div>
               </div>
-              <dl data-batch-part="stats" className="grid grid-cols-[repeat(auto-fit,_minmax(min(100%,_140px),_1fr))] gap-2 m-0">
+              <dl data-batch-part="stats" className="m-0 grid grid-cols-[repeat(auto-fit,minmax(min(100%,140px),1fr))] gap-2 [&>div]:rounded-xl [&>div]:border [&>div]:border-border [&>div]:p-2.5 [&_dd]:mt-[3px] [&_dd]:text-base [&_dd]:font-[650] [&_dd]:tabular-nums [&_dt]:text-[0.82rem] [&_dt]:text-muted-foreground">
                 <div><dt>Requests</dt><dd>{rows.length}</dd></div>
                 <div><dt>Completed</dt><dd>{completed}</dd></div>
                 <div><dt>Needs attention</dt><dd>{attention}</dd></div>
@@ -692,28 +643,28 @@ function BatchWorkspaceView({ state, actions }: { state: BatchViewState; actions
                   <h2 id="batch-rows-title" className="text-lg font-semibold">Requests</h2>
                   <p className="text-sm text-muted-foreground">Filter by status or export the saved results and checkpoints.</p>
                 </div>
-                <label data-batch-part="filter" className="grid gap-1">
+                <label data-batch-part="filter" className="grid gap-1 text-[0.82rem] text-muted-foreground">
                   Show
-                  <select className="min-h-11 rounded-md border border-input bg-background px-3 text-sm text-foreground" value={scope} onChange={(event) => setScope(event.target.value as typeof scope)}>
+                  <Select className="min-h-11" value={scope} onChange={(event) => setScope(event.target.value as typeof scope)}>
                     <option value="all">All requests</option>
                     <option value="remaining">Queued and blocked</option>
                     <option value="attention">Needs attention</option>
                     <option value="completed">Completed</option>
-                  </select>
+                  </Select>
                 </label>
               </div>
               <div data-batch-part="rows" className="grid gap-1.5">
                 {filtered.map(({ row, index }) => (
-                  <article data-batch-part="row" className="grid grid-cols-[minmax(0,_1.2fr)_minmax(0,_1fr)_minmax(0,_auto)] items-start [gap:8px_16px] [padding:8px_0]" key={row.customId}>
+                  <article data-batch-part="row" className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,auto)] items-start gap-x-4 gap-y-2 border-t border-border py-2 [@media(width<=620px)]:grid-cols-1 [@media(width<=620px)]:[&>[data-batch-part=actions]:empty]:hidden" key={row.customId}>
                     <div data-batch-part="request-name" className="grid gap-[3px] [overflow-wrap:anywhere]">
                       <strong>{row.customId}</strong>
                       <span className="text-sm text-muted-foreground">{row.body.model} · {providerNames[row.body.provider.only[0]] ?? row.body.provider.only[0]}</span>
                     </div>
                     <div>
-                      <span data-batch-part="badge" className="inline-block mb-1 [padding:3px_8px]" data-status={row.status}>{row.status === "sending" && activity === "running" ? "In progress" : statusLabels[row.status]}</span>
+                      <span data-batch-part="badge" className="mb-1 inline-block rounded-pill border border-border px-2 py-[3px] text-[0.79rem] text-muted-foreground data-[status=succeeded]:border-ok/42 data-[status=succeeded]:bg-ok/9 data-[status=succeeded]:text-ok data-[status=failed]:border-destructive/42 data-[status=failed]:bg-destructive/9 data-[status=failed]:text-destructive [&:is([data-status=blocked],[data-status=interrupted])]:border-warn/48 [&:is([data-status=blocked],[data-status=interrupted])]:bg-warn/10 [&:is([data-status=blocked],[data-status=interrupted])]:text-warn [&:is([data-status=review],[data-status=sending])]:border-info/42 [&:is([data-status=review],[data-status=sending])]:bg-info/9 [&:is([data-status=review],[data-status=sending])]:text-info" data-status={row.status}>{row.status === "sending" && activity === "running" ? "In progress" : statusLabels[row.status]}</span>
                       {row.detail && <p className="mt-1 text-sm text-muted-foreground">{row.detail}</p>}
                     </div>
-                    <div data-batch-part="actions" className="flex flex-wrap items-center gap-2">
+                    <div data-batch-part="actions" className={batchActionsClass}>
                       {row.reference && (
                         <a className="inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline" href={"/console/logs?request=" + encodeURIComponent(row.reference)}>
                           Request details <ArrowUpRight size={14} aria-hidden="true" />
@@ -729,7 +680,7 @@ function BatchWorkspaceView({ state, actions }: { state: BatchViewState; actions
                 ))}
                 {!filtered.length && <p className="text-sm text-muted-foreground">No requests match this status.</p>}
               </div>
-              <div data-batch-part="actions" className="flex flex-wrap items-center gap-2">
+              <div data-batch-part="actions" className={batchActionsClass}>
                 <Button variant="outline" disabled={!completed} onClick={() => downloadFile("sonnely-batch-results.jsonl", batchExport(saved, "results"))}>
                   <Download size={16} aria-hidden="true" /> Download results
                 </Button>
@@ -741,7 +692,7 @@ function BatchWorkspaceView({ state, actions }: { state: BatchViewState; actions
               {confirmClear && (
                 <Alert variant="warn" data-batch-part="notice" className="[overflow-wrap:anywhere]">
                   <p>Clearing removes this device’s results and checkpoints. Export any files you want to keep first.</p>
-                  <div data-batch-part="actions" className="mt-[9px] flex flex-wrap items-center gap-2">
+                  <div data-batch-part="actions" className={batchActionsClass + " mt-[9px]"}>
                     <Button variant="outline" disabled={busy} onClick={() => setConfirmClear(false)}>Keep batch</Button>
                     <Button disabled={busy} onClick={() => void clearBatch(saved.id)}>Clear this batch</Button>
                   </div>

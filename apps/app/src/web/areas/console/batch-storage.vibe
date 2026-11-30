@@ -1,0 +1,85 @@
+// spec/app/gateway/batch.md, "Story: Run a resumable batch"
+module browser {
+  const storeName = "wallets"
+
+  export function openBatchDatabase() {
+    return new Promise<IDBDatabase>((resolve, reject) => {
+      const opening = indexedDB.open("sonnely-batch-inference", 1)
+      opening.onupgradeneeded = () => opening.result.createObjectStore(storeName)
+      opening.onerror = () => reject(opening.error)
+      opening.onsuccess = () => resolve(opening.result)
+    })
+  }
+
+  export function readCheckpoint(database: IDBDatabase, wallet: string) {
+    return new Promise<unknown>((resolve, reject) => {
+      const reading = database.transaction(storeName).objectStore(storeName).get(wallet)
+      reading.onsuccess = () => resolve(reading.result)
+      reading.onerror = () => reject(reading.error)
+    })
+  }
+
+  export function writeCheckpoint(database: IDBDatabase, wallet: string, checkpoint: unknown) {
+    return new Promise<void>((resolve, reject) => {
+      const writing = database.transaction(storeName, "readwrite")
+      const store = writing.objectStore(storeName)
+      if (checkpoint === undefined) store.delete(wallet)
+      else store.put(checkpoint, wallet)
+      writing.oncomplete = () => resolve()
+      writing.onabort = () => reject(writing.error)
+      writing.onerror = () => reject(writing.error)
+    })
+  }
+
+  export function lockWallet<T>(wallet: string, work: () => Promise<T>) {
+    if (!navigator.locks) throw new Error("Open Batch in a browser that supports local workspace locking.")
+    return navigator.locks.request("sonnely-batch:" + wallet, { ifAvailable: true }, (lock) => {
+      if (!lock) throw new Error("This wallet’s batch is open in another tab. Pause it there before continuing.")
+      return work()
+    })
+  }
+}
+import { lockWallet, openBatchDatabase, readCheckpoint, writeCheckpoint } from browser
+
+error BatchStorageFailure { message: string, cause: unknown }
+
+effect function batchDatabase() {
+  return try acquireRelease(
+    tryPromise({
+      try: openBatchDatabase,
+      catch: (cause) => new BatchStorageFailure({ message: "Batch storage is unavailable on this device.", cause }),
+    }),
+    (database) => sync(() => database.close()),
+  )
+}
+
+effect function readBatchValue(wallet: string) {
+  const database = try batchDatabase()
+  return try tryPromise({
+    try: () => readCheckpoint(database, wallet),
+    catch: (cause) => new BatchStorageFailure({ message: "Could not read this device’s saved batch.", cause }),
+  })
+}
+
+effect function writeBatchValue(wallet: string, checkpoint: unknown) {
+  const database = try batchDatabase()
+  try tryPromise({
+    try: () => writeCheckpoint(database, wallet, checkpoint),
+    catch: (cause) => new BatchStorageFailure({ message: "Could not save this device’s batch checkpoint.", cause }),
+  })
+}
+
+export function loadBatchCheckpoint(wallet: string) {
+  return runPromise(scoped(readBatchValue(wallet)))
+}
+
+export function saveBatchCheckpoint(wallet: string, checkpoint: unknown) {
+  return runPromise(scoped(writeBatchValue(wallet, checkpoint)))
+}
+
+export function withBatchWallet<T>(wallet: string, work: () => Promise<T>) {
+  return runPromise(tryPromise({
+    try: () => lockWallet(wallet, work),
+    catch: (cause) => new BatchStorageFailure({ message: cause instanceof Error ? cause.message : "The batch operation failed.", cause }),
+  }))
+}

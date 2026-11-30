@@ -1,3 +1,5 @@
+import { CopyButton } from "../../../components/CopyButton.tsx";
+import { Button } from "@repo/ui";
 // spec/app/site/index.md, "Story: Check the service status"
 import {
   Activity,
@@ -21,7 +23,7 @@ import {
 import { useCallback, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { catalog } from "../../../../gen/app__models.ts";
 import type { CatalogEntry, Route } from "../../../../gen/app__models.ts";
-import { CopyButton, useAmbientMotion } from "./chrome.tsx";
+import { useAmbientMotion } from "./chrome.tsx";
 import { HighlightedCode, sourceLines, SyntaxTokens, useSyntaxHighlight, type SyntaxLanguage } from "../../syntax.tsx";
 import { Scene } from "./scene.tsx";
 import {
@@ -47,9 +49,6 @@ import { articles } from "./journal.ts";
 import { PlatformLinks } from "./products.tsx";
 import { ProductIcon } from "./icons.tsx";
 import {
-  buttonAccent,
-  buttonQuiet,
-  buttonSmall,
   cardLinkArrow,
   eyebrow,
   markColors,
@@ -167,7 +166,7 @@ function RequestPath() {
         </div>
         <div data-request-stations="" role="group" aria-labelledby="request-path-title">
           {requestPathSteps.map(({ point, label, short, icon }, index) => (
-            <button
+            <Button variant="ghost" size="auto"
               className="absolute grid place-items-center p-0" type="button"
               data-request-station=""
               key={label}
@@ -184,7 +183,7 @@ function RequestPath() {
                 <ProductIcon name={icon} size={16} />
               </span>
               <span className="absolute content-center" data-request-station-label="">{short}</span>
-            </button>
+            </Button>
           ))}
         </div>
       </div>
@@ -213,16 +212,16 @@ function RequestPath() {
           <a href={step.link} className={textLink}>
             <span>{step.action}</span> <ArrowUpRight size={15} />
           </a>
-          <button
+          <Button
             type="button"
-            className={buttonQuiet}
+            variant="outline" size="touch"
             data-request-tour-button=""
             disabled={!motion}
             onClick={() => setPaused(!paused)}
           >
             {looping ? <Pause size={15} /> : <Play size={15} />}
             {!motion ? "Motion off" : looping ? "Pause trace" : "Resume trace"}
-          </button>
+          </Button>
         </div>
       </div>
     </section>
@@ -288,14 +287,14 @@ function HomeDemo() {
             style={{ "--segment": active } as CSSProperties}
           >
             {demoExamples.map(({ label }, index) => (
-              <button
+              <Button variant="ghost" size="auto"
                 type="button"
                 key={label}
                 aria-pressed={active === index}
                 onClick={() => setActive(index)}
               >
                 {label}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -312,17 +311,17 @@ function HomeDemo() {
                 style={{ "--segment": demoLanguages.indexOf(language) } as CSSProperties}
               >
                 {demoLanguages.map((option) => (
-                  <button
+                  <Button variant="ghost" size="auto"
                     type="button"
                     key={option}
                     aria-pressed={language === option}
                     onClick={() => setLanguage(option)}
                   >
                     {option}
-                  </button>
+                  </Button>
                 ))}
               </div>
-              <CopyButton key={language + active} value={source} label="Copy request" />
+              <CopyButton variant="ghost" className="h-8.5 rounded-compact px-2.5 font-mono text-xs [@media(width<=780px)]:min-h-11" key={language + active} value={source} label="Copy request" />
             </div>
             <pre data-home-api-code="" aria-label={language + " request"}>
               <code>
@@ -340,14 +339,14 @@ function HomeDemo() {
               <span data-quickstart-pane-label="">
                 <i aria-hidden="true">←</i> response · sample
               </span>
-              <button
-                className={buttonSmall}
+              <Button
+                variant="ghost" size="sm" className="h-8.5 rounded-compact px-2.5 font-mono text-xs aria-pressed:bg-accent aria-pressed:text-ring [@media(width<=780px)]:min-h-11"
                 type="button"
                 aria-pressed={showJson}
                 onClick={() => setShowJson(!showJson)}
               >
                 json
-              </button>
+              </Button>
             </div>
             <div data-quickstart-result="" aria-live="polite">
               {showJson ? (
@@ -847,15 +846,21 @@ function WorkspacePreview() {
           See pricing <ArrowUpRight size={16} aria-hidden="true" />
         </a>
       </div>
-      <div data-workspace-showcase="" data-reveal="fade">
+      <div
+        data-workspace-showcase=""
+        data-reveal="fade"
+        className="grid grid-cols-[minmax(0,1fr)] gap-[clamp(14px,2.5vw,36px)] rounded-md border border-border p-(--home-inset) min-[741px]:grid-cols-[minmax(172px,0.42fr)_minmax(0,1.58fr)]"
+      >
         <div
           data-workspace-tabs=""
+          className="grid content-start gap-1.75"
           role="tablist"
           aria-orientation="vertical"
           aria-label="Workspace preview"
         >
           {workspaceCards.map(({ id, label, icon: Icon }, index) => (
-            <button
+            <Button variant="ghost" size="auto"
+              className="relative min-h-[46px] justify-start gap-2.5 rounded-control border border-transparent px-3.5 py-2 text-start font-mono text-[12.5px] tracking-[0.04em] text-muted-foreground lowercase hover:bg-secondary aria-selected:border-border aria-selected:bg-accent aria-selected:text-foreground aria-selected:[&_svg]:text-ring"
               id={"workspace-tab-" + id}
               type="button"
               role="tab"
@@ -866,17 +871,18 @@ function WorkspacePreview() {
               onClick={() => setActive(index)}
               onKeyDown={(event) => navigate(event, index)}
             >
-              <span data-workspace-tab-index="" aria-hidden="true">
+              <span data-workspace-tab-index="" className="text-[10.5px] text-ring" aria-hidden="true">
                 {String(index + 1).padStart(2, "0")}
               </span>
               <Icon size={18} aria-hidden="true" /> {label}
-            </button>
+            </Button>
           ))}
         </div>
         {workspaceCards.map(
           ({ id, previewTitle, icon: Icon, title, description, link, action, Preview }, index) => (
             <div
               data-workspace-preview=""
+              className="min-w-0"
               id={"workspace-panel-" + id}
               role="tabpanel"
               aria-labelledby={"workspace-tab-" + id}
@@ -886,7 +892,7 @@ function WorkspacePreview() {
             >
               {index === active && (
                 <>
-                  <div data-workspace-visual="">
+                  <div data-workspace-visual="" className="min-w-0">
                     <figure data-site-preview="">
                       <figcaption>
                         <Icon size={15} aria-hidden="true" /> <strong>{previewTitle}</strong>
@@ -897,10 +903,10 @@ function WorkspacePreview() {
                       </div>
                     </figure>
                   </div>
-                  <div data-workspace-preview-copy="">
-                    <h3>{title}</h3>
-                    <p>{description}</p>
-                    <a className={textLink} href={link}>
+                  <div data-workspace-preview-copy="" className="px-0.5 pt-4.5">
+                    <h3 className="[margin-bottom:6px] text-[clamp(19px,1.8vw,25px)]">{title}</h3>
+                    <p className="text-muted-foreground">{description}</p>
+                    <a className={`${textLink} min-h-11 text-ring`} href={link}>
                       {action} <ArrowUpRight size={16} aria-hidden="true" />
                     </a>
                   </div>
@@ -1009,12 +1015,16 @@ export function Home() {
               Confidential inference for your apps through one OpenAI-compatible API.
             </p>
             <div data-site-actions="">
-              <a href="/console/chat" className={buttonAccent}>
-                Open console <ArrowUpRight size={17} aria-hidden="true" />
-              </a>
-              <a href="#quickstart" className={buttonQuiet}>
-                API quickstart <ArrowDown size={16} aria-hidden="true" />
-              </a>
+              <Button asChild size="touch" className="min-h-11.5 rounded-full [@media(width<=360px)]:gap-1.5 [@media(width<=360px)]:px-3">
+                <a href="/console/chat">
+                  Open console <ArrowUpRight size={17} aria-hidden="true" />
+                </a>
+              </Button>
+              <Button asChild variant="outline" size="touch" className="min-h-11.5 rounded-full [@media(width<=360px)]:gap-1.5 [@media(width<=360px)]:px-3">
+                <a href="#quickstart">
+                  API quickstart <ArrowDown size={16} aria-hidden="true" />
+                </a>
+              </Button>
             </div>
           </div>
         </div>
@@ -1074,12 +1084,16 @@ export function Home() {
             </p>
           </div>
           <div data-site-actions="">
-            <a className={buttonAccent} href="/console/chat">
-              Open console <ArrowUpRight size={16} aria-hidden="true" />
-            </a>
-            <a className={buttonQuiet} href="/docs/sdks">
-              SDKs <ArrowUpRight size={15} aria-hidden="true" />
-            </a>
+            <Button asChild size="touch" className="rounded-full">
+              <a href="/console/chat">
+                Open console <ArrowUpRight size={16} aria-hidden="true" />
+              </a>
+            </Button>
+            <Button asChild variant="outline" size="touch" className="rounded-full">
+              <a href="/docs/sdks">
+                SDKs <ArrowUpRight size={15} aria-hidden="true" />
+              </a>
+            </Button>
           </div>
         </section>
       </div>

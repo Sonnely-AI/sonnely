@@ -4,9 +4,10 @@ import * as Ledger from "../../gen/app__billing__ledger.effect.vibe"
 import * as Payouts from "../../gen/app__billing__payouts.effect.vibe"
 import * as Usage from "../../gen/app__usage.effect.vibe"
 import { operatorBoundSse } from "../machines.vibe"
-import { billingConfig, CheckoutUnavailable, VerificationUnavailable } from "./billing.vibe"
+import { billingConfig, CheckoutUnavailable } from "./billing.vibe"
 import type { PaymentOrder } from "./billing/solana.ts"
 import * as solana from "./billing/solana.ts"
+import * as paymentRpc from "./billing/solana-rpc.vibe"
 import { authenticatedWallet } from "./session.vibe"
 
 const noStore = { "cache-control": "no-store" }
@@ -128,7 +129,8 @@ effect function preparePayout() {
   }
   const config = billingConfig() catch (e) => e
   if (config instanceof CheckoutUnavailable) return try reply({ ok: false, error: "Payout preparation is unavailable." }, 503)
-  const reference = solana.newReference()
+  const reference = paymentRpc.newReference() catch () => null
+  if (reference == null) return try reply({ ok: false, error: "Payout preparation is unavailable." }, 503)
   const payout = {
     reference,
     destination: Payouts.payoutWallet,
@@ -139,10 +141,7 @@ effect function preparePayout() {
     preparedBy: (access as { operator: string }).operator,
     status: { tag: "Prepared" },
   } as Payouts.Payout
-  const prepared = tryPromise({
-    try: () => solana.preparePaymentEnvelope(config.rpc, config.recipient, orderFor(config, payout), version),
-    catch: (e) => e,
-  }) catch (e) => e
+  const prepared = paymentRpc.preparePaymentEnvelope(config.rpc, config.recipient, orderFor(config, payout), version) catch (e) => e
   if (prepared instanceof solana.PaymentPreparationRejected) return try reply({ ok: false, error: prepared.message }, 400)
   if (prepared instanceof Error) return try reply({ ok: false, error: "Solana RPC could not prepare the payout." }, 503)
   const payouts = try Payouts.Machine
@@ -155,7 +154,7 @@ effect function preparePayout() {
     chargeTotal: position.chargeTotal,
     preparedAt: payout.preparedAt,
     preparedBy: payout.preparedBy,
-    lastValidBlockHeight: (prepared as solana.PaymentDraft).lastValidBlockHeight,
+    lastValidBlockHeight: prepared.lastValidBlockHeight,
   }) catch (e) => e
   if (sent instanceof Payouts.Rejected) {
     return try reply({ ok: false, error: "The payout rules refused this preparation." }, 409)
@@ -163,8 +162,8 @@ effect function preparePayout() {
   return try reply({
     ok: true,
     payout: Payouts.findPayout(sent as Payouts.Payouts, reference)[0],
-    transaction: (prepared as solana.PaymentDraft).transaction,
-    lastValidBlockHeight: (prepared as solana.PaymentDraft).lastValidBlockHeight,
+    transaction: prepared.transaction,
+    lastValidBlockHeight: prepared.lastValidBlockHeight,
   })
 }
 
@@ -200,13 +199,10 @@ effect function executePayout() {
   }
   const config = billingConfig() catch (e) => e
   if (config instanceof CheckoutUnavailable) return try reply({ ok: false, error: "Payout verification is unavailable." }, 503)
-  const inspected = tryPromise({
-    try: () => solana.inspectPayment(config.rpc, signature, config.recipient, orderFor(config, payout), config.cluster),
-    catch: (e) => e,
-  }) catch (e) => e
+  const inspected = paymentRpc.inspectPayment(config.rpc, signature, config.recipient, orderFor(config, payout), config.cluster) catch (e) => e
   if (inspected instanceof solana.PaymentRejected) return try reply({ ok: false, error: inspected.message }, 400)
   if (inspected instanceof Error) return try reply({ ok: false, error: "Solana RPC could not verify the payout." }, 503)
-  const inspection = inspected as solana.PaymentInspection
+  const inspection = inspected
   if (inspection == "mismatch") {
     return try reply({ ok: false, error: "The finalized transfer does not match the prepared payout." }, 400)
   }
@@ -266,9 +262,9 @@ effect function cancelPayout() {
   // spec/app/billing/payouts.md, "A prepared payout can be cancelled only once its transaction can never land"
   const config = billingConfig() catch (e) => e
   if (config instanceof CheckoutUnavailable) return try reply({ ok: false, error: "Payout cancellation is unavailable." }, 503)
-  const height = tryPromise({ try: () => solana.finalizedBlockHeight(config.rpc), catch: () => new VerificationUnavailable({ reason: "height" }) }) catch (e) => e
-  if (height instanceof VerificationUnavailable) return try reply({ ok: false, error: "Solana finalized block height is unavailable." }, 503)
-  const chainHeight = height as number
+  const height = paymentRpc.finalizedBlockHeight(config.rpc) catch (e) => e
+  if (height instanceof solana.RpcUnavailable) return try reply({ ok: false, error: "Solana finalized block height is unavailable." }, 503)
+  const chainHeight = height
   if (chainHeight <= payout.lastValidBlockHeight) {
     return try reply({ ok: false, error: "The prepared transaction could still land on chain. Cancellation opens once its blockhash expires.", lastValidBlockHeight: payout.lastValidBlockHeight }, 409)
   }

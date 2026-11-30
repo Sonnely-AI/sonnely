@@ -1,0 +1,96 @@
+// spec/app/gateway/realtime.md, "Story: Run a metered realtime transcription"
+import * as Socket from "effect/socket/Socket"
+
+error RealtimeFailed { message: string }
+
+schema RealtimeError { message?: string }
+
+schema RealtimeFrame {
+  type: string
+  delta?: string
+  text?: string
+  sonnely_request_id?: string
+  error?: RealtimeError
+}
+
+module browser {
+  export function realtimeUrl(): string {
+    const url = new URL("/api/sonnely/v1/realtime", window.location.origin)
+    url.protocol = url.protocol === "https:" ? "wss:" : "ws:"
+    url.searchParams.set("model", "voxtral-mini-4b-realtime")
+    return url.href
+  }
+
+  export function encodeAudio(bytes: Uint8Array): string {
+    return btoa(String.fromCharCode(...bytes))
+  }
+}
+
+import { encodeAudio, realtimeUrl } from browser
+
+effect function wavBytes(file: File) {
+  if (file.size <= 44 || file.size > 960_044) throw new RealtimeFailed({ message: "Use a WAV file under 30 seconds." })
+  const bytes = new Uint8Array(try tryPromise({
+    try: () => file.arrayBuffer(),
+    catch: () => new RealtimeFailed({ message: "Could not read the WAV file." }),
+  }))
+  const view = new DataView(bytes.buffer)
+  const tag = (offset: number) => String.fromCharCode(...bytes.subarray(offset, offset + 4))
+  if (
+    tag(0) !== "RIFF" ||
+    tag(8) !== "WAVE" ||
+    tag(12) !== "fmt " ||
+    view.getUint32(16, true) !== 16 ||
+    view.getUint16(20, true) !== 1 ||
+    view.getUint16(22, true) !== 1 ||
+    view.getUint32(24, true) !== 16000 ||
+    view.getUint16(34, true) !== 16 ||
+    tag(36) !== "data" ||
+    view.getUint32(40, true) !== bytes.length - 44 ||
+    bytes.length % 2
+  ) throw new RealtimeFailed({ message: "Use mono 16 kHz PCM16 WAV with a standard 44-byte header." })
+  return bytes
+}
+
+effect function submitAudio(writer: Socket.Writer, bytes: Uint8Array) {
+  for (let offset = 44; offset < bytes.length; offset += 6400) {
+    const audio = try Effect.try(() => encodeAudio(bytes.subarray(offset, offset + 6400)))
+    try writer.write(JSON.stringify({ type: "input_audio_buffer.append", audio }))
+  }
+  try writer.write(JSON.stringify({ type: "input_audio_buffer.commit" }))
+}
+
+effect function transcribe(file: File, progress: (text: string) => void) {
+  const bytes = try wavBytes(file)
+  const url = try Effect.try(realtimeUrl)
+  provide Socket.layerWebSocketConstructorGlobal {
+    const socket = try Socket.makeWebSocket(url)
+    return try scoped(effect {
+      const read = try Socket.readerString(socket)
+      const write = try socket.writer
+      let transcript = ""
+      while (true) {
+        const batch = read catch () => undefined
+        if (batch === undefined) throw new RealtimeFailed({ message: "Realtime disconnected before settlement. Check Usage." })
+        for (const raw of batch) {
+          const json = try Effect.try({ try: () => JSON.parse(raw), catch: () => new RealtimeFailed({ message: "Realtime sent an unreadable answer." }) })
+          const frame = try Schema.decodeUnknownEffect(RealtimeFrame)(json)
+          if (frame.type === "session.created") {
+            try submitAudio(write, bytes)
+          } else if (frame.type === "transcription.delta") {
+            transcript += frame.delta ?? ""
+            try sync(() => progress(transcript))
+          } else if (frame.type === "transcription.done") {
+            return { text: frame.text, requestId: frame.sonnely_request_id }
+          } else if (frame.type === "error") {
+            throw new RealtimeFailed({ message: frame.error?.message ?? "Realtime transcription failed." })
+          }
+        }
+      }
+    })
+  }
+}
+
+export function transcribeRealtime(file: File, signal: AbortSignal, progress: (text: string) => void) {
+  return runPromise(transcribe(file, progress), { signal })
+}

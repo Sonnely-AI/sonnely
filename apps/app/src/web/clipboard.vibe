@@ -1,0 +1,16 @@
+// spec/app/keys.md, "Story: Issue a key"; spec/app/nav.md, "Story: Move around"
+module browser {
+  export function writeClipboard(value: string) {
+    return window.navigator.clipboard.writeText(value)
+  }
+}
+import { writeClipboard } from browser
+
+export error ClipboardWriteFailed { cause: unknown }
+
+export effect function copyText(value: string) {
+  try tryPromise({
+    try: () => writeClipboard(value),
+    catch: (cause) => new ClipboardWriteFailed({ cause }),
+  })
+}

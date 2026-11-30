@@ -1,3 +1,5 @@
+import { browserJson } from "../../browser-transport.vibe";
+import { Button } from "@repo/ui";
 // spec/app/site/index.md, "Story: Check the service status"
 import { ArrowUpRight, CircleAlert, CircleCheck, Clock, RefreshCw, Activity } from "lucide-react";
 import { useState } from "react";
@@ -70,7 +72,7 @@ export function StatusPage() {
     setRefreshing(true);
     setRefreshError("");
     try {
-      const response = await fetch("/api/site/status", { method: "POST" });
+      const response = await browserJson("/api/site/status", { method: "POST" });
       if (!response.ok) setRefreshError("The check request was not accepted.");
     } catch {
       setRefreshError("Could not reach the gateway for a fresh check.");
@@ -164,17 +166,17 @@ export function StatusPage() {
               : "Waiting for the first report."}
           </p>
           {isOperator && (
-            <button
+            <Button
               type="button"
               data-status-refresh=""
-              data-variant="quiet"
-              data-size="small"
+              variant="outline"
+              size="sm"
               disabled={refreshing}
               onClick={() => void runCheck()}
             >
               <RefreshCw size={14} aria-hidden="true" />
               {refreshing ? "Checking…" : "Run a fresh check"}
-            </button>
+            </Button>
           )}
         </footer>
         <p className={caption}>

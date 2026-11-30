@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { createSignableMessage, generateKeyPairSigner } from "@solana/kit";
+import { createSignableMessage, generateKeyPairSigner, getOffchainMessageV1Encoder } from "@solana/kit";
 import { ConfigProvider, Effect, Layer, Scheduler, Schema } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -237,8 +237,9 @@ function makeAppWithDir(finalizedDeposit = false, usageRows: Usage.Row[] = [], a
   const appLayer = Layer.provideMerge(apis, state).pipe(
     Layer.provide(HttpServer.layerServices),
     Layer.provideMerge(scheduler),
-    Layer.provideMerge(providerBillingKey === undefined ? Layer.empty :
-      ConfigProvider.layer(ConfigProvider.fromEnvRecord({ NEAR_AI_API_KEY: providerBillingKey }))),
+    Layer.provideMerge(ConfigProvider.layer(ConfigProvider.fromEnvRecord({ ...process.env,
+      ...(providerBillingKey === undefined ? {} : { NEAR_AI_API_KEY: providerBillingKey }),
+    }))),
   );
   const app = HttpRouter.toWebHandler(appLayer);
   cleanups.push(() => app.dispose());
@@ -273,7 +274,7 @@ function postReferral(handler: RequestHandler, body: unknown, cookie: string, or
   }));
 }
 
-async function verifyNewSession(handler: RequestHandler, signer: Awaited<ReturnType<typeof generateKeyPairSigner>>, ...cookies: string[]) {
+async function verifyNewSession(handler: RequestHandler, signer: Awaited<ReturnType<typeof generateKeyPairSigner>>, options: { cookies: string[]; offchain?: boolean }) {
   const headers = { origin: "http://localhost", "content-type": "application/json" };
   const challenge = await handler(new Request("http://localhost/api/session/challenge", {
     method: "POST",
@@ -281,13 +282,23 @@ async function verifyNewSession(handler: RequestHandler, signer: Awaited<ReturnT
     body: JSON.stringify({ wallet: signer.address }),
   }));
   const { message } = Schema.decodeUnknownSync(Schema.Struct({ message: Schema.String }))(await challenge.json());
-  const [signed] = await signer.signMessages([createSignableMessage(new TextEncoder().encode(message))]);
+  const signedMessage = options.offchain
+    ? new Uint8Array(getOffchainMessageV1Encoder().encode({ version: 1, requiredSignatories: [{ address: signer.address }], content: message }))
+    : new TextEncoder().encode(message);
+  const [signed] = await signer.signMessages([createSignableMessage(signedMessage)]);
   const signature = signed[signer.address];
   if (!signature) throw new Error("Test signer did not sign the challenge");
   return handler(new Request("http://localhost/api/session/verify", {
     method: "POST",
-    headers: { ...headers, cookie: [issuedCookie(challenge, "sonnely_challenge"), ...cookies].join("; ") },
-    body: JSON.stringify({ wallet: signer.address, signature: Array.from(signature) }),
+    headers: { ...headers, cookie: [issuedCookie(challenge, "sonnely_challenge"), ...options.cookies].join("; ") },
+    body: JSON.stringify({
+      wallet: signer.address,
+      signature: Array.from(signature),
+      ...(options.offchain ? {
+        signedMessage: Array.from(signedMessage),
+        signedMessageFormat: { kind: "offchainMessage", messageVersion: 1 },
+      } : {}),
+    }),
   }));
 }
 
@@ -411,24 +422,24 @@ describe("row-level access", () => {
       reference: `unavailable-${index}`,
       inferenceId: `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
     }));
+    vi.stubEnv("SONNELY_PUBLIC_INFERENCE", "true");
     const { handler, dir } = makeAppWithDir(false, unavailable.map(binding => usageRow(binding.reference, walletB, "")), undefined, providerKey);
     writeFileSync(join(dir, "billing-provider-reconciliation"), JSON.stringify({ bindings: unavailable, costs: [], reviews: [], appliedReviews: [] }));
     const reference = "6c727d75-712a-54ba-9ebe-5f138149e8ec";
     const reports: Array<readonly string[]> = [];
     let reportedCost = 0;
-    vi.stubEnv("NEAR_AI_API_KEY", providerKey);
-    vi.stubEnv("SONNELY_PUBLIC_INFERENCE", "true");
-    vi.stubGlobal("fetch", async (input: string, options?: RequestInit) => {
-      if (input.endsWith("/v1/billing/costs")) {
-        expect(new Headers(options?.headers).get("authorization")).toBe("Bearer " + providerKey);
-        const body: unknown = await new Response(options?.body).json();
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, options?: RequestInit) => {
+      const request = new Request(input, options);
+      if (request.url.endsWith("/v1/billing/costs")) {
+        expect(request.headers.get("authorization")).toBe("Bearer " + providerKey);
+        const body: unknown = await request.json();
         reports.push(decodeCostRequest(body).requestIds);
         return Response.json({ requests: [
           { requestId: reference, costNanoUsd: reportedCost },
           { requestId: "11111111-1111-4111-8111-111111111111", costNanoUsd: 9 },
         ] });
       }
-      expect(input).toBe("https://cloud-api.near.ai/v1/chat/completions");
+      expect(request.url).toBe("https://cloud-api.near.ai/v1/chat/completions");
       return Response.json({
         id: "chatcmpl-reconciliation", object: "chat.completion", created: 1,
         model: "deepseek-ai/DeepSeek-V4.1-Flash-1017",
@@ -853,7 +864,7 @@ describe("row-level access", () => {
     const issued = await postMachine(handler, "admin-referrals", { type: "issueCode", code, wallet: walletB }, tokenB);
     expect(issued.status).toBe(200);
 
-    const verified = await verifyNewSession(handler, signer, invite, "sonnely_session=" + tokenA);
+    const verified = await verifyNewSession(handler, signer, { cookies: [invite, "sonnely_session=" + tokenA] });
     expect({ status: verified.status, expired: expiredReferral(verified) }).toEqual({ status: 200, expired: true });
 
     const file = join(dir, "admin-referrals");
@@ -862,7 +873,7 @@ describe("row-level access", () => {
     mkdirSync(file);
     const retryCookie = await (async () => {
       try {
-        const signedIn = await verifyNewSession(handler, retrySigner, invite);
+        const signedIn = await verifyNewSession(handler, retrySigner, { cookies: [invite], offchain: true });
         const cookie = issuedCookie(signedIn, "sonnely_session");
         const unavailable = await postReferral(handler, {}, cookie + "; " + invite);
         expect({

@@ -1,4 +1,7 @@
 // spec/app/nav.md, "Story: Move around"
+import { readDeviceValue, writeDeviceValue } from "../../device-store.vibe";
+import { copyText } from "../../clipboard.vibe";
+import { Effect } from "effect";
 import { useCallback, useRef, useState } from "react";
 import {
   Activity,
@@ -38,7 +41,7 @@ function isRecent(item: unknown): item is Recent {
 
 function readRecents(): Recent[] {
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(recentKey) ?? "[]");
+    const saved: unknown = JSON.parse(readDeviceValue(recentKey) ?? "[]");
     return Array.isArray(saved) ? saved.filter(isRecent).slice(0, 5) : [];
   } catch {
     return [];
@@ -47,7 +50,7 @@ function readRecents(): Recent[] {
 
 function writeRecents(next: Recent[]) {
   try {
-    localStorage.setItem(recentKey, JSON.stringify(next));
+    writeDeviceValue(recentKey, JSON.stringify(next));
   } catch {
     return;
   }
@@ -118,7 +121,7 @@ function OpenCommandMenu({ onClose, pages, onToggleTheme, inviteUrl }: Omit<Comm
     if (!inviteUrl || copyInFlightRef.current) return;
     copyInFlightRef.current = true;
     try {
-      await navigator.clipboard.writeText(inviteUrl);
+      await Effect.runPromise(copyText(inviteUrl));
       if (!host.isConnected || !host.open) return;
       setCopied(true);
       cancelDismissalRef.current = scheduleAfter(900, () => {

@@ -7,7 +7,8 @@ import { fleetMachineApi } from "../../machines.vibe"
 import { Fleet } from "../../fleet.vibe"
 import { inferChat, inferSpecialized } from "../gateway.vibe"
 import { authenticatedChatSession, authenticatedWallet } from "../session.vibe"
-import { configuredProviders, stagingInference, type ProviderId } from "../gateway/providers.ts"
+import { providerConfiguration } from "../gateway/provider-config.vibe"
+import type { ProviderId } from "../gateway/providers.ts"
 
 module playgroundNode {
   import { randomUUID } from "node:crypto"
@@ -159,8 +160,8 @@ effect function playgroundJson(endpoint: string) {
   const request = try HttpServerRequest.HttpServerRequest
   const wallet = try authenticatedWallet()
   if (wallet == "") return try HttpServerResponse.json({ error: "Sign in with a Solana wallet." }, { status: 401, headers: noStore })
-  const liveProviders = try Effect.try(() => configuredProviders())
-  if (liveProviders.length > 0 || !(try Effect.try(() => stagingInference()))) {
+  const config = try providerConfiguration()
+  if (config.keys.size > 0 || !config.staging) {
     const multipart = endpoint == "images/edits" || endpoint == "audio/transcriptions" || endpoint == "audio/translations" || endpoint == "convert/file"
     const raw = multipart ? undefined : request.json catch () => undefined
     const ref = try Effect.try(() => newRef())
@@ -176,8 +177,8 @@ effect function playgroundSpeech() {
   const request = try HttpServerRequest.HttpServerRequest
   const wallet = try authenticatedWallet()
   if (wallet == "") return try HttpServerResponse.json({ error: "Sign in with a Solana wallet." }, { status: 401, headers: noStore })
-  const liveProviders = try Effect.try(() => configuredProviders())
-  if (liveProviders.length > 0 || !(try Effect.try(() => stagingInference()))) {
+  const config = try providerConfiguration()
+  if (config.keys.size > 0 || !config.staging) {
     const raw = request.json catch () => undefined
     const ref = try Effect.try(() => newRef())
     return try inferSpecialized("audio/speech", "AudioSpeech", "voxtral-tts", raw, undefined, wallet, ref)

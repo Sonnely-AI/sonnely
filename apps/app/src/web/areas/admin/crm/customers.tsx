@@ -1,9 +1,9 @@
 // spec/app/admin/crm.md, "Story: Review customers"
-import { Button, Checkbox, Input, cn } from "@repo/ui";
+import { CopyButton } from "../../../../components/CopyButton.tsx";
+import { Table, Select, Button, Checkbox, Input, cn } from "@repo/ui";
 import type { FormEvent } from "react";
 import { ChevronRight, Download } from "lucide-react";
 import { creditBalance, creditDecimal } from "../../billing/shared.tsx";
-import { CopyButton } from "../copy-button.tsx";
 import { EmptyState, Pill } from "../ui.tsx";
 import { Identity, type Customer, type Segment } from "./shared.tsx";
 
@@ -19,7 +19,6 @@ const avatarTones = [
 const controlRowClass = "flex flex-wrap items-end gap-2";
 const searchRowClass = "flex flex-wrap items-end gap-2";
 const errorClass = "text-sm text-destructive";
-const selectClass = "h-9 max-w-full rounded-md border border-input bg-background px-2 text-sm";
 
 export function customerAvatarTone(seed: string) {
   let hash = 0;
@@ -76,9 +75,9 @@ export function CustomerFilters({
 }) {
   return (
     <>
-      <select
+      <Select
         aria-label="Flag filter"
-        className={selectClass}
+        className="max-w-full px-2"
         value={flag}
         onChange={(event) => {
           setFlag(event.target.value);
@@ -92,10 +91,10 @@ export function CustomerFilters({
           </option>
         ))}
         {flag && !(flagOptions?.data ?? []).includes(flag) && <option value={flag}>{flag}</option>}
-      </select>
-      <select
+      </Select>
+      <Select
         aria-label="Funding filter"
-        className={selectClass}
+        className="max-w-full px-2"
         value={funded}
         onChange={(event) => {
           setFunded(event.target.value);
@@ -105,7 +104,7 @@ export function CustomerFilters({
         <option value="any">Any funding</option>
         <option value="funded">Funded</option>
         <option value="unfunded">Unfunded</option>
-      </select>
+      </Select>
       <label className="inline-flex items-center gap-2 text-sm whitespace-nowrap text-muted-foreground">
         <Checkbox
           aria-label="Active 30d"
@@ -117,9 +116,9 @@ export function CustomerFilters({
         />
         Active 30d
       </label>
-      <select
+      <Select
         aria-label="Sort customers"
-        className={selectClass}
+        className="max-w-full px-2"
         value={sort}
         onChange={(event) => {
           setSort(sortValue(event.target.value));
@@ -129,10 +128,10 @@ export function CustomerFilters({
         <option value="recent">Newest</option>
         <option value="spend">Top spenders</option>
         <option value="balance">Highest balance</option>
-      </select>
-      <select
+      </Select>
+      <Select
         aria-label="Saved views"
-        className={selectClass}
+        className="max-w-full px-2"
         value={segmentId}
         onChange={(event) => {
           const segment = segments?.data?.find((item) => item.id === event.target.value);
@@ -146,7 +145,7 @@ export function CustomerFilters({
             {segment.name}
           </option>
         ))}
-      </select>
+      </Select>
       {segmentId && (
         <Button type="button" variant="outline" size="sm" onClick={() => void deleteView()}>
           Delete view
@@ -194,7 +193,7 @@ export function SegmentChips({
       {items.map((segment) => {
         const selected = segment.id === segmentId;
         return (
-          <button
+          <Button variant="ghost" size="auto"
             key={segment.id}
             type="button"
             className={cn(
@@ -207,7 +206,7 @@ export function SegmentChips({
             onClick={() => (selected ? setSegmentId("") : applySegment(segment))}
           >
             {segment.name}
-          </button>
+          </Button>
         );
       })}
     </div>
@@ -333,13 +332,12 @@ export function CustomersTable({
     );
   return (
     <div
-      data-cards-wrap
-      className="overflow-x-auto rounded-md border border-border"
+      className="overflow-x-auto rounded-md border border-border [@media(width<=720px)]:overflow-visible [@media(width<=720px)]:border-0 [@media(width<=720px)]:bg-transparent [@media(width<=720px)]:p-0"
       role="region"
       aria-label="Customers"
       tabIndex={0}
     >
-      <table className="w-full" data-cards>
+      <Table className="w-full" mobileCards>
         <thead>
           <tr>
             <th>
@@ -361,7 +359,7 @@ export function CustomersTable({
             <th>Joined</th>
             <th className="text-right tabular-nums">Balance</th>
             <th>Role</th>
-            <th aria-label="Row actions" />
+            <th scope="col"><span className="sr-only">Row actions</span></th>
           </tr>
         </thead>
         <tbody>
@@ -434,7 +432,7 @@ export function CustomersTable({
             );
           })}
         </tbody>
-      </table>
+      </Table>
     </div>
   );
 }

@@ -1,12 +1,12 @@
 // spec/app/admin/operators.md, "Operator roles"
-import { Button } from "@repo/ui";
+import { CopyButton } from "../../../components/CopyButton.tsx";
+import { Table, Button } from "@repo/ui";
 import { useState, type ComponentProps } from "react";
 import type { Operator } from "../../../../gen/app__admin__operators.ts";
 import { shorten } from "../console/bits.tsx";
 import { EmptyState, Pill, Skeleton } from "./ui.tsx";
 import { readOperators } from "./api.ts";
 import { useAdminRead } from "./use-admin-read.ts";
-import { CopyButton } from "./copy-button.tsx";
 
 type OperatorRow = Pick<Operator, "wallet"> & {
   name: string;
@@ -60,13 +60,12 @@ export function AdminOperators() {
       ) : (
         <>
           <div
-            data-cards-wrap
-            className="overflow-x-auto rounded-md border border-border"
+            className="overflow-x-auto rounded-md border border-border [@media(width<=720px)]:overflow-visible [@media(width<=720px)]:border-0 [@media(width<=720px)]:bg-transparent [@media(width<=720px)]:p-0"
             role="region"
             aria-labelledby="operators-heading"
             tabIndex={0}
           >
-            <table className="w-full" data-cards>
+            <Table className="w-full" mobileCards>
               <thead>
                 <tr>
                   <th>Operator</th>
@@ -105,7 +104,7 @@ export function AdminOperators() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
           <details className="rounded-md border border-border bg-card px-4 py-3">
             <summary className="cursor-pointer text-sm">

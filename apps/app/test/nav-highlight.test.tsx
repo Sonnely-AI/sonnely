@@ -8,6 +8,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import type { Machine } from "../gen/app__nav.effect.vibe";
 import { App, navigate } from "../src/web/App.tsx";
+import { NavigationRuntime } from "../src/web/nav-runtime.ts";
 import { readTheme, setTheme, themeKey } from "../src/web/areas/site/chrome.tsx";
 import { nav } from "../src/web/nav.vibe";
 
@@ -47,7 +48,11 @@ function renderApp(path = location.pathname, entryState: unknown = null) {
   document.body.appendChild(el);
   const root = createRoot(el);
   act(() => {
-    root.render(<App runtime={runtime} path={location.pathname} />);
+    root.render(
+      <NavigationRuntime value={runtime}>
+        <App path={location.pathname} />
+      </NavigationRuntime>,
+    );
   });
   mounted.push(() => {
     act(() => root.unmount());

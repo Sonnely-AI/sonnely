@@ -1,10 +1,12 @@
 // spec/app/nav.md, "Story: Move around"
-import { Effect, Exit, type ManagedRuntime } from "effect";
-import { useCallback, useRef } from "react";
+import { Effect, Exit, Layer, ManagedRuntime } from "effect";
+import * as KeyValueStore from "effect/persistence/KeyValueStore";
+import { use, useCallback, useRef, useState } from "react";
 import { Machine } from "../../gen/app__nav.effect.vibe";
 import { useMachine } from "../../gen/app__nav.react.ts";
 import type { Page } from "../../gen/app__nav.ts";
-import { back, open } from "./nav.vibe";
+import { back, nav, open } from "./nav.vibe";
+import { NavigationRuntime, type NavRuntime } from "./nav-runtime.ts";
 import { pageOf, pathOf, redirectOf } from "./routes.ts";
 import { titleOf } from "./titles.ts";
 
@@ -14,10 +16,7 @@ export interface AreaModule {
 
 const areas = import.meta.glob<AreaModule>("./areas/*/index.tsx", { eager: true });
 
-type NavRuntime = ManagedRuntime.ManagedRuntime<Machine, unknown>;
-
 export interface AppProps {
-  runtime: NavRuntime;
   path: string;
 }
 
@@ -128,7 +127,24 @@ function attachBrowserNavigation(root: HTMLDivElement, runtime: NavRuntime, path
 }
 
 /** @model spec/app/nav.md */
-export function App({ runtime, path }: AppProps) {
+export function App({ path }: AppProps) {
+  const runtime = use(NavigationRuntime);
+  const [owned, setOwned] = useState<NavRuntime>();
+  const attach = useCallback((node: HTMLDivElement | null) => {
+    if (node === null || runtime !== null) return;
+    const browserRuntime = ManagedRuntime.make(Layer.provide(nav, KeyValueStore.layerStorage(() => localStorage)));
+    setOwned(browserRuntime);
+    return () => { void browserRuntime.dispose(); };
+  }, [runtime]);
+  const navigation = runtime ?? owned;
+  return (
+    <div ref={attach} className="contents">
+      {navigation !== undefined && <AppNavigation runtime={navigation} path={path} />}
+    </div>
+  );
+}
+
+function AppNavigation({ runtime, path }: { runtime: NavRuntime; path: string }) {
   const { state } = useMachine(runtime);
   const openedRef = useRef<{ path: string; runtime: NavRuntime } | null>(null);
   const attach = useCallback((root: HTMLDivElement | null) => {

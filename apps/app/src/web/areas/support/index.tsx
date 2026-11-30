@@ -1,7 +1,8 @@
 // spec/app/support.md, "Story: Open a request"; spec/app/support.md, "Story: Converse on a request"
+import { readDeviceValue, writeDeviceValue } from "../../device-store.vibe";
 import { LifeBuoy } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Alert, Button, Card, EmptyState, Input, Label, Textarea, cn, fieldFocus } from "@repo/ui";
+import { Select, Alert, Button, Card, EmptyState, Input, Label, Textarea, cn, fieldFocus } from "@repo/ui";
 import type { Page } from "../../../../gen/app__nav.ts";
 import { useSession } from "../../session.ts";
 import type { Ticket, TicketState } from "../../../../gen/app__support.ts";
@@ -40,7 +41,7 @@ export function render(page: Page): ReactNode {
 
 function readSeen() {
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(seenKey) ?? "{}");
+    const parsed: unknown = JSON.parse(readDeviceValue(seenKey) ?? "{}");
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
     return Object.fromEntries(
       Object.entries(parsed).filter((entry): entry is [string, number] => typeof entry[1] === "number" && Number.isFinite(entry[1])),
@@ -168,11 +169,11 @@ function NewRequest({ email, wallet, send }: { email?: string; wallet: string; s
           </div>
           <div className="grid gap-2">
             <Label htmlFor="support-topic">Topic</Label>
-            <select id="support-topic" name="topic" defaultValue="Workspace support" className={cn(fieldFocus, "h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-50")}>
+            <Select id="support-topic" name="topic" defaultValue="Workspace support" className={cn(fieldFocus, "h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-50")}>
               {topics.map((topic) => (
                 <option key={topic}>{topic}</option>
               ))}
-            </select>
+            </Select>
           </div>
           <div className="grid gap-2">
             <Label htmlFor="support-message">Message</Label>
@@ -202,7 +203,7 @@ function SignedInSupport({ wallet, reload }: { wallet: string; reload: () => voi
       if ((current[id] ?? 0) >= time) return current;
       const next = { ...current, [id]: time };
       try {
-        localStorage.setItem(seenKey, JSON.stringify(next));
+        writeDeviceValue(seenKey, JSON.stringify(next));
       } catch {
         return next;
       }

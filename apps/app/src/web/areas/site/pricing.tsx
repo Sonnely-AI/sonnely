@@ -1,12 +1,18 @@
 // spec/app/models.md, "Story: Filter the catalog"
 import { ArrowDown, ArrowRight, ArrowUpRight, Calculator, Fingerprint, KeyRound, Plus, ReceiptText, Terminal, Wallet } from "lucide-react";
-import { useState } from "react";
-import { Input } from "@repo/ui";
+import { useId, useState } from "react";
+import { Button, Input, Label, Select, cn } from "@repo/ui";
 import { creditBalance, formatRate, limits, requestCharge, routeRates } from "./data.ts";
 import { canonicalGroups, chatModels, chatModelRoute, liveStatuses, useLiveAvailability } from "./catalog-data.ts";
 import { CatalogCards } from "./catalog-cards.tsx";
-import { buttonAccent, buttonQuiet, eyebrow, sectionHead, textLink, siteContainer } from "./ui.ts";
+import { eyebrow, textLink, siteContainer } from "./ui.ts";
 import "./pricing.css";
+
+const pricingSection = "mt-[clamp(64px,8vw,112px)]";
+const pricingHeading = "mb-[clamp(24px,3.4vw,44px)] flex flex-wrap items-end justify-between gap-x-7.5 gap-y-3";
+const pricingHeadingText = "text-(length:--home-title) text-balance";
+const pricingField = "grid gap-1.75";
+const pricingLabel = "font-mono text-[11px] font-[550] leading-3.5 tracking-[0.05em] text-muted-foreground";
 
 const tokenPriced = (group: (typeof canonicalGroups)[number]) =>
   group.entries.some((entry) =>
@@ -27,6 +33,7 @@ function tokens(value: string, maximum: number) {
 }
 
 function CostExample() {
+  const fieldId = useId();
   const [modelId, setModelId] = useState(() => chatModelRoute(chatModels[0])?.modelId ?? "");
   const [input, setInput] = useState("10000");
   const [output, setOutput] = useState("1000");
@@ -41,12 +48,12 @@ function CostExample() {
       : requestCharge(rates, inputTokens, 0, outputTokens);
 
   return (
-    <section data-site-section id="estimate" aria-labelledby="pricing-estimate-title">
-      <div className={sectionHead}>
+    <section className={pricingSection} id="estimate" aria-labelledby="pricing-estimate-title">
+      <div className={pricingHeading} data-reveal="rise">
         <div>
-          <h2 id="pricing-estimate-title">Estimate a request.</h2>
+          <h2 className={pricingHeadingText} id="pricing-estimate-title">Estimate a request.</h2>
         </div>
-        <a href="#inference-rates" className={textLink}>
+        <a href="#inference-rates" className={cn(textLink, "min-h-9 self-end text-ring")}>
           Compare the full rate card <ArrowUpRight size={15} aria-hidden="true" />
         </a>
       </div>
@@ -56,13 +63,16 @@ function CostExample() {
             <Terminal size={13} aria-hidden="true" /> ~/pricing/estimate
             <span data-term-caret="" aria-hidden="true" />
           </span>
-          <span data-pricing="estimate-note">uncached text request · final token rates</span>
+          <span className="ms-auto text-muted-foreground" data-pricing="estimate-note">uncached text request · final token rates</span>
         </div>
-        <div className="grid" data-pricing="estimate-grid">
-          <div className="grid content-start" data-pricing="estimate-inputs">
-            <label>
-              <span>model</span>
-              <select value={modelId} onChange={(event) => setModelId(event.target.value)}>
+        <div
+          className="grid grid-cols-[minmax(0,1.05fr)_minmax(290px,0.95fr)] gap-[clamp(18px,2.6vw,34px)] px-(--home-inset) py-[clamp(16px,2.2vw,26px)] [@media(width<=900px)]:grid-cols-1"
+          data-pricing="estimate-grid"
+        >
+          <div className="grid content-start gap-3.75" data-pricing="estimate-inputs">
+            <div className={pricingField}>
+              <Label className={pricingLabel} htmlFor={fieldId + "-model"}>model</Label>
+              <Select id={fieldId + "-model"} className="bg-background" value={modelId} onChange={(event) => setModelId(event.target.value)}>
                 {chatModels.map((model) => {
                   const route = chatModelRoute(model)!;
                   return (
@@ -71,11 +81,13 @@ function CostExample() {
                     </option>
                   );
                 })}
-              </select>
-            </label>
-            <label>
-              <span>input tokens</span>
+              </Select>
+            </div>
+            <div className={pricingField}>
+              <Label className={pricingLabel} htmlFor={fieldId + "-input"}>input tokens</Label>
               <Input
+                id={fieldId + "-input"}
+                className="bg-background font-mono tabular-nums"
                 type="number"
                 inputMode="numeric"
                 min={0}
@@ -85,10 +97,12 @@ function CostExample() {
                 value={input}
                 onChange={(event) => setInput(event.target.value)}
               />
-            </label>
-            <label>
-              <span>output tokens</span>
+            </div>
+            <div className={pricingField}>
+              <Label className={pricingLabel} htmlFor={fieldId + "-output"}>output tokens</Label>
               <Input
+                id={fieldId + "-output"}
+                className="bg-background font-mono tabular-nums"
                 type="number"
                 inputMode="numeric"
                 min={0}
@@ -98,7 +112,7 @@ function CostExample() {
                 value={output}
                 onChange={(event) => setOutput(event.target.value)}
               />
-            </label>
+            </div>
           </div>
           <figure className="self-start" data-site-preview data-pricing="invoice" aria-label="Estimated charge">
             <figcaption>
@@ -107,7 +121,7 @@ function CostExample() {
             <div data-preview-part="body">
               <div data-preview-part="hero">
                 <strong>
-                  <output aria-live="polite">
+                  <output className="[font:inherit]" aria-live="polite">
                     {estimate === null ? "Check token counts" : creditBalance(estimate)}
                   </output>
                 </strong>
@@ -129,9 +143,9 @@ function CostExample() {
                   <dd>{formatRate(rates.Output ?? 0)}</dd>
                 </div>
               </dl>
-              <p data-pricing="invoice-note">
+              <small className="text-xs leading-normal text-muted-foreground" data-pricing="invoice-note">
                 Actual charges use reported usage and account for cached input.
-              </p>
+              </small>
             </div>
           </figure>
         </div>
@@ -168,14 +182,14 @@ function PricingEssentials() {
     },
   ] as const;
   return (
-    <section data-site-section aria-labelledby="pricing-essentials-title">
-      <div className={sectionHead}>
+    <section className={pricingSection} aria-labelledby="pricing-essentials-title">
+      <div className={pricingHeading} data-reveal="rise">
         <div>
-          <p className={eyebrow}>Terms of account</p>
-          <h2 id="pricing-essentials-title">Before traffic starts.</h2>
+          <p className={cn(eyebrow, "pb-2.5 text-muted-foreground")}>Terms of account</p>
+          <h2 className={pricingHeadingText} id="pricing-essentials-title">Before traffic starts.</h2>
         </div>
       </div>
-      <ul className="grid grid-cols-3 p-0" data-pricing="terms-grid" role="list">
+      <ul className="m-0 grid list-none grid-cols-3 gap-(--home-collection-gap) p-0 [@media(width<=900px)]:grid-cols-1" data-pricing="terms-grid" role="list">
         {terms.map(({ title, Icon, stage, copy, href, link }, index) => (
           <li key={title} data-gateway-tile data-reveal="rise">
             <div data-gateway-part="copy">
@@ -190,7 +204,7 @@ function PricingEssentials() {
                 <p>{copy}</p>
               </div>
             </div>
-            <a href={href} className={textLink}>
+            <a href={href} className={cn(textLink, "self-end")}>
               {link} <ArrowUpRight size={14} aria-hidden="true" />
             </a>
           </li>
@@ -203,16 +217,16 @@ function PricingEssentials() {
 function InferenceRates() {
   const live = useLiveAvailability();
   return (
-    <section data-site-section id="inference-rates" aria-labelledby="inference-rates-title">
-      <div className={sectionHead}>
+    <section className={pricingSection} id="inference-rates" aria-labelledby="inference-rates-title">
+      <div className={pricingHeading} data-reveal="rise">
         <div>
-          <h2 id="inference-rates-title">Inference rates.</h2>
-          <p data-pricing="rates-copy">
+          <h2 className={pricingHeadingText} id="inference-rates-title">Inference rates.</h2>
+          <p className="max-w-[62ch] pt-2.5 text-[0.9375rem] text-muted-foreground" data-pricing="rates-copy">
             Every rate comes from the same catalog the gateway uses. Open a model to compare
             provider routes and endpoint-specific fees.
           </p>
         </div>
-        <a href="/models" className={textLink}>
+        <a href="/models" className={cn(textLink, "min-h-9 self-end text-ring")}>
           Model catalog <ArrowUpRight size={15} aria-hidden="true" />
         </a>
       </div>
@@ -232,10 +246,10 @@ function PricingQuestions() {
     ["Do devnet payments create credits?", "Devnet payments verify the checkout path. Spendable credits require a verified mainnet payment."],
   ] as const;
   return (
-    <section className="mb-0" data-site-section data-site-split data-site-faq data-pricing="faq" aria-labelledby="pricing-questions-title">
+    <section className={cn(pricingSection, "mb-0")} data-site-split data-site-faq data-pricing="faq" aria-labelledby="pricing-questions-title">
       <div data-site-intro data-reveal="rise">
         <p className={eyebrow}>Notes on settlement</p>
-        <h2 id="pricing-questions-title">Pricing questions.</h2>
+        <h2 className={pricingHeadingText} id="pricing-questions-title">Pricing questions.</h2>
         <a className={textLink} href="/docs/billing">
           Credits and checkout <ArrowUpRight size={16} aria-hidden="true" />
         </a>
@@ -256,31 +270,38 @@ function PricingQuestions() {
 
 export function PricingPage() {
   return (
-    <div className={siteContainer} data-pricing="page">
-      <header className="grid items-end" data-pricing="hero">
+    <div className={cn(siteContainer, "pt-[clamp(30px,4.4vw,64px)] pb-[clamp(72px,8.5vw,118px)]")} data-pricing="page">
+      <header
+        className="grid grid-cols-[minmax(0,1fr)_minmax(300px,390px)] items-end gap-x-[clamp(24px,4.5vw,70px)] gap-y-6.5 [@media(width<=780px)]:grid-cols-1 [@media(width<=780px)]:items-start [@media(width<=780px)]:gap-6"
+        data-pricing="hero"
+      >
         <div className="grid justify-items-start min-w-0" data-pricing="hero-copy">
-          <p className={eyebrow}>Rate card · Sonnely</p>
-          <h1>
-            Pay for what you use<span>.</span>
+          <p className={cn(eyebrow, "pb-3.5 text-ring")}>Rate card · Sonnely</p>
+          <h1 className="max-w-[12ch] text-[clamp(46px,6.2vw,88px)] text-balance [@media(width<=780px)]:text-[clamp(40px,11.5vw,64px)]">
+            Pay for what you use<span className="text-ring">.</span>
           </h1>
-          <p data-pricing="hero-description">
+          <p className="max-w-[44ch] pt-4 text-[clamp(15px,1.35vw,18px)] text-muted-foreground" data-pricing="hero-description">
             Prepaid Solana credits, final inference rates and request charges that settle against
             real usage.
           </p>
-          <div data-site-actions>
-            <a href="#estimate" className={buttonAccent}>
-              Estimate a request <ArrowDown size={15} aria-hidden="true" />
-            </a>
-            <a href="#inference-rates" className={buttonQuiet}>
-              Browse rates <ArrowRight size={15} aria-hidden="true" />
-            </a>
+          <div className="mt-5.5 flex flex-wrap items-center gap-2.5">
+            <Button asChild size="touch" className="min-h-11.5">
+              <a href="#estimate">
+                Estimate a request <ArrowDown size={15} aria-hidden="true" />
+              </a>
+            </Button>
+            <Button asChild variant="outline" size="touch" className="min-h-11.5">
+              <a href="#inference-rates">
+                Browse rates <ArrowRight size={15} aria-hidden="true" />
+              </a>
+            </Button>
           </div>
         </div>
-        <figure className="self-end" data-site-preview data-pricing="hero-facts" aria-label="Pricing at a glance">
+        <figure className="self-end [@media(width<=780px)]:w-full" data-site-preview data-pricing="hero-facts" aria-label="Pricing at a glance">
           <figcaption>
             <ReceiptText size={14} aria-hidden="true" /> <strong>account summary</strong>
           </figcaption>
-          <div data-preview-part="body">
+          <div data-preview-part="body" data-preview-layout="facts">
             <dl>
               <div>
                 <dt>routable models</dt>

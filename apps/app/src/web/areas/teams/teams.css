@@ -3,10 +3,6 @@
   font-family: var(--font-sans);
 }
 
-[data-teams-root] select {
-  background-image: none;
-}
-
 [data-teams-root] [data-teams-part="panel"] :is(h2, h3, p, dl) {
   margin-block: 0;
 }

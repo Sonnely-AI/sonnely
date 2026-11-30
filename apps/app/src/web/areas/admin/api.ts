@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { parseSession } from "../../../session-view.vibe";
+import { browserJson } from "../../browser-transport.vibe";
 import * as Admin from "../../../../gen/app__admin.ts";
 import * as Crm from "../../../../gen/app__admin__crm.ts";
 import * as Deposits from "../../../../gen/app__billing__deposits.ts";
@@ -11,10 +13,6 @@ import type { ProviderId } from "../console/playground-data.ts";
 import { parseSupportState } from "../../../support-model.ts";
 
 const pageSize = 25;
-const SessionPayload = z.discriminatedUnion("tag", [
-  z.object({ tag: z.literal("SignedIn"), wallet: z.string().min(1) }),
-  z.object({ tag: z.literal("SignedOut") }),
-]);
 const OverviewPayload = z.object({
   registry: z.unknown(), crm: z.unknown(), usage: z.unknown(), support: z.unknown(),
   keys: z.unknown(), billing: z.unknown(), deposits: z.unknown(),
@@ -57,10 +55,8 @@ function operatorWallet(states: AdminStates) {
 }
 
 async function readSession() {
-  const response = await fetch("/api/session", { cache: "no-store" });
-  if (!response.ok) return undefined;
-  const payload = SessionPayload.safeParse(await response.json());
-  return payload.success ? payload.data : undefined;
+  const response = await browserJson("/api/session");
+  return response.ok ? parseSession(response.value) : undefined;
 }
 
 async function actingOperator() {
@@ -80,8 +76,8 @@ function customerBalance(states: AdminStates, wallet: string) {
 // spec/app/admin/index.md, "What the admin reads elsewhere"
 async function readMachines() {
   const session = await readSession();
-  const response = await fetch("/api/admin/overview", { cache: "no-store" });
-  const payload = response.ok ? OverviewPayload.safeParse(await response.json()) : undefined;
+  const response = await browserJson("/api/admin/overview");
+  const payload = response.ok ? OverviewPayload.safeParse(response.value) : undefined;
   const joined = payload?.success ? payload.data : undefined;
   return {
     session,
@@ -96,12 +92,8 @@ async function readMachines() {
 }
 
 async function postAdminRequest(path: string, event: unknown, fallback: string) {
-  const response = await fetch(path, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(event),
-  });
-  const payload = MachineReply.safeParse(await response.json().catch(() => undefined));
+  const response = await browserJson(path, { method: "POST", value: event });
+  const payload = MachineReply.safeParse(response.value);
   if (!response.ok || !payload.success || payload.data.ok === false) {
     throw new Error(payload.success ? payload.data.error ?? fallback : fallback);
   }
@@ -307,12 +299,12 @@ function overview(states: AdminStates) {
 export async function readOverview(): Promise<AdminOverviewData> {
   const [states, costs, reviews] = await Promise.all([
     readMachines(),
-    fetch("/api/admin/provider-costs", { cache: "no-store" }),
-    fetch("/api/admin/held-credit", { cache: "no-store" }),
+    browserJson("/api/admin/provider-costs"),
+    browserJson("/api/admin/held-credit"),
   ]);
   if (!costs.ok && costs.status !== 403) throw new Error("Provider cost reports are unavailable.");
-  const finance = costs.ok ? ProviderCosts.parse(await costs.json()) : undefined;
-  const creditRecovery = reviews.ok ? HeldCreditQueue.parse(await reviews.json()) : null;
+  const finance = costs.ok ? ProviderCosts.parse(costs.value) : undefined;
+  const creditRecovery = reviews.ok ? HeldCreditQueue.parse(reviews.value) : null;
   return { ...overview(states), finance, creditRecovery };
 }
 

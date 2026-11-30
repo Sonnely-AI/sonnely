@@ -1,0 +1,126 @@
+// spec/app/session.md, "Only an active session can sign out"
+import { FetchHttpClient, HttpBody, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
+import type { HttpMethod } from "effect/http/HttpMethod"
+
+type BrowserRequestOptions = Omit<RequestInit, "method"> & { method?: HttpMethod }
+
+error BrowserResponseUnavailable { path: string }
+error AudioReadFailure { message: string, cause: unknown }
+
+type JsonRequest = (
+  | { method: "GET" }
+  | { method: "POST"; value?: unknown; headers?: Record<string, string> }
+) & { signal?: AbortSignal }
+
+module browser {
+  export function bindFetch(signal: AbortSignal | null | undefined): typeof fetch {
+    return (input, init) => globalThis.fetch(input, signal
+      ? { ...init, signal: init?.signal ? AbortSignal.any([init.signal, signal]) : signal }
+      : init)
+  }
+
+  export function readDataUrl(blob: Blob, signal: AbortSignal) {
+    return new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      const abort = () => reader.abort()
+      signal.addEventListener("abort", abort, { once: true })
+      reader.onloadend = () => signal.removeEventListener("abort", abort)
+      reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "")
+      reader.onabort = () => reject(signal.reason)
+      reader.onerror = () => reject(reader.error)
+      reader.readAsDataURL(blob)
+    })
+  }
+
+  export interface StreamHandlers {
+    readonly open?: () => void
+    readonly message: (value: string) => void
+    readonly error: (closed: boolean) => void
+  }
+
+  export function openChannel(name: string, receive: (value: unknown) => void) {
+    if (typeof window === "undefined" || typeof window.BroadcastChannel !== "function") return
+    const channel = new window.BroadcastChannel(name)
+    channel.onmessage = (event) => receive(event.data)
+    return { post: (message: string) => channel.postMessage(message), close: () => channel.close() }
+  }
+
+  export function listen(path: string, handlers: StreamHandlers): () => void {
+    const source = new EventSource(path)
+    source.onopen = () => handlers.open?.()
+    source.onmessage = (event) => handlers.message(String(event.data))
+    source.onerror = () => handlers.error(source.readyState === EventSource.CLOSED)
+    return () => source.close()
+  }
+}
+
+import { bindFetch, listen, openChannel, readDataUrl, type StreamHandlers } from browser
+
+export function subscribeEvents(path: string, handlers: StreamHandlers): () => void {
+  return runCallback(scoped(effect {
+    try acquireRelease(sync(() => listen(path, handlers)), (close) => sync(close))
+    try never
+  }))
+}
+
+export function subscribeChannel(name: string, receive: (value: unknown) => void) {
+  let post: ((message: string) => void) | undefined
+  const close = runCallback(scoped(effect {
+    const channel = try acquireRelease(sync(() => openChannel(name, receive)), (value) => sync(() => value?.close()))
+    if (!channel) return
+    post = (message) => {
+      runCallback(Effect.ignore(Effect.try(() => channel.post(message))))
+    }
+    try never
+  }))
+  return { post: (message: string) => post?.(message), close }
+}
+
+effect function execute(request: HttpClientRequest.HttpClientRequest, options: BrowserRequestOptions) {
+  const transport = try sync(() => bindFetch(options.signal))
+  provide FetchHttpClient.layer, FetchHttpClient.Fetch = transport, FetchHttpClient.RequestInit = options, HttpClient.TracerPropagationEnabled = false {
+    return try HttpClient.execute(request)
+  }
+}
+
+// spec/app/gateway/requests.md, "Story: Serve a metered completion"
+effect function webResponse(path: string | URL, options: BrowserRequestOptions) {
+  const url = String(path)
+  const request = HttpClientRequest.make(options.method ?? "GET")(url, { headers: options.headers })
+  const body = options.body
+  const encoded = body === undefined || body === null
+    ? request
+    : HttpClientRequest.setBody(request, HttpBody.raw(body, { contentType: request.headers["content-type"] }))
+  const response = try execute(encoded, options)
+  const web = Option.getOrUndefined(HttpClientResponse.toWeb(response))
+  if (!web) throw new BrowserResponseUnavailable({ path: url })
+  return web
+}
+
+export function browserRequest(path: string | URL, options: BrowserRequestOptions = {}) {
+  return runPromise(webResponse(path, options))
+}
+
+effect function requestJson(path: string, options: JsonRequest = { method: "GET" }) {
+  const request = options.method === "GET"
+    ? HttpClientRequest.get(path)
+    : HttpClientRequest.post(path, { headers: options.headers })
+  const encoded = options.method === "POST" && options.value !== undefined
+    ? try HttpClientRequest.bodyJson(request, options.value)
+    : request
+  const response = try execute(encoded, { cache: "no-store", ...(options.signal ? { signal: options.signal } : {}) })
+  const value = response.json catch () => undefined
+  return { ok: response.status >= 200 && response.status < 300, status: response.status, value }
+}
+
+export function browserJson(path: string, options?: JsonRequest) {
+  return runPromise(requestJson(path, options))
+}
+
+// spec/app/gateway/requests.md, "Story: Serve a metered completion"
+export function blobDataUrl(blob: Blob, signal: AbortSignal) {
+  return Effect.runPromise(tryPromise({
+    try: (localSignal) => readDataUrl(blob, localSignal),
+    catch: (cause) => new AudioReadFailure({ message: cause instanceof Error ? cause.message : "Could not read audio.", cause }),
+  }), { signal })
+}

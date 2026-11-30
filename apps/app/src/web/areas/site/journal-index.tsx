@@ -1,4 +1,5 @@
 // spec/app/site/index.md, "Story: Check the service status"
+import { Button } from "@repo/ui";
 import { ArrowUpRight } from "lucide-react";
 import { useState } from "react";
 import { SearchField } from "../../search.tsx";
@@ -36,14 +37,14 @@ export function JournalIndex() {
       <div className="flex flex-wrap items-center justify-between gap-3" data-journal-part="tools">
         <div data-journal-part="topics" role="group" aria-label="Filter by topic">
           {topics.map((item) => (
-            <button
+            <Button variant="ghost" size="auto"
               key={item}
               type="button"
               aria-pressed={item === topic}
               onClick={() => setTopic(item)}
             >
               {item}
-            </button>
+            </Button>
           ))}
         </div>
         <SearchField

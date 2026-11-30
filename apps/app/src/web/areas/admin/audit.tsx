@@ -1,5 +1,6 @@
 // spec/app/admin/crm.md, "Story: Read the audit log"
-import { Button, Input } from "@repo/ui";
+import { CopyButton } from "../../../components/CopyButton.tsx";
+import { Table, Select, Button, Input } from "@repo/ui";
 import { useState, type ComponentProps, type FormEvent } from "react";
 import { Download, Search } from "lucide-react";
 import type { Audit } from "../../../../gen/app__admin.ts";
@@ -7,7 +8,6 @@ import { shorten } from "../console/bits.tsx";
 import { readAudit } from "./api.ts";
 import { useAdminRead } from "./use-admin-read.ts";
 import { EmptyState, Pill, Skeleton } from "./ui.tsx";
-import { CopyButton } from "./copy-button.tsx";
 
 type AuditRow = Pick<Audit, "actor" | "summary"> & {
   id: string;
@@ -162,7 +162,7 @@ export function AdminLogs() {
           </Button>
         </form>
         <div className="w-full sm:w-44">
-          <select
+          <Select
             className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
             aria-label="Time range"
             value={filters.days}
@@ -176,7 +176,7 @@ export function AdminLogs() {
             <option value="30">Last 30 days</option>
             <option value="90">Last 90 days</option>
             <option value="all">All time</option>
-          </select>
+          </Select>
         </div>
       </div>
       {state?.error ? (
@@ -189,13 +189,12 @@ export function AdminLogs() {
         <>
           {page.page.length ? (
             <div
-              data-cards-wrap
-              className="overflow-x-auto rounded-md border border-border"
+              className="overflow-x-auto rounded-md border border-border [@media(width<=720px)]:overflow-visible [@media(width<=720px)]:border-0 [@media(width<=720px)]:bg-transparent [@media(width<=720px)]:p-0"
               role="region"
               aria-labelledby="logs-heading"
               tabIndex={0}
             >
-              <table className="w-full" data-cards>
+              <Table className="w-full" mobileCards>
                 <thead>
                   <tr>
                     <th scope="col">Time (UTC)</th>
@@ -235,7 +234,7 @@ export function AdminLogs() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             </div>
           ) : (
             <EmptyState

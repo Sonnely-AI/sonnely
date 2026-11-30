@@ -1,3 +1,6 @@
+import { parseWalletChallenge } from "../../../session-view.vibe";
+import { browserJson } from "../../browser-transport.vibe";
+import { Button, textLinkClass } from "@repo/ui";
 // spec/app/session.md, "Story: Sign in with a wallet"
 import { useId, useRef, useState, useSyncExternalStore } from "react";
 import { z } from "zod";
@@ -11,7 +14,6 @@ import {
   SolanaSignMessage,
   SolanaSignOffchainMessage,
   SolanaSignTransaction,
-  type SolanaSignInInput,
   type SolanaSignInOutput,
 } from "@solana/wallet-standard-features";
 import { ChevronDown, Wallet as WalletIcon } from "lucide-react";
@@ -19,21 +21,13 @@ import { shorten } from "./bits.tsx";
 import { notifySessionChange } from "../../session.ts";
 import { canAuthenticateWallet, isMobileAdapter, mobileAdapterName, registerMobileWallet, solanaWalletClients } from "./solana-wallet.ts";
 
-async function sessionRequest<T>(task: string, data?: unknown): Promise<T> {
-  const response = await fetch(
-    "/api/session/" + task,
-    data === undefined
-      ? { cache: "no-store" }
-      : {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(data),
-          cache: "no-store",
-        },
-  );
-  const payload = (await response.json().catch(() => ({}))) as { error?: string };
-  if (!response.ok) throw new Error(payload.error || "The wallet request failed.");
-  return payload as T;
+async function postSession(task: "challenge" | "verify", data: unknown, signal: AbortSignal): Promise<unknown> {
+  const response = await browserJson("/api/session/" + task, { method: "POST", value: data, signal });
+  if (!response.ok) {
+    const error = z.object({ error: z.string().optional() }).safeParse(response.value);
+    throw new Error(error.data?.error || "The wallet request failed.");
+  }
+  return response.value;
 }
 
 type BillingCluster = "mainnet" | "devnet";
@@ -51,9 +45,9 @@ const billingClusterListeners = new Set<() => void>();
 let billingClusterRead: BillingClusterRead = { status: "idle", cluster: "mainnet" };
 
 async function loadBillingCluster(signal: AbortSignal): Promise<BillingCluster | undefined> {
-  const response = await fetch("/api/billing/config", { cache: "no-store", signal });
+  const response = await browserJson("/api/billing/config", { method: "GET", signal });
   if (!response.ok) return undefined;
-  const config = billingConfigSchema.safeParse(await response.json());
+  const config = billingConfigSchema.safeParse(response.value);
   if (!config.success) return undefined;
   return "cluster" in config.data ? config.data.cluster : "mainnet";
 }
@@ -156,9 +150,9 @@ export function WalletControl({
     const account = chainAccounts[0];
     if (!account) throw new Error(`Select an account that supports Solana ${cluster}.`);
     walletClient.wallet.selectAccount(account);
-    const { input, message } = await sessionRequest<{ input: SolanaSignInInput; message: string }>("challenge", {
-      wallet: account.address,
-    });
+    const challenge = parseWalletChallenge(await postSession("challenge", { wallet: account.address }, abortSignal));
+    if (!challenge || challenge.input.address !== account.address) throw new Error("The wallet challenge was invalid.");
+    const { input, message } = challenge;
     let signature: readonly number[];
     let signedMessage: readonly number[] | undefined;
     let signedMessageFormat: SolanaSignInOutput["signedMessageFormat"];
@@ -193,7 +187,7 @@ export function WalletControl({
       }
     }
     abortSignal.throwIfAborted();
-    await sessionRequest("verify", { wallet: account.address, signature, signedMessage, signedMessageFormat });
+    await postSession("verify", { wallet: account.address, signature, signedMessage, signedMessageFormat }, abortSignal);
     notifySessionChange();
     if (!(await onSignIn(account.address))) throw new Error("The workspace session refused this wallet.");
     closeWallet();
@@ -218,10 +212,12 @@ export function WalletControl({
         closeWallet();
       }}
     >
-      <button
+      <Button
         type="button"
         ref={triggerRef}
         data-wallet-button=""
+        variant="outline"
+        size="touch"
         aria-label={signedInWallet ? `${walletLabel}, wallet options` : walletLabel}
         aria-controls={open ? panelId : undefined}
         aria-expanded={open}
@@ -237,7 +233,7 @@ export function WalletControl({
         <WalletIcon size={16} aria-hidden="true" />
         <span data-wallet-button-label="">{walletLabel}</span>
         <ChevronDown size={14} data-wallet-button-chevron="" aria-hidden="true" />
-      </button>
+      </Button>
       {open && (
         <div id={panelId} data-wallet-pop="">
           <strong>{signedInWallet ? "Wallet connection" : "Solana wallets"}</strong>
@@ -246,8 +242,8 @@ export function WalletControl({
             <p role="status">Looking for Solana wallets…</p>
           ) : wallets.length ? (
             wallets.map((wallet) => (
-              <button
-                data-wallet-action=""
+              <Button
+                data-wallet-action="" variant="outline" size="touch" className="w-full"
                 type="button"
                 key={wallet.name}
                 onClick={() => {
@@ -257,19 +253,19 @@ export function WalletControl({
                 disabled={busy}
               >
                 {wallet.name === mobileAdapterName ? "Solana mobile wallet" : wallet.name}
-              </button>
+              </Button>
             ))
           ) : (
             <>
               <p>Open this page in your Solana wallet’s browser on mobile. On Seeker, use Chrome.</p>
-              <a data-wallet-guide="" href="/docs/quickstart#set-up-your-workspace">
+              <a className={textLinkClass} data-wallet-guide="" href="/docs/quickstart#set-up-your-workspace">
                 Wallet setup guide
               </a>
             </>
           )}
           {signedInWallet && (
-            <button
-              data-wallet-action=""
+            <Button
+              data-wallet-action="" variant="outline" size="touch" className="w-full"
               type="button"
               disabled={busy}
               onClick={() => {
@@ -278,7 +274,7 @@ export function WalletControl({
               }}
             >
               Sign out
-            </button>
+            </Button>
           )}
           {busy && <p role="status">Waiting for wallet or server…</p>}
           {failure && (

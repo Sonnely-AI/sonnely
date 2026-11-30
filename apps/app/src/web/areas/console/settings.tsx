@@ -1,4 +1,6 @@
 // spec/app/console/index.md, "Story: Set up the workspace profile"; spec/app/console/index.md, "Story: Choose how this device shows the console"; spec/app/console/index.md, "Story: Choose whether the workspace keeps chat history"; spec/app/console/chat.md, "Story: Erase what the workspace keeps"; spec/app/session.md, "Story: Sign in with a wallet"
+import { FailureNotice } from "../../../components/FailureNotice.tsx";
+import { CopyButton } from "../../../components/CopyButton.tsx";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { CircleHelp, Code2, FileText, MonitorSmartphone, Settings, Shield, Trash2 } from "lucide-react";
 import { Button, Card, Checkbox, Input, Label } from "@repo/ui";
@@ -7,7 +9,7 @@ import { useRemote, type Remote } from "../../remote.ts";
 import { ThemeSwitch } from "../site/chrome.tsx";
 import { MotionSwitch } from "../site/motion.tsx";
 import { useConsoleShell, useWorkspaceSession, type WorkspaceSessionRemote } from "./frame.tsx";
-import { CopyButton, Failure, WorkspaceHeading, date, shorten } from "./bits.tsx";
+import { WorkspaceHeading, date, shorten } from "./bits.tsx";
 
 const usernameHelp = "Use 3–24 letters, numbers, or underscores. Start with a letter.";
 const fieldValue = (fields: FormData, name: string) => {
@@ -199,7 +201,7 @@ function SettingsContent() {
         title="Settings"
         description="Edit your profile and choose how this device displays the console."
       />
-      <Failure message={error || settings.error || session.error || ""} />
+      <FailureNotice className="break-words" message={error || settings.error || session.error || ""} />
       {notice && (
         <p role="status" className="text-sm text-primary">
           {notice}
@@ -215,7 +217,7 @@ function SettingsContent() {
             <PreferenceCopy title="Solana wallet">
               {wallet ? shorten(wallet) : "Connect a wallet to manage your account."}
             </PreferenceCopy>
-            {wallet && <CopyButton value={wallet} label="Copy address" />}
+            {wallet && <CopyButton variant="ghost" value={wallet} label="Copy address" />}
           </div>
           {wallet && (
             <form className="grid gap-4" onSubmit={(event) => void rename(event)} key={wallet + (state?.name ?? "") + (state?.username ?? "")}>

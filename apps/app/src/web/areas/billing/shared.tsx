@@ -1,8 +1,6 @@
 // spec/app/billing/deposits.md, "Story: Open a payment intent"
-import { Check, Copy } from "lucide-react";
-import { useState } from "react";
+import { readDeviceValue, writeDeviceValue } from "../../device-store.vibe";
 import { z } from "zod";
-import { Alert, Button } from "@repo/ui";
 import type { Intent } from "../../../../gen/app__billing__deposits.ts";
 
 const scale = 1_000_000;
@@ -94,14 +92,14 @@ const paymentMetaSchema = z.record(
 
 export function readPaymentMeta() {
   try {
-    return paymentMetaSchema.parse(JSON.parse(localStorage.getItem("sonnely.billing.paymentMeta") ?? "{}"));
+    return paymentMetaSchema.parse(JSON.parse(readDeviceValue("sonnely.billing.paymentMeta") ?? "{}"));
   } catch {
     return {};
   }
 }
 
 export function writePaymentMeta(value: Record<string, PaymentMeta>) {
-  localStorage.setItem("sonnely.billing.paymentMeta", JSON.stringify(value));
+  writeDeviceValue("sonnely.billing.paymentMeta", JSON.stringify(value));
 }
 
 export function paymentUri(intent: Intent, recipient: string, mint: string) {
@@ -123,26 +121,4 @@ export function inferredSolPrice(intent: Intent) {
 
 export function focusHeading(node: HTMLHeadingElement | null) {
   node?.focus();
-}
-
-export function Failure({ message }: { message: string | undefined }) {
-  return message ? <Alert variant="destructive" className="bg-secondary">{message}</Alert> : null;
-}
-
-export function CopyButton({ value, label = "Copy", text = label }: { value: string; label?: string; text?: string }) {
-  const [status, setStatus] = useState("");
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(value);
-      setStatus("Copied");
-    } catch {
-      setStatus("Copy failed");
-    }
-  }
-  return (
-    <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => void copy()} aria-label={status || label}>
-      {status === "Copied" ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
-      <span>{status || text}</span>
-    </Button>
-  );
 }

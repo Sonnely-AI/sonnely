@@ -1,15 +1,11 @@
 import { ManagedRuntime } from "effect";
 import { useSyncExternalStore } from "react";
 import { machine as chatMachine, type Machine as ChatMachine } from "../../gen/app__console__chat.effect.vibe";
+import { parseSession, type WorkspaceSession } from "../session-view.vibe";
+import { browserJson, subscribeChannel, subscribeEvents } from "./browser-transport.vibe";
 import { bindSessionWallet, suspendSessionWallet, type Remote } from "./remote.ts";
 
-export type WorkspaceSession =
-  | { tag: "SignedOut" }
-  | {
-      tag: "SignedIn";
-      wallet: string;
-      sessions?: Array<{ digest: string; createdAt: number; expiresAt: number; state: string; current: boolean }>;
-    };
+export type { WorkspaceSession } from "../session-view.vibe";
 
 export interface PrivateChatSession {
   readonly key: string;
@@ -33,16 +29,18 @@ function holdChat(key: string, digest: string | undefined, runtime = ManagedRunt
 }
 
 async function readSession(): Promise<WorkspaceSession> {
-  const response = await fetch("/api/session", { cache: "no-store" });
+  const response = await browserJson("/api/session");
   if (!response.ok) throw new Error(`session request failed (HTTP ${response.status})`);
-  return (await response.json()) as WorkspaceSession;
+  const session = parseSession(response.value);
+  if (!session) throw new Error("session snapshot malformed");
+  return session;
 }
 
 let current: SessionSnapshot & { privateChat?: HeldChat };
 const listeners = new Set<() => void>();
-let source: EventSource | undefined;
+let source: (() => void) | undefined;
 let refreshGeneration = 0;
-let channel: BroadcastChannel | undefined;
+let channel: ReturnType<typeof subscribeChannel> | undefined;
 const sessionChanged = "changed";
 
 // spec/app/session.md, "Only an active session can sign out"
@@ -54,7 +52,7 @@ function rekeyStream(login: string | undefined) {
   streamLogin = login;
   streamBound = true;
   if (!changed || !source) return;
-  source.close();
+  source();
   source = undefined;
   if (listeners.size > 0) openStream();
 }
@@ -108,9 +106,9 @@ async function refresh(): Promise<WorkspaceSession | undefined> {
 }
 
 async function send(input: unknown) {
-  if ((input as { type?: string })?.type !== "signOut") return false;
+  if (typeof input !== "object" || input === null || !("type" in input) || input.type !== "signOut") return false;
   try {
-    const response = await fetch("/api/session/signout", { method: "POST" });
+    const response = await browserJson("/api/session/signout", { method: "POST" });
     if (!response.ok) throw new Error(`sign out failed (HTTP ${response.status})`);
     refreshGeneration += 1;
     publish({ tag: "SignedOut" });
@@ -129,23 +127,26 @@ function openStream() {
 }
 
 function connectStream() {
-  const opened = new EventSource("/api/session/stream");
+  const opened = subscribeEvents("/api/session/stream", {
+    message: (message) => {
+      if (source !== opened) return;
+      try {
+        const session = parseSession(JSON.parse(message));
+        if (session) publish(session, undefined);
+        else reportSessionError("stream snapshot malformed");
+      } catch {
+        reportSessionError("stream snapshot malformed");
+      }
+    },
+    error: () => {
+      if (source === opened) reportSessionError("stream disconnected");
+    },
+  });
   source = opened;
-  opened.onmessage = (message) => {
-    if (source !== opened) return;
-    try {
-      publish(JSON.parse(String(message.data)) as WorkspaceSession, undefined);
-    } catch {
-      reportSessionError("stream snapshot malformed");
-    }
-  };
-  opened.onerror = () => {
-    if (source === opened) reportSessionError("stream disconnected");
-  };
 }
 
 function revalidateSession() {
-  source?.close();
+  source?.();
   source = undefined;
   current = { ...current, state: undefined, error: undefined, revalidating: true };
   current.privateChat?.controller.abort();
@@ -155,15 +156,13 @@ function revalidateSession() {
 }
 
 function openSessionChannel() {
-  if (channel || typeof window === "undefined" || typeof window.BroadcastChannel !== "function") return;
-  channel = new window.BroadcastChannel("sonnely-session");
-  channel.onmessage = (event) => {
-    if (event.data === sessionChanged) revalidateSession();
-  };
+  channel ??= subscribeChannel("sonnely-session", (message) => {
+    if (message === sessionChanged) revalidateSession();
+  });
 }
 
 export function notifySessionChange() {
-  channel?.postMessage(sessionChanged);
+  channel?.post(sessionChanged);
 }
 
 function subscribe(listener: () => void) {
@@ -176,8 +175,10 @@ function subscribe(listener: () => void) {
   return () => {
     listeners.delete(listener);
     if (listeners.size === 0) {
-      source?.close();
+      source?.();
       source = undefined;
+      channel?.close();
+      channel = undefined;
     }
   };
 }

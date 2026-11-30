@@ -1,8 +1,7 @@
 import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { Check, ChevronDown, Copy, SlidersHorizontal } from "lucide-react";
-import { Alert, Button, EmptyState, cn } from "@repo/ui";
-import "./data-rows.css";
+import { ChevronDown, SlidersHorizontal } from "lucide-react";
+import { Button, EmptyState, cn } from "@repo/ui";
 
 export const mobileCardTable = cn(
   "max-[721px]:overflow-x-visible max-[721px]:border-0",
@@ -76,47 +75,12 @@ export function WorkspaceHeading({
   );
 }
 
-type CopyStatus = "idle" | "copied" | "failed";
-
-export function CopyButton({ value, label = "Copy", quiet = true, className = "" }: { value: string; label?: string; quiet?: boolean; className?: string }) {
-  const [status, setStatus] = useState<CopyStatus>("idle");
-  const statusLabel = status === "copied" ? "Copied" : status === "failed" ? "Copy failed" : null;
-  const reset = () => setStatus("idle");
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(value);
-      setStatus("copied");
-    } catch {
-      setStatus("failed");
-    }
-  }
-  return (
-    <Button
-      type="button"
-      variant={quiet ? "ghost" : "outline"}
-      size="sm"
-      className={cn("gap-1.5", className)}
-      aria-label={statusLabel ?? label}
-      onBlur={reset}
-      onPointerLeave={reset}
-      onClick={() => void copy()}
-    >
-      {status === "copied" ? <Check size={15} aria-hidden /> : <Copy size={15} aria-hidden />}
-      {statusLabel ?? label}
-    </Button>
-  );
-}
-
 export function Empty({ title, children, icon }: { title: string; children: ReactNode; icon: ReactNode }) {
   return (
     <EmptyState title={title} icon={icon} className="rounded-lg border border-border bg-card px-6 py-14">
       {children}
     </EmptyState>
   );
-}
-
-export function Failure({ message }: { message: string }) {
-  return message ? <Alert variant="destructive" className="break-words">{message}</Alert> : null;
 }
 
 export function Detail({ label, children, mono = false }: { label: string; children: ReactNode; mono?: boolean }) {

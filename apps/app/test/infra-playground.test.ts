@@ -1,7 +1,7 @@
 // spec/app/console/chat.md, "Story: Converse with a model"
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Layer, Scheduler } from "effect";
+import { ConfigProvider, Layer, Scheduler } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as Session from "../gen/app__session.effect.vibe";
@@ -52,6 +52,7 @@ function makeApp(seed?: (dir: string) => void) {
   const appLayer = Layer.provideMerge(chatApi, state).pipe(
     Layer.provide(HttpServer.layerServices),
     Layer.provideMerge(scheduler),
+    Layer.provideMerge(ConfigProvider.layer(ConfigProvider.fromEnv())),
   );
   const app = HttpRouter.toWebHandler(appLayer);
   cleanups.push(() => app.dispose());
@@ -126,8 +127,8 @@ describe("playground inference honesty", () => {
     process.env.NEAR_AI_API_KEY = "test-provider-key";
     type CapturedChat = { stream?: boolean; messages: { role: string; content: string }[] };
     const calls: CapturedChat[] = [];
-    vi.stubGlobal("fetch", (_input: RequestInfo | URL, init?: RequestInit) => {
-      const payload = JSON.parse(typeof init?.body === "string" ? init.body : "{}") as CapturedChat;
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const payload = await new Request(input, init).json() as CapturedChat;
       calls.push(payload);
       if (payload.stream === true) {
         const sse = [
@@ -171,8 +172,8 @@ describe("playground inference honesty", () => {
   it("answers an inline conversation without the machine keeping any of it", async () => {
     process.env.NEAR_AI_API_KEY = "test-provider-key";
     const calls: { messages?: { role: string; content: string }[] }[] = [];
-    vi.stubGlobal("fetch", (_input: RequestInfo | URL, init?: RequestInit) => {
-      const payload = JSON.parse(typeof init?.body === "string" ? init.body : "{}") as { messages?: { role: string; content: string }[] };
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const payload = await new Request(input, init).json() as { messages?: { role: string; content: string }[] };
       calls.push(payload);
       const sse = [
         `data: ${JSON.stringify({ id: "eph-stream", object: "chat.completion.chunk", created: 1, model: chatModel, choices: [{ index: 0, delta: { content: "hi" }, finish_reason: null }] })}\n\n`,

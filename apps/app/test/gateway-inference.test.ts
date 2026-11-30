@@ -1,6 +1,5 @@
-import { Readable } from "node:stream";
-import { text as readStreamText } from "node:stream/consumers";
-import { Effect, Layer } from "effect";
+import { ConfigProvider, Effect, Stream, Layer } from "effect";
+import { HttpServerResponse } from "effect/http";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as Admin from "../gen/app__admin.effect.vibe";
@@ -11,8 +10,10 @@ import * as Requests from "../gen/app__gateway__requests.effect.vibe";
 import * as Referrals from "../gen/app__admin__referrals.effect.vibe";
 import * as Teams from "../gen/app__teams.effect.vibe";
 import * as Usage from "../gen/app__usage.effect.vibe";
+import { chatStream } from "../src/api/gateway/chat-stream.vibe";
 import { inferChat, openMeter, settleMeter } from "../src/api/gateway.vibe";
-import { callChatCandidates, chatSseResponse, keyStatusPayload, parseSpecialized, sliceTopResults, upstreamTimeouts, type ChatRoute, type StreamFinal } from "../src/api/gateway/providers.ts";
+import { callChatCandidates } from "../src/api/gateway/provider-io.vibe";
+import { keyStatusPayload, parseSpecialized, sliceTopResults, upstreamTimeouts, type ChatRoute, type StreamFinal } from "../src/api/gateway/providers.ts";
 
 const wallet = "test-wallet";
 const stateLayer = () =>
@@ -53,7 +54,7 @@ describe("gateway inference", () => {
       const requests = yield* Requests.Machine;
       return { status: response.status, endpoint: (yield* requests.get()).requests[0]?.endpoint };
     });
-    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer())));
+    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer()), Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv())));
     expect(result).toEqual({ status: 200, endpoint: "BatchChatCompletions" });
   });
 
@@ -61,11 +62,12 @@ describe("gateway inference", () => {
   it("sends a NEAR-shaped upstream request and settles usage instead of the whole reserve", async () => {
     process.env.NEAR_AI_API_KEY = "test-provider-key";
     const calls: { url: string; authorization: string; body: Record<string, unknown> }[] = [];
-    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
       calls.push({
-        url: typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url,
-        authorization: new Headers(init?.headers).get("authorization") ?? "",
-        body: JSON.parse(typeof init?.body === "string" ? init.body : "") as Record<string, unknown>,
+        url: request.url,
+        authorization: request.headers.get("authorization") ?? "",
+        body: await request.json() as Record<string, unknown>,
       });
       return Promise.resolve(new Response(
         JSON.stringify({
@@ -117,7 +119,7 @@ describe("gateway inference", () => {
       const keyAfter = (yield* keys.get()).keys[0];
       return { response, rows, ledgerRows, keyAfter };
     });
-    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer())));
+    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer()), Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv())));
     expect(result.response.status).toBe(200);
     expect(calls[0]?.url).toBe("https://cloud-api.near.ai/v1/chat/completions");
     expect(calls[0]?.authorization).toBe("Bearer test-provider-key");
@@ -144,18 +146,14 @@ describe("gateway inference", () => {
     const body = new Response(sse).body;
     if (!body) throw new Error("missing stream");
     let final: StreamFinal | undefined;
-    const streamed = chatSseResponse({
+    const streamed = new Response(Stream.toReadableStream(chatStream({
       upstream: body,
       model: "requested/model",
       includeUsage: true,
       rememberId: () => undefined,
-      settle: (usage) => {
-        final = usage;
-        return Promise.resolve(undefined);
-      },
-    });
-    const text = await streamed.response.text();
-    await streamed.finished;
+      settle: (usage) => Effect.sync(() => { final = usage; }),
+    })));
+    const text = await streamed.text();
     expect(text).toContain('"model":"requested/model"');
     expect(text).toContain('"content":"hello"');
     expect(text).toContain('"prompt_tokens":3');
@@ -189,10 +187,8 @@ describe("gateway inference", () => {
       const requests = yield* Requests.Machine;
       return { response, ledger, usage, requests, keys };
     });
-    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer())));
-    const body = result.response.body;
-    if (body._tag !== "Raw" || !(body.body instanceof Readable)) throw new Error("expected a stream response");
-    const streamed = await readStreamText(body.body);
+    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer()), Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv())));
+    const streamed = await HttpServerResponse.toWeb(result.response).text();
     const state = await Effect.runPromise(Effect.gen(function* () {
       return {
         rows: (yield* result.usage.get()).rows,
@@ -235,10 +231,8 @@ describe("gateway inference", () => {
       const requests = yield* Requests.Machine;
       return { response, ledger, usage, requests, keys };
     });
-    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer())));
-    const body = result.response.body;
-    if (body._tag !== "Raw" || !(body.body instanceof Readable)) throw new Error("expected a stream response");
-    await readStreamText(body.body).catch(() => "");
+    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer()), Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv())));
+    await HttpServerResponse.toWeb(result.response).text();
     const state = await Effect.runPromise(Effect.gen(function* () {
       return {
         rows: (yield* result.usage.get()).rows,
@@ -276,7 +270,7 @@ describe("gateway inference", () => {
         rate: { endpoint: "chat/completions", modelId: "deepseek-ai/DeepSeek-V4.1-Flash-1017", input: 1, cache: -1, output: 1, request: -1, session: -1 },
         estimate: 1,
       };
-      const attempt = callChatCandidates({ model: "deepseek-ai/DeepSeek-V4.1-Flash-1017", messages: [{ role: "user", content: "hello" }] }, [route], "secret");
+      const attempt = Effect.runPromise(callChatCandidates({ model: "deepseek-ai/DeepSeek-V4.1-Flash-1017", messages: [{ role: "user", content: "hello" }] }, [route], "secret"));
       const rejection = expect(attempt).rejects.toThrow();
       await vi.advanceTimersByTimeAsync(upstreamTimeouts.headersMs);
       await rejection;
@@ -286,7 +280,7 @@ describe("gateway inference", () => {
         providerSignal = init?.signal;
         return Promise.resolve(new Response("stream", { headers: { "content-type": "text/event-stream" } }));
       });
-      const response = await callChatCandidates({ model: "deepseek-ai/DeepSeek-V4.1-Flash-1017", messages: [{ role: "user", content: "hello" }], stream: true }, [route], "secret");
+      const response = await Effect.runPromise(callChatCandidates({ model: "deepseek-ai/DeepSeek-V4.1-Flash-1017", messages: [{ role: "user", content: "hello" }], stream: true }, [route], "secret"));
       await vi.advanceTimersByTimeAsync(upstreamTimeouts.headersMs);
       expect(providerSignal?.aborted).toBe(false);
       expect(await response.response.text()).toBe("stream");
@@ -313,7 +307,7 @@ describe("gateway inference", () => {
         const response = yield* inferChat({ model: "deepseek-ai/DeepSeek-V4.1-Flash-1017", messages: [{ role: "user", content: "hello" }] }, key, wallet, "timeout-ref");
         return { response, ledger };
       });
-      const running = Effect.runPromise(program.pipe(Effect.provide(stateLayer())));
+      const running = Effect.runPromise(program.pipe(Effect.provide(stateLayer()), Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv())));
       await vi.advanceTimersByTimeAsync(upstreamTimeouts.headersMs);
       const result = await running;
       const ledgerRows = await Effect.runPromise(Effect.gen(function* () {
@@ -340,7 +334,7 @@ describe("gateway inference", () => {
       const usage = yield* Usage.Machine;
       return { response, ledger, usage };
     });
-    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer())));
+    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer()), Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv())));
     const state = await Effect.runPromise(Effect.gen(function* () {
       return { ledgerRows: (yield* result.ledger.get()).entries, rows: (yield* result.usage.get()).rows };
     }));
@@ -362,7 +356,7 @@ describe("gateway inference", () => {
       const response = yield* inferChat({ model: "deepseek-ai/DeepSeek-V4.1-Flash-1017", messages: [{ role: "user", content: "hello" }] }, key, wallet, "staging-ref");
       return { response, ledger };
     });
-    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer())));
+    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer()), Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv())));
     const ledgerRows = await Effect.runPromise(Effect.gen(function* () {
       return (yield* result.ledger.get()).entries;
     }));
@@ -399,7 +393,7 @@ describe("gateway inference", () => {
       const active = yield* inferChat(input, undefined, "active-wallet", "active-ref");
       return { suspended, active, ledger };
     });
-    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer())));
+    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer()), Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv())));
     const ledgerRows = await Effect.runPromise(Effect.gen(function* () {
       return (yield* result.ledger.get()).entries;
     }));
@@ -425,7 +419,7 @@ describe("gateway inference", () => {
       const requests = yield* Requests.Machine;
       return { first, second, keys, ledger, usage, requests };
     });
-    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer())));
+    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer()), Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv())));
     const state = await Effect.runPromise(Effect.gen(function* () {
       return {
         key: (yield* result.keys.get()).keys[0],

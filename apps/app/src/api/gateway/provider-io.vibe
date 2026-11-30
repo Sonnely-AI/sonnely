@@ -1,0 +1,162 @@
+// spec/app/gateway/requests.md, "Story: Serve a metered completion"
+import { SecureClient } from "tinfoil"
+import { HttpClientRequest } from "effect/http"
+import { outboundJson, outboundResponse, requestLifetime, requestSignal } from "../outbound.vibe"
+import { withDeadline } from "./deadline.vibe"
+import {
+  type ChatAttempt,
+  type ChatInput,
+  type ChatRoute,
+  type ProviderKey,
+  type RealtimeSelection,
+  type SpecializedSelection,
+  type UpstreamBody,
+  type UpstreamCall,
+  parseChatCompletion,
+  parseNearBillingCosts,
+  phalaReceiptId,
+  providerUrls,
+  specializedBody,
+  upstreamChatBody,
+  upstreamTimeouts,
+  verifyNearEvidence,
+  verifyPhalaEvidence,
+} from "./providers.ts"
+
+module node {
+  export function decodeMultipart(bytes: ArrayBuffer, contentType: string) {
+    return new Response(bytes, { headers: { "content-type": contentType } }).formData()
+  }
+}
+import { decodeMultipart } from node
+
+error ProviderVerificationUnavailable { message: string }
+
+const tinfoilClient = new SecureClient({ userCacheSecret: "sonnely-explicit-scope" })
+const piiClient = new SecureClient({ enclaveURL: "https://pii-filter.tinfoil.sh", configRepo: "tinfoilsh/confidential-pii-cpu", transport: "tls" })
+
+effect function tinfoilEvidence(client: SecureClient) {
+  const document = try Effect.try(() => client.getVerificationDocument())
+  if (!document.securityVerified || !document.releaseDigest)
+    throw new ProviderVerificationUnavailable({ message: "Tinfoil router verification is unavailable." })
+  return { status: "attested_router" as const, config_repo: document.configRepo, release_digest: document.releaseDigest }
+}
+
+effect function fetchTinfoil(path: `/v1/${string}` | "/redact", init: RequestInit, lifetime?: AbortSignal): UpstreamCall!unknown {
+  const client = path === "/redact" ? piiClient : tinfoilClient
+  try Effect.tryPromise(() => client.ready())
+  try tinfoilEvidence(client)
+  const response = try Effect.tryPromise((signal) => {
+    const request = requestSignal(signal, lifetime)
+    request.throwIfAborted()
+    return client.fetch(path, { ...init, signal: request })
+  })
+  const evidence = tinfoilEvidence(client) catch () => undefined
+  if (evidence === undefined) {
+    Effect.tryPromise(() => response.body?.cancel() ?? Promise.resolve()) catch () => undefined
+    throw new ProviderVerificationUnavailable({ message: "Tinfoil router verification is unavailable." })
+  }
+  return { response, evidence }
+}
+
+export effect function openRealtimeUpstream(selection: RealtimeSelection) {
+  if (selection.provider !== "tinfoil")
+    throw new ProviderVerificationUnavailable({ message: "Realtime transcription is unavailable on this provider." })
+  try Effect.tryPromise(() => tinfoilClient.ready())
+  try tinfoilEvidence(tinfoilClient)
+  return try Effect.tryPromise(() => tinfoilClient.createWebSocket("/v1/realtime?model=" + encodeURIComponent(selection.upstreamModel), {
+    wsOptions: { headers: { Authorization: "Bearer " + selection.key }, handshakeTimeout: 10_000, maxPayload: 64_000 },
+  }))
+}
+
+export effect function readChatCompletion(response: Response) {
+  const text = try Effect.tryPromise(() => response.text())
+  return try Effect.try(() => parseChatCompletion(text))
+}
+
+export effect function multipartForm(request: HttpServerRequest.HttpServerRequest, contentType: string) {
+  const bytes = try request.arrayBuffer
+  return try Effect.tryPromise(() => decodeMultipart(bytes, contentType))
+}
+
+error NoChatCandidate { message: string }
+
+effect function postProvider(
+  provider: ProviderKey,
+  path: `/v1/${string}` | "/redact",
+  payload: UpstreamBody,
+  stream: boolean,
+  parent?: AbortSignal,
+): UpstreamCall!unknown {
+  const lifetime = try Effect.try(() => requestLifetime(stream ? undefined : upstreamTimeouts.totalMs, parent))
+  const headers: Record<string, string> = payload.kind === "json"
+    ? { Authorization: "Bearer " + provider.key, "Content-Type": "application/json" }
+    : { Authorization: "Bearer " + provider.key }
+  const call = effect {
+    if (provider.provider === "tinfoil") {
+      return try fetchTinfoil(path, { method: "POST", headers, body: payload.body }, lifetime)
+    }
+    const request = HttpClientRequest.post(providerUrls[provider.provider] + path, { headers })
+    const outbound = payload.kind === "json"
+      ? HttpClientRequest.bodyText(request, payload.body, "application/json")
+      : HttpClientRequest.bodyFormData(request, payload.body)
+    return { response: try outboundResponse(outbound, lifetime) }
+  }
+  return try withDeadline(call, upstreamTimeouts.headersMs, () => "The provider did not return headers before its deadline.")
+}
+
+export effect function callChatCandidates(input: ChatInput, candidates: ChatRoute[], cacheSecret: string, signal?: AbortSignal): ChatAttempt!unknown {
+  const fallback = input.provider?.allow_fallbacks === true
+  for (const [index, candidate] of candidates.entries()) {
+    const body = try Effect.try(() => upstreamChatBody(input, candidate, cacheSecret))
+    const attempt = try postProvider(candidate, "/v1/chat/completions", { kind: "json", body }, input.stream === true, signal)
+    if (
+      !fallback ||
+      attempt.response.status !== 429 ||
+      index === candidates.length - 1 ||
+      attempt.response.headers.has("inference-id") ||
+      attempt.response.headers.has("x-receipt-id")
+    ) return { ...attempt, candidate, body }
+    try sync(() => { void attempt.response.body?.cancel().catch(() => undefined) })
+  }
+  throw new NoChatCandidate({ message: "No chat candidate was available." })
+}
+
+export effect function callSpecialized(endpoint: string, selection: SpecializedSelection, input: Record<string, unknown> | FormData) {
+  const path: "/redact" | `/v1/${string}` = endpoint === "redact" ? "/redact" : `/v1/${endpoint}`
+  const payload = try Effect.try(() => specializedBody(selection, input))
+  return try postProvider(selection, path, payload, false)
+}
+
+export effect function nearBillingCosts(key: string, requestIds: readonly string[]) {
+  const request = try HttpClientRequest.bodyJson(
+    HttpClientRequest.post(providerUrls["near-ai"] + "/v1/billing/costs", { headers: { Authorization: "Bearer " + key } }),
+    { requestIds },
+  )
+  const payload = try outboundJson(request, 12_000)
+  return try Effect.try(() => parseNearBillingCosts(payload, requestIds))
+}
+
+export effect function nearEvidence(completionId: string, key: string, model: string, requestHash: string, responseHash: string) {
+  if (!/^[a-zA-Z0-9_-]{1,200}$/.test(completionId)) return { status: "unavailable" as const }
+  const request = HttpClientRequest.get(providerUrls["near-ai"] + "/v1/signature/" + completionId, {
+    urlParams: { signing_algo: "ecdsa" },
+    headers: { Accept: "application/json", Authorization: "Bearer " + key },
+  })
+  return effect {
+    const payload = try outboundJson(request, 2_500)
+    return try Effect.try(() => verifyNearEvidence(payload, model, requestHash, responseHash))
+  } catch () => ({ status: "unavailable" as const })
+}
+
+export effect function phalaEvidence(reference: string | undefined, key: string, completionId: string, upstreamModel: string, requestHash: string, responseHash: string) {
+  const receiptId = try Effect.try(() => phalaReceiptId(reference))
+  if (!receiptId) return { status: "unavailable" as const }
+  const request = HttpClientRequest.get(providerUrls.phala + "/v1/aci/receipts/" + receiptId, {
+    headers: { Authorization: "Bearer " + key },
+  })
+  return effect {
+    const payload = try outboundJson(request, 2_500)
+    return try Effect.try(() => verifyPhalaEvidence(payload, receiptId, completionId, upstreamModel, requestHash, responseHash))
+  } catch () => ({ status: "unavailable" as const })
+}

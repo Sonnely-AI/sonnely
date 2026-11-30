@@ -22,6 +22,7 @@ import {
   workloadNames,
 } from "./data.ts";
 import { useSyncExternalStore } from "react";
+import { browserJson } from "../../browser-transport.vibe";
 import { z } from "zod";
 import { groupCatalog } from "./catalog-groups.ts";
 import type { CatalogDisplayEntry, CatalogRateKind, CatalogStatus } from "./catalog-cards.tsx";
@@ -117,12 +118,12 @@ let liveRequested = false;
 async function loadAvailability() {
   try {
     const [modelsAnswer, inventoryAnswer] = await Promise.all([
-      fetch(apiBasePath + "/models"),
-      fetch(apiBasePath + "/provider-models"),
+      browserJson(apiBasePath + "/models"),
+      browserJson(apiBasePath + "/provider-models"),
     ]);
     if (!modelsAnswer.ok || !inventoryAnswer.ok) return;
-    const models = liveModelsSchema.safeParse(await modelsAnswer.json());
-    const inventory = liveInventorySchema.safeParse(await inventoryAnswer.json());
+    const models = liveModelsSchema.safeParse(modelsAnswer.value);
+    const inventory = liveInventorySchema.safeParse(inventoryAnswer.value);
     if (!models.success || !inventory.success) return;
     liveSnapshot = {
       loaded: true,

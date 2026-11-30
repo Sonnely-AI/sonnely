@@ -14,17 +14,6 @@
       --site-reveal-shift: 18px;
     }
 
-    [data-site-shell][data-motion="on"] .home :is(.resource-row:first-child) {
-      view-timeline-name: --home-artwork;
-    }
-
-    [data-site-shell][data-motion="on"] .home .resource-row:first-child::before {
-      animation: home-artwork-drift linear both;
-      animation-timeline: --home-artwork;
-      animation-range: cover 0% cover 100%;
-      inset-block-start: -16px;
-    }
-
     @keyframes home-artwork-drift {
       from {
         translate: 0 -12px;

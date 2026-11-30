@@ -100,20 +100,49 @@ DATABASE_URL="$TEST_POSTGRES_URL" pnpm -C apps/app exec vitest run test/store-pe
 
 ## Vibestack Studio
 
-After the frozen install, run these commands from the repository root.
+From the repository root after the frozen install, generate the application and
+shared UI catalogs, then start Studio.
 
 ```sh
 pnpm build
-pnpm -C packages/ui exec spec stories gen
-pnpm studio
+pnpm -C apps/app exec spec stories gen --check
+pnpm -C packages/ui exec spec stories gen --check
+pnpm studio --port 0
 ```
 
-The story generator supplies Studio's component catalog. Open the localhost
-URL printed in the terminal and use Stories, States, or Layout to inspect
-the Sonnely project. `pnpm studio --port 0` lets the OS choose a free port.
+Open the localhost URL printed in the terminal. **Stories** lists the generated
+application and component examples. **States** opens the state machines from
+[`spec/`](spec/index.md), and **Layout** opens the layout surface. Studio comes
+from the official `vibestack-studio` archive pinned alongside the compiler in
+[the workspace catalog](pnpm-workspace.yaml).
 
-Studio's server and interface come from the official `vibestack-studio`
-archive pinned alongside the compiler in [the workspace catalog](pnpm-workspace.yaml).
+Application examples use the same React components as the live app. Open
+**App / App** for route previews and the individual component stories for
+curated props and variations. Disable the element inspector to interact with
+the Studio preview. Vibestack Studio 0.2.1 renders component exports directly.
+Use an App route to exercise its normal providers and navigation. For a
+component that needs a story decorator, such as a section that lives under
+`ConsoleFrame`, open its generated Storybook story.
+
+```sh
+pnpm -C apps/app exec storybook dev --port 6006 --no-open
+pnpm test:browser
+```
+
+The Chromium browser task checks generated stories for rendering and
+accessibility. Studio and Storybook show presentation states, including the
+wallet gate at protected routes. Use the running app and the corresponding
+journey tests to exercise wallet signing, metering, payments and operator
+mutations through their application boundaries.
+
+| Workflow | Studio and Storybook examples | Application journey |
+| --- | --- | --- |
+| Landing, catalog and docs | App home and catalog, CatalogCards, DocsPage, Blocks | [Public pages](apps/app/test/site.test.vibe), [model discovery](apps/app/test/models.test.vibe), [OpenAPI](apps/app/test/docs-openapi.test.ts) |
+| Wallet, onboarding, settings and teams | App settings and teams, WalletGate, Onboarding, SettingsSection | [Onboarding](apps/app/test/onboarding-focus.test.tsx), [session streams](apps/app/test/session-streams.test.tsx), [workspace journeys](apps/app/test/app.test.vibe) |
+| Playground and inference | App conversation, ChatSection, Playground | [Playground](apps/app/test/console-chat.test.ts), [gateway inference](apps/app/test/gateway-inference.test.ts) |
+| Keys, activity and usage | App keys, activity and usage, LogsSection, BatchSection | [Gateway requests](apps/app/test/gateway-inference.test.ts), [request logs](apps/app/test/console-logs-pipeline.test.ts), [usage export](apps/app/test/usage-export.test.ts) |
+| Billing and support | App billing and support, CreditRecovery, SupportFeedback | [Billing and recovery](apps/app/test/billing-payments.test.tsx), [admin and support API](apps/app/test/admin-api.test.ts) |
+| Operations | AdminWorkspace, AdminOverview, CustomersTable, TraceList, TicketList | [Admin access and management](apps/app/test/admin-api.test.ts), [payouts](apps/app/test/payouts-api.test.ts) |
 
 ## Architecture
 
@@ -130,7 +159,7 @@ the boundary that runs it.
 | Wallet sign-in, workspace preferences, API keys, teams and support | [Session spec](spec/app/session.md), [console spec](spec/app/console/index.md), [keys](spec/app/keys.md), [teams](spec/app/teams.md), [support](spec/app/support.md) | The [session shell](apps/app/src/api/session.vibe) verifies Solana signatures before sending typed events. The [machine transport](apps/app/src/machines.vibe) streams authorized snapshots to React. |
 | Chat, API inference, batch, realtime and usage | [Gateway specs](spec/app/gateway/index.md), [console specs](spec/app/console/index.md), [usage spec](spec/app/usage.md) | The [gateway shell](apps/app/src/api/gateway.vibe) connects the HTTP API and provider I/O to generated request and metering transitions. The [gateway journey](apps/app/test/gateway-inference.test.ts) exercises this boundary. |
 | Deposits, balances, payouts and operations | [Billing specs](spec/app/billing/index.md), [admin specs](spec/app/admin/index.md) | The [billing shell](apps/app/src/api/billing.vibe) supplies chain evidence to the generated deposit and ledger machines. The [admin shell](apps/app/src/api/admin.vibe) enforces wallet roles when applying operator transitions. |
-| Persistence and recovery | [Server composition](apps/app/src/main.vibe), [storage adapter](apps/app/src/store.ts), [PostgreSQL adapter](apps/app/src/postgres-store.ts) | Generated `stored(key)` layers consume Effect's `KeyValueStore`. Sonnely supplies file or PostgreSQL storage, including the data cutover and writer policy. |
+| Persistence and recovery | [Server composition](apps/app/src/main.vibe), [storage adapter](apps/app/src/store.vibe), [PostgreSQL adapter](apps/app/src/postgres-store.vibe) | Generated `stored(key)` layers consume Effect's `KeyValueStore`. Sonnely supplies file or PostgreSQL storage, including the data cutover and writer policy. |
 
 The [upstream full-stack example](https://github.com/lalalune/vibestack/tree/v0.2.1/examples/fullstack)
 implements HTTP synchronization in its shell and uses generated React hooks
@@ -140,6 +169,24 @@ selects a runtime decoder by machine name. Whole snapshots use generated
 state decoders. Authorized projections validate the fields they publish
 and use generated decoders for their nested data. Operator role changes
 update the admin registry, CRM and referral views on the open connection.
+
+The [browser transport](apps/app/src/web/browser-transport.vibe) owns HTTP,
+event-stream subscriptions and cross-tab channels. The [session schema](apps/app/src/session-view.vibe)
+types what the server emits and validates what the browser receives.
+[Device preferences](apps/app/src/web/device-store.vibe) use Effect’s Web
+Storage layer. The browser socket lifecycle for [realtime transcription](apps/app/src/web/areas/console/realtime.vibe)
+uses Effect Socket. Batch uses [scoped native IndexedDB and Web Locks](apps/app/src/web/areas/console/batch-storage.vibe)
+for existing per-wallet checkpoints and cross-tab writer exclusion. The
+stock persistence layer covers key-value storage and has no IndexedDB or
+Web Locks adapter at the pinned version.
+
+The app and Studio load the same [design tokens](packages/design-system/tokens.json)
+and [UI library](packages/ui/src/index.ts). React components use Tailwind
+utilities for their own layout and shared controls for actions, forms, and
+data tables. Product artwork, Markdown output, animation, and responsive
+compositions use selectors scoped to their own feature. Command navigation
+and onboarding use the browser’s modal top layer to preserve their
+feature-specific keyboard and dismissal behavior.
 
 [Wallet-scoped machines](apps/app/src/fleet.vibe) borrow from Effect's `RcMap`
 for the lifetime of a request or stream. Effect's `Cache` retains up to 200
@@ -155,10 +202,10 @@ inference key and checkpoint ID so the gateway looks up the same attempt.
 `KeyValueStore` to the generated machines, background workers and readiness
 endpoint. Separately started PostgreSQL runtimes acquire their own writer lock.
 
-The [file store](apps/app/src/store.ts) uses Effect's `KeyValueStore.layerFileSystem`
+The [file store](apps/app/src/store.vibe) uses Effect's `KeyValueStore.layerFileSystem`
 and replaces its direct writes with same-directory atomic renames. An upstream
 atomic write option would let Sonnely use the layer directly. Moving the
-[PostgreSQL store](apps/app/src/postgres-store.ts) to Effect's `KeyValueStore.layerSql`
+[PostgreSQL store](apps/app/src/postgres-store.vibe) to Effect's `KeyValueStore.layerSql`
 requires migrating existing `machine_state` rows to Effect's storage schema.
 Keep the advisory writer lock and file cutover guard around either SQL layer.
 

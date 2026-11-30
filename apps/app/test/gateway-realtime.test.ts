@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { createServer, request as httpRequest, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { Effect, Exit, Layer, Schema, Scope } from "effect";
+import { ConfigProvider, Effect, Exit, Layer, Schema, Scope } from "effect";
 import { HttpRouter } from "effect/http";
 import { generateKeyPairSigner } from "@solana/kit";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
@@ -22,10 +22,15 @@ import { sessionApi } from "../src/api/session.vibe";
 
 const realtimeUpstream = vi.hoisted(() => ({ open: vi.fn() }));
 
-vi.mock("../src/api/gateway/providers.ts", async (importOriginal) => {
-  const actual = await importOriginal<object>();
-  return { ...actual, openRealtimeUpstream: realtimeUpstream.open };
-});
+vi.mock("tinfoil", () => ({
+  SecureClient: class {
+    ready() { return Promise.resolve(); }
+    getVerificationDocument() {
+      return { securityVerified: true, configRepo: "test/router", releaseDigest: "test-digest" };
+    }
+    createWebSocket = realtimeUpstream.open;
+  },
+}));
 
 const wallet = "realtime-test-wallet";
 const bearer = "realtime-test-secret";
@@ -88,7 +93,7 @@ async function startGateway() {
     const port = yield* Effect.promise(() => listen(server));
     return { server, scope, wss, port, keys, ledger, usage, requests, referrals } satisfies GatewayRuntime;
   });
-  return Effect.runPromise(program.pipe(Effect.provide(stateLayer())));
+  return Effect.runPromise(program.pipe(Effect.provide(stateLayer()), Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv())));
 }
 
 async function stopGateway(runtime: GatewayRuntime) {

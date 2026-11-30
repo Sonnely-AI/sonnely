@@ -1,0 +1,43 @@
+// spec/app/nav.md, "Story: Move around"
+import * as KeyValueStore from "effect/persistence/KeyValueStore"
+
+module browser {
+  export function platformStorage() {
+    return window.localStorage
+  }
+}
+import { platformStorage } from browser
+
+error DeviceStorageUnavailable { cause: unknown }
+
+effect function deviceStorage() {
+  const storage = try Effect.try({
+    try: () => platformStorage(),
+    catch: (cause) => new DeviceStorageUnavailable({ cause }),
+  })
+  return KeyValueStore.layerStorage(() => storage)
+}
+
+effect function getDeviceValue(key: string) {
+  const layer = try deviceStorage()
+  provide layer {
+    const store = try KeyValueStore.KeyValueStore
+    return try store.get(key)
+  }
+}
+
+effect function setDeviceValue(key: string, value: string) {
+  const layer = try deviceStorage()
+  provide layer {
+    const store = try KeyValueStore.KeyValueStore
+    try store.set(key, value)
+  }
+}
+
+export function readDeviceValue(key: string) {
+  return Effect.runSync(getDeviceValue(key))
+}
+
+export function writeDeviceValue(key: string, value: string) {
+  Effect.runSync(setDeviceValue(key, value))
+}

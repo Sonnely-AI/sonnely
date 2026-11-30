@@ -7,7 +7,9 @@ import { sessionBoundFrames } from "../machines.vibe"
 import { authenticatedSession } from "./session.vibe"
 import { bearerKey, failMeter, newRef, openMeter, servedKey, settleMeter } from "./gateway.vibe"
 import type { MeterOpen } from "./gateway.vibe"
-import { openRealtimeUpstream, realtimeRoute } from "./gateway/providers.ts"
+import { providerConfiguration } from "./gateway/provider-config.vibe"
+import { openRealtimeUpstream } from "./gateway/provider-io.vibe"
+import { realtimeRoute } from "./gateway/providers.ts"
 import { parseRealtimeClientFrame, parseRealtimeProviderFrame, realtimeClientMessage, realtimeModelId } from "./gateway/realtime.ts"
 
 const noStore = { "cache-control": "no-store" }
@@ -336,7 +338,8 @@ export effect function realtime() {
   }
 
   const owner = key?.wallet ?? session?.wallet ?? ""
-  const selectedResult = try Effect.try(() => realtimeRoute(model))
+  const config = try providerConfiguration()
+  const selectedResult = try Effect.try(() => realtimeRoute(model, config))
   if (!selectedResult.ok) return try oops(selectedResult.message, selectedResult.status)
   const selection = selectedResult.value
   const ref = try Effect.try(() => newRef())
@@ -347,7 +350,7 @@ export effect function realtime() {
   }
   const meter = opened.meter
   const providerAt = try Clock.currentTimeMillis
-  const upstreamWebSocket = tryPromise(() => openRealtimeUpstream(selection)) catch () => undefined
+  const upstreamWebSocket = openRealtimeUpstream(selection) catch () => undefined
   if (upstreamWebSocket == undefined) {
     try failMeter(meter, false)
     return try oops("The realtime provider is unavailable. Nothing was served, so nothing was charged.", 502, "sonnely_error")

@@ -1,7 +1,8 @@
 // spec/app/usage.md, "Story: Roll usage up"
+import { CopyButton } from "../../../components/CopyButton.tsx";
 import { ArrowUpRight, BarChart3, Download } from "lucide-react";
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { Alert, Button, Card, cn } from "@repo/ui";
+import { Table, Select, Alert, Button, Card, cn } from "@repo/ui";
 import type { Page } from "../../../../gen/app__nav.ts";
 import { totals as rollUsage, within, type Row, type Status, type Totals } from "../../../../gen/app__usage.ts";
 import { catalog } from "../../../../gen/app__console__catalog.ts";
@@ -9,7 +10,6 @@ import { balanceOf } from "../../../../gen/app__billing__ledger.ts";
 import { useRemote } from "../../remote.ts";
 import { ConsoleFrame, useWorkspaceSession } from "../console/frame.tsx";
 import {
-  CopyButton,
   FilterPanel,
   WorkspaceHeading,
   creditBalance,
@@ -45,7 +45,6 @@ const statusValues: Record<string, Status> = { complete: "Complete", failed: "Fa
 const statusNames: Record<Status, string> = { Complete: "complete", Failed: "failed", Pending: "pending", Unreported: "unreported" };
 const captionClass = "text-sm text-muted-foreground";
 const controlLabelClass = "grid gap-1 text-sm text-muted-foreground";
-const selectClass = "h-9 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm text-foreground";
 const tableWrapClass = "overflow-x-auto rounded-md border border-border";
 const tableClass = "w-full border-collapse text-left text-sm";
 const tableHeadClass = "border-b border-border px-3 py-2 font-mono text-xs font-medium uppercase tracking-wide text-muted-foreground";
@@ -131,7 +130,7 @@ function Segmented<T extends string>({
   return (
     <div className="inline-flex flex-wrap gap-1 rounded-md border border-border bg-card p-1" aria-label={label}>
       {options.map((option) => (
-        <button
+        <Button variant="ghost" size="auto"
           type="button"
           key={option.value}
           aria-pressed={option.value === value}
@@ -142,7 +141,7 @@ function Segmented<T extends string>({
           onClick={() => onChoose(option.value)}
         >
           {option.label}
-        </button>
+        </Button>
       ))}
     </div>
   );
@@ -205,10 +204,10 @@ function UsageFiltersPanel({
       <section aria-label="Usage filters" className="gap-3 p-4">
         <FilterPanel label="Filter usage" active={Object.values(filters).filter(Boolean).length}>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <label className={controlLabelClass}>Provider<select ref={providerFilterRef} className={selectClass} value={filters.provider} onChange={(event) => onChange("provider", event.target.value)}><option value="">All providers</option>{providerIds.map((id) => <option key={id} value={id}>{providerNames[id]}</option>)}</select></label>
-            <label className={controlLabelClass}>Model<select className={selectClass} value={filters.model} onChange={(event) => onChange("model", event.target.value)}><option value="">All models</option>{filters.model && !modelIds.includes(filters.model) && <option value={filters.model}>{usageModelName(filters.model)}</option>}{modelIds.map((id) => <option key={id} value={id}>{usageModelName(id)}</option>)}</select></label>
-            <label className={controlLabelClass}>API key<select className={selectClass} value={filters.key} onChange={(event) => onChange("key", event.target.value)}><option value="">All keys</option>{filters.key && !keyOptions.some(([key]) => key === filters.key) && <option value={filters.key}>Selected key</option>}{keyOptions.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-            <label className={controlLabelClass}>Status<select className={selectClass} value={filters.status} onChange={(event) => onChange("status", event.target.value)}><option value="">All statuses</option>{Object.entries(statusValues).map(([value, status]) => <option key={value} value={value}>{usageStates[status]}</option>)}</select></label>
+            <label className={controlLabelClass}>Provider<Select ref={providerFilterRef} className="min-w-0 px-2" value={filters.provider} onChange={(event) => onChange("provider", event.target.value)}><option value="">All providers</option>{providerIds.map((id) => <option key={id} value={id}>{providerNames[id]}</option>)}</Select></label>
+            <label className={controlLabelClass}>Model<Select className="min-w-0 px-2" value={filters.model} onChange={(event) => onChange("model", event.target.value)}><option value="">All models</option>{filters.model && !modelIds.includes(filters.model) && <option value={filters.model}>{usageModelName(filters.model)}</option>}{modelIds.map((id) => <option key={id} value={id}>{usageModelName(id)}</option>)}</Select></label>
+            <label className={controlLabelClass}>API key<Select className="min-w-0 px-2" value={filters.key} onChange={(event) => onChange("key", event.target.value)}><option value="">All keys</option>{filters.key && !keyOptions.some(([key]) => key === filters.key) && <option value={filters.key}>Selected key</option>}{keyOptions.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</Select></label>
+            <label className={controlLabelClass}>Status<Select className="min-w-0 px-2" value={filters.status} onChange={(event) => onChange("status", event.target.value)}><option value="">All statuses</option>{Object.entries(statusValues).map(([value, status]) => <option key={value} value={value}>{usageStates[status]}</option>)}</Select></label>
           </div>
           {stateReady && (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
@@ -265,7 +264,7 @@ function UsageChart({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="usage-chart-heading" className="text-base font-semibold">{metric} by day</h2>
           <div className="flex flex-wrap items-end gap-2">
-            <label className={controlLabelClass}>Chart metric<select className={selectClass} value={metric} onChange={(event) => onMetric(usageMetric(event.target.value))}>{usageChartMetrics.map((value) => <option key={value}>{value}</option>)}</select></label>
+            <label className={controlLabelClass}>Chart metric<Select className="min-w-0 px-2" value={metric} onChange={(event) => onMetric(usageMetric(event.target.value))}>{usageChartMetrics.map((value) => <option key={value}>{value}</option>)}</Select></label>
             <Segmented label="Chart view" value={view} onChoose={onView} options={[{ value: "Chart", label: "Chart" }, { value: "Table", label: "Table" }]} />
           </div>
         </div>
@@ -290,10 +289,10 @@ function UsageChart({
           </>
         ) : (
           <div className={cn(tableWrapClass, "max-h-80 overflow-y-auto")}>
-            <table className={tableClass}>
+            <Table className={tableClass}>
               <thead><tr><th scope="col" className={tableHeadClass}>Date (UTC)</th><th scope="col" className={tableHeadClass}>{metric}</th></tr></thead>
               <tbody>{series.map(({ time, value }) => <tr key={time}><th scope="row" className={cn(tableCellClass, "font-medium")}>{date(time)}</th><td className={tableCellClass}>{metricValue(value)}</td></tr>)}</tbody>
-            </table>
+            </Table>
           </div>
         )}
       </section>
@@ -323,12 +322,12 @@ function UsageBreakdown({
           <h2 id="request-breakdown" className="text-base font-semibold">Request breakdown</h2>
           <div className="flex flex-wrap items-end gap-2">
             <Segmented label="Group usage" value={group} onChoose={onGroup} options={usageGroups.map((value) => ({ value, label: "By " + value.toLowerCase() }))} />
-            <label className={controlLabelClass}>Sort groups<select className={selectClass} value={order} onChange={(event) => onOrder(breakdownOrder(event.target.value))}>{Object.entries(breakdownOrders).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+            <label className={controlLabelClass}>Sort groups<Select className="min-w-0 px-2" value={order} onChange={(event) => onOrder(breakdownOrder(event.target.value))}>{Object.entries(breakdownOrders).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></label>
           </div>
         </div>
         {entries.length ? (
           <div data-usage="card-table" className={cn(tableWrapClass, mobileCardTable)} role="region" aria-labelledby="request-breakdown" tabIndex={0}>
-            <table className={tableClass}>
+            <Table className={tableClass}>
               <thead><tr>{[group, "Requests", "Failed", "Input", "Cached input", "Output", "Spend", "Held"].map((value) => <th scope="col" className={tableHeadClass} key={value}>{value}</th>)}</tr></thead>
               <tbody>
                 {entries.map((entry) => (
@@ -344,7 +343,7 @@ function UsageBreakdown({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
         ) : <p className={captionClass}>{activityStatus}</p>}
       </section>
@@ -361,7 +360,7 @@ function RecentRequests({ rows }: { rows: Row[] }) {
           <a className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline" href="/console/logs">Open request logs <ArrowUpRight size={15} aria-hidden="true" /></a>
         </div>
         <div data-usage="card-table" className={cn(tableWrapClass, mobileCardTable)} role="region" aria-labelledby="recent-request-references" tabIndex={0}>
-          <table className={tableClass}>
+          <Table className={tableClass}>
             <thead><tr><th scope="col" className={tableHeadClass}>Request</th><th scope="col" className={tableHeadClass}>Tokens</th><th scope="col" className={tableHeadClass}>Billing</th></tr></thead>
             <tbody>
               {rows.slice(0, 25).map((row) => (
@@ -369,7 +368,7 @@ function RecentRequests({ rows }: { rows: Row[] }) {
                   <th scope="row" className={cn(tableCellClass, "font-medium whitespace-normal")}>
                     {usageModelName(row.model)}
                     <div className="mt-1 flex flex-wrap items-center gap-1 text-sm font-normal text-muted-foreground">
-                      {date(row.time)} · {providerNames[providerIdsByMachine[row.provider]]} · <CopyButton value={row.id} label="Copy request reference" />
+                      {date(row.time)} · {providerNames[providerIdsByMachine[row.provider]]} · <CopyButton variant="ghost" value={row.id} label="Copy request reference" />
                     </div>
                     <a className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline" href={"/console/logs?request=" + encodeURIComponent(row.id)}>View request details</a>
                   </th>
@@ -378,7 +377,7 @@ function RecentRequests({ rows }: { rows: Row[] }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
         <a className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline" href="/contact">Get help with a charge <ArrowUpRight size={15} aria-hidden /></a>
       </section>
@@ -484,11 +483,11 @@ function UsageConsole() {
         </Button>
         <label className={controlLabelClass}>
           Date range
-          <select className={selectClass} value={range} onChange={(event) => withCurrentTime(setRange)(usageRange(event.target.value))}>
+          <Select className="min-w-0 px-2" value={range} onChange={(event) => withCurrentTime(setRange)(usageRange(event.target.value))}>
             <option value={7}>Last 7 days</option>
             <option value={30}>Last 30 days</option>
             <option value={90}>Last 90 days</option>
-          </select>
+          </Select>
         </label>
       </WorkspaceHeading>
       {error && <Alert variant="destructive">{error}</Alert>}

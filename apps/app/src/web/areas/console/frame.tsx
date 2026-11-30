@@ -1,6 +1,6 @@
 // spec/app/console/index.md, "Story: Set up the workspace profile"
 import { Fragment, createContext, use, useCallback, useRef, useState, type ReactNode, type Ref } from "react";
-import { Button } from "@repo/ui";
+import { Button, textLinkClass } from "@repo/ui";
 import {
   Activity,
   ArrowUpRight,
@@ -34,6 +34,7 @@ import { CommandMenu } from "./command-menu.tsx";
 import { Onboarding } from "./onboarding.tsx";
 import { TermsAcceptance, termsVersion } from "./terms-acceptance.tsx";
 import { useBillingCluster, WalletControl } from "./wallet.tsx";
+import { browserJson } from "../../browser-transport.vibe";
 import "./console.css";
 
 export type { WorkspaceSession };
@@ -140,7 +141,7 @@ export interface ConsoleShell {
   chooseTheme: (theme: Theme) => Promise<boolean>;
 }
 
-export const ConsoleShellContext = createContext<ConsoleShell | null>(null);
+const ConsoleShellContext = createContext<ConsoleShell | null>(null);
 
 export function useConsoleShell() {
   const shell = use(ConsoleShellContext);
@@ -275,7 +276,7 @@ function ConsoleHeader({
           </span>
           <WalletControl wallet={signedIn || undefined} cluster={cluster} checkingAccount={checkingAccount} onSignIn={signIn} onSignOut={signOut} />
         </div>
-        <button
+        <Button variant="ghost" size="auto"
           type="button"
           data-console-part="console-menu-toggle" className="hidden" data-console-menu-control=""
           aria-expanded={navOpen}
@@ -286,7 +287,7 @@ function ConsoleHeader({
           <span data-console-part="mobile-menu-glyph" aria-hidden="true">
             <span />
           </span>
-        </button>
+        </Button>
       </div>
     </header>
   );
@@ -310,10 +311,10 @@ function ConsoleDock({
             <span>{title}</span>
           </a>
         ))}
-      <button data-console-part="dock-item" type="button" aria-expanded={navOpen} aria-controls="console-navigation" onClick={(event) => toggleNavigation(event.currentTarget)}>
+      <Button variant="ghost" size="auto" data-console-part="dock-item" type="button" aria-expanded={navOpen} aria-controls="console-navigation" onClick={(event) => toggleNavigation(event.currentTarget)}>
         <Menu size={20} aria-hidden />
         <span>All pages</span>
-      </button>
+      </Button>
     </nav>
   );
 }
@@ -327,12 +328,9 @@ function useInviteCapture(signedIn: string) {
     const request = JSON.stringify([signedIn, code]);
     if (inFlightRef.current.has(request)) return;
     inFlightRef.current.add(request);
-    void fetch("/api/session/referral", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: "{}",
-      cache: "no-store",
-    }).catch(() => undefined).finally(() => inFlightRef.current.delete(request));
+    void browserJson("/api/session/referral", { method: "POST", value: {} })
+      .catch(() => undefined)
+      .finally(() => inFlightRef.current.delete(request));
   }, [signedIn]);
 }
 
@@ -486,9 +484,9 @@ export function ConsoleFrame({ section, children }: { section: Section; children
         <div data-console-part="workspace-setup-invite" className="flex flex-wrap items-center [gap:0.4rem_0.65rem] [padding:0.65rem_0.9rem]">
           <Sparkles size={16} aria-hidden />
           <span>New to Sonnely?</span>
-          <button type="button" data-console-part="text-link" onClick={() => setSetupOpen(true)}>
+          <Button variant="ghost" size="auto" type="button" className={textLinkClass} data-console-part="text-link" onClick={() => setSetupOpen(true)}>
             Set up your workspace <ArrowUpRight size={14} aria-hidden />
-          </button>
+          </Button>
         </div>
       )}
       {termsRequired && !showSetup && <TermsAcceptance accept={acceptTerms} />}
@@ -538,7 +536,7 @@ export function ConsoleFrame({ section, children }: { section: Section; children
         chooseTheme={chooseTheme}
         openSetup={() => setSetupOpen(true)}
       />
-      {navOpen && <button type="button" data-console-part="nav-scrim" tabIndex={-1} aria-hidden="true" onPointerDown={(event) => event.preventDefault()} onClick={closeNavigation} />}
+      {navOpen && <Button variant="ghost" size="auto" type="button" data-console-part="nav-scrim" tabIndex={-1} aria-hidden="true" onPointerDown={(event) => event.preventDefault()} onClick={closeNavigation} />}
       <div ref={attachStage} data-console-part="console-stage">
         <ConsoleHeader
           selected={selected}
@@ -598,7 +596,7 @@ export function ConsoleFrame({ section, children }: { section: Section; children
   );
 }
 
-export const SessionContext = createContext<WorkspaceSessionRemote | null>(null);
+const SessionContext = createContext<WorkspaceSessionRemote | null>(null);
 
 export function useWorkspaceSession() {
   const session = use(SessionContext);

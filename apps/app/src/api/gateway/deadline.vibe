@@ -1,18 +1,9 @@
 // spec/app/gateway/requests.md, "A request that cannot be served fails without a charge"
-error TransportFailed { cause: unknown }
 error DeadlineElapsed { message: string }
 
-export async function withinDeadline<T>(start: (signal: AbortSignal) => Promise<T>, milliseconds: number, expired: () => string) {
-  try {
-    return await runPromise(Effect.raceFirst(
-      tryPromise({ try: start, catch: cause => new TransportFailed({ cause }) }),
-      effect {
-        try sleep(milliseconds)
-        throw new DeadlineElapsed({ message: try sync(expired) })
-      },
-    ))
-  } catch (error) {
-    if (error instanceof TransportFailed) throw error.cause
-    throw error
-  }
+export function withDeadline<A, E, R>(request: A!E!R, milliseconds: number, expired: () => string) {
+  return Effect.raceFirst(request, effect {
+    try sleep(milliseconds)
+    throw new DeadlineElapsed({ message: try sync(expired) })
+  })
 }

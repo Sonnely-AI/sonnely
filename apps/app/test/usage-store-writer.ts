@@ -1,7 +1,7 @@
 // spec/app/usage.md, "Rows are never removed and settled rows never change"
 import { Effect } from "effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
-import { store } from "../src/store.ts";
+import { store } from "../src/store.vibe";
 
 const [dir, writerId, iterations] = process.argv.slice(2);
 const writes = Number(iterations);

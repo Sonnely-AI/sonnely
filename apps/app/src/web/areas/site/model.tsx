@@ -1,11 +1,11 @@
 // spec/app/models.md, "Story: Filter the catalog"; spec/app/nav.md, "Story: Move around"
-import { Button, cn, focusRing } from "@repo/ui";
+import { CopyButton } from "../../../components/CopyButton.tsx";
+import { Button, Card, cn, focusRing } from "@repo/ui";
 import { NotFound } from "./notfound.tsx";
 import { ArrowLeft, ArrowUpRight, ChevronDown, Terminal } from "lucide-react";
 import { catalog } from "../../../../gen/app__models.ts";
 import type { CatalogEntry, RateUnit, Route } from "../../../../gen/app__models.ts";
 import { HighlightedCode } from "../../syntax.tsx";
-import { CopyButton } from "./chrome.tsx";
 import {
   contextFormat,
   endpointDocs,
@@ -31,7 +31,6 @@ const canonicalGroups = groupCatalog(catalog);
 
 const link = cn(focusRing, "inline-flex items-center gap-1 rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline");
 const eyebrow = "font-mono text-xs font-semibold uppercase tracking-widest text-primary";
-const panel = "rounded-lg border border-border bg-card text-card-foreground";
 const subheading = "text-3xl font-semibold leading-tight tracking-tight sm:text-4xl";
 const factLabel = "font-mono text-xs uppercase tracking-wide text-muted-foreground";
 const factValue = "min-w-0 break-words text-sm font-medium text-foreground";
@@ -252,17 +251,19 @@ function alternatesFor(entry: CatalogEntry) {
 function AlternateCard({ entry }: { entry: CatalogEntry }) {
   const route = primaryRoute(entry);
   return (
-    <a href={modelDetailHref(entry)} className={cn(focusRing, panel, "group grid min-h-32 min-w-0 content-start gap-2 p-4 transition-colors hover:border-primary/50 hover:bg-accent/30")}>
-      <span className="flex items-start justify-between gap-3 text-sm leading-snug text-foreground">
-        <strong>{cleanModelName(entry.name)}</strong>
-        <ArrowUpRight size={15} className="shrink-0 text-muted-foreground group-hover:text-primary" aria-hidden="true" />
-      </span>
-      <span className="text-sm text-muted-foreground">
-        {providerNames[entry.provider]} · {entry.context ? contextFormat.format(entry.context) + " tokens" : "context unpublished"}
-      </span>
-      <span className="mt-1 font-mono text-sm font-medium tabular-nums text-foreground">{routePrice(route)}</span>
-      <span className="text-xs text-muted-foreground">{routeLabels[entry.privacy]}</span>
-    </a>
+    <Card asChild className={cn(focusRing, "group grid min-h-32 min-w-0 content-start gap-2 p-4 shadow-none transition-colors hover:border-primary/50 hover:bg-accent/30")}>
+      <a href={modelDetailHref(entry)}>
+        <span className="flex items-start justify-between gap-3 text-sm leading-snug text-foreground">
+          <strong>{cleanModelName(entry.name)}</strong>
+          <ArrowUpRight size={15} className="shrink-0 text-muted-foreground group-hover:text-primary" aria-hidden="true" />
+        </span>
+        <span className="text-sm text-muted-foreground">
+          {providerNames[entry.provider]} · {entry.context ? contextFormat.format(entry.context) + " tokens" : "context unpublished"}
+        </span>
+        <span className="mt-1 font-mono text-sm font-medium tabular-nums text-foreground">{routePrice(route)}</span>
+        <span className="text-xs text-muted-foreground">{routeLabels[entry.privacy]}</span>
+      </a>
+    </Card>
   );
 }
 
@@ -345,27 +346,31 @@ export function ModelPage({ provider, model }: { provider: string; model: string
       </header>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <section className={cn(panel, "grid content-start gap-2 bg-gradient-to-br from-card to-accent/25 p-4 md:p-5")} aria-labelledby="model-availability">
-          <span className={eyebrow}>live gateway</span>
-          <h2 className="text-xl font-semibold tracking-tight md:text-2xl" id="model-availability">Availability</h2>
-          <p className="text-sm leading-relaxed text-muted-foreground">{availability.body}</p>
-          <nav className="mt-1 flex flex-wrap gap-x-4 gap-y-1" aria-label="Availability links">
-            <a className={link} href="/status">Provider status</a>
-            <a className={link} href="/inference#routing">How routing works</a>
-            <a className={link} href="/console/keys">Manage API keys</a>
-          </nav>
-        </section>
-        <section className={cn(panel, "grid content-start gap-2 bg-gradient-to-br from-card to-accent/25 p-4 md:p-5")} aria-labelledby="model-privacy">
-          <span className={eyebrow}>privacy route</span>
-          <h2 className="text-xl font-semibold tracking-tight md:text-2xl" id="model-privacy">{routeLabels[entry.privacy]}</h2>
-          <p className="text-sm leading-relaxed text-muted-foreground">{privacyDescriptions[entry.privacy]}</p>
-          <nav className="mt-1 flex flex-wrap gap-x-4 gap-y-1" aria-label="Privacy links">
-            <a className={link} href="/docs/attestation#data-handling">Sonnely’s gateway boundary</a>
-            <a className={link} href={providerSources[entry.provider]}>
-              {providerName} catalog <ArrowUpRight size={14} aria-hidden="true" />
-            </a>
-          </nav>
-        </section>
+        <Card asChild className="grid content-start gap-2 bg-gradient-to-br from-card to-accent/25 p-4 shadow-none md:p-5">
+          <section aria-labelledby="model-availability">
+            <span className={eyebrow}>live gateway</span>
+            <h2 className="text-xl font-semibold tracking-tight md:text-2xl" id="model-availability">Availability</h2>
+            <p className="text-sm leading-relaxed text-muted-foreground">{availability.body}</p>
+            <nav className="mt-1 flex flex-wrap gap-x-4 gap-y-1" aria-label="Availability links">
+              <a className={link} href="/status">Provider status</a>
+              <a className={link} href="/inference#routing">How routing works</a>
+              <a className={link} href="/console/keys">Manage API keys</a>
+            </nav>
+          </section>
+        </Card>
+        <Card asChild className="grid content-start gap-2 bg-gradient-to-br from-card to-accent/25 p-4 shadow-none md:p-5">
+          <section aria-labelledby="model-privacy">
+            <span className={eyebrow}>privacy route</span>
+            <h2 className="text-xl font-semibold tracking-tight md:text-2xl" id="model-privacy">{routeLabels[entry.privacy]}</h2>
+            <p className="text-sm leading-relaxed text-muted-foreground">{privacyDescriptions[entry.privacy]}</p>
+            <nav className="mt-1 flex flex-wrap gap-x-4 gap-y-1" aria-label="Privacy links">
+              <a className={link} href="/docs/attestation#data-handling">Sonnely’s gateway boundary</a>
+              <a className={link} href={providerSources[entry.provider]}>
+                {providerName} catalog <ArrowUpRight size={14} aria-hidden="true" />
+              </a>
+            </nav>
+          </section>
+        </Card>
       </div>
 
       {alternates.rows.length > 0 && (
@@ -401,19 +406,21 @@ export function ModelPage({ provider, model }: { provider: string; model: string
           </div>
         </section>
       ) : (
-        <section className={cn(panel, "mt-9 space-y-2 bg-gradient-to-br from-card to-accent/25 p-4 md:p-6")} aria-labelledby="catalog-only">
-          <p className={eyebrow}>provider inventory</p>
-          <h2 className={subheading} id="catalog-only">Provider catalog only.</h2>
-          <p className="max-w-prose leading-relaxed text-muted-foreground">
-            This entry is visible in the upstream provider inventory, but it has no routed Sonnely endpoint or published Sonnely rate. Use the provider catalog for upstream terms, or choose one of the routable alternatives above.
-          </p>
-          <div className="mt-4 flex flex-wrap gap-3">
-            <a className={link} href={providerSources[entry.provider]}>
-              {providerName} model catalog <ArrowUpRight size={14} aria-hidden="true" />
-            </a>
-            <a className={link} href="/models#available-models">Browse Sonnely models</a>
-          </div>
-        </section>
+        <Card asChild className="mt-9 block space-y-2 bg-gradient-to-br from-card to-accent/25 p-4 shadow-none md:p-6">
+          <section aria-labelledby="catalog-only">
+            <p className={eyebrow}>provider inventory</p>
+            <h2 className={subheading} id="catalog-only">Provider catalog only.</h2>
+            <p className="max-w-prose leading-relaxed text-muted-foreground">
+              This entry is visible in the upstream provider inventory, but it has no routed Sonnely endpoint or published Sonnely rate. Use the provider catalog for upstream terms, or choose one of the routable alternatives above.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <a className={link} href={providerSources[entry.provider]}>
+                {providerName} model catalog <ArrowUpRight size={14} aria-hidden="true" />
+              </a>
+              <a className={link} href="/models#available-models">Browse Sonnely models</a>
+            </div>
+          </section>
+        </Card>
       )}
     </div>
   );

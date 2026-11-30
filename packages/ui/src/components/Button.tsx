@@ -7,8 +7,8 @@ import { Spinner } from "./Spinner.tsx";
 const buttonVariants = cva(
   [
     focusRing,
-    "inline-flex items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-colors",
-    "disabled:pointer-events-none disabled:bg-secondary disabled:text-muted-foreground",
+    "inline-flex items-center justify-center gap-2 cursor-pointer touch-manipulation rounded-md text-sm font-medium whitespace-nowrap transition-colors",
+    "disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-secondary disabled:text-muted-foreground",
     "aria-disabled:pointer-events-none aria-disabled:bg-secondary aria-disabled:text-muted-foreground",
   ],
   {
@@ -20,7 +20,7 @@ const buttonVariants = cva(
         ghost: "hover:bg-accent hover:text-accent-foreground",
         destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
       },
-      size: { sm: "h-8 px-3", md: "h-9 px-4", lg: "h-10 px-6", icon: "size-9" },
+      size: { auto: "", sm: "h-8 px-3", md: "h-9 px-4", lg: "h-10 px-6", icon: "size-9", touch: "min-h-11 px-4 py-2 text-[13px]" },
     },
     defaultVariants: { variant: "primary", size: "md" },
   },

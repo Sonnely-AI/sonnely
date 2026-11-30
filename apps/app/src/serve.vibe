@@ -8,7 +8,8 @@ module node {
 }
 import { listening } from node
 import { HttpPlatform } from "effect/http/HttpPlatform"
-import { stateStore, store } from "./store.ts"
+import { stateStore, store } from "./store.vibe"
+import { providerCredentials } from "./api/gateway/provider-config.vibe"
 import { validWallet } from "./api/session/signin.ts"
 
 export { listening }
@@ -51,16 +52,8 @@ export effect function validateStartup() {
   if ((try setting("SONNELY_PUBLIC_INFERENCE")) != "true") {
     missing.push("SONNELY_PUBLIC_INFERENCE must be true in production: without it every provider key is unusable")
   }
-  const paused = new Set(seededWallets(try setting("SONNELY_PAUSED_PROVIDERS")))
-  const nearKey = try setting("NEAR_AI_API_KEY")
-  const phalaKey = try setting("PHALA_AI_API_KEY")
-  const tinfoilKey = try setting("TINFOIL_API_KEY")
-  const usable = [
-    { provider: "near-ai", key: nearKey },
-    { provider: "phala", key: phalaKey },
-    { provider: "tinfoil", key: tinfoilKey },
-  ].filter((candidate) => candidate.key.trim() != "" && !paused.has(candidate.provider))
-  if (usable.length == 0) {
+  const usable = try providerCredentials()
+  if (usable.size == 0) {
     missing.push("At least one inference provider key (NEAR_AI_API_KEY, PHALA_AI_API_KEY, TINFOIL_API_KEY) must be set and unpaused in production")
   }
   if (missing.length == 0) return

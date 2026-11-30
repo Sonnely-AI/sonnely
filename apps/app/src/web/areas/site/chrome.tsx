@@ -1,13 +1,12 @@
 // spec/app/site/index.md, "Story: Check the service status"
+import { readDeviceValue, writeDeviceValue } from "../../device-store.vibe";
 import {
   ArrowUpRight,
-  Check,
-  Copy,
   MonitorSmartphone,
   Moon,
   Sun,
 } from "lucide-react";
-import { Button } from "@repo/ui";
+import { Select, Button } from "@repo/ui";
 import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { footerGroups, headerLinks } from "./content.ts";
 import "./appearance.ts";
@@ -30,7 +29,7 @@ export type Theme = (typeof themes)[number];
 
 export function readTheme(): Theme {
   try {
-    const stored = localStorage.getItem(themeKey);
+    const stored = readDeviceValue(themeKey);
     if (stored === "light" || stored === "system") return stored;
   } catch {
     return "dark";
@@ -61,7 +60,7 @@ export function useTheme() {
 
 export function setTheme(theme: Theme) {
   try {
-    localStorage.setItem(themeKey, theme);
+    writeDeviceValue(themeKey, theme);
   } catch {
     applyTheme(theme);
   }
@@ -87,7 +86,7 @@ function subscribeMotion(update: () => void) {
 function motionEnabled() {
   if (reducedMotion()) return false;
   try {
-    return localStorage.getItem(motionKey) !== "off";
+    return readDeviceValue(motionKey) !== "off";
   } catch {
     return !motionPaused;
   }
@@ -130,10 +129,10 @@ function MobileThemeCycle({ theme, choose }: ThemeControlProps) {
 
 function ThemePicker({ theme, choose }: ThemeControlProps) {
   return (
-    <select
+    <Select
       data-chrome-part="theme-picker"
       aria-label="Color theme"
-      className="h-11 min-w-20 shrink-0 rounded-md border border-input bg-card px-2 text-base font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(width>820px)]:hidden"
+      className="h-11 w-auto min-w-20 shrink-0 px-2 text-base font-medium [@media(width>820px)]:hidden"
       value={theme}
       onChange={({ currentTarget }) => {
         const selected = themes.find((option) => option === currentTarget.value);
@@ -141,7 +140,7 @@ function ThemePicker({ theme, choose }: ThemeControlProps) {
       }}
     >
       {themes.map((option) => <option key={option} value={option}>{themeLabel[option]}</option>)}
-    </select>
+    </Select>
   );
 }
 
@@ -149,7 +148,7 @@ function ThemeCycle({ theme, choose }: ThemeControlProps) {
   const light = useSyncExternalStore(subscribeSystemLight, systemLight, () => false);
   const on = theme === "light" || (theme === "system" && light);
   return (
-    <button
+    <Button variant="ghost" size="auto"
       className="relative isolate hidden grid-cols-3 place-items-center [@media(width>820px)]:grid" data-chrome-part="theme-switch"
       type="button"
       aria-label={`Color theme: ${theme}. Activate for ${nextTheme[theme]}.`}
@@ -167,7 +166,7 @@ function ThemeCycle({ theme, choose }: ThemeControlProps) {
       <span className="grid place-items-center" data-chrome-part="theme-switch-icon" data-theme-icon="sun" aria-hidden="true">
         <Sun size={17} />
       </span>
-    </button>
+    </Button>
   );
 }
 
@@ -204,7 +203,7 @@ function SiteNavigation({ current }: { current: string }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const navigationId = useId();
   const consoleAction = (
-    <Button asChild data-chrome-action="accent">
+    <Button asChild size="touch" className="rounded-full" data-chrome-action="accent">
       <a href="/console/chat" onClick={() => setMobileOpen(false)}>
         Open console <ArrowUpRight size={15} aria-hidden="true" />
       </a>
@@ -219,7 +218,7 @@ function SiteNavigation({ current }: { current: string }) {
   return (
     <>
       {mobileOpen && (
-        <button
+        <Button variant="ghost" size="auto"
           className="pointer-events-auto fixed p-0 [@media(width>820px)]:hidden"
           type="button"
           data-chrome-part="nav-dismiss"
@@ -245,7 +244,7 @@ function SiteNavigation({ current }: { current: string }) {
       >
         <Brand onClick={() => setMobileOpen(false)} />
         <MobileThemeCycle theme={theme} choose={setTheme} />
-        <button
+        <Button variant="ghost" size="auto"
           ref={triggerRef}
           className="hidden"
           data-chrome-part="mobile-menu-control"
@@ -258,7 +257,7 @@ function SiteNavigation({ current }: { current: string }) {
           <span data-chrome-part="mobile-menu-glyph" aria-hidden="true">
             <span />
           </span>
-        </button>
+        </Button>
         <nav id={navigationId} aria-label="Main navigation" data-mobile-open={mobileOpen || undefined}>
           {headerLinks.map(([href, label]) => (
             <a
@@ -407,39 +406,5 @@ export function CorrespondenceHero({
         </dl>
       </aside>
     </header>
-  );
-}
-
-export function CopyButton({
-  value,
-  label = "Copy",
-  text = label,
-}: {
-  value: string;
-  label?: string;
-  text?: string;
-}) {
-  const [status, setStatus] = useState("");
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(value);
-      setStatus("Copied");
-    } catch {
-      setStatus("Copy failed");
-    }
-  }
-  return (
-    <Button
-      variant="outline"
-      size="sm"
-      data-chrome-action="copy"
-      onClick={() => void copy()}
-      onBlur={() => setStatus("")}
-      onPointerLeave={() => setStatus("")}
-      aria-label={status || label}
-    >
-      {status === "Copied" ? <Check size={15} /> : <Copy size={15} />}
-      <span>{status || text}</span>
-    </Button>
   );
 }

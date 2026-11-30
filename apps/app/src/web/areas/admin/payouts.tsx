@@ -1,9 +1,13 @@
 // spec/app/billing/payouts.md, "Story: Prepare a margin payout"
-import { Suspense, use, useState, type FormEvent } from "react";
+import { CopyButton } from "../../../components/CopyButton.tsx";
+import { useState, type FormEvent } from "react";
 import { z } from "zod";
-import { Button, Input, Textarea } from "@repo/ui";
+import { Table, Select, Button, Input, Textarea } from "@repo/ui";
 import type { Payout, PayoutStatus } from "../../../../gen/app__billing__payouts.ts";
-import { CopyButton, creditBalance, dateTime, parseCreditAmount, shorten } from "../console/bits.tsx";
+import { creditBalance, dateTime, parseCreditAmount, shorten } from "../console/bits.tsx";
+import { browserJson } from "../../browser-transport.vibe";
+import { useSession } from "../../session.ts";
+import { useAdminRead } from "./use-admin-read.ts";
 import { EmptyState, Pill, adminErrorClass, adminGridClass, adminMetricGridClass, adminPanelClass } from "./ui.tsx";
 
 const positionSchema = z.object({
@@ -49,46 +53,31 @@ const snapshotSchema = z.object({
 
 type Snapshot = z.infer<typeof snapshotSchema>;
 
-type PrepareAnswer = {
-  ok: boolean;
-  payout?: Payout;
-  transaction?: string;
-  lastValidBlockHeight?: number;
-  error?: string;
-};
+const commandAnswerSchema = z.object({
+  ok: z.boolean(),
+  payout: payoutSchema.optional(),
+  transaction: z.string().optional(),
+  lastValidBlockHeight: z.number().optional(),
+  pending: z.boolean().optional(),
+});
+const errorSchema = z.object({ error: z.string().optional() });
 
-async function readJson<T>(response: Response): Promise<T> {
-  return (await response.json().catch(() => ({}))) as T;
-}
+type PrepareAnswer = z.infer<typeof commandAnswerSchema>;
 
 async function loadSnapshot(): Promise<Snapshot> {
-  const response = await fetch("/api/admin/payouts", { cache: "no-store" });
-  const body: unknown = await response.json().catch(() => null);
-  if (!response.ok) throw new Error((body as { error?: string } | null)?.error ?? "The payout position could not be loaded.");
-  return snapshotSchema.parse(body);
+  const response = await browserJson("/api/admin/payouts");
+  if (!response.ok) {
+    throw new Error(errorSchema.safeParse(response.value).data?.error ?? "The payout position could not be loaded.");
+  }
+  return snapshotSchema.parse(response.value);
 }
 
-let snapshotPromise: Promise<Snapshot> | undefined;
-function bootSnapshot() {
-  snapshotPromise ??= loadSnapshot();
-  return snapshotPromise;
-}
-
-async function refreshSnapshot() {
-  const next = await loadSnapshot();
-  snapshotPromise = Promise.resolve(next);
-  return next;
-}
-
-async function post<T extends { error?: string }>(path: string, body: unknown): Promise<T> {
-  const response = await fetch(path, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const parsed = await readJson<T>(response);
-  if (!response.ok) throw new Error(parsed.error ?? "The payout request was refused.");
-  return parsed;
+async function post(path: string, body: unknown) {
+  const response = await browserJson(path, { method: "POST", value: body });
+  if (!response.ok) {
+    throw new Error(errorSchema.safeParse(response.value).data?.error ?? "The payout request was refused.");
+  }
+  return commandAnswerSchema.parse(response.value);
 }
 
 function statusText(status: PayoutStatus) {
@@ -123,8 +112,7 @@ function Metric({ label, children }: { label: string; children: React.ReactNode 
   );
 }
 
-function PayoutDeskLoaded() {
-  const first = use(bootSnapshot());
+function PayoutDeskLoaded({ first }: { first: Snapshot }) {
   const [snapshot, setSnapshot] = useState(first);
   const [amount, setAmount] = useState("");
   const [version, setVersion] = useState<0 | 1>(1);
@@ -140,7 +128,7 @@ function PayoutDeskLoaded() {
   const position = snapshot.position;
 
   async function refresh() {
-    setSnapshot(await refreshSnapshot());
+    setSnapshot(await loadSnapshot());
   }
 
   async function run(action: () => Promise<string>) {
@@ -165,7 +153,7 @@ function PayoutDeskLoaded() {
       return;
     }
     void run(async () => {
-      const answer = await post<PrepareAnswer>("/api/admin/payouts/prepare", { amount: micros, version });
+      const answer = await post("/api/admin/payouts/prepare", { amount: micros, version });
       if (!answer.payout || !answer.transaction) throw new Error("The payout preparation answer was incomplete.");
       setPrepared(answer);
       setReference(answer.payout.reference);
@@ -176,7 +164,7 @@ function PayoutDeskLoaded() {
   function submitExecution(event: FormEvent) {
     event.preventDefault();
     void run(async () => {
-      const answer = await post<{ status?: string; pending?: boolean; error?: string }>("/api/admin/payouts/execute", {
+      const answer = await post("/api/admin/payouts/execute", {
         reference: selectedReference,
         signature,
       });
@@ -237,10 +225,10 @@ function PayoutDeskLoaded() {
           </label>
           <label>
             <span className="text-sm text-muted-foreground">Transaction version</span>
-            <select value={version} onChange={(event) => setVersion(Number(event.target.value) as 0 | 1)}>
+            <Select value={version} onChange={(event) => setVersion(Number(event.target.value) as 0 | 1)}>
               <option value={1}>v1</option>
               <option value={0}>v0</option>
-            </select>
+            </Select>
           </label>
           <Button type="submit" disabled={busy || !snapshot.enabled || position.availableMicros <= 0 || Boolean(live)}>
             Prepare payout
@@ -252,7 +240,7 @@ function PayoutDeskLoaded() {
             <h3>Unsigned transaction for {shorten(prepared.payout.reference)}</h3>
             <Textarea readOnly rows={7} value={prepared.transaction} aria-label="Unsigned payout transaction" />
             <div data-site-actions="">
-              <CopyButton value={prepared.transaction} label="Copy unsigned transaction" />
+              <CopyButton variant="ghost" value={prepared.transaction} label="Copy unsigned transaction" />
               {prepared.lastValidBlockHeight !== undefined && <span className="text-sm text-muted-foreground">Last valid block {prepared.lastValidBlockHeight.toLocaleString()}</span>}
             </div>
           </div>
@@ -284,8 +272,8 @@ function PayoutDeskLoaded() {
         {snapshot.payouts.length === 0 ? (
           <EmptyState title="No payouts" hint="Prepared, executed, verified, failed, and cancelled payouts will appear here." />
         ) : (
-          <div className="w-full overflow-x-auto" data-cards-wrap>
-            <table data-cards aria-labelledby="payout-history">
+          <div className="w-full overflow-x-auto [@media(width<=720px)]:overflow-visible">
+            <Table mobileCards aria-labelledby="payout-history">
               <thead>
                 <tr>
                   <th>Reference</th>
@@ -321,7 +309,7 @@ function PayoutDeskLoaded() {
                   );
                 })}
               </tbody>
-            </table>
+            </Table>
           </div>
         )}
       </section>
@@ -330,9 +318,22 @@ function PayoutDeskLoaded() {
 }
 
 export function AdminPayouts() {
+  const [revision, setRevision] = useState(0);
+  const { state: session } = useSession();
+  const result = useAdminRead(loadSnapshot, undefined, revision);
+  const current = result?.revision === revision ? result : undefined;
+  if (current?.data) return <PayoutDeskLoaded first={current.data} />;
   return (
-    <Suspense fallback={<section className={adminPanelClass}><h2>Margin position</h2><p role="status">Loading payout position…</p></section>}>
-      <PayoutDeskLoaded />
-    </Suspense>
+    <section className={adminPanelClass}>
+      <h2>Margin position</h2>
+      {current?.error ? (
+        <>
+          <p className={adminErrorClass} role="alert">{current.error}</p>
+          <Button variant="outline" size="sm" onClick={() => setRevision((value) => value + 1)}>Retry</Button>
+        </>
+      ) : (
+        <p role="status">{session?.tag === "SignedOut" ? "Sign in to view the payout position." : "Loading payout position…"}</p>
+      )}
+    </section>
   );
 }

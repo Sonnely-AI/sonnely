@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowUpRight, List } from "lucide-react";
 import { articles, categoryIcons, readingMinutes } from "./journal.ts";
 import { ProductIcon } from "./icons.tsx";
 import { JournalMeta } from "./journal-index.tsx";
-import { siteContainer } from "./ui.ts";
+import { siteContainer, textLink } from "./ui.ts";
 
 function sectionId(heading: string) {
   return heading
@@ -28,7 +28,7 @@ export function PostPage({ slug }: { slug: string }) {
   return (
     <article className={siteContainer} data-journal-part="post">
       <nav className="mx-auto" data-journal-part="return" aria-label="Journal navigation">
-        <a data-journal-part="return-link" href="/blog"><ArrowLeft size={14} aria-hidden="true" /> Journal</a>
+        <a className={textLink} data-journal-part="return-link" href="/blog"><ArrowLeft size={14} aria-hidden="true" /> Journal</a>
       </nav>
       <header className="grid gap-3.5 justify-items-start mx-auto" data-journal-part="post-hero">
         <span className="inline-flex items-center" data-journal-part="meta">

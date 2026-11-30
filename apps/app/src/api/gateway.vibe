@@ -12,7 +12,10 @@ import * as Referrals from "../../gen/app__admin__referrals.effect.vibe"
 import { authenticatedWallet } from "./session.vibe"
 import { Fleet } from "../fleet.vibe"
 import { listedOperator, operatorBoundSse } from "../machines.vibe"
-import { type StreamFinal, cachedTokens, callChatCandidates, callSpecialized, settleUsageCost, sliceTopResults, multipartForm, multipartInput, validateMultipart, parseSpecialized, specializedInputTokens, specializedRoute, chatSseNodeResponse, configuredProviders, stagingInference, keyStatusPayload, idempotentRef, validIdempotencyKey, modelsPayload, parseChatCompletion, parseChatInput, nearEvidence, phalaEvidence, providerModelsPayload, providerRequestReference, publicUsage, selectChat, sha256, tokenCharge } from "./gateway/providers.ts"
+import { type StreamFinal, cachedTokens, settleUsageCost, sliceTopResults, multipartInput, validateMultipart, parseSpecialized, specializedInputTokens, specializedRoute, keyStatusPayload, idempotentRef, validIdempotencyKey, modelsPayload, parseChatInput, providerModelsPayload, providerRequestReference, publicUsage, selectChat, sha256, tokenCharge } from "./gateway/providers.ts"
+import { providerConfiguration } from "./gateway/provider-config.vibe"
+import { callChatCandidates, callSpecialized, multipartForm, nearEvidence, phalaEvidence, readChatCompletion } from "./gateway/provider-io.vibe"
+import { chatStream } from "./gateway/chat-stream.vibe"
 import { bindNearBillingId } from "./billing/reconciliation.vibe"
 
 module node {
@@ -296,10 +299,10 @@ effect function receiptFor(input: unknown, candidate: unknown, completionId: str
   const requested = input as { model: string }
   let evidence: unknown = tinfoilEvidence ?? { status: "unavailable" }
   if (selected.provider == "near-ai") {
-    evidence = tryPromise(() => nearEvidence(completionId, selected.key, selected.upstreamModel, requestHash, responseHash)) catch () => ({ status: "unavailable" })
+    evidence = try nearEvidence(completionId, selected.key, selected.upstreamModel, requestHash, responseHash)
   }
   if (selected.provider == "phala") {
-    evidence = tryPromise(() => phalaEvidence(providerReference, selected.key, completionId, selected.upstreamModel, requestHash, responseHash)) catch () => ({ status: "unavailable" })
+    evidence = phalaEvidence(providerReference, selected.key, completionId, selected.upstreamModel, requestHash, responseHash) catch () => ({ status: "unavailable" })
   }
   return {
     version: "v1",
@@ -324,8 +327,8 @@ export effect function inferChat(raw: unknown, key: WorkspaceKeys.Key | undefine
   if ((try usageBefore.get()).rows.some((row) => row.id == ref)) {
     return try inferenceFailure("This Idempotency-Key already started a request. Look up the reference in Request logs.", 409, ref)
   }
-  const liveProviders = try Effect.try(() => configuredProviders())
-  if (liveProviders.length == 0 && try Effect.try(() => stagingInference())) {
+  const config = try providerConfiguration()
+  if (config.keys.size == 0 && config.staging) {
     const input = parsedResult.value
     const cost = stagedCost(JSON.stringify(raw ?? {}).length)
     const openedStage = try openMeter(ref, wallet, key, endpoint, input.model, input.stream === true, cost)
@@ -353,7 +356,7 @@ export effect function inferChat(raw: unknown, key: WorkspaceKeys.Key | undefine
       headers: { ...noStore, "X-Sonnely-Request-Id": ref, "X-Sonnely-Provider": "staging" },
     })
   }
-  const selectedResult = try Effect.try(() => selectChat(parsedResult.value))
+  const selectedResult = try Effect.try(() => selectChat(parsedResult.value, config))
   if (!selectedResult.ok) return try inferenceFailure(selectedResult.message, selectedResult.status, ref)
   const selection = selectedResult.value
   const firstCandidate = selection.candidates[0]
@@ -367,7 +370,7 @@ export effect function inferChat(raw: unknown, key: WorkspaceKeys.Key | undefine
   const meter = opened.meter
   const cacheSecret = key?.hash ?? wallet
   const providerAt = try Clock.currentTimeMillis
-  const upstream = tryPromise(() => callChatCandidates(selection.input, selection.candidates, cacheSecret)) catch () => undefined
+  const upstream = callChatCandidates(selection.input, selection.candidates, cacheSecret) catch () => undefined
   const providerMs = try Clock.currentTimeMillis - providerAt
   if (upstream == undefined) {
     try failMeter(meter, false)
@@ -381,7 +384,7 @@ export effect function inferChat(raw: unknown, key: WorkspaceKeys.Key | undefine
     return try inferenceFailure("The provider could not complete this request. Nothing was served, so nothing was charged.", 502, ref)
   }
   if (!selection.stream) {
-    const completed = tryPromise(() => parseChatCompletion(response)) catch () => undefined
+    const completed = readChatCompletion(response) catch () => undefined
     if (completed == undefined) {
       try failMeter(meter, false)
       return try inferenceFailure("The provider returned incomplete usage information. Nothing was served, so nothing was charged.", 502, ref)
@@ -391,7 +394,10 @@ export effect function inferChat(raw: unknown, key: WorkspaceKeys.Key | undefine
     const cost = try Effect.try(() => tokenCharge(candidate.rate, usage.prompt_tokens, cached, usage.completion_tokens))
     const providerReference = try Effect.try(() => providerRequestReference(candidate.provider, response, completed.completion.id))
     if (candidate.provider == "phala") {
-      const evidence = tryPromise(() => phalaEvidence(providerReference, candidate.key, completed.completion.id, candidate.upstreamModel, sha256(requestBody), completed.responseHash)) catch () => ({ status: "unavailable" })
+      const evidence = effect {
+        const requestHash = try Effect.try(() => sha256(requestBody))
+        return try phalaEvidence(providerReference, candidate.key, completed.completion.id, candidate.upstreamModel, requestHash, completed.responseHash)
+      } catch () => ({ status: "unavailable" })
       if ((evidence as { status?: string }).status != "aci_payload_matched") {
         try failMeter(meter, false)
         return try inferenceFailure("Phala did not return matching evidence for the requested private route.", 502, ref)
@@ -429,70 +435,69 @@ export effect function inferChat(raw: unknown, key: WorkspaceKeys.Key | undefine
   const reconciliation = try Reconciliation.Machine
   let streamCompletionId = ""
   const rememberId = (id: string) => { streamCompletionId = id }
-  const settleStream = (final: StreamFinal | undefined, _observedFirstTokenAt: number | undefined, servedOutputChars: number) =>
-    runPromise(effect {
-      if (final == undefined) {
-        if (servedOutputChars == 0) {
-          ledger.send({ type: "settleHold", wallet, detail: ref, amount: 0 }) catch () => undefined
-          if (key != undefined) {
-            keys.send({ type: "refundUse", id: key.id, amount: meter.reserve, day: meter.day, ref }, wallet) catch () => undefined
-            if (key.project != "") teams.send({ type: "releaseProject", projectId: key.project, amount: meter.reserve, ref }) catch () => undefined
-          }
-          requestMachine.send({ type: "fault", ref }) catch () => undefined
-          usageMachine.send({ type: "release", id: ref }, wallet) catch () => undefined
-          return undefined
+  const settleStream = effect (final: StreamFinal | undefined, _observedFirstTokenAt: number | undefined, servedOutputChars: number) => {
+    if (final == undefined) {
+      if (servedOutputChars == 0) {
+        ledger.send({ type: "settleHold", wallet, detail: ref, amount: 0 }) catch () => undefined
+        if (key != undefined) {
+          keys.send({ type: "refundUse", id: key.id, amount: meter.reserve, day: meter.day, ref }, wallet) catch () => undefined
+          if (key.project != "") teams.send({ type: "releaseProject", projectId: key.project, amount: meter.reserve, ref }) catch () => undefined
         }
-        // spec/app/usage.md, "A pending request can fail or go under review"
-        const outputTokens = Math.ceil(servedOutputChars / 4)
-        // spec/app/usage.md, "A pending request can fail or go under review"
-        const inputTokens = selection.estimatedInputTokens
-        const prorated = try Effect.try(() => tokenCharge(candidate.rate, inputTokens, 0, outputTokens))
-        const cost = Math.min(meter.reserve, prorated)
-        const refund = meter.reserve - cost
-        const settledMoney = ledger.send({ type: "settleHold", wallet, detail: ref, amount: cost }) catch (e) => e
-        // spec/app/billing/ledger.md, "A failed reservation releases its whole hold"
-        if (settledMoney instanceof Ledger.Rejected) return undefined
-        if (key != undefined && refund > 0) {
-          keys.send({ type: "refundUse", id: key.id, amount: refund, day: meter.day, ref }, wallet) catch () => undefined
-          if (key.project != "") teams.send({ type: "releaseProject", projectId: key.project, amount: refund, ref }) catch () => undefined
-        }
-        try markReferralActive(referrals, wallet, cost)
-        requestMachine.send({ type: "finish", ref, cost }) catch () => undefined
-        if (candidate.provider == "near-ai") {
-          const providerReference = try Effect.try(() => providerRequestReference(candidate.provider, response, streamCompletionId))
-          try bindNearBillingId(reconciliation, ref, providerReference)
-        }
-        usageMachine.send({ type: "unreported", id: ref, input: inputTokens, output: outputTokens, cost }, wallet) catch () => undefined
+        requestMachine.send({ type: "fault", ref }) catch () => undefined
+        usageMachine.send({ type: "release", id: ref }, wallet) catch () => undefined
         return undefined
       }
-      const providerReference = try Effect.try(() => providerRequestReference(candidate.provider, response, final.id))
-      if (candidate.provider == "near-ai") try bindNearBillingId(reconciliation, ref, providerReference)
-      const cached = try Effect.try(() => cachedTokens(final.usage))
-      const cost = try Effect.try(() => tokenCharge(candidate.rate, final.usage.prompt_tokens, cached, final.usage.completion_tokens))
-      const charge = Math.min(meter.reserve, cost)
-      const refund = meter.reserve - charge
-      const settledMoney = ledger.send({ type: "settleHold", wallet, detail: ref, amount: charge }) catch (e) => e
+      // spec/app/usage.md, "A pending request can fail or go under review"
+      const outputTokens = Math.ceil(servedOutputChars / 4)
+      // spec/app/usage.md, "A pending request can fail or go under review"
+      const inputTokens = selection.estimatedInputTokens
+      const prorated = try Effect.try(() => tokenCharge(candidate.rate, inputTokens, 0, outputTokens))
+      const cost = Math.min(meter.reserve, prorated)
+      const refund = meter.reserve - cost
+      const settledMoney = ledger.send({ type: "settleHold", wallet, detail: ref, amount: cost }) catch (e) => e
       // spec/app/billing/ledger.md, "A failed reservation releases its whole hold"
       if (settledMoney instanceof Ledger.Rejected) return undefined
       if (key != undefined && refund > 0) {
         keys.send({ type: "refundUse", id: key.id, amount: refund, day: meter.day, ref }, wallet) catch () => undefined
         if (key.project != "") teams.send({ type: "releaseProject", projectId: key.project, amount: refund, ref }) catch () => undefined
       }
-      try markReferralActive(referrals, wallet, charge)
-      if (final.usage.completion_tokens > 0) requestMachine.send({ type: "emit", ref, tokens: final.usage.completion_tokens }) catch () => undefined
-      requestMachine.send({ type: "finish", ref, cost: charge }) catch () => undefined
-      usageMachine.send({ type: "charge", id: ref, input: final.usage.prompt_tokens, output: final.usage.completion_tokens, cached, cost: charge, providerMs }, wallet) catch () => undefined
-      if (withReceipt !== true) return undefined
-      return try receiptFor(selection.input, candidate, final.id, final.reportedModel, requestBody, final.responseHash, charge, cached, providerReference, upstream.evidence)
-    })
-  const stream = try Effect.try(() => chatSseNodeResponse({
+      try markReferralActive(referrals, wallet, cost)
+      requestMachine.send({ type: "finish", ref, cost }) catch () => undefined
+      if (candidate.provider == "near-ai") {
+        const providerReference = try Effect.try(() => providerRequestReference(candidate.provider, response, streamCompletionId))
+        try bindNearBillingId(reconciliation, ref, providerReference)
+      }
+      usageMachine.send({ type: "unreported", id: ref, input: inputTokens, output: outputTokens, cost }, wallet) catch () => undefined
+      return undefined
+    }
+    const providerReference = try Effect.try(() => providerRequestReference(candidate.provider, response, final.id))
+    if (candidate.provider == "near-ai") try bindNearBillingId(reconciliation, ref, providerReference)
+    const cached = try Effect.try(() => cachedTokens(final.usage))
+    const cost = try Effect.try(() => tokenCharge(candidate.rate, final.usage.prompt_tokens, cached, final.usage.completion_tokens))
+    const charge = Math.min(meter.reserve, cost)
+    const refund = meter.reserve - charge
+    const settledMoney = ledger.send({ type: "settleHold", wallet, detail: ref, amount: charge }) catch (e) => e
+    // spec/app/billing/ledger.md, "A failed reservation releases its whole hold"
+    if (settledMoney instanceof Ledger.Rejected) return undefined
+    if (key != undefined && refund > 0) {
+      keys.send({ type: "refundUse", id: key.id, amount: refund, day: meter.day, ref }, wallet) catch () => undefined
+      if (key.project != "") teams.send({ type: "releaseProject", projectId: key.project, amount: refund, ref }) catch () => undefined
+    }
+    try markReferralActive(referrals, wallet, charge)
+    if (final.usage.completion_tokens > 0) requestMachine.send({ type: "emit", ref, tokens: final.usage.completion_tokens }) catch () => undefined
+    requestMachine.send({ type: "finish", ref, cost: charge }) catch () => undefined
+    usageMachine.send({ type: "charge", id: ref, input: final.usage.prompt_tokens, output: final.usage.completion_tokens, cached, cost: charge, providerMs }, wallet) catch () => undefined
+    if (withReceipt !== true) return undefined
+    return try receiptFor(selection.input, candidate, final.id, final.reportedModel, requestBody, final.responseHash, charge, cached, providerReference, upstream.evidence)
+  }
+  const stream = chatStream({
     upstream: response.body!,
     model: selection.input.model,
     includeUsage: selection.input.stream_options?.include_usage === true,
     rememberId,
     settle: settleStream,
-  }))
-  return HttpServerResponse.raw(stream.body, { status: 200, contentType: "text/event-stream; charset=utf-8", headers: { ...noStore, "X-Sonnely-Request-Id": ref, "X-Sonnely-Provider": candidate.provider, "x-accel-buffering": "no" } })
+  })
+  return HttpServerResponse.stream(stream, { status: 200, contentType: "text/event-stream; charset=utf-8", headers: { ...noStore, "X-Sonnely-Request-Id": ref, "X-Sonnely-Provider": candidate.provider, "x-accel-buffering": "no" } })
 }
 
 const chatBody = (input: unknown): { model: string; stream: boolean; bytes: number } => {
@@ -554,8 +559,8 @@ effect function chatCompletions() {
   const ref = idempotency == undefined ? try Effect.try(() => newRef()) : try Effect.try(() => idempotentRef(auth.key.wallet, auth.key.id, idempotency))
   const receipt = request.headers["x-sonnely-receipt"]
   if (receipt != undefined && receipt != "v1") return try inferenceFailure("Unsupported evidence receipt version. Use X-Sonnely-Receipt: v1.", 400, ref)
-  const liveProviders = try Effect.try(() => configuredProviders())
-  if (liveProviders.length > 0 || !(try Effect.try(() => stagingInference()))) return try inferChat(raw, auth.key, auth.key.wallet, ref, receipt == "v1")
+  const config = try providerConfiguration()
+  if (config.keys.size > 0 || !config.staging) return try inferChat(raw, auth.key, auth.key.wallet, ref, receipt == "v1")
   const cost = stagedCost(body.bytes)
   if (!body.stream) {
     const settled = try stageMeter(ref, auth.key, "ChatCompletions", body.model, false, [], cost)
@@ -609,7 +614,7 @@ export effect function inferSpecialized(path: string, endpoint: Requests.Endpoin
   if (multipart) {
     const contentType = request.headers["content-type"] ?? ""
     if (!contentType.startsWith("multipart/form-data")) return try inferenceFailure("Send multipart form data.", 415, ref)
-    form = tryPromise(() => multipartForm(request.source, contentType)) catch () => undefined
+    form = multipartForm(request, contentType) catch () => undefined
     if (form == undefined) return try inferenceFailure("The form data could not be read.", 400, ref)
     const formInput = try Effect.try(() => multipartInput(form!, fallbackModel))
     if (!formInput.ok) return try inferenceFailure(formInput.message, formInput.status, ref)
@@ -635,7 +640,8 @@ export effect function inferSpecialized(path: string, endpoint: Requests.Endpoin
   if (idempotency != undefined) servingRef = try Effect.try(() => idempotentRef(meterWallet, meterKey?.id ?? "console", idempotency))
   const inputTokens = try Effect.try(() => specializedInputTokens(path, fields))
   const outputTokens = path == "responses" ? (typeof fields.max_output_tokens == "number" ? fields.max_output_tokens : 1024) : path == "systemone" ? 256 : 0
-  const routeResult = try Effect.try(() => specializedRoute(path, named, inputTokens, false, outputTokens))
+  const config = try providerConfiguration()
+  const routeResult = try Effect.try(() => specializedRoute(config, path, named, inputTokens, false, outputTokens))
   if (!routeResult.ok) return try inferenceFailure(routeResult.message, routeResult.status, servingRef)
   const selected = routeResult.value
   if (typeof fields.max_cost_microusd == "number" && selected.reserve > fields.max_cost_microusd) return try inferenceFailure("The estimated reservation exceeds max_cost_microusd.", 400, servingRef)
@@ -646,7 +652,7 @@ export effect function inferSpecialized(path: string, endpoint: Requests.Endpoin
   }
   const meter = opened.meter
   const providerAt = try Clock.currentTimeMillis
-  const upstream = tryPromise(() => callSpecialized(path, selected, form ?? fields)) catch () => undefined
+  const upstream = callSpecialized(path, selected, form ?? fields) catch () => undefined
   const providerMs = try Clock.currentTimeMillis - providerAt
   if (upstream == undefined) {
     // spec/app/gateway/requests.md, "A request that cannot be served fails without a charge"
@@ -703,8 +709,8 @@ function endpointRoute({ path, endpoint, defaultModel, shape }: (typeof endpoint
     const multipart = path == "images/edits" || path == "audio/transcriptions" || path == "audio/translations" || path == "convert/file"
     if (!multipart && !request.headers["content-type"]?.startsWith("application/json")) return try oops("send application/json", 415)
     const raw = multipart ? undefined : request.json catch () => undefined
-    const liveProviders = try Effect.try(() => configuredProviders())
-    if (liveProviders.length > 0 || !(try Effect.try(() => stagingInference()))) {
+    const config = try providerConfiguration()
+    if (config.keys.size > 0 || !config.staging) {
       const ref = try Effect.try(() => newRef())
       return try inferSpecialized(path, endpoint, defaultModel, raw, undefined, "", ref)
     }
@@ -732,11 +738,13 @@ function endpointRoute({ path, endpoint, defaultModel, shape }: (typeof endpoint
 }
 
 effect function listModels() {
-  return try reply(try Effect.try(() => modelsPayload()))
+  const config = try providerConfiguration()
+  return try reply(try Effect.try(() => modelsPayload(config)))
 }
 
 effect function providerModels() {
-  return try reply(try Effect.try(() => providerModelsPayload()))
+  const config = try providerConfiguration()
+  return try reply(try Effect.try(() => providerModelsPayload(config)))
 }
 
 effect function keyStatus() {
@@ -849,8 +857,8 @@ effect function batchChat() {
     return try inferenceFailure("Use Idempotency-Key batch:<uuidv4>:<row index>.", 400, "")
   }
   const ref = try Effect.try(() => idempotentRef(auth.key.wallet, auth.key.id, idempotency))
-  const liveProviders = try Effect.try(() => configuredProviders())
-  if (liveProviders.length > 0 || !(try Effect.try(() => stagingInference()))) return try inferChat(raw, auth.key, auth.key.wallet, ref, false, "BatchChatCompletions")
+  const config = try providerConfiguration()
+  if (config.keys.size > 0 || !config.staging) return try inferChat(raw, auth.key, auth.key.wallet, ref, false, "BatchChatCompletions")
   const cost = stagedCost(body.bytes)
   const settled = try stageMeter(ref, auth.key, "BatchChatCompletions", body.model, false, [], cost)
   if ("refused" in settled) {

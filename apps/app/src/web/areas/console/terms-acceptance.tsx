@@ -58,7 +58,7 @@ export function TermsAcceptance({ accept, inSetup = false }: { accept: () => Pro
               I agree to the <a href="/terms">Terms of Service</a> and have read the <a href="/privacy">Privacy Notice</a>.
             </p>
           </div>
-          <Button type="submit" data-terms="submit" disabled={!accepted || busy}>
+          <Button type="submit" size="touch" className="w-full px-3.5" data-terms="submit" disabled={!accepted || busy}>
             {busy ? "Saving…" : "Accept terms"}
             <ArrowRight size={16} aria-hidden="true" />
           </Button>

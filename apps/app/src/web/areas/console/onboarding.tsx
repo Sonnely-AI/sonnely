@@ -1,10 +1,9 @@
 // spec/app/console/index.md, "Story: Set up the workspace profile"
-import { Input } from "@repo/ui";
+import { Button, Input } from "@repo/ui";
 import { Activity, ArrowLeft, ArrowRight, Check, KeyRound, MessageSquare, Wallet, X } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import type { Console } from "../../../../gen/app__console.ts";
 import { ThemeSwitch, type Theme } from "../site/chrome.tsx";
-import { buttonAccent, buttonQuiet, caption } from "../site/ui.ts";
 import { TermsAcceptance } from "./terms-acceptance.tsx";
 import { WalletControl } from "./wallet.tsx";
 
@@ -139,9 +138,9 @@ export function Onboarding({
             </ol>
             <div data-onboarding-part="toolbar-controls" className="flex items-center flex-none gap-[0.45rem]">
               <ThemeSwitch choose={(next) => void onChooseTheme(next)} />
-              <button data-onboarding-part="close" className="grid place-items-center min-w-11 min-h-11" type="button" onClick={close} disabled={busy} aria-label="Close setup">
+              <Button variant="ghost" size="auto" data-onboarding-part="close" className="grid place-items-center min-w-11 min-h-11" type="button" onClick={close} disabled={busy} aria-label="Close setup">
                 <X size={19} />
-              </button>
+              </Button>
             </div>
           </header>
           <div data-onboarding-part="step" className="my-auto [padding-block:1.6rem_0.75rem] grid gap-4" key={step}>
@@ -168,12 +167,12 @@ export function Onboarding({
               <form data-onboarding-part="form" className="gap-4" onSubmit={(event) => void saveProfile(event)}>
                 <p>Give your console a personal touch. You can change this anytime in Settings.</p>
                 <label>
-                  Display name <span className={caption}>Optional</span>
+                  Display name <span className="text-sm text-muted-foreground">Optional</span>
                   <Input className="h-auto" value={name} onChange={(event) => setName(event.target.value)} maxLength={60} autoComplete="nickname" placeholder="Your name" />
                 </label>
-                <button className={buttonAccent} disabled={busy}>
+                <Button type="submit" size="touch" disabled={busy}>
                   {busy ? "Saving…" : "Continue"} <ArrowRight size={16} aria-hidden />
-                </button>
+                </Button>
               </form>
             )}
             {step === "funding" && (
@@ -185,13 +184,13 @@ export function Onboarding({
                 </p>
                 <div data-onboarding-part="actions" className="flex flex-wrap gap-[0.55rem]">
                   {canFund && (
-                    <button className={buttonAccent} type="button" disabled={busy} onClick={() => void finish("fund", "/console/billing#buy-credits")}>
+                    <Button size="touch" type="button" disabled={busy} onClick={() => void finish("fund", "/console/billing#buy-credits")}>
                       <Wallet size={16} aria-hidden /> Add credits
-                    </button>
+                    </Button>
                   )}
-                  <button className={canFund ? buttonQuiet : buttonAccent} type="button" disabled={busy} onClick={() => setScreen("tour")}>
+                  <Button size="touch" variant={canFund ? "outline" : "primary"} type="button" disabled={busy} onClick={() => setScreen("tour")}>
                     {canFund ? "Explore first" : "Take the tour"} <ArrowRight size={16} aria-hidden />
-                  </button>
+                  </Button>
                 </div>
               </>
             )}
@@ -202,19 +201,19 @@ export function Onboarding({
                 </p>
                 <div data-onboarding-part="tour-nav" className="flex flex-wrap gap-[0.4rem]" aria-label="Tour stops">
                   {tour.map(({ name, Icon }, index) => (
-                    <button key={name} type="button" aria-pressed={index === page} onClick={() => setPage(index)}>
+                    <Button variant="ghost" size="auto" key={name} type="button" aria-pressed={index === page} onClick={() => setPage(index)}>
                       <Icon size={16} aria-hidden /> {name}
-                    </button>
+                    </Button>
                   ))}
                 </div>
                 <div data-onboarding-part="actions" className="flex flex-wrap gap-[0.55rem]">
-                  <button className={buttonAccent} type="button" disabled={busy} onClick={() => void finish("later", active.href)}>
+                  <Button size="touch" type="button" disabled={busy} onClick={() => void finish("later", active.href)}>
                     Open {active.name} <ArrowRight size={16} aria-hidden />
-                  </button>
+                  </Button>
                   {canFund && (
-                    <button className={buttonQuiet} type="button" onClick={() => setScreen("funding")}>
+                    <Button size="touch" variant="outline" type="button" onClick={() => setScreen("funding")}>
                       <ArrowLeft size={16} aria-hidden /> Back
-                    </button>
+                    </Button>
                   )}
                 </div>
               </>

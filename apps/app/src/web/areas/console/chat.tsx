@@ -1,6 +1,9 @@
+import { readDeviceValue, writeDeviceValue } from "../../device-store.vibe";
+import { browserRequest } from "../../browser-transport.vibe";
+import { CopyButton } from "../../../components/CopyButton.tsx";
 import { Effect, Exit } from "effect";
 import { createPortal } from "react-dom";
-import { use, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
+import { useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import {
   ArrowUp,
   ArrowUpRight,
@@ -29,8 +32,7 @@ import { useRemote } from "../../remote.ts";
 import type { PrivateChatSession } from "../../session.ts";
 import { useConsoleShell, useWorkspaceSession } from "./frame.tsx";
 import { readReceiptEnvelope, type ReceiptEnvelope } from "../site/receipt.ts";
-import { Playground, PlaygroundControls } from "./playground.tsx";
-import { PlaygroundCopyButton } from "./playground-copy.tsx";
+import { Playground, usePlaygroundControls } from "./playground.tsx";
 import { models, providerIds, providerNames, providerRoute, type ProviderId } from "./playground-data.ts";
 import { PlaygroundRoute } from "./playground-route.tsx";
 import { readPlaygroundReply } from "./playground-stream.ts";
@@ -109,7 +111,7 @@ async function streamReply({
   messages?: { role: string; content: string }[];
   onText: (text: string) => void;
 }) {
-  const response = await fetch("/api/console/chat/stream", {
+  const response = await browserRequest("/api/console/chat/stream", {
     method: "POST",
     headers: { "content-type": "application/json", "x-sonnely-chat-session": digest, ...(includeReceipt ? { "X-Sonnely-Receipt": "v1" } : {}) },
     body: JSON.stringify({ id, model, provider, fallbacks, ...(messages ? { messages } : {}) }),
@@ -141,7 +143,7 @@ type Selection = { provider: ProviderId; fallbacks: ProviderId[]; receipt: boole
 
 function readSelection(): Selection {
   try {
-    const parsed = JSON.parse(localStorage.getItem("sonnely.playground.selection") ?? "") as Partial<Selection>;
+    const parsed = JSON.parse(readDeviceValue("sonnely.playground.selection") ?? "") as Partial<Selection>;
     return {
       provider: providerIds.includes(parsed.provider as ProviderId) ? (parsed.provider as ProviderId) : "near-ai",
       fallbacks: Array.isArray(parsed.fallbacks) ? parsed.fallbacks.filter((id): id is ProviderId => providerIds.includes(id)) : [],
@@ -350,7 +352,7 @@ function HistorySidebar({
           <Button variant="outline" size="sm" type="button" onClick={() => downloadTranscript(current)} disabled={busy}>
             <Download size={16} aria-hidden="true" /> Export
           </Button>
-          <PlaygroundCopyButton value={transcript(current, "txt")} label="Copy transcript" />
+          <CopyButton value={transcript(current, "txt")} label="Copy transcript" />
         </div>
       )}
       <a data-chat-link className="mt-7 inline-flex items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline" href="/console/keys">
@@ -465,7 +467,7 @@ function MessageFooter({
   ready: boolean;
   stopped: boolean;
 }) {
-  if (activeSample) return message.role === "Assistant" ? <PlaygroundCopyButton value={message.content} label="Copy response" /> : null;
+  if (activeSample) return message.role === "Assistant" ? <CopyButton value={message.content} label="Copy response" /> : null;
   return (
     <div data-chat-part="message-footer" className="mt-2.5 flex items-center justify-between gap-2.5">
       <span data-chat-part="message-stamp" className="text-xs text-muted-foreground">
@@ -473,7 +475,7 @@ function MessageFooter({
         {providerName}
       </span>
       <span data-chat-part="message-actions" className="ms-auto flex items-center gap-1">
-        {message.role === "Assistant" && !(busy && isLast) && <PlaygroundCopyButton value={message.content} label="Copy response" />}
+        {message.role === "Assistant" && !(busy && isLast) && <CopyButton value={message.content} label="Copy response" />}
         {message.role === "Assistant" && lastReceipt && lastReceipt.thread === currentId && isLast && (
           <>
             <Button variant="outline" size="sm" type="button" onClick={() => downloadReceipt(lastReceipt.envelope)}>
@@ -526,7 +528,7 @@ function attachTranscript(viewport: HTMLDivElement | null) {
 }
 
 function ChatTranscript({ hasMessages, children }: { hasMessages: boolean; children: ReactNode }) {
-  const { chat } = use(PlaygroundControls);
+  const { chat } = usePlaygroundControls();
   const { playgroundNotices } = useConsoleShell();
   const notices = chat ? playgroundNotices : null;
   return (
@@ -766,7 +768,7 @@ function ChatPlayground({ local }: { local?: LocalChat }) {
   const remote = useRemote("console__chat", local?.login.digest);
   const historyOn = settings.state?.history ?? true;
   const chat: ChatView = historyOn ? remote : local?.view ?? emptyChat;
-  const controls = use(PlaygroundControls);
+  const controls = usePlaygroundControls();
   const signedIn = local !== undefined;
   const state = chat.state;
   const [selection, setSelection] = useState(readSelection);
@@ -818,7 +820,7 @@ function ChatPlayground({ local }: { local?: LocalChat }) {
 
   function rememberSelection(next: Selection) {
     setSelection(next);
-    localStorage.setItem("sonnely.playground.selection", JSON.stringify(next));
+    writeDeviceValue("sonnely.playground.selection", JSON.stringify(next));
   }
 
   function start() {

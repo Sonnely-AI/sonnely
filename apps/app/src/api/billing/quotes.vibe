@@ -1,0 +1,151 @@
+// spec/app/billing/deposits.md, "Story: Open a payment intent"
+import { HttpClientRequest } from "effect/http"
+import { outboundJson } from "../outbound.vibe"
+import { getAddress } from "ethers"
+import { z } from "zod"
+import { address, solAtomic } from "./solana.ts"
+
+export error IntentQuoteRejected { message: string; status: number }
+
+export const intentFunds = {
+  sol: { symbol: "SOL", network: "Solana", decimals: 9, id: "nep141:sol.omft.near" },
+  eth: { symbol: "ETH", network: "Ethereum", decimals: 18, id: "nep141:eth.omft.near" },
+  base: { symbol: "ETH", network: "Base", decimals: 18, id: "nep141:base.omft.near" },
+  arb: { symbol: "ETH", network: "Arbitrum", decimals: 18, id: "nep141:arb.omft.near" },
+  "base-usdc": {
+    symbol: "USDC",
+    network: "Base",
+    decimals: 6,
+    id: "nep141:base-0x833589fcd6edb6e08f4c7c32d4f71b54bda02913.omft.near",
+  },
+} as const
+export type IntentFund = keyof typeof intentFunds
+
+export function isIntentFund(value: string): value is IntentFund {
+  return Object.hasOwn(intentFunds, value)
+}
+
+export type FundingQuote = {
+  amountOut: string
+  minAmountOut: string
+  depositAddress?: string
+  depositMemo?: string
+  deadline: string
+  recipient: string
+  refundTo: string
+}
+
+const destinationAsset = "nep141:sol-5ce3bf3a31af18be40ba30f721101b4341690186.omft.near"
+const atomicAmount = z.string().regex(/^\d+$/)
+const quoteResponse = z.object({
+  quoteRequest: z.record(z.string(), z.unknown()),
+  quote: z.object({
+    amountIn: atomicAmount,
+    amountOut: atomicAmount,
+    minAmountOut: atomicAmount,
+    depositAddress: z.string().min(1).max(128).optional(),
+    depositMemo: z.string().min(1).max(100).optional(),
+    deadline: z.iso.datetime().optional(),
+  }),
+})
+
+function fundingAtomic(value: string, decimals: number) {
+  if (!/^\d{1,12}(?:\.\d+)?$/.test(value)) return null
+  const [whole, fraction = ""] = value.split(".")
+  if (fraction.length > decimals) return null
+  const atomic = (whole + fraction.padEnd(decimals, "0")).replace(/^0+/, "")
+  return atomic === "" ? null : atomic
+}
+
+export effect function quoteIntentFunding(
+  wallet: string,
+  input: { asset: IntentFund; amount: string; refundTo?: string; prepare?: boolean },
+  token: string,
+  cluster: string,
+): FundingQuote!IntentQuoteRejected {
+  const { asset, amount: quantity, prepare = false } = input
+  if (prepare && (!token || cluster !== "mainnet")) throw new IntentQuoteRejected({ message: "Cross-chain funding is unavailable.", status: 503 })
+  const fund = intentFunds[asset]
+  if (!fund) throw new IntentQuoteRejected({ message: "Choose a supported funding asset.", status: 400 })
+  const amountIn = fundingAtomic(quantity, fund.decimals)
+  if (amountIn === null) throw new IntentQuoteRejected({ message: "Enter a positive amount within the token's precision.", status: 400 })
+
+  let refundTo = wallet
+  if (asset !== "sol") {
+    const candidate = Effect.try(() => getAddress(input.refundTo ?? "")) catch () => ""
+    if (candidate === "" || candidate === "0x0000000000000000000000000000000000000000") {
+      throw new IntentQuoteRejected({ message: "Enter a valid refund wallet for the selected network.", status: 400 })
+    }
+    refundTo = candidate
+  }
+  const now = try Clock.currentTimeMillis
+  const deadline = new Date(now + (prepare ? 15 : 3) * 60_000).toISOString()
+  const quoteRequest = {
+    dry: !prepare,
+    swapType: "EXACT_INPUT",
+    slippageTolerance: 100,
+    originAsset: fund.id,
+    depositType: "ORIGIN_CHAIN",
+    destinationAsset,
+    amount: amountIn,
+    recipient: wallet,
+    recipientType: "DESTINATION_CHAIN",
+    refundTo,
+    refundType: "ORIGIN_CHAIN",
+    deadline,
+  }
+  const request = HttpClientRequest.post("https://1click.chaindefuser.com/v0/quote", {
+    headers: token ? { Authorization: "Bearer " + token } : {},
+  })
+  const result = effect {
+    const json = try HttpClientRequest.bodyJson(request, quoteRequest)
+    return try outboundJson(json, 12_000)
+  } catch () => null
+  const parsed = Effect.try(() => quoteResponse.safeParse(result)) catch () => null
+  if (!parsed?.success) throw new IntentQuoteRejected({ message: "No quote was available. Check the amount and try again.", status: 502 })
+
+  const { quote: expected, quoteRequest: echoed } = parsed.data
+  const acceptUntil =
+    expected.deadline && Date.parse(expected.deadline) < Date.parse(deadline) ? expected.deadline : deadline
+  const deliverable = Effect.try(() =>
+    BigInt(expected.minAmountOut) > 0n &&
+    BigInt(expected.amountOut) >= BigInt(expected.minAmountOut) &&
+    BigInt(expected.amountIn) === BigInt(amountIn),
+  ) catch () => false
+  const matches = Object.entries(quoteRequest).every(([key, value]) => echoed[key] === value)
+  const validDeposit =
+    expected.depositAddress &&
+    (asset === "sol"
+      ? (Effect.try(() => address.safeParse(expected.depositAddress).success) catch () => false)
+      : /^0x[0-9a-fA-F]{40}$/.test(expected.depositAddress) && !/^0x0{40}$/.test(expected.depositAddress))
+  const acceptedAt = try Clock.currentTimeMillis
+  if (
+    !deliverable ||
+    !matches ||
+    (prepare && (!validDeposit || !expected.deadline || Date.parse(acceptUntil) <= acceptedAt))
+  ) {
+    throw new IntentQuoteRejected({ message: "NEAR Intents returned inconsistent swap details. Request a new quote.", status: 502 })
+  }
+  return {
+    amountOut: expected.amountOut,
+    minAmountOut: expected.minAmountOut,
+    deadline: acceptUntil,
+    recipient: wallet,
+    refundTo,
+    ...(prepare ? { depositAddress: expected.depositAddress, depositMemo: expected.depositMemo } : {}),
+  }
+}
+
+const ticker = z.object({ price: z.string().max(26), time: z.iso.datetime() })
+
+export effect function quoteSolPayment(creditMicros: number) {
+  const payload = outboundJson(HttpClientRequest.get("https://api.exchange.coinbase.com/products/SOL-USD/ticker"), 4_000) catch () => null
+  const parsed = Effect.try(() => ticker.safeParse(payload)) catch () => null
+  if (!parsed?.success) return null
+  const now = try Clock.currentTimeMillis
+  const time = Date.parse(parsed.data.time)
+  if (!Number.isFinite(time) || time < now - 60_000 || time > now + 5_000) return null
+  const atomic = solAtomic(creditMicros, parsed.data.price)
+  if (atomic === null) return null
+  return { atomic, expiresAt: now + 5 * 60_000, priceUsd: parsed.data.price }
+}

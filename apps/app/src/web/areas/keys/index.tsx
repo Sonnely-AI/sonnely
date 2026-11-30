@@ -1,12 +1,13 @@
 // spec/app/keys.md, "Story: Issue a key"
+import { CopyButton } from "../../../components/CopyButton.tsx";
 import { ArrowUpRight, KeyRound, Plus } from "lucide-react";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Alert, Button, EmptyState, Input, Label, cn } from "@repo/ui";
+import { Table, Alert, Button, EmptyState, Input, Label, cn } from "@repo/ui";
 import type { Page } from "../../../../gen/app__nav.ts";
 import type { Key } from "../../../../gen/app__keys.ts";
 import { reconnectMachine, useRemote } from "../../remote.ts";
 import { ConsoleFrame, useWorkspaceSession } from "../console/frame.tsx";
-import { CopyButton, WorkspaceHeading, creditBalance, date, day, parseCreditAmount } from "../console/bits.tsx";
+import { WorkspaceHeading, creditBalance, date, day, parseCreditAmount } from "../console/bits.tsx";
 
 const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-";
 const panelClass = "rounded-lg border border-border bg-card p-4";
@@ -104,7 +105,7 @@ function KeysTable({
 }) {
   return (
     <div data-keys-table="" className="overflow-x-auto max-[921px]:overflow-visible">
-      <table className="w-full border-collapse text-sm max-[921px]:block" aria-label="Workspace API keys">
+      <Table className="w-full border-collapse text-sm max-[921px]:block" aria-label="Workspace API keys">
         <thead className="bg-secondary text-secondary-foreground max-[921px]:sr-only">
           <tr>
             {["Name", "Key", "Status", "Last used", "Created", "Daily / total", "Actions"].map((label) => (
@@ -147,7 +148,7 @@ function KeysTable({
             );
           })}
         </tbody>
-      </table>
+      </Table>
     </div>
   );
 }
@@ -319,7 +320,7 @@ function KeysConsole() {
             <code className="w-max max-w-full rounded-md border border-border bg-background px-2.5 py-2 font-mono text-xs break-all">{key}</code>
           </div>
           <div className={actionRowClass}>
-            <CopyButton value={key} label="Copy key" quiet={false} className={copyButtonClass} />
+            <CopyButton value={key} label="Copy key" className={copyButtonClass} />
             <Button type="button" variant="ghost" size="sm" onClick={() => { setKey(""); createButtonRef.current?.focus(); }}>Done</Button>
           </div>
         </section>

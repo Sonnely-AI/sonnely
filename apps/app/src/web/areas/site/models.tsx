@@ -1,5 +1,6 @@
 // spec/app/models.md, "Story: Filter the catalog"
-import { Button, cn, focusRing } from "@repo/ui";
+import { Button, Label, Select, cn, focusRing } from "@repo/ui";
+import { useId } from "react";
 import { ArrowDown, ArrowRight, ArrowUpRight, Terminal } from "lucide-react";
 import { SearchField } from "../../search.tsx";
 import { useMachine } from "../../../../gen/app__models.react.ts";
@@ -38,7 +39,6 @@ import { siteContainer } from "./ui.ts";
 
 const link = cn(focusRing, "inline-flex items-center gap-1 rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline");
 const eyebrow = "font-mono text-xs font-semibold uppercase tracking-widest text-primary";
-const selectClass = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30";
 const filterLabelClass = "grid gap-1.5 text-xs font-medium text-muted-foreground";
 const factLabel = "font-mono text-xs uppercase tracking-wide text-muted-foreground";
 const factValue = "min-w-0 break-words text-sm font-medium text-foreground";
@@ -50,6 +50,7 @@ function CatalogTools({
   filter: CatalogFilter;
   send: (event: Event) => unknown;
 }) {
+  const fieldId = useId();
   const providerValue = filter.provider.tag === "Only" ? filter.provider.provider : "";
   const workloadValue = filter.workload.tag === "OnEndpoint" ? filter.workload.endpoint : "";
   return (
@@ -62,10 +63,10 @@ function CatalogTools({
           placeholder="Find a model"
           aria-label="Find a model"
         />
-        <label className={filterLabelClass}>
-          <span>provider</span>
-          <select
-            className={selectClass}
+        <div className={filterLabelClass}>
+          <Label htmlFor={fieldId + "-provider"} className="text-inherit">provider</Label>
+          <Select
+            id={fieldId + "-provider"}
             value={providerValue}
             onChange={(event) =>
               void send({
@@ -82,12 +83,12 @@ function CatalogTools({
                 {providerNames[id]}
               </option>
             ))}
-          </select>
-        </label>
-        <label className={filterLabelClass}>
-          <span>workload</span>
-          <select
-            className={selectClass}
+          </Select>
+        </div>
+        <div className={filterLabelClass}>
+          <Label htmlFor={fieldId + "-workload"} className="text-inherit">workload</Label>
+          <Select
+            id={fieldId + "-workload"}
             value={workloadValue}
             onChange={(event) =>
               void send({
@@ -104,12 +105,12 @@ function CatalogTools({
                 {workloadNames[id]}
               </option>
             ))}
-          </select>
-        </label>
-        <label className={filterLabelClass}>
-          <span>sort models</span>
-          <select
-            className={selectClass}
+          </Select>
+        </div>
+        <div className={filterLabelClass}>
+          <Label htmlFor={fieldId + "-sort"} className="text-inherit">sort models</Label>
+          <Select
+            id={fieldId + "-sort"}
             value={filter.sort}
             onChange={(event) =>
               void send({ type: "chooseSort", sort: event.target.value as Sort })
@@ -119,8 +120,8 @@ function CatalogTools({
             <option value="ByName">Model name</option>
             <option value="ByInputRate">Lowest input token rate</option>
             <option value="ByOutputRate">Lowest output token rate</option>
-          </select>
-        </label>
+          </Select>
+        </div>
       </div>
     </div>
   );

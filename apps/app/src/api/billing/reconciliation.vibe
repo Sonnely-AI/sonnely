@@ -3,9 +3,8 @@ import * as Admin from "../../../gen/app__admin.effect.vibe"
 import * as Reconciliation from "../../../gen/app__billing.effect.vibe"
 import * as Usage from "../../../gen/app__usage.effect.vibe"
 import { operatorRole, operatorWithRoles } from "../admin.vibe"
-import { nearBillingCosts } from "../gateway/providers.ts"
+import { nearBillingCosts } from "../gateway/provider-io.vibe"
 
-error ProviderCostUnavailable
 
 const noStore = { "cache-control": "no-store" }
 
@@ -59,10 +58,7 @@ effect function reconcile() {
   const key = try Config.withDefault(Config.String("NEAR_AI_API_KEY"), "")
   if (key.trim() == "") return try reply({ error: "NEAR AI billing is unavailable." }, 503)
   const batches = Effect.Array.chunksOf(pending, 100)
-  const reports = Effect.forEach(batches, batch => tryPromise({
-    try: () => nearBillingCosts(key, batch),
-    catch: () => new ProviderCostUnavailable(),
-  })) catch () => undefined
+  const reports = Effect.forEach(batches, (batch) => nearBillingCosts(key, batch)) catch () => undefined
   if (reports == undefined) {
     return try reply({ error: "NEAR AI billing did not return a usable cost report." }, 502)
   }

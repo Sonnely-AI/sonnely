@@ -1,5 +1,5 @@
 // spec/app/admin/index.md, "What the admin reads elsewhere"
-import { Button, cn } from "@repo/ui";
+import { Table, Button, cn } from "@repo/ui";
 import { useState, type ComponentProps } from "react";
 import {
   ArrowRight,
@@ -208,7 +208,7 @@ function metricRows(data: AdminOverviewData) {
 function ModelTable({ rows, labelledBy }: { rows: ReturnType<typeof metricRows>["active"]; labelledBy: string }) {
   return (
     <div className="w-full overflow-x-auto focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(width<=600px)]:[&_td]:px-[7px] [@media(width<=600px)]:[&_th]:px-[7px] [@media(width<=600px)]:[&_th:first-child]:sticky [@media(width<=600px)]:[&_th:first-child]:left-0 [@media(width<=600px)]:[&_th:first-child]:bg-card [@media(width<=600px)]:[&_th[scope=row]]:min-w-28 [@media(width<=600px)]:[&_th[scope=row]]:whitespace-normal [@media(width<=600px)]:[&_th[scope=row]]:[overflow-wrap:anywhere]" role="region" aria-labelledby={labelledBy} tabIndex={0}>
-      <table>
+      <Table>
         <thead>
           <tr>
             <th>Model</th>
@@ -231,7 +231,7 @@ function ModelTable({ rows, labelledBy }: { rows: ReturnType<typeof metricRows>[
             </tr>
           ))}
         </tbody>
-      </table>
+      </Table>
     </div>
   );
 }
@@ -256,7 +256,7 @@ function AttentionList({ attention, busy }: { attention: AttentionItem[]; busy: 
             <ArrowRight size={14} aria-hidden="true" className="shrink-0 text-muted-foreground" />
           </a>
         ) : (
-          <button
+          <Button variant="ghost" size="auto"
             key={item.label}
             type="button"
             className={attentionClass}
@@ -266,7 +266,7 @@ function AttentionList({ attention, busy }: { attention: AttentionItem[]; busy: 
             <item.Icon className="shrink-0 text-ring" size={15} aria-hidden="true" />
             <span className="min-w-0 flex-1">{item.label}</span>
             <ArrowRight size={14} aria-hidden="true" className="shrink-0 text-muted-foreground" />
-          </button>
+          </Button>
         ),
       )}
     </div>
