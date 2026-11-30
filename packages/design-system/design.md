@@ -20,6 +20,15 @@ One accent on quiet neutrals. Color carries meaning; position and weight carry h
 Name a value by its token (`bg-primary`, `var(--primary)`). Give chart series
 and other data visualizations named tokens in the same design system.
 
+## Layout and effects
+
+Use Tailwind layout utilities on the React component that owns the markup.
+Share repeated layout through components such as the application frame.
+Scope stylesheet rules to their owning surface for relationships that depend
+on pseudo-elements, animation, system accessibility preferences, or other
+selectors. Resolve colors through generated tokens, including the opaque
+tones used to compose translucent chrome and artwork.
+
 ## Changing it
 
 `tokens.json` is the source; the CSS in `generated/` and the table below are built from it. Nothing reads
@@ -59,6 +68,43 @@ this prose into tokens. To change the design, describe it, and have the change w
 | `ok` | oklch(0.51 0.137 150.1) | oklch(0.8 0.182 151.7) |
 | `warn` | oklch(0.538 0.146 49) | oklch(0.837 0.164 84.4) |
 | `info` | oklch(0.5 0.13 255) | oklch(0.82 0.09 253) |
+| `effect-glass-tone` | oklch(0.9877036 0.0057221923 264.53288) | oklch(0.2136732 0.015487912 316.30674) |
+| `effect-rim-tone` | oklch(0.99999999 0 0) | oklch(0.94954619 0.028120961 355.42668) |
+| `effect-shadow-tone` | oklch(0.29505023 0.10079359 269.99224) | oklch(0 0 0) |
+| `effect-haze-tone` | oklch(0.80477324 0.088157569 270.08324) | oklch(0.4265217 0.14907139 15.256673) |
+| `art-black` | oklch(0 0 0) | — |
+| `art-pure` | oklch(0.99999999 0 0) | — |
+| `art-route` | oklch(0.84718462 0.075525199 273.95358) | oklch(0.71019933 0.18229301 25.86663) |
+| `art-stage` | oklch(0.90180411 0.03303722 278.19443) | oklch(0.18957876 0.019861613 355.60262) |
+| `art-scrim` | oklch(0.12566622 0.020742925 303.38256) | — |
+| `art-track` | oklch(0.97907878 0.0069196252 304.24366) | — |
+| `art-track-shadow` | oklch(0.13489513 0.024346387 261.95189) | — |
+| `art-station` | oklch(0.1840687 0.012915426 307.68322) | — |
+| `art-station-hover` | oklch(0.23924865 0.017894344 305.22954) | — |
+| `art-ambient-glow` | oklch(0.40330121 0.18093104 265.87952) | oklch(0.67692084 0.2129422 17.491009) |
+| `art-page-overlay` | oklch(0.97766281 0.010677484 280.4789) | oklch(0.1492615 0.0090727565 307.77447) |
+| `art-page-fade` | oklch(0.96880833 0.014825941 277.8543) | oklch(0.1492615 0.0090727565 307.77447) |
+| `art-inference-overlay` | oklch(0.98500551 0.0069739674 268.54888) | oklch(0.1492615 0.0090727565 307.77447) |
+| `api-method-foreground` | oklch(0.45235298 0.19336243 267.32855) | oklch(0.79758547 0.11719185 15.435091) |
+| `theme-switch-glow` | oklch(0.7294898 0.15128363 4.270774) | — |
+| `theme-switch-metal` | oklch(0.34972943 0.078649999 354.27404) | — |
+| `theme-switch-core` | oklch(0.22848691 0.038147437 343.74699) | — |
+| `theme-switch-lit` | oklch(0.95200451 0.027593336 351.93479) | — |
+| `console-dialog-scrim` | oklch(0.319706 0.079536 266.588) | oklch(0.157785 0.018516 326.410) |
+| `checkout-widget-canvas` | oklch(0.269528 0.013308 272.862) | — |
+| `onboarding-scene-ink` | oklch(0.292717 0.089507 266.276) | oklch(0.972973 0.013246 28.865) |
+| `onboarding-scene-muted` | oklch(0.397625 0.083667 265.376) | oklch(0.889086 0.024969 5.150) |
+| `onboarding-scene-accent` | oklch(0.448239 0.201637 266.933) | oklch(0.794252 0.118630 19.408) |
+| `onboarding-scene-rim` | oklch(0.448239 0.201637 266.933) | oklch(0.868143 0.070498 21.846) |
+| `onboarding-scene-high` | oklch(0.960416 0.018597 265.984) | oklch(0.172538 0.024301 330.048) |
+| `onboarding-scene-mid` | oklch(0.945426 0.025783 266.610) | oklch(0.172538 0.024301 330.048) |
+| `onboarding-scene-low` | oklch(0.933145 0.031744 266.166) | oklch(0.172538 0.024301 330.048) |
+| `onboarding-scene-orbit` | oklch(0.615784 0.191010 268.243) | oklch(0.625364 0.201423 15.124) |
+| `onboarding-scene-core` | oklch(0.968520 0.014848 260.730) | oklch(0.235244 0.046682 355.498) |
+| `onboarding-scene-shadow` | oklch(0.361884 0.124678 265.365) | oklch(0.180124 0.041100 353.439) |
+| `onboarding-scene-glow` | oklch(0.627600 0.188991 266.982) | oklch(0.641737 0.210841 16.492) |
+| `onboarding-scene-current` | oklch(0.879450 0.058452 267.044) | oklch(0.400789 0.109410 11.918) |
+| `onboarding-scene-core-ink` | oklch(0.448239 0.201637 266.933) | oklch(0.839507 0.088188 22.527) |
 
 | Token | Value |
 | --- | --- |
