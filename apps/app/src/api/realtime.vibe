@@ -1,5 +1,5 @@
 import * as Realtime from "../../gen/app__gateway__realtime.effect.vibe"
-import type * as Keyring from "../../gen/app__gateway__keyring.effect.vibe"
+import type * as Requests from "../../gen/app__gateway__requests.effect.vibe"
 import type * as WorkspaceKeys from "../../gen/app__keys.effect.vibe"
 import * as Session from "../../gen/app__session.effect.vibe"
 import * as Socket from "effect/socket/Socket"
@@ -167,7 +167,7 @@ effect function runRealtimeBridge(
   client: Socket.Socket,
   upstream: Socket.Socket,
   ref: string,
-  key: Keyring.KeyRecord,
+  key: Requests.ServingKey,
   model: string,
   reserve: number,
   session: ConsoleSession | undefined,

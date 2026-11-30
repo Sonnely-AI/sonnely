@@ -2,6 +2,7 @@ import { createHash, createHmac } from "node:crypto";
 import { verifyMessage } from "ethers";
 import { z } from "zod";
 import { catalog, type CatalogModel, type ModelRoute } from "../../../gen/app__console__catalog.ts";
+import { tokenCharge as chargeTokens } from "../../../gen/app__models.ts";
 
 export type ProviderId = "near-ai" | "phala" | "tinfoil";
 export type ProviderKey = { provider: ProviderId; key: string };
@@ -100,9 +101,7 @@ const chatInputSize = (input: ChatInput) => {
   };
 };
 export function tokenCharge(rate: ModelRoute, input: number, cached: number, output: number) {
-  const cache = rate.cache >= 0 ? rate.cache : rate.input;
-  const total = Math.max(0, input - cached) * rate.input + cached * cache + output * rate.output;
-  return Math.ceil(total / 1_000_000);
+  return chargeTokens(rate.input, rate.cache, rate.output, input, cached, output);
 }
 function capabilities(modelId: string, provider: ProviderId, agent: boolean) {
   const deepseek = agent && modelId === "deepseek-ai/DeepSeek-V4.1-Flash-1017";

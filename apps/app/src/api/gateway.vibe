@@ -1,5 +1,4 @@
 // spec/app/gateway/requests.md, "Story: Serve a metered completion"
-import type * as Keyring from "../../gen/app__gateway__keyring.effect.vibe"
 import * as Requests from "../../gen/app__gateway__requests.effect.vibe"
 import * as Batch from "../../gen/app__gateway__batch.effect.vibe"
 import * as WorkspaceKeys from "../../gen/app__keys.effect.vibe"
@@ -137,7 +136,7 @@ export interface MeterOpen {
   provider: Usage.Provider
 }
 
-export function servedKey(key: WorkspaceKeys.Key | undefined, wallet: string): Keyring.KeyRecord {
+export function servedKey(key: WorkspaceKeys.Key | undefined, wallet: string): Requests.ServingKey {
   if (key != undefined) return { id: key.hash, prefix: key.prefix, status: key.status, spendLimit: key.cap == 0 ? -1 : key.cap, spent: key.spent }
   return { id: "session:" + wallet, prefix: "console", status: "Active", spendLimit: -1, spent: 0 }
 }

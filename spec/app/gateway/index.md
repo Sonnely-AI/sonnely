@@ -14,8 +14,8 @@ wire shape, while the realtime transcription route refuses the WebSocket
 upgrade when no realtime provider is configured. The specs here never claim
 invented inference.
 
-- [Keyring](./keyring.md): bearer-key authorization and metered spend on the
-  shared `keys` store.
+- [Workspace keys](../keys.md): bearer-key authorization and metered spend
+  share the active workspace key registry.
 - [Requests](./requests.md): the ledger of served requests — authorized,
   registered, charged exactly once.
 - [Realtime](./realtime.md): the metered WebSocket transcription session.

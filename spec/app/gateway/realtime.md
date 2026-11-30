@@ -17,7 +17,6 @@ upstream buffer, at most 30 seconds. `transcription` counts the characters
 the provider has emitted in deltas.
 
 ```quint
-import keyring as K from "./keyring"
 import requests as R from "./requests"
 
 type SessionPhase = Connecting | Live | Closing | Closed
@@ -25,7 +24,7 @@ type SessionPhase = Connecting | Live | Closing | Closed
 type RealtimeSession = {
   phase: SessionPhase,
   ref: str,
-  key: K::KeyRecord,
+  key: R::ServingKey,
   model: str,
   reserve: int,
   audioBytes: int,
@@ -37,7 +36,7 @@ type RealtimeSession = {
 pure val initial: RealtimeSession = {
   phase: Connecting,
   ref: "",
-  key: { id: "", prefix: "", status: K::Revoked, spendLimit: -1, spent: 0 },
+  key: { id: "", prefix: "", status: R::Revoked, spendLimit: -1, spent: 0 },
   model: "",
   reserve: -1,
   audioBytes: 0,
@@ -58,9 +57,9 @@ pure def proportionalCost(reserve: int, audioBytes: int): int =
 pure val refValues = Set("rt_alpha", "rt_beta")
 
 pure val keyValues = Set(
-  { id: "key_alpha", prefix: "sonnely_live_a", status: K::Active, spendLimit: -1, spent: 0 },
-  { id: "key_beta", prefix: "sonnely_live_b", status: K::Active, spendLimit: 100, spent: 50 },
-  { id: "key_gamma", prefix: "fr_live_g", status: K::Revoked, spendLimit: -1, spent: 0 }
+  { id: "key_alpha", prefix: "sonnely_live_a", status: R::Active, spendLimit: -1, spent: 0 },
+  { id: "key_beta", prefix: "sonnely_live_b", status: R::Active, spendLimit: 100, spent: 50 },
+  { id: "key_gamma", prefix: "sonnely_live_g", status: R::Revoked, spendLimit: -1, spent: 0 }
 )
 
 pure val modelValues = Set("voxtral-mini-4b-realtime", "unknown/model")
@@ -89,11 +88,11 @@ HTTP upgrade without opening a session when the key, model, budget or
 provider is unavailable.
 
 ```quint
-pure def canOpen(s: RealtimeSession, ref: str, key: K::KeyRecord, model: str, reserve: int): bool =
+pure def canOpen(s: RealtimeSession, ref: str, key: R::ServingKey, model: str, reserve: int): bool =
   s.phase == Connecting and ref != "" and reserve > 0 and
-  K::mayServe(key) and R::registered(R::Realtime, model)
+  R::mayServe(key) and R::registered(R::Realtime, model)
 
-pure def open(s: RealtimeSession, ref: str, key: K::KeyRecord, model: str, reserve: int): RealtimeSession =
+pure def open(s: RealtimeSession, ref: str, key: R::ServingKey, model: str, reserve: int): RealtimeSession =
   { phase: Live, ref: ref, key: key, model: model, reserve: reserve,
     audioBytes: 0, committed: false, transcription: 0, charge: -1 }
 ```
@@ -154,7 +153,7 @@ pure def abandon(s: RealtimeSession): RealtimeSession =
 
 ```quint
 pure def alwaysOpenSessionsAuthorized(s: RealtimeSession): bool =
-  s.phase == Connecting or (K::mayServe(s.key) and R::registered(R::Realtime, s.model))
+  s.phase == Connecting or (R::mayServe(s.key) and R::registered(R::Realtime, s.model))
 ```
 
 ### Session measurements stay inside the audio envelope
@@ -200,7 +199,7 @@ pure def sometimesLive(s: RealtimeSession): bool = s.phase == Live
 
 ```quint
 pure val eval_witness_sometimesSettled = (
-  ("open", "rt_alpha", { id: "key_alpha", prefix: "sonnely_live_a", status: K::Active, spendLimit: -1, spent: 0 }, "voxtral-mini-4b-realtime", 2200),
+  ("open", "rt_alpha", { id: "key_alpha", prefix: "sonnely_live_a", status: R::Active, spendLimit: -1, spent: 0 }, "voxtral-mini-4b-realtime", 2200),
   ("appendAudio", 6400),
   "commit",
   ("delta", 8),
@@ -216,7 +215,7 @@ pure def sometimesSettled(s: RealtimeSession): bool =
 
 ```quint
 pure val eval_witness_sometimesAbandoned = (
-  ("open", "rt_alpha", { id: "key_alpha", prefix: "sonnely_live_a", status: K::Active, spendLimit: -1, spent: 0 }, "voxtral-mini-4b-realtime", 2200),
+  ("open", "rt_alpha", { id: "key_alpha", prefix: "sonnely_live_a", status: R::Active, spendLimit: -1, spent: 0 }, "voxtral-mini-4b-realtime", 2200),
   "abandon"
 )
 
