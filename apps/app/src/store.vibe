@@ -1,0 +1,68 @@
+// spec/app/usage.md, "Story: Meter a request"
+module node {
+  import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
+
+  export const filesystem = NodeFileSystem.layer
+}
+
+import { filesystem } from node
+import * as KeyValueStore from "effect/persistence/KeyValueStore"
+import { cutoverMarkerName, postgresStore } from "./postgres-store.ts"
+
+const platform = Layer.merge(filesystem, Path.layer)
+
+error StaleFileState { message: string }
+
+effect function setAtomically(fs: FileSystem.FileSystem, path: Path.Path, dir: string, key: string, value: string | Uint8Array) {
+  return scoped(effect {
+    const destination = path.join(dir, try Effect.try(() => encodeURIComponent(key)))
+    const staging = try fs.makeTempFileScoped({ directory: dir, prefix: ".write-" })
+    if (typeof value === "string") try fs.writeFileString(staging, value)
+    else try fs.writeFile(staging, value)
+    try fs.rename(staging, destination)
+  }) catch effect (cause) => {
+    throw new KeyValueStore.KeyValueStoreError({ method: "set", key, message: `Unable to set item with key ${key}`, cause })
+  }
+}
+
+export function stateStore(dir: string) {
+  return Layer.unwrap(effect {
+    const databaseUrl = try Config.withDefault(Config.String("DATABASE_URL"), "")
+    if (databaseUrl === "" && (try Config.withDefault(Config.String("NODE_ENV"), "")) === "production") {
+      const fs = try FileSystem.FileSystem
+      const path = try Path.Path
+      const marker = path.join(dir, cutoverMarkerName)
+      if (try fs.exists(marker)) {
+        throw new StaleFileState({ message:
+          `Refusing to start: ${marker} shows this deployment's state moved to PostgreSQL, ` +
+          "but DATABASE_URL is not set. Booting the file store would serve stale pre-migration state. " +
+          "Restore DATABASE_URL, or remove the marker and data directory only if rolling back to the files is intended.",
+        })
+      }
+    }
+    const layer: Layer.Layer<KeyValueStore.KeyValueStore, unknown> = databaseUrl === ""
+      ? store(dir)
+      : postgresStore({ databaseUrl, migrationDir: dir })
+    return layer
+  }).pipe(Layer.provide(platform))
+}
+
+export function store(dir: string) {
+  const base = Layer.provideMerge(KeyValueStore.layerFileSystem(dir), platform)
+  const atomic = Layer.effect(KeyValueStore.KeyValueStore, effect {
+    const kv = try KeyValueStore.KeyValueStore
+    const fs = try FileSystem.FileSystem
+    const path = try Path.Path
+    return KeyValueStore.make({
+      get: kv.get,
+      getUint8Array: kv.getUint8Array,
+      set: (key, value) => key.length === 0 || key === "." || key === ".." ? kv.set(key, value) : setAtomically(fs, path, dir, key, value),
+      remove: kv.remove,
+      clear: kv.clear,
+      clearPrefix: kv.clearPrefix,
+      size: kv.size,
+      keys: kv.keys,
+    })
+  })
+  return Layer.provide(atomic, base)
+}

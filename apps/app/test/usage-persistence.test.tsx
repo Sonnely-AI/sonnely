@@ -59,7 +59,7 @@ describe("usage machine persistence", () => {
     const dir = mkdtempSync(join(tmpdir(), "usage-race-"));
     const writer = fileURLToPath(new URL("./usage-store-writer.ts", import.meta.url));
     const run = (id: number) => {
-      const child = spawn(process.execPath, [writer, dir, String(id), "80"], { stdio: "ignore" });
+      const child = spawn(process.execPath, ["--import", "vibelang/register", writer, dir, String(id), "80"], { stdio: "ignore" });
       return new Promise<number>((resolve, reject) => {
         child.on("exit", (code) => resolve(code ?? 1));
         child.on("error", reject);

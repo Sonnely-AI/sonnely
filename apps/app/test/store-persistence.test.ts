@@ -3,12 +3,12 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { Effect, Exit, Layer, Scope } from "effect";
+import { ConfigProvider, Effect, Exit, Layer, Scope } from "effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import postgres from "postgres";
 import { afterEach, describe, expect, it } from "vitest";
 import { cutoverMarkerName, postgresStore } from "../src/postgres-store.ts";
-import { stateStore, store } from "../src/store.ts";
+import { stateStore, store } from "../src/store.vibe";
 
 const cleanups: Array<() => void | Promise<void>> = [];
 
@@ -140,62 +140,37 @@ describe("machine state persistence (spec/app/usage.md, \"Story: Meter a request
     expect(await exerciseStore(store(tempDir("sonnely-file-store-")))).toEqual(expectedExercise);
   });
 
-  it("falls back to the file store when DATABASE_URL is absent", async () => {
-    const original = process.env.DATABASE_URL;
-    delete process.env.DATABASE_URL;
-    const dir = tempDir("sonnely-fallback-store-");
-    try {
-      await Effect.runPromise(
-        Effect.gen(function* () {
-          const kv = yield* KeyValueStore.KeyValueStore;
-          yield* kv.set("fallback-key", "file-value");
-        }).pipe(Effect.provide(stateStore(dir))),
-      );
-      expect(readFileSync(join(dir, "fallback-key"), "utf8")).toBe("file-value");
-    } finally {
-      if (original === undefined) delete process.env.DATABASE_URL;
-      else process.env.DATABASE_URL = original;
-    }
-  });
-
-  async function withEnvironment<A>(env: Record<string, string | undefined>, run: () => A | Promise<A>): Promise<A> {
-    const keys = ["DATABASE_URL", "NODE_ENV"] as const;
-    const original = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
-    for (const key of keys) {
-      const value = env[key];
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
-    }
-    try {
-      return await run();
-    } finally {
-      for (const key of keys) {
-        const value = original[key];
-        if (value === undefined) delete process.env[key];
-        else process.env[key] = value;
-      }
-    }
+  function fileState(dir: string, nodeEnvironment: string) {
+    return stateStore(dir).pipe(Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ NODE_ENV: nodeEnvironment }))));
   }
+
+  it("falls back to the file store when DATABASE_URL is absent", async () => {
+    const dir = tempDir("sonnely-fallback-store-");
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        const kv = yield* KeyValueStore.KeyValueStore;
+        yield* kv.set("fallback-key", "file-value");
+      }).pipe(Effect.provide(fileState(dir, "development"))),
+    );
+    expect(readFileSync(join(dir, "fallback-key"), "utf8")).toBe("file-value");
+  });
 
   it("refuses the file fallback in production once PostgreSQL holds the state", async () => {
     const dir = tempDir("sonnely-cutover-refused-");
     writeFileSync(join(dir, cutoverMarkerName), "migrated");
-    await withEnvironment({ DATABASE_URL: undefined, NODE_ENV: "production" }, () => {
-      expect(() => stateStore(dir)).toThrow(/stale pre-migration state/);
-    });
+    await expect(Effect.runPromise(KeyValueStore.KeyValueStore.pipe(Effect.provide(fileState(dir, "production"))))).rejects.toThrow(/stale pre-migration state/);
   });
 
   it("still boots the file store outside production with the marker present", async () => {
     const dir = tempDir("sonnely-cutover-dev-");
     writeFileSync(join(dir, cutoverMarkerName), "migrated");
-    const written = await withEnvironment({ DATABASE_URL: undefined, NODE_ENV: "development" }, () =>
-      Effect.runPromise(
-        Effect.gen(function* () {
-          const kv = yield* KeyValueStore.KeyValueStore;
-          yield* kv.set("dev-key", "dev-value");
-          return true;
-        }).pipe(Effect.provide(stateStore(dir))),
-      ));
+    const written = await Effect.runPromise(
+      Effect.gen(function* () {
+        const kv = yield* KeyValueStore.KeyValueStore;
+        yield* kv.set("dev-key", "dev-value");
+        return true;
+      }).pipe(Effect.provide(fileState(dir, "development"))),
+    );
     expect({ written, file: readFileSync(join(dir, "dev-key"), "utf8") }).toEqual({ written: true, file: "dev-value" });
   });
 
