@@ -8,6 +8,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import type { Machine } from "../gen/app__nav.effect.vibe";
 import { App, navigate } from "../src/web/App.tsx";
+import { readTheme, setTheme, themeKey } from "../src/web/areas/site/chrome.tsx";
 import { nav } from "../src/web/nav.vibe";
 
 class StubEventSource {
@@ -77,6 +78,30 @@ it("opens a public route at entry", async () => {
   await eventually(() => {
     expect(el.querySelector("nav[aria-label='Main navigation'] a[aria-current='page']")?.getAttribute("href")).toBe("/pricing");
   });
+});
+
+it('keeps a mobile theme choice when navigating (spec/app/console/index.md, "Story: Choose how this device shows the console")', async () => {
+  const previous = readTheme();
+  const { el, runtime } = renderApp("/pricing");
+  const themePicker = () => el.querySelector<HTMLSelectElement>('header select[aria-label="Color theme"]');
+  try {
+    await eventually(() => expect(themePicker()).not.toBeNull());
+    for (const theme of ["light", "dark", "system"]) {
+      const picker = themePicker();
+      if (!picker) throw new Error("Expected a theme selector");
+      act(() => {
+        picker.value = theme;
+        picker.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      const root = document.documentElement.classList;
+      expect([localStorage.getItem(themeKey), root.contains("light"), root.contains("dark")])
+        .toEqual([theme, theme === "light", theme === "dark"]);
+    }
+    await act(() => navigate(runtime, { tag: "Models" }));
+    await eventually(() => expect(themePicker()?.value).toBe("system"));
+  } finally {
+    act(() => setTheme(previous));
+  }
 });
 
 // spec/app/nav.md, "Story: Move around"

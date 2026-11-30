@@ -120,18 +120,6 @@ html:has([data-console-part="mobile-dock"]) { scroll-padding-block-end: calc(80p
 }
 
 @media (width <= 820px) {
-[data-site-shell] [data-chrome-part="theme-switch"] { --switch-edge: 3px;--switch-cell: 38px;--switch-disc: 34px;width: calc(2 * var(--switch-cell) + 2 * var(--switch-edge) + 2px);padding-block: 0;background: linear-gradient(180deg, var(--card), var(--background)) }
-}
-
-@media (width <= 820px) {
-[data-site-shell] [data-chrome-part="theme-switch-thumb"] { inset: 50% auto auto calc(var(--switch-edge) + (var(--switch-cell) - var(--switch-disc)) / 2);width: var(--switch-disc);aspect-ratio: 1;translate: 0 -50% }
-}
-
-@media (width <= 820px) {
-[data-site-shell] [data-chrome-part="theme-switch"][data-light="true"] [data-chrome-part="theme-switch-thumb"] { transform: translateX(var(--switch-cell)) }
-}
-
-@media (width <= 820px) {
 [data-site-shell] [data-chrome-part="mobile-menu-control"] { display: grid;place-items: center;width: 44px;height: 44px;flex: 0 0 auto;padding: 0;border: 1px solid var(--border);border-radius: var(--radius-md);background: linear-gradient(160deg, var(--secondary), var(--card) 70%);color: var(--foreground);box-shadow:
       inset 0 1px 0 var(--effect-rim),
       0 1px 2px var(--effect-shadow) }
@@ -275,7 +263,7 @@ html.light [data-docs-part="shell"] { --art: var(--art-day);--feature-art: var(-
 [data-site-shell] h1, [data-site-shell] h2, [data-site-shell] h3, [data-site-shell] p, [data-site-shell] dl, [data-site-shell] dd, [data-site-shell] pre { margin: 0 }
 [data-site-shell] h1, [data-site-shell] h2, [data-site-shell] h3 { line-height: 1.12;font-weight: 570;letter-spacing: -0.035em }
 [data-site-shell] a { color: inherit;text-decoration: none }
-[data-site-shell] button, [data-site-shell] input, [data-site-shell] textarea, [data-site-shell] select { font: inherit;color: inherit }
+[data-site-shell] button, [data-site-shell] input, [data-site-shell] textarea, [data-site-shell] select:where(:not([data-chrome-part="theme-picker"])) { font: inherit;color: inherit }
 
 [data-site-shell] code,
 [data-site-shell] pre { font-family: var(--font-mono) }
@@ -284,7 +272,7 @@ html.light [data-docs-part="shell"] { --art: var(--art-day);--feature-art: var(-
 [data-site-shell] input:not([type="checkbox"], [type="radio"]) { width: 100%;border: 1px solid var(--shell-control-border, var(--input));background: var(--card);border-radius: var(--radius-control);padding: 10px 12px;min-height: 42px;transition: border-color var(--duration-base) var(--ease-standard),box-shadow var(--duration-base) var(--ease-standard) }
 
 [data-site-shell] textarea,
-[data-site-shell] select { width: 100%;border: 1px solid var(--shell-control-border, var(--input));background: var(--card);border-radius: var(--radius-control);padding: 10px 12px;min-height: 42px;transition: border-color var(--duration-base) var(--ease-standard),box-shadow var(--duration-base) var(--ease-standard) }
+[data-site-shell] select:where(:not([data-chrome-part="theme-picker"])) { width: 100%;border: 1px solid var(--shell-control-border, var(--input));background: var(--card);border-radius: var(--radius-control);padding: 10px 12px;min-height: 42px;transition: border-color var(--duration-base) var(--ease-standard),box-shadow var(--duration-base) var(--ease-standard) }
 [data-site-shell] textarea { resize: vertical }
 [data-site-shell] ::placeholder { color: var(--muted-foreground);opacity: 1 }
 [data-site-shell] form label { display: grid;gap: 6px;min-width: 0;font-size: 13px }
@@ -294,7 +282,7 @@ html:has([data-chrome-part="site-header"]) { scroll-padding-block-start: var(--s
 html:has([data-chrome-part="site-header"]) { scroll-padding-block-start: var(--site-mobile-header-height) }
 }
 
-[data-site-shell] select { appearance: none;padding-inline-end: 34px;background-image:
+[data-site-shell] select:where(:not([data-chrome-part="theme-picker"])) { appearance: none;padding-inline-end: 34px;background-image:
     linear-gradient(45deg, transparent 48%, var(--muted-foreground) 52%),
     linear-gradient(135deg, var(--muted-foreground) 48%, transparent 52%);background-position:
     right 18px center,
