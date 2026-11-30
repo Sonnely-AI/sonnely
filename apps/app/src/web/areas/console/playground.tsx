@@ -37,9 +37,9 @@ export function Playground({ children, signedIn }: { children: ReactNode; signed
   const route = endpoint === "chat" ? "POST /chat/completions" : endpoint === "realtime" ? "WS /realtime" : "POST /" + endpoint;
 
   return (
-    <div data-playground-canvas>
-      <div data-playground-request-toolbar>
-        <label data-playground-endpoint-picker>
+    <div data-playground-canvas className="[min-inline-size:0]">
+      <div data-playground-request-toolbar className="flex flex-wrap items-center gap-2.5 [padding:.625rem_clamp(.75rem,_2vw,_1.25rem)]">
+        <label data-playground-endpoint-picker className="relative [min-inline-size:0]">
           <Terminal size={17} aria-hidden="true" />
           <span className="sr-only">Endpoint</span>
           <select
@@ -62,8 +62,8 @@ export function Playground({ children, signedIn }: { children: ReactNode; signed
             ))}
           </select>
         </label>
-        <div data-playground-toolbar-controls ref={setControls} />
-        <code data-playground-route-path>{route}</code>
+        <div data-playground-toolbar-controls className="flex flex-1 items-center flex-wrap gap-2 [min-inline-size:0] [min-block-size:3rem]" ref={setControls} />
+        <code data-playground-route-path className="ms-[auto]">{route}</code>
       </div>
       <PlaygroundControlsContext
         value={{
@@ -75,7 +75,7 @@ export function Playground({ children, signedIn }: { children: ReactNode; signed
           },
         }}
       >
-        <div data-playground-stage>
+        <div data-playground-stage className="[min-block-size:clamp(30rem,_calc(100dvh_-_9rem),_49rem)] [min-inline-size:0]">
           <div data-playground-mode hidden={endpoint !== "chat"}>
             {children}
           </div>

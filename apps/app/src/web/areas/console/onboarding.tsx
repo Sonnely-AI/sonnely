@@ -98,26 +98,26 @@ export function Onboarding({
       ref={(element) => {
         if (element && !element.open) element.showModal();
       }}
-      data-onboarding-part="dialog"
+      data-onboarding-part="dialog" className="p-0 w-[min(920px,_calc(100vw_-_2rem))] max-h-[calc(100dvh_-_2rem)] m-auto overflow-auto"
       aria-labelledby="onboarding-title"
       onCancel={(event) => {
         event.preventDefault();
         if (!busy) close();
       }}
     >
-      <div data-onboarding-part="shell">
-        <aside data-onboarding-part="scene" aria-hidden="true">
-          <div data-onboarding-part="brand">
+      <div data-onboarding-part="shell" className="grid grid-cols-[minmax(260px,_0.9fr)_minmax(0,_1.1fr)] min-h-109.5">
+        <aside data-onboarding-part="scene" className="flex flex-col justify-between min-h-full relative isolate overflow-hidden p-[1.6rem]" aria-hidden="true">
+          <div data-onboarding-part="brand" className="pointer-events-none w-fit">
             <span data-onboarding-part="brand-icon" />
             <span data-onboarding-part="brand-wordmark" />
           </div>
-          <div data-onboarding-part="stage">
-            <div data-onboarding-part="orbit">
-              <div data-onboarding-part="orbit-core">
+          <div data-onboarding-part="stage" className="grid gap-6 [padding-block:1rem_0]">
+            <div data-onboarding-part="orbit" className="grid place-items-center justify-self-center w-38 aspect-square relative isolate">
+              <div data-onboarding-part="orbit-core" className="grid place-items-center w-[4.9rem] aspect-square">
                 <ActiveIcon size={36} strokeWidth={1.4} />
               </div>
             </div>
-            <div data-onboarding-part="nodes">
+            <div data-onboarding-part="nodes" className="grid gap-[0.3rem]">
               {tour.map(({ name, Icon }, index) => (
                 <div key={name} data-current={index === page}>
                   <Icon size={15} />
@@ -127,9 +127,9 @@ export function Onboarding({
             </div>
           </div>
         </aside>
-        <div data-onboarding-part="content">
-          <header data-onboarding-part="toolbar">
-            <ol aria-label="Setup progress" data-onboarding-part="progress">
+        <div data-onboarding-part="content" className="flex flex-col min-w-0 p-[clamp(1.25rem,_4vw,_2.65rem)]">
+          <header data-onboarding-part="toolbar" className="flex justify-between items-center gap-[0.65rem]">
+            <ol aria-label="Setup progress" data-onboarding-part="progress" className="m-0 p-0 flex flex-wrap items-center [gap:0.35rem_0.8rem] list-none">
               {["Connect", "Profile", "Get started"].map((label, index) => (
                 <li key={label} aria-current={index === progress ? "step" : undefined} data-done={index < progress}>
                   {index < progress && <Check size={12} aria-hidden />}
@@ -137,14 +137,14 @@ export function Onboarding({
                 </li>
               ))}
             </ol>
-            <div data-onboarding-part="toolbar-controls">
+            <div data-onboarding-part="toolbar-controls" className="flex items-center flex-none gap-[0.45rem]">
               <ThemeSwitch choose={(next) => void onChooseTheme(next)} />
-              <button data-onboarding-part="close" type="button" onClick={close} disabled={busy} aria-label="Close setup">
+              <button data-onboarding-part="close" className="grid place-items-center min-w-11 min-h-11" type="button" onClick={close} disabled={busy} aria-label="Close setup">
                 <X size={19} />
               </button>
             </div>
           </header>
-          <div data-onboarding-part="step" key={step}>
+          <div data-onboarding-part="step" className="my-auto [padding-block:1.6rem_0.75rem] grid gap-4" key={step}>
             <h2
               id="onboarding-title"
               tabIndex={-1}
@@ -165,7 +165,7 @@ export function Onboarding({
               </>
             )}
             {step === "profile" && (
-              <form data-onboarding-part="form" onSubmit={(event) => void saveProfile(event)}>
+              <form data-onboarding-part="form" className="gap-4" onSubmit={(event) => void saveProfile(event)}>
                 <p>Give your console a personal touch. You can change this anytime in Settings.</p>
                 <label>
                   Display name <span className={caption}>Optional</span>
@@ -183,7 +183,7 @@ export function Onboarding({
                     ? "Choose a credit amount in Billing. You’ll review the asset, amount, and network before signing in your wallet."
                     : "Open the Playground to try a model, then create a budgeted key when you’re ready to build."}
                 </p>
-                <div data-onboarding-part="actions">
+                <div data-onboarding-part="actions" className="flex flex-wrap gap-[0.55rem]">
                   {canFund && (
                     <button className={buttonAccent} type="button" disabled={busy} onClick={() => void finish("fund", "/console/billing#buy-credits")}>
                       <Wallet size={16} aria-hidden /> Add credits
@@ -200,14 +200,14 @@ export function Onboarding({
                 <p key={page} data-onboarding-part="tour-note">
                   {active.detail}
                 </p>
-                <div data-onboarding-part="tour-nav" aria-label="Tour stops">
+                <div data-onboarding-part="tour-nav" className="flex flex-wrap gap-[0.4rem]" aria-label="Tour stops">
                   {tour.map(({ name, Icon }, index) => (
                     <button key={name} type="button" aria-pressed={index === page} onClick={() => setPage(index)}>
                       <Icon size={16} aria-hidden /> {name}
                     </button>
                   ))}
                 </div>
-                <div data-onboarding-part="actions">
+                <div data-onboarding-part="actions" className="flex flex-wrap gap-[0.55rem]">
                   <button className={buttonAccent} type="button" disabled={busy} onClick={() => void finish("later", active.href)}>
                     Open {active.name} <ArrowRight size={16} aria-hidden />
                   </button>

@@ -27,7 +27,7 @@ import type { Referrals as ReferralState } from "../../../../gen/app__admin__ref
 import type { Crm } from "../../../../gen/app__admin__crm.ts";
 import { useRemote, type Remote } from "../../remote.ts";
 import { useSession, type SessionSnapshot, type WorkspaceSession } from "../../session.ts";
-import { Brand, ShellRules, ThemeSwitch, setTheme as applyTheme, useAmbientMotion, useTheme, type Theme } from "../site/chrome.tsx";
+import { Brand, ThemeSwitch, setTheme as applyTheme, useAmbientMotion, useTheme, type Theme } from "../site/chrome.tsx";
 import { AmbientVisualizer } from "../site/motion.tsx";
 import { creditBalance, shorten } from "./bits.tsx";
 import { CommandMenu } from "./command-menu.tsx";
@@ -171,12 +171,12 @@ function ConsoleRail({
     ));
   return (
     <aside ref={attachNavigation} id="console-navigation" data-console-part="rail" data-console-glass="" data-console-rail-open={navOpen ? "" : undefined}>
-      <div data-console-part="rail-top">
+      <div data-console-part="rail-top" className="px-2.5 pb-[0.9rem]">
         <Brand />
         <p className="font-mono" data-console-part="rail-caption">Developer console</p>
       </div>
-      <a data-console-part="rail-identity" href="/console/settings" onClick={dismissNavigation}>
-        <span data-console-part="rail-identity-icon">
+      <a data-console-part="rail-identity" className="grid grid-cols-[32px_minmax(0,_1fr)] gap-[9px] items-center min-h-13.5 mt-2.5 p-2" href="/console/settings" onClick={dismissNavigation}>
+        <span data-console-part="rail-identity-icon" className="grid place-items-center aspect-square">
           <Wallet size={17} aria-hidden="true" />
         </span>
         <span>
@@ -184,7 +184,7 @@ function ConsoleRail({
           <small>{profile?.role === "admin" ? "Administrator" : profile ? "Solana wallet connected" : "Solana wallet access"}</small>
         </span>
       </a>
-      <nav aria-label="Workspace navigation" data-console-part="rail-nav">
+      <nav aria-label="Workspace navigation" data-console-part="rail-nav" className="mt-[0.3rem]">
         {visibleGroups.map((group) => (
           <Fragment key={group.label}>
             <p className="font-mono" data-console-part="rail-group-label">{group.label}</p>
@@ -234,19 +234,19 @@ function ConsoleHeader({
   const PageIcon = selected.Icon;
   return (
     <header data-console-part="console-bar" data-console-glass="">
-      <div data-console-part="crumb">
+      <div data-console-part="crumb" className="min-w-0">
         <span data-console-part="compact-brand">
           <Brand />
         </span>
         <span>Workspace</span>
         <span data-console-part="slash">/</span>
-        <strong data-console-part="crumb-page">
+        <strong data-console-part="crumb-page" className="min-w-0 inline-flex items-center gap-[7px]">
           <PageIcon size={15} aria-hidden="true" /> {selected.title}
         </strong>
       </div>
       <div data-console-part="bar-controls">
         {profile && (
-          <a href="/console/billing" data-console-part="console-credit">
+          <a href="/console/billing" data-console-part="console-credit" className="inline-flex items-center gap-2 min-h-9.5 px-2.5">
             <Wallet size={16} aria-hidden="true" />
             <span>Credits</span>
             <strong>{creditBalance(profile.balance)}</strong>
@@ -271,7 +271,7 @@ function ConsoleHeader({
         <WalletControl wallet={signedIn || undefined} cluster={cluster} checkingAccount={checkingAccount} onSignIn={signIn} onSignOut={signOut} />
         <button
           type="button"
-          data-console-part="console-menu-toggle" data-console-menu-control=""
+          data-console-part="console-menu-toggle" className="hidden" data-console-menu-control=""
           aria-expanded={navOpen}
           aria-controls="console-navigation"
           aria-label={navOpen ? "Close workspace menu" : "Open workspace menu"}
@@ -497,8 +497,7 @@ export function ConsoleFrame({ section, children }: { section: Section; children
   const showSetup = Boolean(serviceEnabled && (setupOpen || (signedIn && crmProfile?.onboarding === "pending" && signedIn !== dismissedWallet)));
   return (
     <div ref={attachConsole} data-site-shell="" data-area="console" data-theme={theme} data-motion={motion ? "on" : "off"}>
-      <div data-console-part="console">
-      <ShellRules />
+      <div data-console-part="console" className="contents">
       <a href="#console-content" data-console-part="skip">
         Skip to workspace
       </a>
@@ -548,7 +547,7 @@ export function ConsoleFrame({ section, children }: { section: Section; children
                 </p>
               )}
               {serviceEnabled && !profile && selected.id === "chat" && (
-                <div data-console-part="workspace-setup-invite">
+                <div data-console-part="workspace-setup-invite" className="flex flex-wrap items-center [gap:0.4rem_0.65rem] [padding:0.65rem_0.9rem]">
                   <Sparkles size={16} aria-hidden />
                   <span>New to Sonnely?</span>
                   <button type="button" data-console-part="text-link" onClick={() => setSetupOpen(true)}>

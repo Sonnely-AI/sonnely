@@ -16,6 +16,7 @@ import {
   creditBalance,
   creditDecimal,
   milliseconds,
+  mobileCardTable,
 } from "./bits.tsx";
 import { providerIds, providerNames } from "./logs-shared.tsx";
 import "./logs.css";
@@ -335,7 +336,7 @@ function LogResults({ rows, error, open }: { rows: LogRow[]; error: string | und
         </p>
         {error && <Alert variant="destructive">{error}</Alert>}
         {!!shown.length && (
-          <div data-log-part="card-table" className={tableWrapClass} role="region" aria-labelledby="request-log-table-heading" tabIndex={0}>
+          <div data-log-part="card-table" className={cn(tableWrapClass, mobileCardTable)} role="region" aria-labelledby="request-log-table-heading" tabIndex={0}>
             <table className={tableClass} aria-label="Request logs">
               <thead>
                 <tr>

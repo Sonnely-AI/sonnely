@@ -258,12 +258,12 @@ function RunHistory({
   }
 
   return (
-    <div data-playground-run-history>
+    <div data-playground-run-history className="relative self-center">
       <Button ref={triggerRef} type="button" variant="outline" size="sm" aria-expanded={open} onClick={() => setOpen((current) => !current)}>
         <History size={16} aria-hidden="true" /> Recent runs
       </Button>
       {open && (
-        <div data-playground-run-list>
+        <div data-playground-run-list className="grid gap-1.5 [margin-block-start:.5rem] absolute z-3 [min-inline-size:min(16rem,_calc(100vw_-_3rem))] p-2.5">
           <p>Available in this session</p>
           {runs.map((run) => (
             <button type="button" key={run.id} disabled={busy} aria-pressed={selectedRun?.id === run.id} onClick={() => choose(run)}>
@@ -313,7 +313,7 @@ function RequestFields({
         </label>
       )}
       {"upload" in workload && (
-        <div data-playground-file>
+        <div data-playground-file className="grid gap-2 p-3.5">
           <label>
             <span>
               <FileUp size={18} aria-hidden="true" /> Upload file
@@ -367,10 +367,10 @@ function RequestForm({
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }) {
   return (
-    <form id={formId} data-playground-request data-playground-entry onSubmit={onSubmit}>
+    <form id={formId} data-playground-request className="grid content-start gap-4 [padding:1rem_clamp(.875rem,_2vw,_1.375rem)] [min-inline-size:0]" data-playground-entry onSubmit={onSubmit}>
       <RequestFields endpoint={endpoint} workload={workload} busy={busy} fileHintId={fileHintId} fileName={fileName} onFileName={onFileName} />
-      <div data-playground-run-actions>
-        <div data-playground-route-summary>
+      <div data-playground-run-actions className="flex flex-wrap justify-end items-center gap-2">
+        <div data-playground-route-summary className="flex flex-wrap justify-between [gap:.25rem_.75rem]">
           <strong>{provider}</strong>
           <span>
             {requestPrice === null ? (
@@ -416,11 +416,11 @@ function ResultPane({
   return (
     <section data-playground-output aria-label="Result" data-idle={(!busy && !result && !error && !notice) || undefined}>
       {(busy || result || error || notice) && (
-        <header data-playground-pane-header>
+        <header data-playground-pane-header className="flex items-center justify-between flex-wrap gap-3 [min-block-size:3.25rem] [padding:.75rem_clamp(.875rem,_2vw,_1.375rem)]">
           <div>
             <h2>Result</h2>
             {selectedRun && (
-              <p data-playground-result-meta>
+              <p data-playground-result-meta className="[margin-block-start:.25rem] [overflow-wrap:anywhere]">
                 {selectedRun.provider} · {selectedRun.model}
               </p>
             )}
@@ -428,7 +428,7 @@ function ResultPane({
           {result?.text && <PlaygroundCopyButton value={result.text} label="Copy result" />}
         </header>
       )}
-      <div data-playground-result>
+      <div data-playground-result className="grid content-start gap-4 [padding:1rem_clamp(.875rem,_2vw,_1.375rem)] [min-inline-size:0] flex-1">
         <p className={result ? "sr-only" : undefined} data-playground-result-status={result ? undefined : ""} role="status">
           {busy ? "Running request…" : result ? "Request completed." : notice}
         </p>
@@ -445,7 +445,7 @@ function ResultPane({
         {result && <PlaygroundResultContent endpoint={endpoint} {...result} imageUrl={imageUrl} audioUrl={result.audioUrl} />}
       </div>
       {result?.requestId && (
-        <footer data-playground-result-footer>
+        <footer data-playground-result-footer className="flex items-center justify-between flex-wrap gap-3 [padding:.75rem_1rem]">
           <div>
             <span>Request reference</span>
             <code>{result.requestId}</code>
@@ -543,11 +543,11 @@ export function PlaygroundInference({
 
   return (
     <div data-playground-editor>
-      <div data-playground-editor-title data-playground-run-title>
+      <div data-playground-editor-title className="[margin:0_0_1.25rem] flex items-baseline justify-between flex-wrap gap-2.5" data-playground-run-title>
         <h2>{workload.label}</h2>
         {runs.length > 0 && <RunHistory runs={runs} busy={busy} selectedRun={selectedRun} onOpen={openRun} />}
       </div>
-      <section data-playground-pane aria-label="Request">
+      <section data-playground-pane className="[min-inline-size:0] flex flex-col [min-block-size:26rem]" aria-label="Request">
         {controls &&
           createPortal(
             <div data-playground-model-select>

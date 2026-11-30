@@ -1,40 +1,14 @@
 [data-teams-root] {
-  display: grid;
-  gap: 18px;
-  min-width: 0;
-  color: var(--ink);
-  font-family: var(--font);
-  isolation: isolate;
+  color: var(--foreground);
+  font-family: var(--font-sans);
 }
 
 [data-teams-root] select {
   background-image: none;
 }
 
-[data-teams-root] [data-teams-part="stack"] {
-  display: grid;
-  gap: clamp(1rem, 1.7vw, 1.35rem);
-}
-
-[data-teams-root] [data-teams-part="panel"] {
-  display: grid;
-  min-width: 0;
-  align-content: start;
-  gap: 1rem;
-  padding: clamp(1rem, 2vw, 1.35rem);
-}
-
 [data-teams-root] [data-teams-part="panel"] :is(h2, h3, p, dl) {
   margin-block: 0;
-}
-
-[data-teams-root] [data-teams-part="panel-head"] {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.6rem 1rem;
-  min-height: 1.9rem;
 }
 
 [data-teams-root] [data-teams-part="panel-head"] h2 {
@@ -44,14 +18,14 @@
 }
 
 [data-teams-root] [data-teams-part="panel"] h3 {
-  color: var(--muted);
-  font: 620 0.72rem var(--mono);
+  color: var(--muted-foreground);
+  font: 620 0.72rem var(--font-mono);
   letter-spacing: 0.075em;
   text-transform: uppercase;
 }
 
 [data-teams-root] [data-teams-part="caption"] {
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: var(--console-caption);
 }
 
@@ -59,7 +33,7 @@
   display: grid;
   min-width: 0;
   gap: 0.42rem;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: var(--console-caption);
   font-weight: 560;
 }
@@ -68,7 +42,7 @@
 [data-teams-root] [data-teams-part="panel"] select {
   width: 100%;
   min-width: 0;
-  color: var(--ink);
+  color: var(--foreground);
 }
 
 [data-teams-root] [data-teams-part="panel"][data-layout="overview"] label {
@@ -87,11 +61,9 @@
 }
 
 [data-teams-root] [data-teams-part="disclosure"] {
-  min-width: 0;
-  overflow: clip;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: calc(var(--radius) - 4px);
-  background: color-mix(in srgb, var(--raised) 38%, var(--card));
+  background: color-mix(in srgb, var(--secondary) 38%, var(--card));
 }
 
 [data-teams-root] [data-teams-part="panel"][data-layout="overview-empty"] [data-teams-part="disclosure"] {
@@ -115,31 +87,20 @@
 [data-teams-root] [data-teams-part="disclosure"] > summary::after {
   content: "+";
   margin-left: auto;
-  color: var(--accent);
-  font: 620 1rem/1 var(--mono);
+  color: var(--ring);
+  font: 620 1rem/1 var(--font-mono);
 }
 
 [data-teams-root] [data-teams-part="disclosure"][open] > summary {
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
 }
 
 [data-teams-root] [data-teams-part="disclosure"][open] > summary::after {
   content: "−";
 }
 
-[data-teams-root] [data-teams-part="disclosure-body"] {
-  display: grid;
-  gap: 0.85rem;
-  padding: 0.9rem;
-}
-
 [data-teams-root] [data-teams-part="disclosure-body"] > button {
   justify-self: start;
-}
-
-[data-teams-root] [data-teams-part="form"] {
-  min-width: 0;
-  margin-block: 0;
 }
 
 [data-teams-root] [data-teams-part="form"] fieldset {
@@ -164,13 +125,6 @@
   }
 }
 
-[data-teams-root] [data-teams-part="columns"] {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: clamp(1rem, 1.7vw, 1.35rem);
-}
-
 [data-teams-root] [data-teams-part="row"],
 [data-teams-root] [data-teams-part="list"] li {
   display: flex;
@@ -179,18 +133,10 @@
   gap: 0.55rem;
 }
 
-[data-teams-root] [data-teams-part="list"] {
-  display: grid;
-  gap: 0.625rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 [data-teams-root] [data-teams-part="list"] li {
   justify-content: space-between;
   padding: 0.78rem 0.15rem;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
 }
 
 [data-teams-root] [data-teams-part="list"] li:last-child {
@@ -198,42 +144,27 @@
 }
 
 [data-teams-root] [data-teams-part="member-identity"] {
-  display: flex;
   flex: 1 1 12rem;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem 0.65rem;
 }
 
 [data-teams-root] [data-teams-part="wallet"] {
-  font: 620 0.83rem var(--mono);
+  font: 620 0.83rem var(--font-mono);
   letter-spacing: -0.015em;
 }
 
 [data-teams-root] [data-teams-part="status"],
 [data-teams-root] [data-teams-part="self"] {
-  display: inline-flex;
-  align-items: center;
-  width: max-content;
-  padding: 4px 9px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 999px;
-  background: var(--raised);
-  color: var(--muted);
-  font: 500 11px var(--mono);
-  white-space: nowrap;
+  background: var(--secondary);
+  color: var(--muted-foreground);
+  font: 500 11px var(--font-mono);
 }
 
 [data-teams-root] [data-teams-part="self"] {
-  color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 38%, var(--line));
-  background: color-mix(in srgb, var(--accent) 8%, var(--card));
-}
-
-[data-teams-root] [data-teams-part="metrics"] {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
-  gap: 0.75rem;
+  color: var(--ring);
+  border-color: color-mix(in srgb, var(--ring) 38%, var(--border));
+  background: color-mix(in srgb, var(--ring) 8%, var(--card));
 }
 
 [data-teams-root] [data-teams-part="metrics"] > div {
@@ -242,9 +173,9 @@
   gap: 0.35rem;
   min-width: 0;
   padding: 0.9rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: calc(var(--radius) - 5px);
-  background: color-mix(in srgb, var(--raised) 36%, var(--card));
+  background: color-mix(in srgb, var(--secondary) 36%, var(--card));
 }
 
 [data-teams-root] [data-teams-part="list"] li > div {
@@ -253,8 +184,8 @@
 }
 
 [data-teams-root] [data-teams-part="metrics"] dt {
-  color: var(--muted);
-  font: 610 0.67rem/1.4 var(--mono);
+  color: var(--muted-foreground);
+  font: 610 0.67rem/1.4 var(--font-mono);
   letter-spacing: 0.075em;
   text-transform: uppercase;
 }
@@ -268,18 +199,16 @@
 }
 
 [data-teams-root] [data-teams-part="budget-meter"] {
-  height: 0.55rem;
-  overflow: hidden;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 999px;
-  background: var(--raised);
+  background: var(--secondary);
 }
 
 [data-teams-root] [data-teams-part="budget-meter"] span {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--accent);
+  background: var(--ring);
 }
 
 [data-teams-root] [data-teams-part="budget-meter"][data-state="warning"] span {
@@ -290,13 +219,8 @@
   background: var(--destructive);
 }
 
-[data-teams-root] [data-teams-part="table-wrap"] {
-  overflow-x: auto;
-  width: 100%;
-}
-
 [data-teams-root] [data-teams-part="table-wrap"]:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -311,15 +235,15 @@
 [data-teams-root] [data-teams-part="table-wrap"] th,
 [data-teams-root] [data-teams-part="table-wrap"] td {
   padding: 0.86rem 11px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
   white-space: nowrap;
   vertical-align: top;
 }
 
 [data-teams-root] [data-teams-part="table-wrap"] thead th {
   padding-block: 0.72rem;
-  color: var(--muted);
-  font: 540 11px var(--mono);
+  color: var(--muted-foreground);
+  font: 540 11px var(--font-mono);
   letter-spacing: 0.07em;
   text-transform: uppercase;
 }
@@ -329,16 +253,11 @@
 }
 
 [data-teams-root] [data-teams-part="table-wrap"] tbody tr:hover {
-  background: color-mix(in srgb, var(--active-fill) 30%, transparent);
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 [data-teams-root] [data-teams-part="table-wrap"] tbody tr:last-child > * {
   border-bottom: 0;
-}
-
-[data-teams-root] [data-teams-part="key-title"] {
-  display: grid;
-  gap: 0.28rem;
 }
 
 [data-teams-root] [data-teams-part="key-title"] strong {
@@ -347,21 +266,18 @@
 
 [data-teams-root] [data-teams-part="key-title"] code,
 [data-teams-root] [data-teams-part="reference"] {
-  color: var(--muted);
-  font: 500 0.72rem var(--mono);
+  color: var(--muted-foreground);
+  font: 500 0.72rem var(--font-mono);
   overflow-wrap: anywhere;
 }
 
 [data-teams-root] [data-teams-part="key-limits"] {
-  display: grid;
-  gap: 0.25rem;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 0.78rem;
-  white-space: normal;
 }
 
 [data-teams-root] [data-teams-part="key-limits"] div:first-child {
-  color: var(--ink);
+  color: var(--foreground);
 }
 
 [data-teams-root] [data-teams-part="number"] {
@@ -374,56 +290,42 @@
   text-align: right;
 }
 
-[data-teams-root] [data-teams-part="billing"] {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.55rem;
-}
-
 [data-teams-root] [data-teams-part="request"] > div:first-child {
   font-weight: 570;
   overflow-wrap: anywhere;
 }
 
-[data-teams-root] [data-teams-part="request"] [data-teams-part="caption"] {
-  margin-block: 0.25rem;
-}
-
 [data-teams-root] [data-teams-part="status"][data-status="Complete"] {
   color: var(--ok);
-  border-color: color-mix(in srgb, var(--ok) 42%, var(--line));
+  border-color: color-mix(in srgb, var(--ok) 42%, var(--border));
   background: color-mix(in srgb, var(--ok) 9%, var(--card));
 }
 
 [data-teams-root] [data-teams-part="status"][data-status="Failed"] {
   color: var(--destructive);
-  border-color: color-mix(in srgb, var(--destructive) 42%, var(--line));
+  border-color: color-mix(in srgb, var(--destructive) 42%, var(--border));
   background: color-mix(in srgb, var(--destructive) 9%, var(--card));
 }
 
 [data-teams-root] [data-teams-part="status"][data-status="Pending"] {
   color: var(--info);
-  border-color: color-mix(in srgb, var(--info) 42%, var(--line));
+  border-color: color-mix(in srgb, var(--info) 42%, var(--border));
   background: color-mix(in srgb, var(--info) 9%, var(--card));
 }
 
 [data-teams-root] [data-teams-part="status"][data-status="Unreported"],
 [data-teams-root] [data-teams-part="status"][data-status="Archived"] {
   color: var(--warn);
-  border-color: color-mix(in srgb, var(--warn) 48%, var(--line));
+  border-color: color-mix(in srgb, var(--warn) 48%, var(--border));
   background: color-mix(in srgb, var(--warn) 10%, var(--card));
 }
 
 [data-teams-root] [data-teams-part="new-key"] {
-  display: grid;
-  gap: 0.72rem;
-  padding: 0.9rem;
-  border: 1px solid color-mix(in srgb, var(--accent) 36%, var(--line));
+  border: 1px solid color-mix(in srgb, var(--ring) 36%, var(--border));
   border-radius: calc(var(--radius) - 4px);
   background: linear-gradient(
     145deg,
-    color-mix(in srgb, var(--accent) 9%, var(--card)),
+    color-mix(in srgb, var(--ring) 9%, var(--card)),
     var(--card) 70%
   );
 }
@@ -435,10 +337,10 @@
 [data-teams-root] [data-teams-part="new-key"] code {
   display: block;
   padding: 0.78rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: calc(var(--radius) - 6px);
-  background: var(--raised);
-  font: 500 0.78rem/1.55 var(--mono);
+  background: var(--secondary);
+  font: 500 0.78rem/1.55 var(--font-mono);
   overflow-wrap: anywhere;
 }
 
@@ -492,7 +394,7 @@
     gap: 11px 14px;
     margin-block: 10px;
     padding: 13px 14px;
-    border: 1px solid var(--line);
+    border: 1px solid var(--border);
     border-radius: 12px;
     background: var(--card);
   }
@@ -523,8 +425,8 @@
 
   [data-teams-root] [data-teams-part="table-wrap"] td[data-label]::before {
     content: attr(data-label);
-    color: var(--muted);
-    font: 540 10.5px var(--mono);
+    color: var(--muted-foreground);
+    font: 540 10.5px var(--font-mono);
     letter-spacing: 0.07em;
     text-transform: uppercase;
   }
@@ -547,9 +449,9 @@
   [data-teams-root] [data-teams-part="list"] li {
     align-items: stretch;
     padding: 0.75rem 0.8rem;
-    border: 1px solid var(--line);
+    border: 1px solid var(--border);
     border-radius: calc(var(--radius) - 5px);
-    background: color-mix(in srgb, var(--raised) 42%, var(--card));
+    background: color-mix(in srgb, var(--secondary) 42%, var(--card));
   }
 
   [data-teams-root] [data-teams-part="list"] li [data-teams-part="row"] {
