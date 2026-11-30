@@ -1,12 +1,14 @@
 // spec/app/usage.md, "Story: Meter a request"
+import { execFile } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import { randomUUID } from "node:crypto";
 import { ConfigProvider, Effect, Exit, Layer, Scope } from "effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import postgres from "postgres";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cutoverMarkerName, postgresStore } from "../src/postgres-store.vibe";
 import { stateStore, store } from "../src/store.vibe";
 
@@ -129,10 +131,44 @@ async function exerciseStore(layer: Layer.Layer<KeyValueStore.KeyValueStore, unk
   );
 }
 
-function databaseUrl() {
-  const value = process.env.DATABASE_URL;
-  if (value === undefined) throw new Error("DATABASE_URL is required for PostgreSQL store tests");
-  return value;
+const runCommand = promisify(execFile);
+
+async function startDisposablePostgres() {
+  const directory = mkdtempSync("/tmp/sonnely-pg-");
+  const data = join(directory, "data");
+  const log = join(directory, "postgres.log");
+  const port = "5432";
+  const user = "sonnely_test";
+  const close = async () => {
+    if (existsSync(join(data, "postmaster.pid"))) {
+      await runCommand("pg_ctl", ["-D", data, "-m", "fast", "-w", "-t", "20", "stop"]);
+    }
+    rmSync(directory, { recursive: true, force: true });
+  };
+
+  try {
+    await runCommand("initdb", [
+      "-D", data, "--encoding=UTF8", "--locale=C", "--username", user,
+      "--auth-local=trust", "--auth-host=scram-sha-256",
+    ], { timeout: 30_000 });
+    await runCommand("pg_ctl", [
+      "-D", data, "-l", log, "-w", "-t", "20",
+      "-o", `-c listen_addresses='' -c unix_socket_directories=${directory} -c unix_socket_permissions=0700 -p ${port}`,
+      "start",
+    ]);
+  } catch (cause) {
+    const details = existsSync(log) ? `\n${readFileSync(log, "utf8").trim()}` : "";
+    const startupError = new Error(`Could not start disposable PostgreSQL. Ensure initdb and pg_ctl are on PATH.${details}`, { cause });
+    try {
+      await close();
+    } catch (cleanupError) {
+      throw new AggregateError([startupError, cleanupError], "Could not start or clean up disposable PostgreSQL", { cause: cleanupError });
+    }
+    throw startupError;
+  }
+
+  const settings = new URLSearchParams({ host: directory, port, sslmode: "disable" });
+  return { url: `postgresql://${user}@/postgres?${settings}`, close };
 }
 
 describe("machine state persistence (spec/app/usage.md, \"Story: Meter a request\")", () => {
@@ -175,18 +211,22 @@ describe("machine state persistence (spec/app/usage.md, \"Story: Meter a request
   });
 
   describe("PostgreSQL", () => {
-    const itWithDatabase = process.env.DATABASE_URL === undefined ? it.skip : it;
+    let url: string;
 
-    itWithDatabase("matches the file store behavior", async () => {
-      const url = databaseUrl();
+    beforeAll(async () => {
+      const fixture = await startDisposablePostgres();
+      url = fixture.url;
+      return fixture.close;
+    }, 60_000);
+
+    it("matches the file store behavior", async () => {
       const schema = usePostgresSchema(url, "conformance");
       const postgresResult = await exerciseStore(postgresStore({ databaseUrl: url, migrationDir: tempDir("sonnely-pg-empty-"), schema }));
       const fileResult = await exerciseStore(store(tempDir("sonnely-file-compare-")));
       expect({ postgres: postgresResult, file: fileResult }).toEqual({ postgres: expectedExercise, file: expectedExercise });
     });
 
-    itWithDatabase("imports existing files without overwriting PostgreSQL state", async () => {
-      const url = databaseUrl();
+    it("imports existing files without overwriting PostgreSQL state", async () => {
       const schema = usePostgresSchema(url, "migration");
       const dir = tempDir("sonnely-pg-migration-");
       writeFileSync(join(dir, "usage"), JSON.stringify({ rows: [{ id: "file-row" }] }));
@@ -223,8 +263,7 @@ describe("machine state persistence (spec/app/usage.md, \"Story: Meter a request
       });
     });
 
-    itWithDatabase("never resurrects a key deleted from PostgreSQL after the import", async () => {
-      const url = databaseUrl();
+    it("never resurrects a key deleted from PostgreSQL after the import", async () => {
       const schema = usePostgresSchema(url, "resurrection");
       const dir = tempDir("sonnely-pg-resurrection-");
       writeFileSync(join(dir, "usage"), JSON.stringify({ rows: [{ id: "file-row" }] }));
@@ -256,8 +295,7 @@ describe("machine state persistence (spec/app/usage.md, \"Story: Meter a request
       });
     });
 
-    itWithDatabase("waits for the writer lock and hands it to a second instance after release", async () => {
-      const url = databaseUrl();
+    it("waits for the writer lock and hands it to a second instance after release", async () => {
       const schema = usePostgresSchema(url, "writer_lock");
       const migrationDir = tempDir("sonnely-pg-writer-");
       const options = { databaseUrl: url, migrationDir, schema };

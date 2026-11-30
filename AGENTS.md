@@ -115,7 +115,7 @@ installed the tools has `README.md` in `node_modules/vibestack/`.
 | [`shell` skill](.agents/skills/shell/SKILL.md) | writing `src/` or a test: VibeLang, the Effect adapter, the React interface, building and running |
 | [`prove` skill](.agents/skills/prove/SKILL.md) | a `proof` stage `✗`, writing a `.proof.dfy`, or a `//@` file |
 | [`design` skill](.agents/skills/design/SKILL.md) | anything a person looks at: layout, components, stories and tokens |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | generated files, tests, caching and CI; adding a package or task, or changing the tools under `packages/vibestack/`, `packages/studio/` or `packages/create-vibestack/` |
+| [CONTRIBUTING.md](https://github.com/lalalune/vibestack/blob/v0.2.1/CONTRIBUTING.md) | generated files, tests, caching and CI; adding a package or task, or changing the tools under `packages/vibestack/`, `packages/studio/` or `packages/create-vibestack/` |
 | [README.md](README.md#commands) | the commands, Studio, configuration, and [adding Vibestack to an existing project](README.md#add-to-an-existing-project) |
 
 ## Hard rules
@@ -354,7 +354,7 @@ How `pnpm check` runs them, in its `tests` stage:
   that needs a DOM says `// @vitest-environment happy-dom`), and
   `*.browser.test.*` in Chromium, by `vitest run --project browser` (the
   `test:browser` script). Before each run it writes the
-  [generated property tests](CONTRIBUTING.md#which-test-for-what) of
+  [generated property tests](https://github.com/lalalune/vibestack/blob/v0.2.1/CONTRIBUTING.md#which-test-for-what) of
   every `src/**/*.schema.*` and `src/**/*.contract.*`; a module that yields
   none fails the run, with why. A package with no tests passes.
 - **Citations.** A test, or a shell file in `src/`, in VibeLang or

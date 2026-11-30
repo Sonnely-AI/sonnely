@@ -28,6 +28,12 @@
       "outputs": [".cache/test-result-*.json"],
       "env": ["VIBESTACK_QUINT_EVALUATOR"]
     },
+    "@repo/app#test": {
+      "dependsOn": ["gen", "//#gen", "@repo/design-system#build"],
+      "outputs": [".cache/test-result-*.json"],
+      "env": ["VIBESTACK_QUINT_EVALUATOR"],
+      "cache": false
+    },
     "test:browser": {
       "dependsOn": ["gen", "//#gen", "@repo/design-system#build"],
       "outputs": [],
