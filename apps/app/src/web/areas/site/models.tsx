@@ -162,6 +162,10 @@ function statusRank(status: CatalogStatus) {
   return 3;
 }
 
+/**
+ * @model spec/app/models.md
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function ModelCatalog() {
   const { state, send } = useMachine(catalogRuntime);
   const live = useLiveAvailability();
@@ -297,7 +301,7 @@ export function ModelsPage() {
       <header className="grid items-end gap-8 lg:grid-cols-3 lg:gap-12">
         <div className="grid min-w-0 justify-items-start gap-4 lg:col-span-2">
           <p className={eyebrow}>provider routes · final rates</p>
-          <h1 className="max-w-sm break-words text-5xl leading-[1.12] font-[570] tracking-[-0.035em] sm:text-6xl xl:max-w-xl xl:text-8xl">
+          <h1 className="max-w-sm break-words text-5xl leading-[1.12] font-570 tracking-section-heading sm:text-6xl xl:max-w-xl xl:text-8xl">
             {title}
             <span className="text-primary">.</span>
           </h1>

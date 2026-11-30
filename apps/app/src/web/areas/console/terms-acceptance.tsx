@@ -4,6 +4,10 @@ import { useState } from "react";
 
 export const termsVersion = "2026-11-21";
 
+/**
+ * @model spec/app/admin/crm.md
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function TermsAcceptance({ accept, inSetup = false }: { accept: () => Promise<boolean>; inSetup?: boolean }) {
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -24,7 +28,7 @@ export function TermsAcceptance({ accept, inSetup = false }: { accept: () => Pro
   return (
     <section className={cn(([
       "[container-type:inline-size] min-w-0 border border-border rounded-xl [background:radial-gradient(ellipse_at_8%_0%,_var(--effect-haze),_transparent_56%),_var(--popover)] shadow-sm",
-      "[&_h2]:text-[17px] [&_h2]:font-[620] [&_h2]:tracking-[-0.025em]",
+      "[&_h2]:text-[17px] [&_h2]:font-620 [&_h2]:tracking-tight",
     ].join(" ")), ([
       "[[data-onboarding-part='step']_&[data-terms-setup]]:m-0 [[data-onboarding-part='step']_&[data-terms-setup]]:p-0 [[data-onboarding-part='step']_&[data-terms-setup]]:bg-transparent [[data-onboarding-part='step']_&[data-terms-setup]]:border-0 [[data-onboarding-part='step']_&[data-terms-setup]]:shadow-none",
       "[&:is([data-onboarding-part='dialog'],_[data-terms='banner'])_form_label]:grid [&:is([data-onboarding-part='dialog'],_[data-terms='banner'])_form_label]:gap-1.5 [&:is([data-onboarding-part='dialog'],_[data-terms='banner'])_form_label]:min-w-0 [&:is([data-onboarding-part='dialog'],_[data-terms='banner'])_form_label]:text-[13px]",
@@ -61,7 +65,7 @@ export function TermsAcceptance({ accept, inSetup = false }: { accept: () => Pro
           <div className={([
             "flex items-center min-w-0 gap-0.5 [padding-inline-end:12px] border border-border rounded-sm bg-card",
             "[&_p]:[padding-block:8px] [&_p]:text-[13px] [&_p]:text-muted-foreground",
-            "[&_a]:text-ring [&_a]:font-[560] [&_a]:underline [&_a]:[text-underline-offset:0.18em]",
+            "[&_a]:text-ring [&_a]:font-560 [&_a]:underline [&_a]:[text-underline-offset:0.18em]",
             "[&_a:hover]:text-foreground",
           ].join(" "))} data-terms="consent">
             <label className={([

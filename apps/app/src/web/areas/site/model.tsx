@@ -297,7 +297,7 @@ export function ModelPage({ provider, model }: { provider: string; model: string
       <header className="mb-8 grid items-end gap-8 lg:grid-cols-3 lg:gap-12">
         <div className="grid min-w-0 justify-items-start gap-4 lg:col-span-2">
           <p className={eyebrow}>{providerName} · {routeLabels[entry.privacy]}</p>
-          <h1 className="max-w-sm break-words text-5xl leading-[1.12] font-[570] tracking-[-0.035em] sm:text-6xl xl:max-w-xl xl:text-8xl">{entry.name}</h1>
+          <h1 className="max-w-sm break-words text-5xl leading-[1.12] font-570 tracking-section-heading sm:text-6xl xl:max-w-xl xl:text-8xl">{entry.name}</h1>
           <p className="max-w-prose leading-relaxed text-muted-foreground sm:text-lg">{description}</p>
           <div className="flex max-w-full flex-wrap items-center gap-2">
             <code className="max-w-full break-words rounded-md border border-border bg-card px-2 py-1 font-mono text-xs text-muted-foreground">{entry.upstreamId}</code>

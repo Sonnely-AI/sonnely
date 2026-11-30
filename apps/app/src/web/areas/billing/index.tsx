@@ -1063,8 +1063,11 @@ function BillingFallback() {
   );
 }
 
-export function render(page: Page): ReactNode {
-  if (page.tag !== "Console" || page.section !== "Billing") return null;
+/**
+ * @model spec/app/billing/deposits.md
+ * @design packages/design-system/design.md#layout-and-effects
+ */
+export function BillingRoute() {
   return (
     <ConsoleFrame section="Billing">
       <Suspense fallback={<BillingFallback />}>
@@ -1072,4 +1075,9 @@ export function render(page: Page): ReactNode {
       </Suspense>
     </ConsoleFrame>
   );
+}
+
+export function render(page: Page): ReactNode {
+  if (page.tag !== "Console" || page.section !== "Billing") return null;
+  return <BillingRoute />;
 }

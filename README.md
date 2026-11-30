@@ -118,8 +118,10 @@ from the official `vibestack-studio` archive pinned alongside the compiler in
 
 Application examples use the same React components as the live app. Open
 **App / App** for route previews and the individual component stories for
-curated props and variations. Disable the element inspector to interact with
-the Studio preview. Vibestack Studio 0.2.1 renders component exports directly.
+curated props and variations. The Billing, Keys, and Usage route entries mount
+their normal console shell and show the wallet gate without a session.
+Component details link to the corresponding machine and design guidance.
+Disable the element inspector to interact with the Studio preview. Vibestack Studio 0.2.1 renders component exports directly.
 Use an App route to exercise its normal providers and navigation. For a
 component that needs a story decorator, such as a section that lives under
 `ConsoleFrame`, open its generated Storybook story.

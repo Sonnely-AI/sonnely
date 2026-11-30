@@ -20,6 +20,18 @@ One accent on quiet neutrals. Color carries meaning; position and weight carry h
 Name a value by its token (`bg-primary`, `var(--primary)`). Give chart series
 and other data visualizations named tokens in the same design system.
 
+- **Type.** Use the defined font weights and letter-spacing roles. The numeric
+  weight names preserve intermediate values on the variable font.
+- **Stacking.** Use the shared `z` levels in the theme for artwork, surfaces,
+  floating controls, and navigation.
+
+Vibestack 0.2.1 validates font size tokens as lengths in `px` or `rem` and line
+height tokens as numbers or lengths in those units. The homepage uses fluid
+`clamp()` sizing. Docs use an `em` size and a theme-relative line height, and
+the preview captions use the CSS `normal` metric. These values stay with their
+owning components. The compiler would need to accept those CSS values before
+Sonnely can enable both token scales with the stock design lint rules.
+
 ## Layout and effects
 
 Use Tailwind layout utilities on the React component that owns the markup.
@@ -186,6 +198,68 @@ this prose into tokens. To change the design, describe it, and have the change w
 | `gradient.onboarding-scene` | linear-gradient(175deg,light-dark(color-mix(in srgb,var(--onboarding-scene-high) 86%,transparent),color-mix(in srgb,var(--onboarding-scene-high) 45%,transparent)),light-dark(color-mix(in srgb,var(--onboarding-scene-mid) 49%,transparent),color-mix(in srgb,var(--onboarding-scene-mid) 64%,transparent)) 49%,light-dark(color-mix(in srgb,var(--onboarding-scene-low) 94%,transparent),color-mix(in srgb,var(--onboarding-scene-low) 88%,transparent)) 89%) |
 | `gradient.request-veil` | linear-gradient(180deg,transparent 62%,color-mix(in srgb,var(--art-scrim) 24%,transparent) 100%) |
 | `gradient.onboarding-wordmark` | linear-gradient(175deg,var(--onboarding-scene-ink) 32%,color-mix(in srgb,var(--onboarding-scene-ink) 84%,var(--ring))) |
+| `weight.480` | 480 |
+| `weight.520` | 520 |
+| `weight.540` | 540 |
+| `weight.550` | 550 |
+| `weight.560` | 560 |
+| `weight.570` | 570 |
+| `weight.580` | 580 |
+| `weight.590` | 590 |
+| `weight.610` | 610 |
+| `weight.620` | 620 |
+| `weight.630` | 630 |
+| `weight.640` | 640 |
+| `weight.650` | 650 |
+| `weight.660` | 660 |
+| `weight.690` | 690 |
+| `weight.normal` | 400 |
+| `weight.medium` | 500 |
+| `weight.semibold` | 600 |
+| `weight.bold` | 700 |
+| `tracking.wordmark` | -0.065em |
+| `tracking.closing-heading` | -0.064em |
+| `tracking.hero-heading` | -0.062em |
+| `tracking.pricing-heading` | -0.06em |
+| `tracking.display-heading` | -0.055em |
+| `tracking.letter-title` | -0.048em |
+| `tracking.page-heading` | -0.045em |
+| `tracking.compact-heading` | -0.04em |
+| `tracking.section-heading` | -0.035em |
+| `tracking.card-heading` | -0.032em |
+| `tracking.letter-heading` | -0.03em |
+| `tracking.tight` | -0.025em |
+| `tracking.numeric-value` | -0.02em |
+| `tracking.detail-heading` | -0.018em |
+| `tracking.summary-heading` | -0.015em |
+| `tracking.label-tight` | -0.01em |
+| `tracking.meta` | 0.02em |
+| `tracking.wide` | 0.025em |
+| `tracking.footer-meta` | 0.03em |
+| `tracking.code-controls` | 0.04em |
+| `tracking.caption` | 0.045em |
+| `tracking.wider` | 0.05em |
+| `tracking.eyebrow` | 0.06em |
+| `tracking.table-heading` | 0.07em |
+| `tracking.table-caption` | 0.075em |
+| `tracking.eyebrow-wide` | 0.095em |
+| `tracking.widest` | 0.1em |
+| `tracking.section-label` | 0.11em |
+| `tracking.letter-label` | 0.12em |
+| `z.0` | 0 |
+| `z.1` | 1 |
+| `z.2` | 2 |
+| `z.3` | 3 |
+| `z.4` | 4 |
+| `z.5` | 5 |
+| `z.6` | 6 |
+| `z.7` | 7 |
+| `z.8` | 8 |
+| `z.10` | 10 |
+| `z.11` | 11 |
+| `z.35` | 35 |
+| `z.40` | 40 |
+| `z.100` | 100 |
 | `keyframes.footer-scan` | to{translate:115% 0} |
 | `keyframes.footer-cursor-blink` | 0%, 54%{opacity:0.8} 55%, 100%{opacity:0} |
 | `keyframes.footer-pulse` | 0%{box-shadow:0 0 0 0 color-mix(in oklch, var(--ring) 45%, transparent)} 70%{box-shadow:0 0 0 6px transparent} 100%{box-shadow:0 0 0 0 transparent} |

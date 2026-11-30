@@ -65,7 +65,7 @@ function availableRoutes(model: ChatModel, providers: readonly ProviderId[]) {
 
 function ModelMark({ children }: { children: string }) {
   return (
-    <span data-playground-model-mark className={cn("grid size-8 shrink-0 place-items-center rounded-md bg-accent font-mono text-xs font-semibold text-primary", "[[data-console-playground]_&]:grid [[data-console-playground]_&]:place-items-center [[data-console-playground]_&]:w-8 [[data-console-playground]_&]:h-8 [[data-console-playground]_&]:rounded-control [[data-console-playground]_&]:bg-accent [[data-console-playground]_&]:text-ring [[data-console-playground]_&]:font-mono [[data-console-playground]_&]:text-[0.83rem] [[data-console-playground]_&]:font-[660]")} aria-hidden="true">
+    <span data-playground-model-mark className={cn("grid size-8 shrink-0 place-items-center rounded-md bg-accent font-mono text-xs font-semibold text-primary", "[[data-console-playground]_&]:grid [[data-console-playground]_&]:place-items-center [[data-console-playground]_&]:w-8 [[data-console-playground]_&]:h-8 [[data-console-playground]_&]:rounded-control [[data-console-playground]_&]:bg-accent [[data-console-playground]_&]:text-ring [[data-console-playground]_&]:font-mono [[data-console-playground]_&]:text-[0.83rem] [[data-console-playground]_&]:font-660")} aria-hidden="true">
       {children}
     </span>
   );

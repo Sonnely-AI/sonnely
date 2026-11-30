@@ -27,4 +27,4 @@ export const fieldSurface = cn(
   "w-full rounded-control border border-input bg-card text-sm text-foreground transition-colors placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:focus-visible:ring-destructive [@media(width<=720px)]:text-base",
 );
 
-export const textLinkClass = "inline-flex min-h-6 items-center gap-[7px] text-[0.8125rem] font-[560] underline-offset-4 hover:underline";
+export const textLinkClass = "inline-flex min-h-6 items-center gap-[7px] text-[0.8125rem] font-560 underline-offset-4 hover:underline";

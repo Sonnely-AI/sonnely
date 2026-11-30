@@ -6,7 +6,10 @@ export type InputProps = Omit<ComponentProps<"input">, "children"> & {
   invalid?: boolean;
 };
 
-/** A single-line text field. Name it with a `Label` or `aria-label`. */
+/**
+ * A single-line text field. Name it with a `Label` or `aria-label`.
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function Input({ invalid = false, className, ...props }: InputProps) {
   return (
     <input

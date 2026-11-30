@@ -210,7 +210,7 @@ export function Brand({ href = "/", onClick }: { href?: string; onClick?: () => 
   return (
     <a className={cn(
       "inline-flex items-center gap-2",
-      "text-[21px] tracking-[-0.065em] font-[690] whitespace-nowrap",
+      "text-[21px] tracking-wordmark font-690 whitespace-nowrap",
       "[[data-console-part='rail-top']_&]:text-[19px]",
       "[@media(width<=720px)]:[[data-console-part='compact-brand']_&]:gap-1.5 [@media(width<=720px)]:[[data-console-part='compact-brand']_&]:text-[17px]",
       "[@media(width<=820px)]:[[data-chrome-part='site-nav']_&]:text-[18px]",
@@ -335,7 +335,7 @@ function SiteNavigation({ current }: { current: string }) {
           </span>
         </Button>
         <nav className={cn(
-          "z-1 flex items-center gap-6.5 text-[14px] font-[520] [@media(820px<width<=930px)]:gap-3",
+          "z-1 flex items-center gap-6.5 text-[14px] font-520 [@media(820px<width<=930px)]:gap-3",
           "[@media(width<=820px)]:absolute [@media(width<=820px)]:[inset:calc(100%_+_7px)_0_auto] [@media(width<=820px)]:gap-0.5 [@media(width<=820px)]:min-w-0 [@media(width<=820px)]:[max-height:calc(100dvh_-_var(--site-mobile-header-height)_-_16px_-_env(safe-area-inset-bottom))] [@media(width<=820px)]:overflow-auto [@media(width<=820px)]:overscroll-contain [@media(width<=820px)]:p-2 [@media(width<=820px)]:border [@media(width<=820px)]:border-border [@media(width<=820px)]:rounded-lg [@media(width<=820px)]:bg-popover [@media(width<=820px)]:shadow-mobile-navigation",
           mobileOpen ? "[@media(width<=820px)]:grid" : "[@media(width<=820px)]:hidden",
         )} id={navigationId} aria-label="Main navigation" data-mobile-open={mobileOpen || undefined}>
@@ -390,7 +390,7 @@ export function SiteFooter() {
       )} data-chrome-part="footer-inner">
         <div className={cn(
           "relative flex items-center justify-between flex-wrap",
-          "[grid-column:1_/_-1] overflow-hidden [gap:8px_20px] [padding:11px_16px] border border-border rounded-sm bg-footer-proof-surface [font:500_11.5px_var(--font-mono)] tracking-[0.045em]",
+          "[grid-column:1_/_-1] overflow-hidden [gap:8px_20px] [padding:11px_16px] border border-border rounded-sm bg-footer-proof-surface [font:var(--font-weight-medium)_11.5px_var(--font-mono)] tracking-caption",
           "after:content-[''] after:absolute after:inset-0 after:pointer-events-none after:bg-gradient-footer-scan after:[translate:-115%_0]",
           "motion-safe:[[data-site-shell][data-motion='on']_&::after]:animate-footer-scan",
         )} data-chrome-part="footer-proof">
@@ -430,7 +430,7 @@ export function SiteFooter() {
           </div>
           <a className={cn(
             "inline-flex items-center",
-            "gap-[5px] whitespace-nowrap text-ring [font:inherit] tracking-[inherit]",
+            "gap-[5px] whitespace-nowrap text-ring [font:inherit]",
             "[&:hover]:underline [&:hover]:[text-underline-offset:4px]",
           )} href="/verify" data-chrome-part="footer-proof-link">
             Verify a receipt <ArrowUpRight size={13} aria-hidden="true" />
@@ -441,7 +441,7 @@ export function SiteFooter() {
           <p>Confidential AI inference, routed and verified on Solana.</p>
           <div className={cn(
             "flex items-center gap-3.5",
-            "[font:550_11.5px_var(--font-mono)] tracking-[0.06em] uppercase",
+            "[font:var(--font-weight-550)_11.5px_var(--font-mono)] tracking-eyebrow uppercase",
             "[&_a]:inline-flex [&_a]:items-center [&_a]:gap-1 [&_a]:min-h-8 [&_a]:text-muted-foreground",
             "[&_a:hover]:text-ring [&_a:hover]:no-underline",
             "[&_a_svg]:text-ring [&_a_svg]:opacity-75",
@@ -459,7 +459,7 @@ export function SiteFooter() {
             <section className={cn(
               "min-w-0 grid justify-items-start content-start gap-1.5",
               "text-[13px]",
-              "[&_h2]:text-foreground [&_h2]:[font:560_12px_var(--font-mono)] [&_h2]:tracking-[0.03em] [&_h2]:lowercase [&_h2]:mb-1",
+              "[&_h2]:text-foreground [&_h2]:[font:var(--font-weight-560)_12px_var(--font-mono)] [&_h2]:tracking-footer-meta [&_h2]:lowercase [&_h2]:mb-1",
               "[&_h2::before]:[content:'~/'] [&_h2::before]:text-ring [&_h2::before]:opacity-75",
               "[&_a]:inline-flex [&_a]:min-h-[31px] [&_a]:items-center [&_a]:text-muted-foreground",
               "[&_a_svg]:[vertical-align:-1px]",
@@ -482,10 +482,10 @@ export function SiteFooter() {
         </nav>
         <div className={cn(
           "flex items-center justify-end flex-wrap",
-          "[grid-column:1_/_-1] [gap:8px_18px] [border-top:1px_solid_var(--border)] pt-[17px] [font:500_12px_var(--font-mono)] tracking-[0.03em]",
+          "[grid-column:1_/_-1] [gap:8px_18px] [border-top:1px_solid_var(--border)] pt-[17px] [font:var(--font-weight-medium)_12px_var(--font-mono)] tracking-footer-meta",
           "[&_>_:first-child]:mr-auto",
           "[&_a]:inline-flex [&_a]:items-center [&_a]:gap-[5px] [&_a]:text-foreground",
-          "[&_p]:m-0 [&_p]:[font:inherit] [&_p]:tracking-[inherit]",
+          "[&_p]:m-0 [&_p]:[font:inherit]",
         )} data-chrome-part="footer-meta">
           <a href="/docs/quickstart">API quickstart <ArrowUpRight size={13} aria-hidden="true" /></a>
           <MotionSwitch icon />

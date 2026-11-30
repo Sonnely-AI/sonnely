@@ -29,6 +29,10 @@ function ReferralStage({ complete, children }: { complete: boolean; children: st
   );
 }
 
+/**
+ * @model spec/app/admin/referrals.md
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function Referrals() {
   const shell = useConsoleShell();
   const wallet = shell.session.state?.tag === "SignedIn" ? shell.session.state.wallet : "";
@@ -126,7 +130,7 @@ export function Referrals() {
                 "[@media(width<=720px)]:[&_tr_:is(th,_td)]:min-w-0 [@media(width<=720px)]:[&_tr_:is(th,_td)]:p-0 [@media(width<=720px)]:[&_tr_:is(th,_td)]:border-0 [@media(width<=720px)]:[&_tr_:is(th,_td)]:whitespace-normal [@media(width<=720px)]:[&_tr_:is(th,_td)]:[overflow-wrap:anywhere]",
                 "[@media(width<=720px)]:[&_th[scope='row']]:[grid-column:1_/_-1]",
                 "[@media(width<=720px)]:[&_td[data-label]]:grid [@media(width<=720px)]:[&_td[data-label]]:[align-content:start] [@media(width<=720px)]:[&_td[data-label]]:[justify-items:start] [@media(width<=720px)]:[&_td[data-label]]:gap-[3px]",
-                "[@media(width<=720px)]:[&_td[data-label]::before]:[content:attr(data-label)] [@media(width<=720px)]:[&_td[data-label]::before]:text-muted-foreground [@media(width<=720px)]:[&_td[data-label]::before]:font-mono [@media(width<=720px)]:[&_td[data-label]::before]:text-[10.5px] [@media(width<=720px)]:[&_td[data-label]::before]:font-[540] [@media(width<=720px)]:[&_td[data-label]::before]:tracking-[0.07em] [@media(width<=720px)]:[&_td[data-label]::before]:uppercase",
+                "[@media(width<=720px)]:[&_td[data-label]::before]:[content:attr(data-label)] [@media(width<=720px)]:[&_td[data-label]::before]:text-muted-foreground [@media(width<=720px)]:[&_td[data-label]::before]:font-mono [@media(width<=720px)]:[&_td[data-label]::before]:text-[10.5px] [@media(width<=720px)]:[&_td[data-label]::before]:font-540 [@media(width<=720px)]:[&_td[data-label]::before]:tracking-table-heading [@media(width<=720px)]:[&_td[data-label]::before]:uppercase",
               ].join(" ")))}>
                 <Table className="w-full border-collapse text-sm">
                   <thead className="bg-muted text-left text-muted-foreground">

@@ -9,7 +9,10 @@ export type ProgressProps = Omit<ComponentProps<typeof ProgressPrimitive.Root>, 
   max?: number;
 };
 
-/** A bar for work whose length is known. Name it with `aria-label`. */
+/**
+ * A bar for work whose length is known. Name it with `aria-label`.
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function Progress({ value, max = 100, className, ...props }: ProgressProps) {
   const done = value == null ? null : Math.min(Math.max(value, 0), max);
   return (

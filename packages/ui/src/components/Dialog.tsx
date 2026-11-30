@@ -9,7 +9,10 @@ export type DialogContentProps = ComponentProps<typeof DialogPrimitive.Content> 
 };
 export type DialogTitleProps = ComponentProps<typeof DialogPrimitive.Title>;
 
-/** A modal task: holds a `DialogTrigger` and a `DialogContent`. */
+/**
+ * A modal task: holds a `DialogTrigger` and a `DialogContent`.
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function Dialog(props: DialogProps) {
   return <DialogPrimitive.Root {...props} />;
 }

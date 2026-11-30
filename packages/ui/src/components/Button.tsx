@@ -34,7 +34,10 @@ export type ButtonProps = ComponentProps<"button"> &
     asChild?: boolean;
   };
 
-/** An action a person can take. Give one without text, such as an icon, an `aria-label`. */
+/**
+ * An action a person can take. Give one without text, such as an icon, an `aria-label`.
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function Button({ variant, size, loading = false, asChild = false, type = "button", disabled, className, children, ...props }: ButtonProps) {
   const Comp = asChild ? Slot : "button";
   const off = disabled || loading;

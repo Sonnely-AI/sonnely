@@ -26,6 +26,10 @@ function formText(fields: FormData, name: string) {
   return typeof value === "string" ? value : "";
 }
 
+/**
+ * @model spec/app/admin/crm.md
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function AdminCrm({ view, canOpenCustomer = true }: { view: CrmView; canOpenCustomer?: boolean }) {
   const [search, setSearch] = useState("");
   const [flag, setFlag] = useState("");

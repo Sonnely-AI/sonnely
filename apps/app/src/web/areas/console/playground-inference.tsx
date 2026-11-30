@@ -56,7 +56,7 @@ const playgroundRouteSummaryClass = cn("flex flex-wrap justify-between [gap:.25r
 
 const playgroundPaneHeaderClass = cn("flex items-center justify-between flex-wrap gap-3 [min-block-size:3.25rem] [padding:.75rem_clamp(.875rem,_2vw,_1.375rem)]", ([
   "[[data-console-playground]_&]:[border-block-end:1px_solid_var(--border)]",
-  "[[data-console-playground]_&_h2]:text-[1.125rem] [[data-console-playground]_&_h2]:tracking-[-.025em]",
+  "[[data-console-playground]_&_h2]:text-[1.125rem] [[data-console-playground]_&_h2]:tracking-tight",
   "[[data-console-playground]_[data-playground-editor]_&]:[padding-inline:0]",
 ].join(" ")));
 
@@ -84,13 +84,13 @@ const playgroundEditorClass = ([
 ].join(" "));
 
 const playgroundEditorTitleClass = cn("[margin:0_0_1.25rem] flex items-baseline justify-between flex-wrap gap-2.5", ([
-  "[[data-console-playground]_&_h2]:text-[clamp(1.5rem,_3vw,_2.375rem)] [[data-console-playground]_&_h2]:font-[560] [[data-console-playground]_&_h2]:leading-[1.12] [[data-console-playground]_&_h2]:tracking-[-.04em]",
+  "[[data-console-playground]_&_h2]:text-[clamp(1.5rem,_3vw,_2.375rem)] [[data-console-playground]_&_h2]:font-560 [[data-console-playground]_&_h2]:leading-[1.12] [[data-console-playground]_&_h2]:tracking-compact-heading",
   "[@media(width<=480px)]:[[data-console-playground]_&]:items-start",
   "[@media(width<=480px)]:[[data-console-playground]_&:has([data-playground-run-history])]:relative",
 ].join(" ")));
 
 const playgroundPaneClass = cn("[min-inline-size:0] flex flex-col [min-block-size:26rem]", ([
-  "[[data-console-playground]_&_label]:grid [[data-console-playground]_&_label]:[gap:.375rem] [[data-console-playground]_&_label]:font-[550]",
+  "[[data-console-playground]_&_label]:grid [[data-console-playground]_&_label]:[gap:.375rem] [[data-console-playground]_&_label]:font-550",
   "[[data-console-playground]_&_select]:[inline-size:100%] [[data-console-playground]_&_select]:[min-inline-size:0] [[data-console-playground]_&_select]:[min-block-size:2.75rem] [[data-console-playground]_&_select]:[font:inherit] [[data-console-playground]_&_select]:font-normal",
   "[[data-console-playground]_&_textarea]:[inline-size:100%] [[data-console-playground]_&_textarea]:[min-inline-size:0] [[data-console-playground]_&_textarea]:[min-block-size:2.75rem] [[data-console-playground]_&_textarea]:[font:inherit] [[data-console-playground]_&_textarea]:font-normal",
   "[[data-console-playground]_&_input]:[inline-size:100%] [[data-console-playground]_&_input]:[min-inline-size:0] [[data-console-playground]_&_input]:[min-block-size:2.75rem] [[data-console-playground]_&_input]:[font:inherit] [[data-console-playground]_&_input]:font-normal",

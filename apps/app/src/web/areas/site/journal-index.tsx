@@ -8,7 +8,7 @@ import { ProductIcon } from "./icons.tsx";
 import { eyebrow, siteContainer, siteReveal } from "./ui.ts";
 
 const topics = ["All", ...new Set(articles.map((article) => article.category))];
-const articleNumber = "font-mono text-xs font-[550] tracking-[0.06em] text-muted-foreground tabular-nums";
+const articleNumber = "font-mono text-xs font-550 tracking-eyebrow text-muted-foreground tabular-nums";
 const featureCard = [
   "group grid gap-3.25 rounded-xl border border-border p-[clamp(24px,3.5vw,42px)] text-foreground no-underline",
   "bg-linear-145 from-accent/54 to-card to-52% shadow-edge-highlight",
@@ -22,7 +22,7 @@ const articleRow = [
 
 export function JournalMeta({ article }: { article: Article }) {
   return (
-    <span className="inline-flex items-center gap-1.75 font-mono text-[11px] font-[550] tracking-[0.095em] text-muted-foreground uppercase [&_svg]:text-ring" data-journal-part="meta">
+    <span className="inline-flex items-center gap-1.75 font-mono text-[11px] font-550 tracking-eyebrow-wide text-muted-foreground uppercase [&_svg]:text-ring" data-journal-part="meta">
       <ProductIcon name={categoryIcons[article.category] ?? "Box"} size={13} aria-hidden="true" />
       {article.category} · {readingMinutes(article)} min read
     </span>
@@ -70,9 +70,9 @@ export function JournalIndex() {
             <JournalMeta article={featured} />
             <span className={articleNumber} data-journal-part="number" aria-hidden="true">01</span>
           </span>
-          <h2 className="max-w-[22ch] text-[clamp(26px,3.4vw,44px)] leading-[1.08] font-[660] tracking-[-0.045em] text-balance group-hover:text-ring group-focus-visible:text-ring">{featured.title}</h2>
+          <h2 className="max-w-[22ch] text-[clamp(26px,3.4vw,44px)] leading-[1.08] font-660 tracking-page-heading text-balance group-hover:text-ring group-focus-visible:text-ring">{featured.title}</h2>
           <p className="max-w-[62ch] text-[clamp(14px,1.3vw,16px)] leading-[1.6] text-muted-foreground">{featured.summary}</p>
-          <span className="mt-1 inline-flex min-h-6 items-center gap-1.75 text-[13px] font-[560] text-ring" data-journal-part="read">
+          <span className="mt-1 inline-flex min-h-6 items-center gap-1.75 text-[13px] font-560 text-ring" data-journal-part="read">
             Read article <ArrowUpRight className="transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-focus-visible:translate-x-0.5 group-focus-visible:-translate-y-0.5" size={15} aria-hidden="true" />
           </span>
         </a>
@@ -87,7 +87,7 @@ export function JournalIndex() {
                 </span>
                 <span className="grid min-w-0 gap-1.5" data-journal-part="row-main">
                   <JournalMeta article={item} />
-                  <h3 className="text-[clamp(18px,2vw,24px)] leading-[1.2] font-[660] tracking-[-0.032em] group-hover:text-ring group-focus-visible:text-ring">{item.title}</h3>
+                  <h3 className="text-[clamp(18px,2vw,24px)] leading-[1.2] font-660 tracking-card-heading group-hover:text-ring group-focus-visible:text-ring">{item.title}</h3>
                   <p className="max-w-[68ch] text-sm leading-[1.55] text-muted-foreground">{item.summary}</p>
                 </span>
                 <ArrowUpRight className="self-center text-muted-foreground [transition:translate_160ms_var(--ease-standard)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-ring group-focus-visible:translate-x-0.5 group-focus-visible:-translate-y-0.5 group-focus-visible:text-ring" size={17} data-journal-part="row-arrow" aria-hidden="true" />
@@ -107,7 +107,7 @@ export function JournalPage() {
     <div className={cn(siteContainer, "p-[clamp(30px,4.5vw,62px)_0_clamp(64px,8vw,110px)]")} data-journal-part="page">
       <header className="mb-[clamp(30px,4vw,52px)]" data-journal-part="hero">
         <span className={cn(eyebrow, "mb-3.5 text-ring")} data-journal-part="eyebrow">Journal</span>
-        <h1 className="max-w-[16ch] text-[clamp(38px,5vw,62px)] leading-[1.04] font-[660] tracking-[-0.055em] text-balance">Field notes, written plainly.</h1>
+        <h1 className="max-w-[16ch] text-[clamp(38px,5vw,62px)] leading-[1.04] font-660 tracking-display-heading text-balance">Field notes, written plainly.</h1>
         <p className="mt-4 max-w-[58ch] text-[clamp(15px,1.4vw,18px)] leading-[1.6] text-muted-foreground">Notes on how requests run, how you’re billed and what to check when something breaks.</p>
       </header>
       <JournalIndex />

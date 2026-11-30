@@ -4,7 +4,10 @@ import { cn } from "../lib/cn.ts";
 
 export type LabelProps = ComponentProps<typeof LabelPrimitive.Root>;
 
-/** The name of a control: point `htmlFor` at the control's id, or wrap the control. */
+/**
+ * The name of a control: point `htmlFor` at the control's id, or wrap the control.
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function Label({ className, ...props }: LabelProps) {
   return (
     <LabelPrimitive.Root

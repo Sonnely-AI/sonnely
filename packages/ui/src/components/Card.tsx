@@ -8,7 +8,10 @@ export type CardProps = ComponentProps<"div"> & {
 };
 export type CardTitleProps = ComponentProps<"h3">;
 
-/** A surface that groups what belongs to one thing. */
+/**
+ * A surface that groups what belongs to one thing.
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function Card({ asChild = false, className, ...props }: CardProps) {
   const Comp = asChild ? Slot : "div";
   return <Comp className={cn("flex flex-col gap-4 rounded-lg border border-border bg-card p-6 text-card-foreground shadow-sm", className)} {...props} />;

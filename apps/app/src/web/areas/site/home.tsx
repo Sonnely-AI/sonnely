@@ -92,7 +92,7 @@ const homeSectionHeader = cn(
   siteReveal,
   "mb-[clamp(25px,3.65vw,47px)] flex items-end justify-between [gap:10px_28px] [@media(width<=600px)]:flex-wrap [@media(width<=600px)]:items-start",
 );
-const homeSectionTitle = "text-(length:--home-title) font-[660] leading-[1.04] tracking-[-0.055em] text-balance";
+const homeSectionTitle = "text-(length:--home-title) font-660 leading-[1.04] tracking-display-heading text-balance";
 const homeSectionLink = cn(textLink, "min-h-9 flex-none text-ring [@media(width<=780px)]:min-h-11");
 
 const track = `polygon(${[
@@ -176,7 +176,7 @@ function RequestPath() {
         className={cn(
           "relative isolate w-full",
           "[--route:var(--art-route)] overflow-hidden min-h-[325px] max-h-135 [aspect-ratio:3.08] border border-border [border-radius:var(--radius-compact)_var(--radius-compact)_0_0] bg-art-stage",
-          "after:absolute after:[z-index:-1] after:inset-0 after:content-[''] after:[background:radial-gradient(ellipse_24%_41%_at_var(--station-x)_var(--station-y),--alpha(var(--art-scrim)_/_1%),--alpha(var(--art-scrim)_/_18%)),var(--gradient-request-veil)] after:shadow-request-frame after:pointer-events-none",
+          "after:absolute after:-z-1 after:inset-0 after:content-[''] after:[background:radial-gradient(ellipse_24%_41%_at_var(--station-x)_var(--station-y),--alpha(var(--art-scrim)_/_1%),--alpha(var(--art-scrim)_/_18%)),var(--gradient-request-veil)] after:shadow-request-frame after:pointer-events-none",
           "[@media(width<=780px)]:min-h-70 [@media(width<570px)]:[aspect-ratio:1.26]",
           "[@media(width>=570px)_and_(width<=780px)]:[aspect-ratio:2.1]",
         )} data-request-stage=""
@@ -246,7 +246,7 @@ function RequestPath() {
               <span className={cn(
                 "absolute content-center",
                 "[border:1px_solid_--alpha(var(--art-pure)_/_58%)] [background:--alpha(var(--art-station)_/_84%)] shadow-station-control",
-                "min-h-7 [padding:3px_8px] rounded-compact text-[12px] font-[570] whitespace-nowrap group-[:hover]/station:bg-art-station-hover",
+                "min-h-7 [padding:3px_8px] rounded-compact text-[12px] font-570 whitespace-nowrap group-[:hover]/station:bg-art-station-hover",
                 index === requestPathSteps.length - 1 ? "[right:calc(100%_+_1px)]" : "[left:calc(100%_+_1px)]",
                 "[@media(width<=360px)]:min-h-[23px] [@media(width<=360px)]:[padding-inline:5px] [@media(width<=360px)]:text-[10px]",
               )} data-request-station-label="">{short}</span>
@@ -263,8 +263,8 @@ function RequestPath() {
           "grid gap-1",
           "[@media(width<=780px)]:grid-cols-[1fr_auto] [@media(width<=780px)]:items-baseline",
         )} data-request-caption-heading="">
-          <h2 className="text-foreground text-[14px] font-[620] tracking-[-0.01em]" id="request-path-title">Follow the request</h2>
-          <span className={"text-muted-foreground [font:500_11px_var(--font-mono)]"} data-request-step-count="">
+          <h2 className="text-foreground text-[14px] font-620 tracking-label-tight" id="request-path-title">Follow the request</h2>
+          <span className={"text-muted-foreground [font:var(--font-weight-medium)_11px_var(--font-mono)]"} data-request-step-count="">
             Step {active + 1} of {requestPathSteps.length}
           </span>
         </div>
@@ -274,13 +274,13 @@ function RequestPath() {
           )} data-request-caption-measure="" aria-hidden="true">
             {requestPathSteps.map(({ label, description }) => (
               <p className="text-muted-foreground text-[14px] [grid-area:1_/_1]" key={label}>
-                <strong className="text-foreground font-[580]">{label}.</strong> {description}
+                <strong className="text-foreground font-580">{label}.</strong> {description}
               </p>
             ))}
           </div>
           <div className="[grid-area:1_/_1]" id="request-path-detail" aria-live={looping ? "off" : "polite"} aria-atomic="true">
             <p className="text-muted-foreground text-[14px]" key={step.label}>
-              <strong className="text-foreground font-[580]">{step.label}.</strong> {step.description}
+              <strong className="text-foreground font-580">{step.label}.</strong> {step.description}
             </p>
           </div>
         </div>
@@ -356,20 +356,20 @@ function HomeDemo() {
             "inline-flex items-center gap-2 min-w-0 [margin-inline-start:auto]",
             "[@media(width<=480px)]:[margin-inline-start:0] [@media(width<=480px)]:[flex-basis:100%]",
           )} data-quickstart-endpoint="">
-            <span className={"[padding:2.5px_6px] rounded-compact bg-accent text-api-method-foreground font-[650] lowercase"} data-quickstart-method="">post</span>
+            <span className={"[padding:2.5px_6px] rounded-compact bg-accent text-api-method-foreground font-650 lowercase"} data-quickstart-method="">post</span>
             <code className="text-foreground [overflow-wrap:anywhere]">{apiBasePath}/chat/completions</code>
           </span>
         </div>
         <div className={"flex items-center flex-wrap [gap:8px_14px] [padding:9px_clamp(13px,_1.8vw,_20px)] [border-bottom:1px_solid_--alpha(var(--border)_/_66%)]"} data-quickstart-toolbar="">
-          <span className={"text-muted-foreground [font:500_11.5px_var(--font-mono)] tracking-[0.05em]"} data-quickstart-toolbar-label="" id="home-api-example-label">
+          <span className={"text-muted-foreground [font:var(--font-weight-medium)_11.5px_var(--font-mono)] tracking-wider"} data-quickstart-toolbar-label="" id="home-api-example-label">
             example
           </span>
           <div
             className={cn(
               "relative isolate grid grid-cols-3",
               "p-[3px] [border:1px_solid_--alpha(var(--border)_/_72%)] rounded-control bg-secondary",
-              "before:content-[''] before:absolute before:[inset:3px_auto_3px_3px] before:[z-index:-1] before:[width:calc((100%_-_6px)_/_3)] before:rounded-compact before:bg-card before:shadow-segment-selected before:[transform:translateX(calc(var(--segment)_*_100%))]",
-              "[&_button]:min-h-8.5 [&_button]:[padding:3px_clamp(6px,_1vw,_13px)] [&_button]:border-0 [&_button]:rounded-compact [&_button]:bg-transparent [&_button]:text-muted-foreground [&_button]:[font:560_12px_var(--font-mono)] [&_button]:tracking-[0.02em] [&_button]:whitespace-nowrap",
+              "before:content-[''] before:absolute before:[inset:3px_auto_3px_3px] before:-z-1 before:[width:calc((100%_-_6px)_/_3)] before:rounded-compact before:bg-card before:shadow-segment-selected before:[transform:translateX(calc(var(--segment)_*_100%))]",
+              "[&_button]:min-h-8.5 [&_button]:[padding:3px_clamp(6px,_1vw,_13px)] [&_button]:border-0 [&_button]:rounded-compact [&_button]:bg-transparent [&_button]:text-muted-foreground [&_button]:[font:var(--font-weight-560)_12px_var(--font-mono)] [&_button]:tracking-meta [&_button]:whitespace-nowrap",
               "motion-safe:before:[transition:transform_230ms_var(--ease-standard)]",
               "[@media(width<=780px)]:[&_button]:min-h-11",
               "[@media(width<=405px)]:[&_button]:[padding-inline:7px]",
@@ -403,7 +403,7 @@ function HomeDemo() {
               "[@media(width<=405px)]:[gap:4px_8px]",
             )} data-quickstart-pane-head="">
               <span className={cn(
-                "inline-flex items-center gap-[7px] [margin-inline-end:auto] text-muted-foreground [font:500_11.5px_var(--font-mono)] tracking-[0.05em] whitespace-nowrap",
+                "inline-flex items-center gap-[7px] [margin-inline-end:auto] text-muted-foreground [font:var(--font-weight-medium)_11.5px_var(--font-mono)] tracking-wider whitespace-nowrap",
                 "[@media(width<=405px)]:[flex-basis:100%]",
               )} data-quickstart-pane-label="">
                 <i className="not-italic text-ring" aria-hidden="true">→</i> request
@@ -412,8 +412,8 @@ function HomeDemo() {
                 className={cn(
                   "relative isolate grid grid-cols-3",
                   "p-[3px] [border:1px_solid_--alpha(var(--border)_/_72%)] rounded-control bg-secondary",
-                  "before:content-[''] before:absolute before:[inset:3px_auto_3px_3px] before:[z-index:-1] before:[width:calc((100%_-_6px)_/_3)] before:rounded-compact before:bg-card before:shadow-segment-selected before:[transform:translateX(calc(var(--segment)_*_100%))]",
-                  "[&_button]:min-h-8.5 [&_button]:[padding:3px_clamp(6px,_1vw,_13px)] [&_button]:border-0 [&_button]:rounded-compact [&_button]:bg-transparent [&_button]:text-muted-foreground [&_button]:[font:560_12px_var(--font-mono)] [&_button]:tracking-[0.02em] [&_button]:whitespace-nowrap",
+                  "before:content-[''] before:absolute before:[inset:3px_auto_3px_3px] before:-z-1 before:[width:calc((100%_-_6px)_/_3)] before:rounded-compact before:bg-card before:shadow-segment-selected before:[transform:translateX(calc(var(--segment)_*_100%))]",
+                  "[&_button]:min-h-8.5 [&_button]:[padding:3px_clamp(6px,_1vw,_13px)] [&_button]:border-0 [&_button]:rounded-compact [&_button]:bg-transparent [&_button]:text-muted-foreground [&_button]:[font:var(--font-weight-560)_12px_var(--font-mono)] [&_button]:tracking-meta [&_button]:whitespace-nowrap",
                   "motion-safe:before:[transition:transform_230ms_var(--ease-standard)]",
                   "[@media(width<=780px)]:[&_button]:min-h-11",
                   "[@media(width<=405px)]:[&_button]:[padding-inline:7px]",
@@ -461,7 +461,7 @@ function HomeDemo() {
               "[@media(width<=405px)]:[gap:4px_8px]",
             )} data-quickstart-pane-head="">
               <span className={cn(
-                "inline-flex items-center gap-[7px] [margin-inline-end:auto] text-muted-foreground [font:500_11.5px_var(--font-mono)] tracking-[0.05em] whitespace-nowrap",
+                "inline-flex items-center gap-[7px] [margin-inline-end:auto] text-muted-foreground [font:var(--font-weight-medium)_11.5px_var(--font-mono)] tracking-wider whitespace-nowrap",
                 "[@media(width<=405px)]:[flex-basis:100%]",
               )} data-quickstart-pane-label="">
                 <i className="not-italic text-ring" aria-hidden="true">←</i> response · sample
@@ -476,7 +476,7 @@ function HomeDemo() {
               </Button>
             </div>
             <div className={cn(
-              "[flex:1] [min-height:calc(2lh_+_8px)] [padding:14px_clamp(12px,_1.7vw,_18px)] text-foreground [font:480_13px_/_1.7_var(--font-mono)] [overflow-wrap:anywhere]",
+              "[flex:1] [min-height:calc(2lh_+_8px)] [padding:14px_clamp(12px,_1.7vw,_18px)] text-foreground [font:var(--font-weight-480)_13px_/_1.7_var(--font-mono)] [overflow-wrap:anywhere]",
             )} data-quickstart-result="" aria-live="polite">
               {showJson ? (
                 <pre className="text-xs leading-[1.65] whitespace-pre-wrap [overflow-wrap:anywhere] motion-safe:[[data-site-shell][data-motion='on']_&]:animate-site-response" key={active} aria-label="Sample response JSON">
@@ -490,7 +490,7 @@ function HomeDemo() {
               )}
             </div>
             <div className={cn(
-              "flex items-center flex-wrap [gap:5px_12px] mt-auto [padding:9px_clamp(12px,_1.7vw,_18px)] [border-top:1px_solid_--alpha(var(--border)_/_55%)] text-muted-foreground [font:500_11.5px_var(--font-mono)] tracking-[0.045em]",
+              "flex items-center flex-wrap [gap:5px_12px] mt-auto [padding:9px_clamp(12px,_1.7vw,_18px)] [border-top:1px_solid_--alpha(var(--border)_/_55%)] text-muted-foreground [font:var(--font-weight-medium)_11.5px_var(--font-mono)] tracking-caption",
             )} data-quickstart-response-foot="">
               <span className="inline-flex items-center gap-[7px] min-w-0">
                 <i className={cn(
@@ -500,7 +500,7 @@ function HomeDemo() {
               </span>
               {model && (
                 <a
-                  className={cn(textLink, "min-h-8.5 ms-auto text-ring font-mono text-[11.5px] tracking-[0.045em] [@media(width<=780px)]:min-h-11")}
+                  className={cn(textLink, "min-h-8.5 ms-auto text-ring font-mono text-[11.5px] tracking-caption [@media(width<=780px)]:min-h-11")}
                   href={modelPlaygroundHref(modelId, model.provider)}
                   aria-label={"Open in playground: " + model.name}
                 >
@@ -643,7 +643,7 @@ function GatewayTrace() {
       <ol className={cn(
         "grid grid-cols-[repeat(4,_minmax(0,_1fr))] [gap:8px_14px] m-0 p-0 [list-style:none]",
         "[@media(width<=640px)]:grid-cols-[repeat(2,_minmax(0,_1fr))]",
-        "[&_li]:flex [&_li]:items-baseline [&_li]:gap-[7px] [&_li]:min-w-0 [&_li]:[font:500_11.5px_var(--font-mono)] [&_li]:tracking-[0.045em]",
+        "[&_li]:flex [&_li]:items-baseline [&_li]:gap-[7px] [&_li]:min-w-0 [&_li]:[font:var(--font-weight-medium)_11.5px_var(--font-mono)] [&_li]:tracking-caption",
         "[&_svg]:[align-self:center] [&_svg]:text-ring [&_svg]:opacity-80",
       )} data-gateway-trace-stages="">
         {traceStages.map(({ name, start, end, icon }) => (
@@ -722,7 +722,7 @@ function HomeCapabilities() {
           <li className={cn(
             siteReveal,
             "motion-safe:[@supports(animation-timeline:view())]:[[data-site-shell][data-motion='on']_&:nth-child(2n)]:[animation-range:entry_6%_entry_88%]",
-            "[&_h3]:text-[length:var(--home-card-title)] [&_h3]:font-[660] [&_h3]:leading-[1.2] [&_h3]:tracking-[-0.032em]",
+            "[&_h3]:text-[length:var(--home-card-title)] [&_h3]:font-660 [&_h3]:leading-[1.2] [&_h3]:tracking-card-heading",
             "relative grid grid-rows-[auto_1fr] [gap:clamp(12px,_1.45vw,_18px)] [padding:var(--home-inset)] min-w-0 border border-border [border-radius:var(--radius)] [background:linear-gradient(145deg,_var(--card),_var(--popover))] shadow-home-panel",
             "[&:has([data-gateway-sample])]:grid-rows-[auto_1fr_auto]",
             "before:content-[''] before:absolute before:[inset:0_0_auto] before:h-[1px] before:[border-radius:var(--radius-line)] before:bg-gradient-section-divider before:opacity-0 before:[transition:opacity_180ms]",
@@ -746,7 +746,7 @@ function HomeCapabilities() {
               </span>
               <div>
                 <p className={cn(
-                  "mb-1.5 text-ring [font:550_11px_var(--font-mono)] tracking-[0.05em] lowercase opacity-85",
+                  "mb-1.5 text-ring [font:var(--font-weight-550)_11px_var(--font-mono)] tracking-wider lowercase opacity-85",
                   "[:is([data-gateway-part='copy'])_&]:mt-0",
                 )} data-gateway-part="stage" aria-hidden="true">
                   {String(index + 1).padStart(2, "0")} · {stage}
@@ -787,7 +787,7 @@ function HomeModelList() {
       )} data-home-model-catalog="" data-reveal="fade">
         <div className={cn(
           "grid grid-cols-[minmax(0,_1fr)_minmax(92px,_0.22fr)_minmax(96px,_0.22fr)_minmax(132px,_0.29fr)_46px] items-center [gap:clamp(7px,_1.6vw,_23px)] [padding-inline:var(--home-inset)]",
-          "min-h-11.5 [border-bottom:1px_solid_var(--home-model-frame,_var(--border))] [border-radius:calc(var(--radius)_-_1px)_calc(var(--radius)_-_1px)_0_0] [background:var(--home-model-frame,_var(--secondary))] text-muted-foreground [font:550_11px_var(--font-mono)]",
+          "min-h-11.5 [border-bottom:1px_solid_var(--home-model-frame,_var(--border))] [border-radius:calc(var(--radius)_-_1px)_calc(var(--radius)_-_1px)_0_0] [background:var(--home-model-frame,_var(--secondary))] text-muted-foreground [font:var(--font-weight-550)_11px_var(--font-mono)]",
           "[@media(width<=720px)]:hidden",
         )} data-home-model-columns="" aria-hidden="true">
           <span>Model</span>
@@ -824,7 +824,7 @@ function HomeModelList() {
                   )} data-home-model-identity="">
                     <span
                       className={cn(
-                        "inline-grid size-8 flex-none place-items-center rounded-compact [font:600_14px_var(--font-mono)]",
+                        "inline-grid size-8 flex-none place-items-center rounded-compact [font:var(--font-weight-semibold)_14px_var(--font-mono)]",
                         modelMarkColors[model.color] ?? modelMarkColors.smoke,
                       )}
                       aria-hidden="true"
@@ -838,17 +838,17 @@ function HomeModelList() {
                   </div>
                   <span className={cn(
                     "justify-self-start",
-                    "[padding:4px_7px] rounded-compact [background:--alpha(var(--accent)_/_73%)] text-[11px] font-[630] text-ring",
+                    "[padding:4px_7px] rounded-compact [background:--alpha(var(--accent)_/_73%)] text-[11px] font-630 text-ring",
                     "[@media(width<=720px)]:text-[11px] [@media(width<=720px)]:[align-self:start]",
                   )} data-home-model-route="">{routeLabels[model.privacy]}</span>
                   <span className={cn(
-                    "[font:520_12px_var(--font-mono)] [font-variant-numeric:tabular-nums]",
+                    "[font:var(--font-weight-520)_12px_var(--font-mono)] [font-variant-numeric:tabular-nums]",
                     "[@media(width<=720px)]:text-[11px] [@media(width<=720px)]:[align-self:start]",
                   )} data-home-model-context="">
                     {featuredType?.context ?? "—"} <span className="text-muted-foreground [@media(width<=720px)]:block [@media(width<=720px)]:text-[9px]">tokens</span>
                   </span>
                   <span className={cn(
-                    "[font:520_12px_var(--font-mono)] [font-variant-numeric:tabular-nums]",
+                    "[font:var(--font-weight-520)_12px_var(--font-mono)] [font-variant-numeric:tabular-nums]",
                     "[@media(width<=720px)]:[grid-column:3_/_5]",
                     "[@media(width<=720px)]:text-[11px] [@media(width<=720px)]:[align-self:start]",
                   )} data-home-model-rates="">
@@ -857,7 +857,7 @@ function HomeModelList() {
                   </span>
                   <span className={cn(
                     "inline-flex justify-end items-center gap-1",
-                    "text-[13px] font-[560]",
+                    "text-[13px] font-560",
                     "[[data-home-model-row]:hover_&]:text-ring",
                     "[@media(width<=720px)]:[grid-column:4] [@media(width<=720px)]:[grid-row:1] [@media(width<=720px)]:[align-self:start] [@media(width<=720px)]:min-h-8",
                   )} data-home-model-action="">
@@ -916,12 +916,12 @@ function HomeWorkloads() {
               "relative grid items-start",
               siteReveal,
               "grid-rows-[auto_auto_1fr_auto] [gap:clamp(13px,_1.6vw,_18px)] [padding:0_var(--home-inset)_var(--home-inset)] border border-border [border-radius:var(--radius)] [background:linear-gradient(155deg,_var(--card),_var(--secondary))] shadow-home-panel",
-              "[&_>_h3]:text-[length:var(--home-card-title)] [&_>_h3]:font-[650] [&_>_h3]:leading-[1.2]",
+              "[&_>_h3]:text-[length:var(--home-card-title)] [&_>_h3]:font-650 [&_>_h3]:leading-[1.2]",
               "[&_a]:min-h-10 [&_a]:[justify-self:start] [&_a]:text-ring",
             )} data-workload-card="" key={title} data-reveal="rise">
               <header className={cn(
                 "flex items-center gap-2",
-                "[margin-inline:calc(var(--home-inset)_*_-1)] [padding:10px_var(--home-inset)] [border-bottom:1px_solid_var(--border)] [border-radius:calc(var(--radius)_-_1px)_calc(var(--radius)_-_1px)_0_0] bg-secondary bg-gradient-terminal-toolbar text-muted-foreground [font:500_11.5px_var(--font-mono)] tracking-[0.05em] lowercase",
+                "[margin-inline:calc(var(--home-inset)_*_-1)] [padding:10px_var(--home-inset)] [border-bottom:1px_solid_var(--border)] [border-radius:calc(var(--radius)_-_1px)_calc(var(--radius)_-_1px)_0_0] bg-secondary bg-gradient-terminal-toolbar text-muted-foreground [font:var(--font-weight-medium)_11.5px_var(--font-mono)] tracking-wider lowercase",
                 "[&_svg]:text-ring [&_svg]:opacity-85",
               )} data-workload-card-head="">
                 <Icon size={14} aria-hidden="true" />
@@ -932,7 +932,7 @@ function HomeWorkloads() {
               <h3>{title}</h3>
               <blockquote className={cn(
                 "flex items-start gap-2.5 self-stretch",
-                "m-0 [padding:13px_14px] border border-border rounded-control bg-quiet-surface text-foreground [font:480_13px_/_1.65_var(--font-mono)]",
+                "m-0 [padding:13px_14px] border border-border rounded-control bg-quiet-surface text-foreground [font:var(--font-weight-480)_13px_/_1.65_var(--font-mono)]",
               )} data-workload-prompt="">
                 <span className={"text-ring font-semibold"} data-workload-prompt-mark="" aria-hidden="true">
                   ›
@@ -1098,7 +1098,7 @@ function WorkspacePreview() {
         >
           {workspaceCards.map(({ id, label, icon: Icon }, index) => (
             <Button variant="ghost" size="auto"
-              className="relative min-h-[46px] justify-start gap-2.5 rounded-control border border-transparent px-3.5 py-2 text-start font-mono text-[12.5px] tracking-[0.04em] text-muted-foreground lowercase hover:bg-secondary aria-selected:border-border aria-selected:bg-accent aria-selected:text-foreground aria-selected:[&_svg]:text-ring"
+              className="relative min-h-[46px] justify-start gap-2.5 rounded-control border border-transparent px-3.5 py-2 text-start font-mono text-[12.5px] tracking-code-controls text-muted-foreground lowercase hover:bg-secondary aria-selected:border-border aria-selected:bg-accent aria-selected:text-foreground aria-selected:[&_svg]:text-ring"
               id={"workspace-tab-" + id}
               type="button"
               role="tab"
@@ -1178,15 +1178,15 @@ function HomeResources() {
               <a className={cn(
                 siteReveal,
                 "[&_>_svg]:text-muted-foreground",
-                "[&_h3]:text-[length:var(--home-card-title)] [&_h3]:font-[660] [&_h3]:leading-[1.2] [&_h3]:tracking-[-0.032em]",
+                "[&_h3]:text-[length:var(--home-card-title)] [&_h3]:font-660 [&_h3]:leading-[1.2] [&_h3]:tracking-card-heading",
                 "[&_p]:mt-[5px] [&_p]:text-muted-foreground [&_p]:text-[0.875rem] [&_p]:leading-[1.55]",
                 "min-w-0 grid items-center [gap:10px_clamp(10px,_1.55vw,_19px)] grid-cols-[minmax(0,_1fr)_auto] [align-content:center] [padding:var(--home-inset)] border border-border [border-radius:var(--radius)] bg-card",
                 "[&:hover]:[background:--alpha(var(--accent)_/_55%)]",
                 "focus-visible:[background:--alpha(var(--accent)_/_55%)]",
                 "focus-visible:[outline-offset:-2px]",
                 "[&:first-child]:relative [&:first-child]:isolate [&:first-child]:overflow-hidden [&:first-child]:[grid-row:span_2] [&:first-child]:grid-cols-[minmax(0,_1fr)_auto] [&:first-child]:[align-content:end] [&:first-child]:[min-height:clamp(225px,_23vw,_312px)] [&:first-child]:shadow-home-elevation",
-                "[&:first-child::before]:content-[''] [&:first-child::before]:absolute [&:first-child::before]:[inset:0_0_38%] [&:first-child::before]:[z-index:-1] [&:first-child::before]:[background:linear-gradient(0deg,_var(--card)_5%,_transparent_83%),_url(/homepage/quickstart.webp)_center_48%_/_cover] [&:first-child::before]:opacity-80",
-                "[&_>_span]:[grid-column:1_/_-1] [&_>_span]:text-ring [&_>_span]:[font:550_11px_var(--font-mono)]",
+                "[&:first-child::before]:content-[''] [&:first-child::before]:absolute [&:first-child::before]:[inset:0_0_38%] [&:first-child::before]:-z-1 [&:first-child::before]:[background:linear-gradient(0deg,_var(--card)_5%,_transparent_83%),_url(/homepage/quickstart.webp)_center_48%_/_cover] [&:first-child::before]:opacity-80",
+                "[&_>_span]:[grid-column:1_/_-1] [&_>_span]:text-ring [&_>_span]:[font:var(--font-weight-550)_11px_var(--font-mono)]",
                 "[@media(hover:hover)_and_(pointer:fine)_and_(prefers-reduced-motion:no-preference)]:[[data-site-shell][data-motion='on']_&_>_svg:last-child]:[transition:translate_180ms_var(--ease-standard),_color_180ms]",
                 "[@media(hover:hover)_and_(pointer:fine)_and_(prefers-reduced-motion:no-preference)]:[[data-site-shell][data-motion='on']_&:hover_>_svg:last-child]:[translate:2px_-2px]",
                 "[@media(width<=600px)]:grid-cols-[minmax(0,_1fr)_auto] [@media(width<=600px)]:[gap:4px_9px]",
@@ -1208,7 +1208,7 @@ function HomeResources() {
       <section className={cn(
         "relative mt-(--home-gap)",
         siteSplit,
-        "[&_summary]:min-h-[55px] [&_summary]:flex [&_summary]:items-center [&_summary]:justify-between [&_summary]:gap-[9px] [&_summary]:[padding-block:7px] [&_summary]:font-[620] [&_summary]:[list-style:none]",
+        "[&_summary]:min-h-[55px] [&_summary]:flex [&_summary]:items-center [&_summary]:justify-between [&_summary]:gap-[9px] [&_summary]:[padding-block:7px] [&_summary]:font-620 [&_summary]:[list-style:none]",
         "[&_summary::-webkit-details-marker]:hidden",
         "[&_summary_>_svg]:text-muted-foreground [&_summary_>_svg]:[flex:0_0_auto]",
         "motion-safe:[&_summary_>_svg]:[transition:transform_180ms_var(--ease-standard)]",
@@ -1284,7 +1284,7 @@ export function Home() {
           "[@media(width<=780px)]:grid-cols-[minmax(0,_1fr)] [@media(width<=780px)]:gap-[17px] [@media(width<=780px)]:pb-6",
         )} data-hero-intro="">
           <h1 className={cn(
-            "text-[clamp(80px,_11.4vw,_174px)] font-[650] leading-[0.84] tracking-[-0.062em] [word-spacing:0.055em] [overflow-wrap:anywhere] animate-home-heading",
+            "text-[clamp(80px,_11.4vw,_174px)] font-650 leading-[0.84] tracking-hero-heading [word-spacing:0.055em] [overflow-wrap:anywhere] animate-home-heading",
             "[@media(780px<width<=960px)]:text-[clamp(76px,_11vw,_112px)] [@media(width<=780px)]:text-[clamp(66px,_17vw,_99px)]",
           )} id="home-hero-heading">
             Private AI<span className="text-ring">.</span>
@@ -1327,7 +1327,7 @@ export function Home() {
           "[&_a]:min-w-0 [&_a]:grid [&_a]:items-center [&_a]:[gap:10px_clamp(10px,_1.55vw,_19px)] [&_a]:grid-cols-[34px_minmax(0,_1fr)_auto] [&_a]:[padding:12px_clamp(12px,_2vw,_26px)] [&_a]:min-h-17 [&_a]:rounded-control",
           "[&_strong]:block",
           "[&_small]:block",
-          "[&_strong]:text-foreground [&_strong]:text-[0.875rem] [&_strong]:font-[650]",
+          "[&_strong]:text-foreground [&_strong]:text-[0.875rem] [&_strong]:font-650",
           "[&_small]:mt-0.5 [&_small]:text-muted-foreground [&_small]:text-[0.8125rem] [&_small]:leading-[1.4]",
           "[&_a_+_a]:shadow-platform-inline-divider",
           "[&_a:hover]:[background:--alpha(var(--accent)_/_55%)]",
@@ -1389,7 +1389,7 @@ export function Home() {
           className={cn(
             siteReveal,
             "relative isolate flex min-h-[clamp(230px,23vw,320px)] items-end justify-between gap-5.5 overflow-hidden border border-border bg-card text-foreground [border-radius:clamp(12px,1.8vw,24px)] [margin-block:var(--home-gap)_clamp(26px,4vw,52px)] p-[clamp(18px,3.2vw,44px)]",
-            "[&_h2]:text-[length:var(--home-title)] [&_h2]:font-[660] [&_h2]:tracking-[-0.064em]",
+            "[&_h2]:text-[length:var(--home-title)] [&_h2]:font-660 [&_h2]:tracking-closing-heading",
             "[&_p]:mt-3.5 [&_p]:max-w-[42ch] [&_p]:text-[length:var(--home-copy)] [&_p]:leading-[1.55] [&_p]:text-muted-foreground",
             "after:absolute after:inset-0 after:-z-1 after:bg-gradient-inference-banner after:content-['']",
             "[@media(width<=720px)]:flex-wrap [@media(width<=600px)]:min-h-55.5 [@media(width<=600px)]:flex-col [@media(width<=600px)]:items-start [@media(width<=600px)]:justify-end [@media(width<=600px)]:after:bg-gradient-inference-banner-mobile",

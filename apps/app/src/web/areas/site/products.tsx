@@ -33,7 +33,7 @@ export function PlatformLinks({ compact = false, className = "" }: { compact?: b
         data-reveal="rise"
       >
         {compact ? (
-          <h2 className="text-[clamp(19px,2.1vw,27px)] tracking-[-0.02em]" id="platform-links-heading">Explore the platform</h2>
+          <h2 className="text-[clamp(19px,2.1vw,27px)] tracking-numeric-value" id="platform-links-heading">Explore the platform</h2>
         ) : (
           <>
             <h2 className="max-w-[20ch] text-[clamp(1.7rem,3.25vw,3.2rem)] leading-[1.04] text-balance" id="platform-links-heading">Inference, from API to operations.</h2>
@@ -48,14 +48,14 @@ export function PlatformLinks({ compact = false, className = "" }: { compact?: b
             <li className="grid min-w-0" key={href}>
               <a className={directoryLink} href={href}>
                 <span className="mx-[calc(var(--home-inset)*-1)] flex items-center justify-between gap-2.5 border-b border-border px-(--home-inset) py-2.75" data-directory-module-head="">
-                  <span className="inline-flex min-w-0 items-center gap-1.75 font-mono text-[11.5px] font-medium tracking-[0.05em] text-muted-foreground [&_svg]:text-ring [&_svg]:opacity-80" data-directory-path="">
+                  <span className="inline-flex min-w-0 items-center gap-1.75 font-mono text-[11.5px] font-medium tracking-wider text-muted-foreground [&_svg]:text-ring [&_svg]:opacity-80" data-directory-path="">
                     <ProductIcon name={icon} size={14} /> ~{href}
                   </span>
                   <ArrowUpRight className="text-muted-foreground transition-colors group-hover:text-ring" size={16} aria-hidden="true" />
                 </span>
-                <strong className="text-(length:--home-card-title) font-[660] tracking-[-0.032em] text-foreground">{label}</strong>
+                <strong className="text-(length:--home-card-title) font-660 tracking-card-heading text-foreground">{label}</strong>
                 <small className="max-w-[52ch] text-sm leading-[1.55] text-muted-foreground">{description}</small>
-                <dl className="mt-1 grid border-t border-border/66 font-mono text-[11.5px] font-medium tracking-[0.03em] lowercase" data-directory-facts="">
+                <dl className="mt-1 grid border-t border-border/66 font-mono text-[11.5px] font-medium tracking-footer-meta lowercase" data-directory-facts="">
                   {brief.rows.map(([fact, value]) => (
                     <div className="flex items-baseline justify-between gap-x-3.5 gap-y-2 border-border/45 py-[6.5px] not-first:border-t" key={fact}>
                       <dt className="text-muted-foreground">{fact}</dt>
@@ -92,7 +92,7 @@ function Hero() {
   return (
     <header className="grid grid-cols-[minmax(0,1fr)_minmax(300px,430px)] items-end gap-x-[clamp(24px,4vw,64px)] gap-y-6.5 pt-[clamp(38px,5.2vw,76px)] pb-[clamp(28px,3.6vw,50px)] [@media(width<=900px)]:grid-cols-1 [@media(width<=900px)]:items-start [@media(width<=720px)]:pt-7.5 [@media(width<=720px)]:pb-6" data-inference="hero">
       <div data-inference="hero-copy">
-        <h1 className="max-w-[12ch] text-[clamp(52px,7.2vw,106px)] leading-[0.92] font-[650] tracking-[-0.062em] text-balance [@media(width<=720px)]:text-[clamp(44px,13vw,64px)]">
+        <h1 className="max-w-[12ch] text-[clamp(52px,7.2vw,106px)] leading-[0.92] font-650 tracking-hero-heading text-balance [@media(width<=720px)]:text-[clamp(44px,13vw,64px)]">
           {title}
           <span className="text-ring">.</span>
         </h1>
@@ -117,7 +117,7 @@ function Hero() {
             <span className={terminalCaret} data-term-caret="" aria-hidden="true" />
           </span>
         </div>
-        <dl className={cn("grid p-[9px_clamp(13px,_1.8vw,_20px)_13px]", "m-0 font-mono font-[500] text-[12px] leading-normal tracking-[0.02em] [&>div]:flex [&>div]:flex-wrap [&>div]:justify-between [&>div]:items-baseline [&>div]:[gap:4px_12px] [&>div]:py-2.25 [&_dt]:text-muted-foreground [&_dt]:lowercase [&_dd]:m-0 [&_dd]:text-foreground [&_dd]:font-[560] [&_dd]:text-end [&>div+div]:border-t [&>div]:border-border/66")} data-inference="brief-rows">
+        <dl className={cn("grid p-[9px_clamp(13px,_1.8vw,_20px)_13px]", "m-0 font-mono font-medium text-[12px] leading-normal tracking-meta [&>div]:flex [&>div]:flex-wrap [&>div]:justify-between [&>div]:items-baseline [&>div]:[gap:4px_12px] [&>div]:py-2.25 [&_dt]:text-muted-foreground [&_dt]:lowercase [&_dd]:m-0 [&_dd]:text-foreground [&_dd]:font-560 [&_dd]:text-end [&>div+div]:border-t [&>div]:border-border/66")} data-inference="brief-rows">
           {inferenceBriefRows.map(([fact, value]) => (
             <div key={fact}>
               <dt>{fact}</dt>
@@ -132,7 +132,7 @@ function Hero() {
 
 function Facts({ rows }: { rows: readonly (readonly [string, string])[] }) {
   return (
-    <dl className={cn("grid w-full", "m-0 font-mono font-[500] text-[12px] leading-normal tracking-[0.02em] [&>div]:flex [&>div]:flex-wrap [&>div]:justify-between [&>div]:items-baseline [&>div]:[gap:4px_12px] [&>div]:py-2 [&>div]:border-t [&>div]:border-border/66 [&_dt]:text-muted-foreground [&_dt]:lowercase [&_dd]:m-0 [&_dd]:text-foreground [&_dd]:font-[560] [&_dd]:text-end")} data-inference="facts">
+    <dl className={cn("grid w-full", "m-0 font-mono font-medium text-[12px] leading-normal tracking-meta [&>div]:flex [&>div]:flex-wrap [&>div]:justify-between [&>div]:items-baseline [&>div]:[gap:4px_12px] [&>div]:py-2 [&>div]:border-t [&>div]:border-border/66 [&_dt]:text-muted-foreground [&_dt]:lowercase [&_dd]:m-0 [&_dd]:text-foreground [&_dd]:font-560 [&_dd]:text-end")} data-inference="facts">
       {rows.map(([label, value]) => (
         <div key={label}>
           <dt>{label}</dt>
@@ -188,7 +188,7 @@ function CodeWindow({
           {tag}
         </span>
       </div>
-      <pre className={cn("p-[13px_clamp(13px,_1.8vw,_20px)_15px]", "m-0 overflow-x-auto [font:480_12.5px_/_1.75_var(--font-mono)] whitespace-pre")} data-inference="code">
+      <pre className={cn("p-[13px_clamp(13px,_1.8vw,_20px)_15px]", "m-0 overflow-x-auto [font:var(--font-weight-480)_12.5px_/_1.75_var(--font-mono)] whitespace-pre")} data-inference="code">
         <HighlightedCode source={source} language={language} />
       </pre>
     </figure>
@@ -219,10 +219,10 @@ function Section({
       <header className={cn(
         sectionHead,
         "mb-[clamp(22px,3.2vw,40px)] flex-wrap items-end gap-x-7 gap-y-2.5",
-        "[&_h2]:text-(length:--home-title) [&_h2]:leading-[1.04] [&_h2]:font-[660] [&_h2]:tracking-[-0.055em] [&_h2]:text-balance",
+        "[&_h2]:text-(length:--home-title) [&_h2]:leading-[1.04] [&_h2]:font-660 [&_h2]:tracking-display-heading [&_h2]:text-balance",
       )}>
         <div>
-          <p className={cn("flex items-center gap-[7px]", "mb-2.5 text-ring font-mono font-[550] text-[11px] leading-normal tracking-[0.05em] lowercase opacity-85")} data-inference="stage">
+          <p className={cn("flex items-center gap-[7px]", "mb-2.5 text-ring font-mono font-550 text-[11px] leading-normal tracking-wider lowercase opacity-85")} data-inference="stage">
             <ProductIcon name={icon} size={12} aria-hidden="true" /> {index} · {id}
           </p>
           <h2 id={id + "-heading"}>{title}</h2>
@@ -272,7 +272,7 @@ function TracePreview() {
             <Button
               variant="ghost"
               size="auto"
-              className="flex min-h-8.5 w-full min-w-0 items-baseline justify-start gap-1.75 rounded-compact border border-transparent bg-transparent px-1.75 py-1 text-start font-mono text-[11.5px] font-medium tracking-[0.045em] hover:bg-accent/55 focus-visible:bg-accent/55 aria-pressed:border-border/82 aria-pressed:bg-accent [&_svg]:flex-none [&_svg]:self-center [&_svg]:text-ring [&_svg]:opacity-80"
+              className="flex min-h-8.5 w-full min-w-0 items-baseline justify-start gap-1.75 rounded-compact border border-transparent bg-transparent px-1.75 py-1 text-start font-mono text-[11.5px] font-medium tracking-caption hover:bg-accent/55 focus-visible:bg-accent/55 aria-pressed:border-border/82 aria-pressed:bg-accent [&_svg]:flex-none [&_svg]:self-center [&_svg]:text-ring [&_svg]:opacity-80"
               type="button"
               aria-pressed={active === index}
               aria-controls="inference-trace-detail"
@@ -286,7 +286,7 @@ function TracePreview() {
         ))}
       </ol>
       <div className="grid gap-1.25 border-t border-border/66 pt-3" data-inference="trace-detail" id="inference-trace-detail" aria-live="polite">
-        <div className="flex items-baseline gap-2.25 font-mono text-[11.5px] font-medium tracking-[0.045em]">
+        <div className="flex items-baseline gap-2.25 font-mono text-[11.5px] font-medium tracking-caption">
           <strong className="font-semibold text-ring">{selected.name.toLowerCase()}</strong>{" "}
           <span className="text-muted-foreground tabular-nums">
             {selected.start.toLocaleString("en-US")}–{selected.end.toLocaleString("en-US")} ms
@@ -516,7 +516,7 @@ export function InferencePage() {
   return (
     <div className={cn(siteContainer, "pb-[clamp(30px,4vw,60px)]")} data-inference="page">
       <Hero />
-      <nav className="sticky top-(--site-header-height) z-7 flex flex-wrap items-center gap-x-[clamp(12px,2vw,22px)] gap-y-1 border-y border-border/72 bg-popover/88 py-2.75 font-mono text-xs font-medium tracking-[0.03em] backdrop-blur-md [@media(width<=720px)]:static" data-inference="nav" aria-label="On this page">
+      <nav className="sticky top-(--site-header-height) z-7 flex flex-wrap items-center gap-x-[clamp(12px,2vw,22px)] gap-y-1 border-y border-border/72 bg-popover/88 py-2.75 font-mono text-xs font-medium tracking-footer-meta backdrop-blur-md [@media(width<=720px)]:static" data-inference="nav" aria-label="On this page">
         <span className={cn("inline-flex items-center gap-1.5", "me-[auto] text-muted-foreground [&_svg]:text-ring [&_svg]:opacity-85 [@media(width<=720px)]:w-full")} data-inference="nav-path" aria-hidden="true">
           <Terminal size={12} /> ~/inference
         </span>
@@ -534,7 +534,7 @@ export function InferencePage() {
       )} data-inference="closing" aria-labelledby="inference-closing-heading">
         <Scene />
         <div>
-          <h2 className="text-(length:--home-title) leading-[1.04] font-[660] tracking-[-0.055em] text-balance" id="inference-closing-heading">Send your first request.</h2>
+          <h2 className="text-(length:--home-title) leading-[1.04] font-660 tracking-display-heading text-balance" id="inference-closing-heading">Send your first request.</h2>
           <p className="mt-3 max-w-[42ch] text-(length:--home-copy) leading-[1.55]">
             Create an API key, pick a model from the catalog, and trace the call end to end.
           </p>

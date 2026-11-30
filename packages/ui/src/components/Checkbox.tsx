@@ -7,7 +7,10 @@ export type CheckboxProps = Omit<ComponentProps<typeof CheckboxPrimitive.Root>, 
   invalid?: boolean;
 };
 
-/** A yes-or-no choice. Name it with a `Label` or `aria-label`. */
+/**
+ * A yes-or-no choice. Name it with a `Label` or `aria-label`.
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function Checkbox({ invalid = false, className, ...props }: CheckboxProps) {
   return (
     <CheckboxPrimitive.Root

@@ -25,6 +25,10 @@ const roleTones: Record<OperatorRow["role"], PillTone> = {
   member: "muted",
 };
 
+/**
+ * @model spec/app/admin/index.md
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function AdminOperators() {
   const [revision, setRevision] = useState(0);
   const state = useAdminRead(readOperators, undefined, revision);

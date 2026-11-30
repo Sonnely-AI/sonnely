@@ -101,6 +101,10 @@ export function useBillingCluster() {
   return useSyncExternalStore(subscribeBillingCluster, readBillingCluster, readBillingCluster);
 }
 
+/**
+ * @model spec/app/session.md
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function WalletControl({
   wallet: signedInWallet,
   cluster: displayedCluster,

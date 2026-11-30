@@ -63,6 +63,10 @@ function areaContent(area: AdminArea, wallet: string, badges: { openTickets: num
   return tab?.render?.(wallet) ?? null;
 }
 
+/**
+ * @model spec/app/admin/index.md
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function AdminWorkspace({ area, wallet, role }: { area: AdminArea; wallet: string; role: string }) {
   const authorized = role === "admin";
   const badges = useNavBadges(authorized);

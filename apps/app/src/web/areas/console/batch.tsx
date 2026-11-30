@@ -66,6 +66,10 @@ function workMessage(error: unknown) {
   return error instanceof Error ? error.message : "Batch could not continue.";
 }
 
+/**
+ * @model spec/app/console/batch.md
+ * @design packages/design-system/design.md#layout-and-effects
+ */
 export function BatchSection() {
   const session = useWorkspaceSession();
   const machine = useRemote(batchMachine);
@@ -314,7 +318,7 @@ function BatchWorkspaceView({ state, actions }: { state: BatchViewState; actions
                   </Button>
                 </div>
               </div>
-              <dl data-batch-part="stats" className="m-0 grid grid-cols-[repeat(auto-fit,minmax(min(100%,140px),1fr))] gap-2 [&>div]:rounded-xl [&>div]:border [&>div]:border-border [&>div]:p-2.5 [&_dd]:mt-[3px] [&_dd]:text-base [&_dd]:font-[650] [&_dd]:tabular-nums [&_dt]:text-[0.82rem] [&_dt]:text-muted-foreground">
+              <dl data-batch-part="stats" className="m-0 grid grid-cols-[repeat(auto-fit,minmax(min(100%,140px),1fr))] gap-2 [&>div]:rounded-xl [&>div]:border [&>div]:border-border [&>div]:p-2.5 [&_dd]:mt-[3px] [&_dd]:text-base [&_dd]:font-650 [&_dd]:tabular-nums [&_dt]:text-[0.82rem] [&_dt]:text-muted-foreground">
                 <div><dt>Requests</dt><dd>{rows.length}</dd></div>
                 <div><dt>Completed</dt><dd>{completed}</dd></div>
                 <div><dt>Needs attention</dt><dd>{attention}</dd></div>
