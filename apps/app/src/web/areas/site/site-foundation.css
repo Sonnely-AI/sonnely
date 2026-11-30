@@ -1131,7 +1131,7 @@ html[data-initial-theme="light"] .theme-root{
   gap: 10px;
 }
 
-.site .empty h2,.site .callout h2,.site :is(.stack-panel, [data-admin-access]) h2,.site .chart-panel h2,.site .breakdown h2{
+.site .empty h2,.site .callout h2,.site :is(:is(.stack-panel, [data-admin-overview-style~="stack"]), [data-admin-access]) h2,.site .chart-panel h2,.site :is(.breakdown, [data-admin-overview-style~="breakdown"]) h2{
   font-size: 21px;
 }
 
@@ -1140,20 +1140,20 @@ html[data-initial-theme="light"] .theme-root{
   margin-bottom: 8px;
 }
 
-.site :is(.error, [data-onboarding-part="error"]),.site .status,.site [data-terms="error"]{
+.site :is(:is(.error, [data-admin-overview-style~="error"]), [data-onboarding-part="error"]),.site :is(.status, [data-admin-overview-style~="status"]),.site [data-terms="error"]{
   border: 1px solid;
   padding: 11px 14px;
   border-radius: 8px;
   overflow-wrap: anywhere;
 }
 
-.site :is(.error, [data-terms="error"], [data-onboarding-part="error"]){
+.site :is(:is(.error, [data-admin-overview-style~="error"]), [data-terms="error"], [data-onboarding-part="error"]){
   color: light-dark(#782135, #ffbbbf);
   background: light-dark(#fff0f2, #391e28);
   border-color: light-dark(#d694a2, #7e3b4d);
 }
 
-.site .status{
+.site :is(.status, [data-admin-overview-style~="status"]){
   color: var(--ink);
   background: var(--active-fill);
   border-color: var(--line);
@@ -1169,11 +1169,11 @@ html[data-initial-theme="light"] .theme-root{
   font-size: 13px;
 }
 
-.site :is(.stack-panel, [data-admin-access]),.site .callout,.site .chart-panel,.site .breakdown{
+.site :is(:is(.stack-panel, [data-admin-overview-style~="stack"]), [data-admin-access]),.site .callout,.site .chart-panel,.site :is(.breakdown, [data-admin-overview-style~="breakdown"]){
   padding: 20px;
 }
 
-.site :is(.stack-panel, [data-admin-access]){
+.site :is(:is(.stack-panel, [data-admin-overview-style~="stack"]), [data-admin-access]){
   display: grid;
   gap: 12px;
   align-content: start;
@@ -1206,7 +1206,7 @@ html[data-initial-theme="light"] .theme-root{
   gap: 16px;
 }
 
-.site .table-wrap{
+.site :is(.table-wrap, [data-admin-overview-style~="table-wrap"]){
   overflow-x: auto;
   width: 100%;
 }
@@ -1279,7 +1279,7 @@ html[data-initial-theme="light"] .theme-root{
   vertical-align: -1px;
 }
 
-.site .chart-panel > .controls,.site .breakdown > .controls{
+.site .chart-panel > .controls,.site :is(.breakdown, [data-admin-overview-style~="breakdown"]) > .controls{
   margin-bottom: 16px;
 }
 
@@ -1304,7 +1304,7 @@ html[data-initial-theme="light"] .theme-root{
   overflow: auto;
 }
 
-.site .breakdown > .caption{
+.site :is(.breakdown, [data-admin-overview-style~="breakdown"]) > .caption{
   margin-top: 10px;
 }
 
@@ -1605,7 +1605,7 @@ html[data-initial-theme="light"] .theme-root{
   );
 }
 
-.site :is(.panel, [data-admin-access]){
+.site :is(:is(.panel, [data-admin-overview-style~="panel"]), [data-admin-access]){
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius);

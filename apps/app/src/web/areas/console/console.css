@@ -307,12 +307,12 @@
 }
 
 @media (width <= 720px) {
-  .theme-root.site .console .crm-record summary {
+  .theme-root.site .console :is(.crm-record, [data-admin-overview-style~="crm-record"]) summary {
     flex-wrap: wrap;
     row-gap: 7px;
   }
 
-  .theme-root.site .console .crm-record summary > span:first-child {
+  .theme-root.site .console :is(.crm-record, [data-admin-overview-style~="crm-record"]) summary > span:first-child {
     flex-basis: 100%;
   }
 
@@ -386,7 +386,7 @@
   min-height: 44px;
 }
 
-.theme-root.site .console .workspace-data-table:focus-visible {
+.theme-root.site .console :is(.workspace-data-table, [data-admin-overview-style~="workspace-data-table"]):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
   border-radius: 4px;
@@ -780,7 +780,7 @@
   text-wrap: balance;
 }
 
-.theme-root.site .console :is(.chart-panel, .breakdown) .controls h2 {
+.theme-root.site .console :is(.chart-panel, :is(.breakdown, [data-admin-overview-style~="breakdown"])) .controls h2 {
   font-size: 1.12rem;
   letter-spacing: -0.015em;
 }
@@ -860,7 +860,7 @@
     background: transparent;
   }
 
-  .theme-root.site .console .key-records .table-wrap {
+  .theme-root.site .console .key-records :is(.table-wrap, [data-admin-overview-style~="table-wrap"]) {
     overflow: visible;
   }
 
@@ -925,17 +925,17 @@
 }
 
 @media (width <= 600px) {
-  .theme-root.site .console .workspace-data-table :is(th, td) {
+  .theme-root.site .console :is(.workspace-data-table, [data-admin-overview-style~="workspace-data-table"]) :is(th, td) {
     padding-inline: 7px;
   }
 
-  .theme-root.site .console .workspace-data-table:not(.payment-history) th:first-child {
+  .theme-root.site .console :is(.workspace-data-table, [data-admin-overview-style~="workspace-data-table"]):not(.payment-history) th:first-child {
     position: sticky;
     left: 0;
     background: var(--card);
   }
 
-  .theme-root.site .console .workspace-data-table th[scope="row"] {
+  .theme-root.site .console :is(.workspace-data-table, [data-admin-overview-style~="workspace-data-table"]) th[scope="row"] {
     min-width: 7rem;
     white-space: normal;
     overflow-wrap: anywhere;
@@ -1718,7 +1718,7 @@
   padding-inline-end: 34px;
 }
 
-.theme-root.site .console :is(.chart-panel, .breakdown) .control-label select {
+.theme-root.site .console :is(.chart-panel, :is(.breakdown, [data-admin-overview-style~="breakdown"])) .control-label select {
   min-width: 0;
 }
 

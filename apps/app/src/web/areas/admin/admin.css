@@ -60,17 +60,17 @@
   min-width: 0;
 }
 
-.admin-clear {
+:is(.admin-clear, [data-admin-overview-style~="admin-clear"]) {
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 12px 16px;
 }
 
-.admin-zero-rows {
+:is(.admin-zero-rows, [data-admin-overview-style~="admin-zero-rows"]) {
   margin-top: 8px;
 }
 
-.admin-zero-rows summary {
+:is(.admin-zero-rows, [data-admin-overview-style~="admin-zero-rows"]) summary {
   cursor: pointer;
   padding: 6px 0;
 }
