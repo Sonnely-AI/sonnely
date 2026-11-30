@@ -1,14 +1,16 @@
-import { Window } from "vibelang-runtime/experimental/Window"
-import { ExperimentalBrowserWindow } from "vibelang-runtime/experimental/platform-browser"
+// spec/app/keys.md, "Story: Issue a key"; spec/app/nav.md, "Story: Move around"
+module browser {
+  export function writeClipboard(value: string) {
+    return window.navigator.clipboard.writeText(value)
+  }
+}
+import { writeClipboard } from browser
 
 export error ClipboardWriteFailed { cause: unknown }
 
 export effect function copyText(value: string) {
-  provide ExperimentalBrowserWindow.layer {
-    const page = try (try Window).current
-    try tryPromise({
-      try: () => page.navigator.clipboard.writeText(value),
-      catch: (cause) => new ClipboardWriteFailed({ cause }),
-    })
-  }
+  try tryPromise({
+    try: () => writeClipboard(value),
+    catch: (cause) => new ClipboardWriteFailed({ cause }),
+  })
 }
