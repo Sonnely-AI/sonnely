@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { isValidElement, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { defaultComponents, type Components } from "streamdown";
-import { Button, Input, Textarea } from "@repo/ui";
+import { Button, Input, Textarea, cn } from "@repo/ui";
 import { apiEndpoints, type Endpoint } from "../../../../gen/app__docs.ts";
 import { apiBasePath, apiOrigin, slugify, type Block } from "../../../docs.ts";
 import { HighlightedCode, MarkdownContent } from "../../syntax.tsx";
@@ -34,10 +34,20 @@ const ICONS: Record<string, typeof Box> = {
 const tryLinkClass = "inline-flex items-center gap-1 text-[13px] font-semibold whitespace-nowrap text-ring hover:underline focus-visible:underline underline-offset-3";
 
 const guideGridClass = "mt-5 grid grid-cols-2 gap-4 [@media(width<=820px)]:grid-cols-1";
-const orderedBoxClass = "my-5 rounded-lg border border-border bg-card px-[clamp(12px,2.8vw,20px)] py-0.75";
+const nextBoxClass = [
+  "mt-[clamp(28px,4vw,45px)] [&_ul]:m-0 [&_ul]:flex [&_ul]:list-none [&_ul]:flex-wrap [&_ul]:gap-[9px] [&_ul]:p-0 [&_li]:m-0 [&_li]:list-none [&_li]:p-0",
+  "[&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a]:gap-2.5 [&_a]:rounded-sm [&_a]:border [&_a]:border-border [&_a]:bg-card [&_a]:px-[13px] [&_a]:py-[7px] [&_a]:text-sm [&_a]:font-semibold [&_a]:text-foreground [&_a]:no-underline",
+  "[&_a]:after:size-1.5 [&_a]:after:rotate-45 [&_a]:after:border-t-[1.5px] [&_a]:after:border-r-[1.5px] [&_a]:after:border-ring [&_a:is(:hover,:focus-visible)]:bg-accent [&_a:is(:hover,:focus-visible)]:text-ring",
+].join(" ");
+const factsBoxClass = [
+  "my-[18px] [&_ul]:my-4 [&_ul]:mb-5 [&_ul]:grid [&_ul]:grid-cols-[repeat(auto-fit,minmax(min(100%,176px),1fr))] [&_ul]:list-none [&_ul]:gap-2.5 [&_ul]:p-0",
+  "[&_li]:m-0 [&_li]:list-none [&_li]:rounded-[var(--radius)] [&_li]:border [&_li]:border-border [&_li]:bg-[color-mix(in_srgb,var(--card)_86%,var(--accent))] [&_li]:px-[15px] [&_li]:py-[13px] [&_li]:text-sm/[1.55] [&_li]:shadow-[inset_0_1px_0_var(--effect-rim)]",
+  "[&_li>strong]:mb-1.25 [&_li>strong]:block",
+].join(" ");
+const orderedBoxClass = "my-5 rounded-lg border border-border bg-card px-[clamp(12px,2.8vw,20px)] py-0.75 [&_li+li]:mt-2.5 [&_li+li]:border-t [&_li+li]:border-border [&_li+li]:pt-2.5";
 const boxClass = new Map([
   ["start", "mt-[18px] mb-11 grid grid-cols-[minmax(0,1.17fr)_repeat(2,minmax(0,1fr))] gap-3.5 [@media(width<=820px)]:grid-cols-1"],
-  ["facts", "my-[18px]"],
+  ["facts", factsBoxClass],
   ["sequence", orderedBoxClass],
   ["procedure", orderedBoxClass],
 ]);
@@ -78,14 +88,14 @@ function Block_({ block }: { block: Block }) {
       const content = <Blocks blocks={block.children} />;
       if (block.box === "guidegrid" || block.box === "next") {
         return (
-          <nav data-docs-box={block.box} className={block.box === "guidegrid" ? guideGridClass : "mt-[clamp(28px,4vw,45px)]"} aria-label={block.label}>
+          <nav data-docs-box={block.box} className={block.box === "guidegrid" ? guideGridClass : nextBoxClass} aria-label={block.label}>
             {content}
           </nav>
         );
       }
       if (block.box === "support") {
         return (
-          <aside data-docs-box={block.box} className="mt-5 rounded-lg border border-border px-4 py-3 text-muted-foreground" aria-label={block.label}>
+          <aside data-docs-box={block.box} className="mt-5 rounded-lg border border-border px-4 py-3 text-muted-foreground [&_[data-docs-part=prose]>div]:flex [&_[data-docs-part=prose]>div]:flex-wrap [&_[data-docs-part=prose]>div]:items-baseline [&_[data-docs-part=prose]>div]:justify-between [&_[data-docs-part=prose]>div]:gap-x-[18px] [&_[data-docs-part=prose]>div]:gap-y-1 [&_[data-docs-part=prose]_p]:m-0 [&_[data-docs-part=prose]_p+p]:ml-auto [&_[data-docs-part=prose]_a+a]:ml-3.5" aria-label={block.label}>
             {content}
           </aside>
         );
@@ -102,7 +112,7 @@ function Block_({ block }: { block: Block }) {
     case "card": {
       const Icon = ICONS[block.icon] ?? Box;
       return (
-        <a data-docs-part="start-card" className="group/start-card relative grid min-h-33 min-w-0 content-start gap-[9px] rounded-md border border-border bg-card/90 p-[18px] text-foreground shadow-sm hover:border-ring/45 focus-visible:border-ring/45 data-[docs-primary]:row-span-2 data-[docs-primary]:min-h-[278px] data-[docs-primary]:content-end data-[docs-primary]:border-ring/45 [@media(width<=820px)]:data-[docs-primary]:min-h-[230px]" data-docs-primary={block.primary ? "" : undefined} href={block.href}>
+        <a data-docs-part="start-card" className="group/start-card relative grid min-h-33 min-w-0 content-start gap-[9px] rounded-md border border-border bg-card/90 p-[18px] text-foreground shadow-sm hover:border-ring/45 focus-visible:border-ring/45 data-[docs-primary]:row-span-2 data-[docs-primary]:min-h-[278px] data-[docs-primary]:content-end data-[docs-primary]:border-ring/45 data-[docs-primary]:isolate data-[docs-primary]:bg-(image:--feature-art) data-[docs-primary]:bg-cover data-[docs-primary]:bg-center data-[docs-primary]:before:pointer-events-none data-[docs-primary]:before:absolute data-[docs-primary]:before:inset-0 data-[docs-primary]:before:-z-1 data-[docs-primary]:before:rounded-md data-[docs-primary]:before:bg-linear-180 data-[docs-primary]:before:from-transparent data-[docs-primary]:before:via-background/72 data-[docs-primary]:before:via-[68%] data-[docs-primary]:before:to-background/72 [@media(width<=820px)]:data-[docs-primary]:min-h-[230px]" data-docs-primary={block.primary ? "" : undefined} href={block.href}>
           <Icon size={20} aria-hidden="true" className="size-[34px] rounded-sm bg-accent p-2 text-ring" />
           <ArrowUpRight size={15} aria-hidden="true" className="absolute top-[15px] right-[15px] text-ring" />
           <span data-docs-part="start-card-title" className="text-[17px]/[1.2] font-[650]">{block.title}</span>
@@ -141,7 +151,7 @@ function Block_({ block }: { block: Block }) {
       );
     case "step":
       return (
-        <div data-docs-part="step" className="relative min-w-0 [counter-increment:docs-step] before:absolute before:top-0.5 before:-left-[46px] before:grid before:size-[31px] before:place-items-center before:rounded-full before:bg-accent before:font-[650] before:text-ring before:content-[counter(docs-step)]">
+        <div data-docs-part="step" className="relative min-w-0 [counter-increment:docs-step] before:absolute before:top-0.5 before:-left-[46px] before:grid before:size-[31px] before:place-items-center before:rounded-full before:bg-accent before:font-[650] before:text-ring before:content-[counter(docs-step)] [&_h2:first-child]:mt-0">
           <Blocks blocks={block.children} />
         </div>
       );
@@ -449,10 +459,37 @@ function DocsCode(props: ComponentProps<typeof DefaultCode>) {
   );
 }
 
+const proseClasses = [
+  "text-[15px]/[1.68] [&_p]:my-3 [&_p]:text-[color-mix(in_srgb,var(--foreground)_84%,var(--muted-foreground))] [&_strong]:font-[650] [&_strong]:text-foreground",
+  "[&_a]:text-ring [&_a]:underline [&_a]:underline-offset-3 [&_a]:wrap-break-word [&_:is(ol,ul)]:my-3 [&_:is(ol,ul)]:pl-6 [&_li+li]:mt-[9px]",
+  "[&_pre]:my-[18px] [&_pre]:overflow-auto [&_pre]:rounded-sm [&_pre]:border [&_pre]:border-border [&_pre]:bg-background [&_pre]:p-4 [&_pre]:text-[13px]/[1.6]",
+  "[&_:not(pre)>code]:rounded-compact [&_:not(pre)>code]:bg-secondary [&_:not(pre)>code]:px-[5px] [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:text-[0.88em] [&_:not(pre)>code]:wrap-anywhere",
+  "[&_blockquote]:my-5 [&_blockquote]:rounded-sm [&_blockquote]:border [&_blockquote]:border-l-[3px] [&_blockquote]:border-border [&_blockquote]:border-l-ring [&_blockquote]:bg-[color-mix(in_srgb,var(--card)_82%,var(--accent))] [&_blockquote]:px-4 [&_blockquote]:py-[13px] [&_blockquote]:text-muted-foreground [&_blockquote]:not-italic [&_blockquote>p]:m-0",
+  "[&_:is([data-streamdown=ordered-list],[data-streamdown=unordered-list])]:list-outside [&_:is([data-streamdown=ordered-list],[data-streamdown=unordered-list])]:pl-[23px] [&_[data-streamdown=list-item]]:pl-1 [&_[data-streamdown=list-item]]:marker:tabular-nums [&_[data-streamdown=list-item]]:marker:text-ring",
+];
+
+const codeClasses = [
+  "[&_[data-streamdown=code-block]]:mt-4 [&_[data-streamdown=code-block]]:mb-[21px] [&_[data-streamdown=code-block]]:max-w-full [&_[data-streamdown=code-block]]:rounded-[var(--radius)] [&_[data-streamdown=code-block]]:border-border [&_[data-streamdown=code-block]]:bg-card [&_[data-streamdown=code-block]]:shadow-[inset_0_1px_0_var(--effect-rim)]",
+  "[&_[data-streamdown=code-block]]:[content-visibility:visible]! [&_[data-streamdown=code-block]]:[contain-intrinsic-size:none]!",
+  "[&_[data-streamdown=code-block-header]]:h-10 [&_[data-streamdown=code-block-header]]:border-b [&_[data-streamdown=code-block-header]]:border-border [&_[data-streamdown=code-block-header]]:px-2.5 [&_[data-streamdown=code-block-header]]:text-muted-foreground",
+  "[&_[data-streamdown=code-block-body]]:max-h-none! [&_[data-streamdown=code-block-body]]:overflow-x-auto [&_[data-streamdown=code-block-body]]:border-border [&_[data-streamdown=code-block-body]]:bg-background [&_[data-streamdown=code-block-body]]:[scrollbar-width:thin]",
+  "[&_[data-streamdown=code-block-body]_pre]:m-0 [&_[data-streamdown=code-block-body]_pre]:border-0 [&_[data-streamdown=code-block-body]_pre]:bg-transparent [&_[data-streamdown=code-block-body]_pre]:p-0 [&_[data-streamdown=code-block-body]_pre]:whitespace-pre-wrap [&_[data-streamdown=code-block-body]_pre]:wrap-anywhere",
+  "[&_div:has(>[data-streamdown=code-block-actions])]:pointer-events-none [&_div:has(>[data-streamdown=code-block-actions])]:absolute [&_div:has(>[data-streamdown=code-block-actions])]:top-[5px] [&_div:has(>[data-streamdown=code-block-actions])]:right-2 [&_div:has(>[data-streamdown=code-block-actions])]:z-10 [&_div:has(>[data-streamdown=code-block-actions])]:flex [&_div:has(>[data-streamdown=code-block-actions])]:items-center",
+  "[&_[data-streamdown=code-block-actions]]:pointer-events-auto [&_[data-streamdown=code-block-actions]]:border-border [&_[data-streamdown=code-block-actions]]:bg-popover [&_[data-streamdown=code-block-actions]]:py-0.5",
+  "[&_[data-streamdown=code-block-copy-button]]:size-[22px] [&_[data-streamdown=code-block-copy-button]]:rounded-compact [&_[data-streamdown=code-block-copy-button]:is(:hover,:focus-visible)]:bg-accent [&_[data-streamdown=code-block-copy-button]:is(:hover,:focus-visible)]:text-ring",
+];
+
+const tableClasses = [
+  "[&_[data-streamdown=table-wrapper]]:max-w-full [&_[data-streamdown=table-wrapper]]:overflow-x-auto [&_[data-streamdown=table-wrapper]]:rounded-[var(--radius)] [&_[data-streamdown=table-wrapper]]:border-border [&_[data-streamdown=table-wrapper]]:bg-card [&_[data-streamdown=table-wrapper]]:[scrollbar-width:thin]",
+  "[&_[data-streamdown=table-wrapper]>div:has(>table)]:max-h-none! [&_[data-streamdown=table-wrapper]>div:has(>table)]:overflow-x-auto [&_[data-streamdown=table-wrapper]>div:has(>table)]:[scrollbar-width:thin]",
+  "[&_[data-streamdown=table-wrapper]_table]:w-max [&_[data-streamdown=table-wrapper]_table]:min-w-full [&_[data-streamdown=table]]:text-sm [&_[data-streamdown=table]_:not(pre)>code]:text-[inherit]",
+  "[&_[data-streamdown=table]_th]:bg-secondary [&_[data-streamdown=table]_th]:text-xs [&_[data-streamdown=table]_th]:tracking-[0.04em] [&_[data-streamdown=table]_th]:text-muted-foreground [&_[data-streamdown=table]_th]:uppercase",
+];
+
 const mdComponents: Components = {
   code: DocsCode,
-  h2: ({ children }) => <h2 id={slugify(textOf(children))}>{children}</h2>,
-  h3: ({ children }) => <h3 id={slugify(textOf(children))}>{children}</h3>,
+  h2: ({ children }) => <h2 id={slugify(textOf(children))} className="mt-[34px] mb-3 scroll-mt-[105px] text-[clamp(24px,2.5vw,31px)] tracking-[-0.035em]">{children}</h2>,
+  h3: ({ children }) => <h3 id={slugify(textOf(children))} className="mt-7 mb-2.5 scroll-mt-[105px] text-[21px]">{children}</h3>,
   a: ({ href = "", children }) => (
     <a href={href} target={href.startsWith("http") ? "_blank" : undefined} rel={href.startsWith("http") ? "noreferrer" : undefined}>
       {children}
@@ -487,7 +524,7 @@ export function Markdown({ lines }: { lines: string[] }) {
   if (text === "") return null;
   const dedented = dedentMarkdown(text);
   return (
-    <div data-docs-part="prose">
+    <div data-docs-part="prose" className={cn(proseClasses, codeClasses, tableClasses)}>
       <MarkdownContent
         components={mdComponents}
         mode="static"
