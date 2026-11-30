@@ -7,7 +7,8 @@ import { apiBasePath } from "./data.ts";
 import { entryActions, pages, platformLinks, traceStages } from "./content.ts";
 import { ProductIcon } from "./icons.tsx";
 import { Scene } from "./scene.tsx";
-import { gatewayTraceBar, gatewayTraceDot, gatewayTraceHead, gatewayTraceLabel, gatewayTraceOutcome, gatewayTraceScan, gatewayTraceSegment, previewBody, sectionHead, siteContainer, sitePreview, siteReveal, terminal, terminalCaret, terminalChrome, terminalPath, textLink } from "./ui.ts";
+import { gatewayTraceBar, gatewayTraceDot, gatewayTraceHead, gatewayTraceLabel, gatewayTraceOutcome, gatewayTraceScan, gatewayTraceSegment, sectionHead, siteContainer, siteReveal, terminal, terminalCaret, terminalChrome, terminalPath, textLink } from "./ui.ts";
+import { PreviewCaption, PreviewFacts, sitePreview, splitPreviewBody } from "./preview.tsx";
 
 const gatewayTraceSegmentKey = (name: string) => name.split(" ")[0].toLowerCase();
 
@@ -154,19 +155,10 @@ function FactCard({
   label: string;
 }) {
   return (
-    <figure className={cn("min-w-0", "[&_[data-preview-part=body]_dl]:col-span-full", siteReveal, sitePreview)} data-site-preview="" data-inference="factcard" aria-label={label} data-reveal="fade">
-      <figcaption>
-        <ProductIcon name={icon} size={15} aria-hidden="true" /> <strong>{path}</strong>
-      </figcaption>
-      <div className={previewBody} data-preview-part="body">
-        <dl>
-          {rows.map(([fact, value]) => (
-            <div key={fact}>
-              <dt>{fact}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
+    <figure className={cn("min-w-0", siteReveal, sitePreview)} data-site-preview="" data-inference="factcard" aria-label={label} data-reveal="fade">
+      <PreviewCaption icon={<span className="contents text-ring"><ProductIcon name={icon} size={15} /></span>} title={path} />
+      <div className={splitPreviewBody} data-preview-part="body">
+        <PreviewFacts className="col-span-full" rows={rows} />
       </div>
     </figure>
   );

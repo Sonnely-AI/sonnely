@@ -5,7 +5,8 @@ import { Button, Input, Label, Select, cn } from "@repo/ui";
 import { creditBalance, formatRate, limits, requestCharge, routeRates } from "./data.ts";
 import { canonicalGroups, chatModels, chatModelRoute, liveStatuses, useLiveAvailability } from "./catalog-data.ts";
 import { CatalogCards } from "./catalog-cards.tsx";
-import { eyebrow, gatewayTile, previewBody, previewHero, siteContainer, siteIntro, sitePreview, siteQuestion, siteQuestionAnswer, siteQuestionSummary, siteQuestions, siteReveal, siteSplit, terminal, terminalCaret, terminalChrome, terminalPath, textLink } from "./ui.ts";
+import { eyebrow, gatewayTile, siteContainer, siteIntro, siteQuestion, siteQuestionAnswer, siteQuestionSummary, siteQuestions, siteReveal, siteSplit, terminal, terminalCaret, terminalChrome, terminalPath, textLink } from "./ui.ts";
+import { PreviewCaption, PreviewFacts, PreviewMetric, previewBody, sitePreview, splitPreviewBody } from "./preview.tsx";
 
 const pricingSection = "mt-[clamp(64px,8vw,112px)]";
 const pricingHeading = "mb-[clamp(24px,3.4vw,44px)] flex flex-wrap items-end justify-between gap-x-7.5 gap-y-3";
@@ -114,34 +115,17 @@ function CostExample() {
             </div>
           </div>
           <figure className={cn("self-start", sitePreview)} data-site-preview data-pricing="invoice" aria-label="Estimated charge">
-            <figcaption>
-              <Calculator size={14} aria-hidden="true" /> <strong>estimated charge</strong>
-            </figcaption>
-            <div className={previewBody} data-preview-part="body">
-              <div className={previewHero} data-preview-part="hero">
-                <strong>
-                  <output className="[font:inherit]" aria-live="polite">
-                    {estimate === null ? "Check token counts" : creditBalance(estimate)}
-                  </output>
-                </strong>
-                <span>per request · {entry?.name ?? "uncached text"}</span>
-              </div>
-              <dl aria-label="Rates per million tokens">
-                <div>
-                  <dt>input / 1M tokens</dt>
-                  <dd>{formatRate(rates.Input ?? 0)}</dd>
-                </div>
-                {rates.Cached !== undefined && rates.Cached >= 0 && (
-                  <div>
-                    <dt>cached input / 1M tokens</dt>
-                    <dd>{formatRate(rates.Cached)}</dd>
-                  </div>
-                )}
-                <div>
-                  <dt>output / 1M tokens</dt>
-                  <dd>{formatRate(rates.Output ?? 0)}</dd>
-                </div>
-              </dl>
+            <PreviewCaption icon={<Calculator className="text-ring" size={14} aria-hidden="true" />} title="estimated charge" />
+            <div className={splitPreviewBody} data-preview-part="body">
+              <PreviewMetric
+                value={<output className="[font:inherit]" aria-live="polite">{estimate === null ? "Check token counts" : creditBalance(estimate)}</output>}
+                label={"per request · " + (entry?.name ?? "uncached text")}
+              />
+              <PreviewFacts label="Rates per million tokens" rows={[
+                ["input / 1M tokens", formatRate(rates.Input ?? 0)],
+                ...(rates.Cached !== undefined && rates.Cached >= 0 ? [["cached input / 1M tokens", formatRate(rates.Cached)] as const] : []),
+                ["output / 1M tokens", formatRate(rates.Output ?? 0)],
+              ]} />
               <small className="text-xs leading-normal text-muted-foreground" data-pricing="invoice-note">
                 Actual charges use reported usage and account for cached input.
               </small>
@@ -297,28 +281,14 @@ export function PricingPage() {
           </div>
         </div>
         <figure className={cn("self-end [@media(width<=780px)]:w-full", sitePreview)} data-site-preview data-pricing="hero-facts" aria-label="Pricing at a glance">
-          <figcaption>
-            <ReceiptText size={14} aria-hidden="true" /> <strong>account summary</strong>
-          </figcaption>
+          <PreviewCaption icon={<ReceiptText className="text-ring" size={14} aria-hidden="true" />} title="account summary" />
           <div className={previewBody} data-preview-part="body" data-preview-layout="facts">
-            <dl>
-              <div>
-                <dt>routable models</dt>
-                <dd>{pricedGroups.length}</dd>
-              </div>
-              <div>
-                <dt>token rates</dt>
-                <dd>per 1M tokens</dd>
-              </div>
-              <div>
-                <dt>billing</dt>
-                <dd>USDC or SOL</dd>
-              </div>
-              <div>
-                <dt>settlement</dt>
-                <dd>reported usage</dd>
-              </div>
-            </dl>
+            <PreviewFacts rows={[
+              ["routable models", pricedGroups.length],
+              ["token rates", "per 1M tokens"],
+              ["billing", "USDC or SOL"],
+              ["settlement", "reported usage"],
+            ]} />
           </div>
         </figure>
       </header>

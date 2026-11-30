@@ -71,17 +71,6 @@ export const siteReveal = [
   "data-[reveal=fade]:[--site-reveal-shift:0px]",
 ].join(" ");
 
-export const sitePreview = [
-  "grid m-0 w-full overflow-hidden rounded-sm border border-border bg-workspace-preview-hover shadow-workspace-preview-depth",
-  "[&_figcaption]:flex [&_figcaption]:flex-wrap [&_figcaption]:items-center [&_figcaption]:gap-[7px] [&_figcaption]:border-b [&_figcaption]:border-border [&_figcaption]:bg-gradient-workspace-preview-edge [&_figcaption]:[padding:10px_clamp(13px,1.8vw,20px)] [&_figcaption]:font-mono [&_figcaption]:text-[11.5px] [&_figcaption]:leading-[normal] [&_figcaption]:font-medium [&_figcaption]:tracking-[0.045em] [&_figcaption]:lowercase",
-  "[&_figcaption_small]:ms-auto [&_figcaption_small]:text-muted-foreground [&_figcaption_svg]:text-ring",
-  "[&_dl]:m-0 [&_dl]:grid [&_dl]:content-start [&_dl]:font-mono [&_dl]:text-xs [&_dl]:font-medium [&_dl]:tracking-[0.02em]",
-  "[&_dl_div]:flex [&_dl_div]:flex-wrap [&_dl_div]:items-baseline [&_dl_div]:justify-between [&_dl_div]:gap-x-3 [&_dl_div]:gap-y-1 [&_dl_div]:py-[7.5px] [&_dl_div+div]:border-t [&_dl_div+div]:border-border/66",
-  "[&_dt]:text-muted-foreground [&_dd]:m-0 [&_dd]:inline-flex [&_dd]:items-center [&_dd]:gap-1 [&_dd]:text-end [&_dd]:font-[560] [&_dd]:text-foreground [&_dd]:tabular-nums [&_dd_svg]:text-ring",
-].join(" ");
-export const previewBody = "grid content-start gap-[clamp(13px,1.8vw,18px)] [padding:clamp(14px,2vw,22px)_clamp(13px,1.8vw,20px)] [@media(width>=860px)]:[&:not([data-preview-layout='facts'])]:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] [@media(width>=860px)]:[&:not([data-preview-layout='facts'])]:items-start";
-export const previewHero = "grid min-w-0 content-start gap-1 [&_strong]:font-mono [&_strong]:text-[clamp(26px,2.9vw,38px)] [&_strong]:leading-[1.05] [&_strong]:font-[550] [&_strong]:tracking-[-0.02em] [&_strong]:text-foreground [&_strong]:tabular-nums [&_span]:font-mono [&_span]:text-[11.5px] [&_span]:font-medium [&_span]:tracking-[0.045em] [&_span]:text-muted-foreground [&_span]:lowercase";
-
 export const siteSplit = "grid grid-cols-[minmax(245px,0.85fr)_minmax(0,1.9fr)] items-start gap-[clamp(14px,5.5vw,86px)] [@media(width<=780px)]:grid-cols-[minmax(0,1fr)] [@media(width<=780px)]:gap-3.5";
 export const siteIntro = "[&_.eyebrow]:mb-3 [&_.eyebrow]:text-ring [&>_.text-link]:mt-2 [&>_.text-link]:min-h-10 [&>_.text-link]:text-ring [&>p:not(.eyebrow)]:mt-3.5 [&>p:not(.eyebrow)]:max-w-[34ch] [&>p:not(.eyebrow)]:text-[length:var(--home-copy)] [&>p:not(.eyebrow)]:leading-[1.6] [&>p:not(.eyebrow)]:text-muted-foreground";
 export const gatewayTile = [

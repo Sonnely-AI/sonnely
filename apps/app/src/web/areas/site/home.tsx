@@ -20,7 +20,7 @@ import {
   Terminal,
   Wallet,
 } from "lucide-react";
-import { useCallback, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { Fragment, useCallback, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { catalog } from "../../../../gen/app__models.ts";
 import type { CatalogEntry, Route } from "../../../../gen/app__models.ts";
 import { useAmbientMotion } from "./chrome.tsx";
@@ -47,14 +47,13 @@ import {
 } from "./content.ts";
 import { articles } from "./journal.ts";
 import { PlatformLinks } from "./products.tsx";
+import { PreviewCaption, PreviewFacts, PreviewMetric, sitePreview, splitPreviewBody } from "./preview.tsx";
 import { ProductIcon } from "./icons.tsx";
 import {
   cardLinkArrow,
   eyebrow,
   textLink,
   siteContainer,
-  sitePreview,
-  previewBody,
   siteQuestions,
   siteQuestion,
   siteQuestionSummary,
@@ -965,29 +964,12 @@ function HomeWorkloads() {
 function KeyPreview() {
   return (
     <>
-      <div className={cn(
-        "grid gap-1 [align-content:start] min-w-0",
-        "[&_strong]:text-foreground [&_strong]:[font:550_clamp(26px,_2.9vw,_38px)_/_1.05_var(--font-mono)] [&_strong]:[font-variant-numeric:tabular-nums] [&_strong]:tracking-[-0.02em]",
-        "[&_span]:text-muted-foreground [&_span]:[font:500_11.5px_var(--font-mono)] [&_span]:tracking-[0.045em] [&_span]:lowercase",
-        "[@media(width>=860px)]:[padding-block:6px]",
-      )} data-preview-part="hero">
-        <strong>$5.00</strong>
-        <span>daily cap</span>
-      </div>
-      <dl>
-        <div>
-          <dt>key</dt>
-          <dd>docs-assistant</dd>
-        </div>
-        <div>
-          <dt>lifetime cap</dt>
-          <dd>$75.00</dd>
-        </div>
-        <div>
-          <dt>expiry</dt>
-          <dd>30 days</dd>
-        </div>
-      </dl>
+      <PreviewMetric value="$5.00" label="daily cap" variant="workspace" />
+      <PreviewFacts rows={[
+        ["key", "docs-assistant"],
+        ["lifetime cap", "$75.00"],
+        ["expiry", "30 days"],
+      ]} />
     </>
   );
 }
@@ -995,33 +977,16 @@ function KeyPreview() {
 function UsagePreview() {
   return (
     <>
-      <div className={cn(
-        "grid gap-1 [align-content:start] min-w-0",
-        "[&_strong]:text-foreground [&_strong]:[font:550_clamp(26px,_2.9vw,_38px)_/_1.05_var(--font-mono)] [&_strong]:[font-variant-numeric:tabular-nums] [&_strong]:tracking-[-0.02em]",
-        "[&_span]:text-muted-foreground [&_span]:[font:500_11.5px_var(--font-mono)] [&_span]:tracking-[0.045em] [&_span]:lowercase",
-        "[@media(width>=860px)]:[padding-block:6px]",
-      )} data-preview-part="hero">
-        <strong>$0.000193</strong>
-        <span>charge · glm 5.3 flash</span>
-        <div className={cn(
-          "flex gap-[3px] min-h-1.5 mt-3",
-          "[&_span]:rounded-compact [&_span]:[background:--alpha(var(--border)_/_62%)] [&_span]:[flex:1]",
-          "[&_span:first-child]:[flex:0_0_87%] [&_span:first-child]:bg-gradient-route-signal",
-        )} data-preview-usage-bar="" aria-hidden="true">
-          <span />
-          <span />
+      <PreviewMetric value="$0.000193" label="charge · glm 5.3 flash" variant="workspace">
+        <div className="mt-3 flex min-h-1.5 gap-[3px]" data-preview-usage-bar="" aria-hidden="true">
+          <span className="flex-[0_0_87%] rounded-compact bg-border/62 bg-gradient-route-signal" />
+          <span className="flex-1 rounded-compact bg-border/62" />
         </div>
-      </div>
-      <dl>
-        <div>
-          <dt>input tokens</dt>
-          <dd>1,240</dd>
-        </div>
-        <div>
-          <dt>output tokens</dt>
-          <dd>186</dd>
-        </div>
-      </dl>
+      </PreviewMetric>
+      <PreviewFacts rows={[
+        ["input tokens", "1,240"],
+        ["output tokens", "186"],
+      ]} />
     </>
   );
 }
@@ -1029,31 +994,12 @@ function UsagePreview() {
 function PaymentPreview() {
   return (
     <>
-      <div className={cn(
-        "grid gap-1 [align-content:start] min-w-0",
-        "[&_strong]:text-foreground [&_strong]:[font:550_clamp(26px,_2.9vw,_38px)_/_1.05_var(--font-mono)] [&_strong]:[font-variant-numeric:tabular-nums] [&_strong]:tracking-[-0.02em]",
-        "[&_span]:text-muted-foreground [&_span]:[font:500_11.5px_var(--font-mono)] [&_span]:tracking-[0.045em] [&_span]:lowercase",
-        "[@media(width>=860px)]:[padding-block:6px]",
-      )} data-preview-part="hero">
-        <strong>+$5.00</strong>
-        <span>compute credits</span>
-      </div>
-      <dl>
-        <div>
-          <dt>payment</dt>
-          <dd>5.00 usdc</dd>
-        </div>
-        <div>
-          <dt>network</dt>
-          <dd>solana mainnet</dd>
-        </div>
-        <div>
-          <dt>status</dt>
-          <dd>
-            finalized <Check size={12} aria-hidden="true" />
-          </dd>
-        </div>
-      </dl>
+      <PreviewMetric value="+$5.00" label="compute credits" variant="workspace" />
+      <PreviewFacts rows={[
+        ["payment", "5.00 usdc"],
+        ["network", "solana mainnet"],
+        ["status", <Fragment key="status">finalized <Check className="text-ring" size={12} aria-hidden="true" /></Fragment>],
+      ]} />
     </>
   );
 }
@@ -1186,11 +1132,8 @@ function WorkspacePreview() {
                 <>
                   <div data-workspace-visual="" className="min-w-0">
                     <figure className={sitePreview} data-site-preview="">
-                      <figcaption>
-                        <Icon size={15} aria-hidden="true" /> <strong>{previewTitle}</strong>
-                        <small>example</small>
-                      </figcaption>
-                      <div className={previewBody} data-preview-part="body">
+                      <PreviewCaption icon={<Icon className="text-ring" size={15} aria-hidden="true" />} title={previewTitle} note="example" />
+                      <div className={splitPreviewBody} data-preview-part="body">
                         <Preview />
                       </div>
                     </figure>
