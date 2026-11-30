@@ -188,7 +188,7 @@
   text-wrap: balance;
 }
 
-.theme-root.site .console :is(.panel, .composer, [data-admin-access]) {
+.theme-root.site .console :is(.panel, .composer, [data-admin-access], [data-wallet-pop]) {
   box-shadow: none;
 }
 
@@ -536,13 +536,13 @@
 }
 
 @media (width <= 440px) {
-  .theme-root.site .console .console-bar .wallet-button {
+  .theme-root.site .console .console-bar [data-wallet-button] {
     width: 44px;
     min-height: 44px;
     padding: 0;
   }
 
-  .theme-root.site .console .wallet-button :is(.wallet-button-label, .wallet-button-chevron) {
+  .theme-root.site .console [data-wallet-button] :is([data-wallet-button-label], [data-wallet-button-chevron]) {
     display: none;
   }
 }
@@ -645,7 +645,7 @@
   }
 }
 
-.theme-root.site .console :is(.console-content, .console-chat) :is(.button, .icon-button) {
+.theme-root.site .console :is(.console-content, .console-chat) :is(.button, .icon-button, [data-wallet-button], [data-wallet-action]) {
   min-block-size: var(--console-control-size);
 }
 
@@ -663,7 +663,7 @@
   min-block-size: var(--console-control-size);
 }
 
-.theme-root.site .console :is(.console-content, .console-chat) .button:not(.icon-button) {
+.theme-root.site .console :is(.console-content, .console-chat) :is(.button, [data-wallet-button], [data-wallet-action]):not(.icon-button) {
   font-size: var(--console-caption);
   line-height: 1.35;
   white-space: normal;
@@ -804,11 +804,11 @@
   margin: 0;
 }
 
-[data-onboarding-part="step"] .wallet-widget {
+[data-onboarding-part="step"] [data-wallet-widget] {
   width: fit-content;
 }
 
-[data-onboarding-part="step"] .wallet-pop {
+[data-onboarding-part="step"] [data-wallet-pop] {
   position: static;
   margin-top: 0.55rem;
   max-width: 100%;
@@ -1731,7 +1731,7 @@
   min-height: 42px;
 }
 
-.theme-root.site .console :is(.button, .icon-button, .theme-switch, .mobile-menu-control, .dock-item) {
+.theme-root.site .console :is(.button, .icon-button, .theme-switch, .mobile-menu-control, .dock-item, [data-wallet-button], [data-wallet-action]) {
   font: inherit;
   color: inherit;
   cursor: pointer;
@@ -1746,6 +1746,6 @@
   color: var(--destructive-foreground);
 }
 
-.theme-root.site .console :is(.button, .icon-button, .theme-switch, .mobile-menu-control, .dock-item):disabled {
+.theme-root.site .console :is(.button, .icon-button, .theme-switch, .mobile-menu-control, .dock-item, [data-wallet-button], [data-wallet-action]):disabled {
   cursor: not-allowed;
 }

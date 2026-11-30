@@ -173,7 +173,7 @@
   background: color-mix(in srgb, var(--raised) 42%, var(--card));
 }
 
-.site [data-contact~="wallet"] .wallet-widget{
+.site [data-contact~="wallet"] [data-wallet-widget]{
   flex: 0 0 auto;
 }
 

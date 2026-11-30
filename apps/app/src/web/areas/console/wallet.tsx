@@ -1,5 +1,6 @@
 // spec/app/session.md, "Story: Sign in with a wallet"
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState, useSyncExternalStore } from "react";
+import { z } from "zod";
 import { address } from "@solana/kit";
 import { supportsSignInWithOffchainMessage } from "@solana/kit-plugin-wallet";
 import { useConnectedWallet, useIsWalletReady, useWallets } from "@solana/kit-plugin-wallet/react";
@@ -34,21 +35,62 @@ async function sessionRequest<T>(task: string, data?: unknown): Promise<T> {
   return payload as T;
 }
 
+type BillingCluster = "mainnet" | "devnet";
+
+type BillingClusterRead =
+  | { status: "idle"; cluster: BillingCluster }
+  | { status: "reading"; cluster: BillingCluster; controller: AbortController }
+  | { status: "settled"; cluster: BillingCluster };
+
+const billingConfigSchema = z.object({ cluster: z.enum(["mainnet", "devnet"]) });
+const billingClusterListeners = new Set<() => void>();
+let billingClusterRead: BillingClusterRead = { status: "idle", cluster: "mainnet" };
+
+async function loadBillingCluster(signal: AbortSignal): Promise<BillingCluster | undefined> {
+  const response = await fetch("/api/billing/config", { cache: "no-store", signal });
+  if (!response.ok) return undefined;
+  const config = billingConfigSchema.safeParse(await response.json());
+  return config.success ? config.data.cluster : undefined;
+}
+
+function startBillingClusterRead() {
+  if (billingClusterRead.status !== "idle") return;
+  const controller = new AbortController();
+  billingClusterRead = { status: "reading", cluster: billingClusterRead.cluster, controller };
+  void loadBillingCluster(controller.signal)
+    .catch(() => undefined)
+    .then((cluster) => {
+      const current = billingClusterRead;
+      if (current.status !== "reading" || current.controller !== controller) return;
+      if (cluster === undefined) {
+        billingClusterRead = { status: "idle", cluster: current.cluster };
+        return;
+      }
+      billingClusterRead = { status: "settled", cluster };
+      for (const listener of billingClusterListeners) listener();
+    });
+}
+
+function subscribeBillingCluster(listener: () => void) {
+  billingClusterListeners.add(listener);
+  startBillingClusterRead();
+  return () => {
+    billingClusterListeners.delete(listener);
+    if (billingClusterListeners.size === 0 && billingClusterRead.status === "reading") {
+      billingClusterRead.controller.abort();
+      billingClusterRead = { status: "idle", cluster: billingClusterRead.cluster };
+    }
+  };
+}
+
+function readBillingCluster() {
+  return billingClusterRead.cluster;
+}
+
+registerMobileWallet(() => `solana:${billingClusterRead.cluster}`);
+
 export function useBillingCluster() {
-  const [cluster, setCluster] = useState<"mainnet" | "devnet">("mainnet");
-  useEffect(() => {
-    let active = true;
-    void fetch("/api/billing/config", { cache: "no-store" })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((config) => {
-        if (active && config?.cluster === "devnet") setCluster("devnet");
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
-  return cluster;
+  return useSyncExternalStore(subscribeBillingCluster, readBillingCluster, readBillingCluster);
 }
 
 export function WalletControl({
@@ -66,7 +108,7 @@ export function WalletControl({
 }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
-  const trigger = useRef<HTMLButtonElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const client = solanaWalletClients[cluster];
   const ready = useIsWalletReady(client);
   const connected = useConnectedWallet(client);
@@ -77,13 +119,9 @@ export function WalletControl({
       : canAuthenticateWallet(wallet),
   );
 
-  useEffect(() => {
-    registerMobileWallet(`solana:${cluster}`);
-  }, [cluster]);
-
   function closeWallet() {
     setOpen(false);
-    trigger.current?.focus();
+    triggerRef.current?.focus();
   }
 
   const connect = useAction(async (abortSignal, wallet: (typeof wallets)[number]) => {
@@ -155,7 +193,7 @@ export function WalletControl({
 
   return (
     <div
-      className="wallet-widget"
+      data-wallet-widget=""
       onKeyDown={(event) => {
         if (event.key !== "Escape" || !open) return;
         event.stopPropagation();
@@ -164,8 +202,8 @@ export function WalletControl({
     >
       <button
         type="button"
-        ref={trigger}
-        className="button wallet-button"
+        ref={triggerRef}
+        data-wallet-button=""
         aria-label={signedInWallet ? `${walletLabel}, wallet options` : walletLabel}
         aria-controls={open ? panelId : undefined}
         aria-expanded={open}
@@ -179,19 +217,19 @@ export function WalletControl({
         }}
       >
         <WalletIcon size={16} aria-hidden="true" />
-        <span className="wallet-button-label">{walletLabel}</span>
-        <ChevronDown size={14} className="wallet-button-chevron" aria-hidden="true" />
+        <span data-wallet-button-label="">{walletLabel}</span>
+        <ChevronDown size={14} data-wallet-button-chevron="" aria-hidden="true" />
       </button>
       {open && (
-        <div id={panelId} className="wallet-pop panel">
+        <div id={panelId} data-wallet-pop="">
           <strong>{signedInWallet ? "Wallet connection" : "Solana wallets"}</strong>
-          {signedInWallet && connected?.account.address === signedInWallet && <p className="muted">Connected to {connected.wallet.name}</p>}
+          {signedInWallet && connected?.account.address === signedInWallet && <p>Connected to {connected.wallet.name}</p>}
           {!ready ? (
             <p role="status">Looking for Solana wallets…</p>
           ) : wallets.length ? (
             wallets.map((wallet) => (
               <button
-                className="button quiet full"
+                data-wallet-action=""
                 type="button"
                 key={wallet.name}
                 onClick={() => {
@@ -206,14 +244,14 @@ export function WalletControl({
           ) : (
             <>
               <p>Open this page in your Solana wallet’s browser on mobile. On Seeker, use Chrome.</p>
-              <a className="text-link" href="/docs/quickstart#set-up-your-workspace">
+              <a data-wallet-guide="" href="/docs/quickstart#set-up-your-workspace">
                 Wallet setup guide
               </a>
             </>
           )}
           {signedInWallet && (
             <button
-              className="button quiet full"
+              data-wallet-action=""
               type="button"
               disabled={busy}
               onClick={() => {
@@ -226,7 +264,7 @@ export function WalletControl({
           )}
           {busy && <p role="status">Waiting for wallet or server…</p>}
           {failure && (
-            <p role="alert" className="error">
+            <p role="alert" data-wallet-error="">
               {failure}
             </p>
           )}

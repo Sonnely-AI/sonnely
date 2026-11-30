@@ -40,15 +40,20 @@ export function isMobileAdapter(name: string) {
 
 let mobileRegistration: Promise<void> | undefined;
 
-export function registerMobileWallet(chain: "solana:mainnet" | "solana:devnet") {
-  if (!window.isSecureContext || !/Android/i.test(navigator.userAgent)) return;
+export function registerMobileWallet(preferredChain: () => "solana:mainnet" | "solana:devnet") {
+  if (typeof window === "undefined" || !window.isSecureContext || !/Android/i.test(navigator.userAgent)) return;
   mobileRegistration ??= import("@solana-mobile/wallet-standard-mobile")
-    .then(({ registerMwa, createDefaultAuthorizationCache, createDefaultChainSelector }) => {
+    .then(({ registerMwa, createDefaultAuthorizationCache }) => {
       registerMwa({
         appIdentity: { name: "Sonnely", uri: window.location.origin, icon: "/brand/sonnely-crimson-192.png" },
-        chains: [chain],
+        chains: ["solana:mainnet", "solana:devnet"],
         authorizationCache: createDefaultAuthorizationCache(),
-        chainSelector: createDefaultChainSelector(),
+        chainSelector: {
+          select(chains) {
+            const preferred = preferredChain();
+            return Promise.resolve(chains.includes(preferred) ? preferred : chains[0]);
+          },
+        },
       });
     })
     .catch(() => {

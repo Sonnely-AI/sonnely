@@ -497,7 +497,7 @@
   border-top: 1px solid var(--line);
 }
 
-.site .contact-form > .wallet-widget{
+.site .contact-form > [data-wallet-widget]{
   justify-self: start;
 }
 

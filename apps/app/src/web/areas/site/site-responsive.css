@@ -67,7 +67,7 @@ html:has(.mobile-dock) { scroll-padding-block-end: calc(80px + env(safe-area-ins
 }
 
 @media (width <= 365px) {
-.site .console-bar .wallet-button { gap: 5px;padding-inline: 8px;font-size: 12px }
+.site .console-bar [data-wallet-button] { gap: 5px;padding-inline: 8px;font-size: 12px }
 }
 
 @media (width <= 365px) {
@@ -95,7 +95,7 @@ html:has(.mobile-dock) { scroll-padding-block-end: calc(80px + env(safe-area-ins
 }
 
 @media (width <= 600px) {
-.site .checkout .button, .site .billing-grid .button, .site .wallet-pop .button { min-height: 44px }
+.site .checkout .button, .site .billing-grid .button, .site [data-wallet-pop] [data-wallet-action] { min-height: 44px }
 }
 
 @media (width <= 600px) {
@@ -103,7 +103,7 @@ html:has(.mobile-dock) { scroll-padding-block-end: calc(80px + env(safe-area-ins
 }
 
 @media (width <= 600px) {
-.site .wallet-pop { max-width: calc(100vw - 26px) }
+.site [data-wallet-pop] { max-width: calc(100vw - 26px) }
 }
 
 @media (forced-colors: active) {
@@ -569,7 +569,7 @@ html:has(.site-header) { scroll-padding-block-start: var(--site-mobile-header-he
 }
 
 @media (width <= 720px) {
-.site .wallet-button { min-height: 44px }
+.site [data-wallet-button] { min-height: 44px }
 .site .chat-tools .button { min-height: 44px }
 }
 
