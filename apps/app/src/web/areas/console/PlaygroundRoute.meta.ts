@@ -1,7 +1,7 @@
 import type { ComponentProps } from "react";
 import type { ComponentMeta } from "vibestack/stories";
 import { models } from "./playground-data.ts";
-import type { PlaygroundRoute } from "./playground-route.tsx";
+import type { PlaygroundRoute } from "./PlaygroundRoute.tsx";
 
 export const meta: ComponentMeta<ComponentProps<typeof PlaygroundRoute>> = {
   args: {

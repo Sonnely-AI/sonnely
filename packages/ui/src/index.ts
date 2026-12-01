@@ -13,6 +13,7 @@ export * from "./components/InputGroup.tsx";
 export * from "./components/Label.tsx";
 export * from "./components/Message.tsx";
 export * from "./components/MessageScroller.tsx";
+export * from "./components/Popover.tsx";
 export * from "./components/Progress.tsx";
 export * from "./components/Select.tsx";
 export * from "./components/Skeleton.tsx";

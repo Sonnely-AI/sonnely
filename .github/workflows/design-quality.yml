@@ -37,5 +37,29 @@ jobs:
         run: pnpm -C apps/app exec playwright install --with-deps chromium
       - name: Install Dafny and check the Vibestack toolchain
         run: pnpm exec vibestack doctor --install-dafny
+      - name: Install the Quint Rust evaluator
+        run: |
+          quint=$(node -p '
+            const { createRequire } = require("node:module");
+            const { dirname, resolve } = require("node:path");
+            const manifest = createRequire(require.resolve("vibestack/package.json")).resolve("@informalsystems/quint/package.json");
+            resolve(dirname(manifest), require(manifest).bin.quint)
+          ')
+          probe=$(mktemp -d)/evaluator_probe.qnt
+          cat > "$probe" <<'QUINT'
+          module evaluator_probe {
+            var ready: bool
+            action init = ready' = true
+            action step = ready' = ready
+            val inv = ready
+          }
+          QUINT
+          for delay in 0 5 10; do
+            sleep "$delay"
+            if node "$quint" run "$probe" --backend rust --invariant inv --max-samples 1 --max-steps 1; then
+              exit 0
+            fi
+          done
+          exit 1
       - name: Verify
         run: pnpm verify
