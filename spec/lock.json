@@ -1559,14 +1559,14 @@
         "e3b0c44298fc"
       ],
       "Domain / Pages and console sections": [
-        "75267c397715",
-        "506dd24af68a",
+        "b8d1ef712c76",
+        "ca9b2f8b5962",
         "c2829debbd38"
       ],
       "Domain / Navigation starts on the home page with nowhere to go back to": [
         "e3b0c44298fc",
-        "1af28e1a6354",
-        "9e51e49c2294"
+        "801a8406cd14",
+        "0ab0441ab8aa"
       ],
       "## Story: Move around": [
         "7f6064769965"
@@ -1574,27 +1574,35 @@
       "Story: Move around / Any page can be opened": [
         "5d64f362f658",
         "18a2e54b8831",
-        "9e51e49c2294"
+        "0ab0441ab8aa"
       ],
       "Story: Move around / Going back is possible only after opening a page": [
         "e3b0c44298fc",
         "2e10b4a349ac",
-        "27701ac840a8"
+        "ae32ea06b04a"
       ],
       "Story: Move around / Opening a page puts the prior page first in the back history": [
         "e3b0c44298fc",
         "747bc12f386b",
-        "9e51e49c2294"
+        "0ab0441ab8aa"
       ],
       "Story: Move around / Opening then going back returns where it started": [
         "e3b0c44298fc",
         "16d63d0e33c7",
-        "19a3a4937de3"
+        "f948fdc04e1e"
       ],
       "Story: Move around / Going back twice needs two pages opened": [
         "e3b0c44298fc",
         "8da3ffea64e8",
-        "9e51e49c2294"
+        "0ab0441ab8aa"
+      ],
+      "## Story: Create from one composer": [
+        "fb2c1512e4e1"
+      ],
+      "Story: Create from one composer / Each composer tool has a link that reopens it": [
+        "2c5d952285f4",
+        "c83d000c41cb",
+        "0ab0441ab8aa"
       ]
     },
     "spec/app/session.md": {
