@@ -157,8 +157,8 @@ shared UI catalogs, then start Studio.
 
 ```sh
 pnpm build
-pnpm -C apps/app exec spec stories gen --check
-pnpm -C packages/ui exec spec stories gen --check
+pnpm -C apps/app gen
+pnpm -C packages/ui gen
 pnpm studio --port 0
 ```
 

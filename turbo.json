@@ -15,6 +15,10 @@
       "dependsOn": ["//#gen"],
       "outputs": ["generated/**"]
     },
+    "@repo/app#gen": {
+      "dependsOn": ["//#gen", "@repo/ui#gen"],
+      "outputs": ["generated/**"]
+    },
     "build": {
       "dependsOn": ["gen", "//#gen", "@repo/design-system#build"],
       "outputs": ["dist/**", "generated/**", "storybook-static/**"]
