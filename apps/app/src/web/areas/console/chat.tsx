@@ -528,7 +528,9 @@ function ChatMessageActions({
   stopped: boolean;
   surface: ChatSurface;
 }) {
-  if (activeSample) return message.role === "Assistant" ? <CopyButton value={message.content} label="Copy response" /> : null;
+  if (activeSample) return message.role === "Assistant" ? (
+    <MessageFooter><CopyButton value={message.content} label="Copy response" variant="ghost" /></MessageFooter>
+  ) : null;
   return (
     <MessageFooter data-chat-part="message-footer" className="mt-1.5 flex flex-wrap items-center justify-between gap-2.5">
       <span data-chat-part="message-stamp" className="shrink-0 whitespace-nowrap text-muted-foreground text-[0.72rem] empty:hidden">
@@ -638,10 +640,10 @@ function MessageList({
         <MessageScrollerItem key={key} messageId={key} scrollAnchor={message.role === "User"}>
           <MessageFrame data-chat-part="message" data-chat-role={message.role.toLowerCase()}
             align={message.role === "User" ? "end" : "start"} className="gap-1.5">
-            <MessageHeader className="font-mono text-xs text-muted-foreground">
-              {message.role === "User" ? "You" : activeSample ? "Sonnely sample" : surface === "consumer" ? "Assistant" : nameOf(message.model || fallbackModel)}
-            </MessageHeader>
             <MessageContent className="min-w-0 max-w-full gap-1.5">
+              <MessageHeader className="font-mono text-xs text-muted-foreground">
+                {message.role === "User" ? "You" : activeSample ? "Sonnely sample" : surface === "consumer" ? "Assistant" : nameOf(message.model || fallbackModel)}
+              </MessageHeader>
               {message.role === "Assistant" ? (
                 <div className={markdownClass} data-chat-part="markdown">
                   <MarkdownContent mode={busy && index === messages.length - 1 ? "streaming" : "static"}
