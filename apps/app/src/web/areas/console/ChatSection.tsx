@@ -46,7 +46,7 @@ import { useSession, type PrivateChatSession } from "../../session.ts";
 import type { ReceiptEnvelope } from "../site/receipt.ts";
 import { Playground, usePlaygroundControls } from "./playground.tsx";
 import { models, providerIds, providerNames, providerRoute, type ProviderId } from "./playground-data.ts";
-import { PlaygroundRoute } from "./playground-route.tsx";
+import { PlaygroundRoute } from "./PlaygroundRoute.tsx";
 import { streamReply } from "./playground-stream.vibe";
 
 const conversationHistoryClass = "absolute end-2 top-2 z-4 max-h-[min(28rem,_65vh)] w-[min(19rem,_calc(100%_-_1.25rem))] overflow-auto rounded-md border border-border bg-card p-3 shadow-sm";
@@ -1137,7 +1137,7 @@ function ChatPlayground({ local, notices, surface, composer }: ChatPlaygroundPro
             <PlaygroundRoute model={model} provider={selection.provider} fallbacks={selection.fallbacks}
               availableProviders={[...providerIds]} disabled={busy}
               onChange={(nextModel, nextProvider, nextFallbacks) => {
-                void chat.send({ type: "pickModel", model: nextModel });
+                if (nextModel !== model) void chat.send({ type: "pickModel", model: nextModel });
                 rememberSelection({ provider: nextProvider, fallbacks: nextFallbacks, receipt: selection.receipt });
                 setError("");
               }} />
