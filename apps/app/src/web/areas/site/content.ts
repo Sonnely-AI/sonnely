@@ -136,7 +136,7 @@ export const supportTopics = [
   ["MessageSquare", "Product feedback", "Ideas, gaps, and what we should build next"],
 ] as const;
 
-const allFooterGroups = [
+export const footerGroups = [
   {
     title: "Platform",
     links: [
@@ -149,28 +149,20 @@ const allFooterGroups = [
     title: "Developers",
     links: [
       ["/docs", "Documentation"],
+      ["/docs/quickstart", "API quickstart"],
       ["/docs/api", "API reference"],
       ["/docs/sdks", "SDKs"],
       ["/verify", "Receipt verification"],
-      ["/status", "Status"],
-    ],
-  },
-  {
-    title: "Sonnely",
-    links: [
-      ["/contact", "Support"],
-    ],
-  },
-  {
-    title: "Legal",
-    links: [
-      ["/privacy", "Privacy"],
-      ["/terms", "Terms"],
     ],
   },
 ] as const;
 
-export const footerGroups = allFooterGroups;
+export const footerUtilityLinks = [
+  ["/privacy", "Privacy"],
+  ["/terms", "Terms"],
+  ["/contact", "Support"],
+  ["/status", "Status"],
+] as const;
 
 export const demoExamples = [
   {

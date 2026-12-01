@@ -8,10 +8,9 @@ import {
 } from "lucide-react";
 import { Select, Button, cn } from "@repo/ui";
 import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { footerGroups, headerLinks } from "./content.ts";
+import { footerGroups, footerUtilityLinks, headerLinks } from "./content.ts";
 import "./appearance.ts";
 import { AmbientVisualizer, MotionSwitch } from "./motion.tsx";
-import { ProductIcon } from "./icons.tsx";
 import { HeaderAccount } from "./HeaderBalance.tsx";
 import { chromeGlass, siteBrandIcon, siteContainer, siteShell, siteSkipLink, siteWordmark, workspaceScene } from "./ui.ts";
 
@@ -373,126 +372,50 @@ function SiteNavigation({ current }: { current: string }) {
   );
 }
 
+const footerLink = "inline-flex min-h-8 items-center rounded-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline";
+
 export function SiteFooter() {
   return (
-    <footer className={cn(
-      "relative [padding-block:clamp(22px,_4vw,_48px)_25px]",
-      "before:content-[''] before:absolute before:[inset:0_0_auto] before:h-[1px] before:bg-gradient-footer-divider",
-      "[[data-site-shell]:has(>_#content_>_[data-home-hero])_&::before]:[content:none]",
-      "[[data-site-shell]:has(>_#content_>_[data-home-hero])_&]:[padding-block:clamp(38px,_6vw,_76px)_max(28px,_env(safe-area-inset-bottom))] [[data-site-shell]:has(>_#content_>_[data-home-hero])_&]:[border-block-start:0] [[data-site-shell]:has(>_#content_>_[data-home-hero])_&]:[background:linear-gradient(180deg,_var(--secondary),_transparent)]",
-    )} data-chrome-part="site-footer">
+    <footer className="border-t border-border pt-4 pb-[max(8px,env(safe-area-inset-bottom))]" data-chrome-part="site-footer">
       <div className={cn(
-        `${siteContainer} grid items-start`,
-        "grid-cols-[minmax(180px,_0.75fr)_minmax(0,_2fr)] [gap:clamp(20px,_3.4vw,_44px)_clamp(14px,_3.1vw,_46px)]",
-        "[&_nav]:grid [&_nav]:grid-cols-[repeat(4,_minmax(0,_1fr))] [&_nav]:gap-4.5",
-        "[&_p]:text-muted-foreground [&_p]:text-[13px]",
-        "[&_nav_a:hover]:underline [&_nav_a:hover]:[text-underline-offset:4px]",
-        "[@media(width<=860px)]:grid-cols-[minmax(0,_1fr)]",
-        "[@media(width<=560px)]:[&_nav]:grid-cols-[repeat(2,_minmax(0,_1fr))] [@media(width<=560px)]:[&_nav]:gap-4",
-        "[[data-site-shell]:has(>_#content_>_[data-home-hero])_&_nav]:[gap:clamp(16px,_2.5vw,_36px)]",
+        siteContainer,
+        "grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-8 gap-y-3 [@media(width<=860px)]:grid-cols-1",
       )} data-chrome-part="footer-inner">
-        <div className={cn(
-          "relative flex items-center justify-between flex-wrap",
-          "[grid-column:1_/_-1] overflow-hidden [gap:8px_20px] [padding:11px_16px] border border-border rounded-sm bg-footer-proof-surface [font:var(--font-weight-medium)_11.5px_var(--font-mono)] tracking-caption",
-          "after:content-[''] after:absolute after:inset-0 after:pointer-events-none after:bg-gradient-footer-scan after:[translate:-115%_0]",
-          "motion-safe:[[data-site-shell][data-motion='on']_&::after]:animate-footer-scan",
-        )} data-chrome-part="footer-proof">
-          <div className={cn(
-            "flex items-center flex-wrap min-w-0",
-            "[gap:8px_22px] m-0 text-muted-foreground",
-          )} data-chrome-part="footer-proof-readout" aria-hidden="true">
-            <span className={cn(
-              "inline-flex items-center",
-              "gap-[7px] whitespace-nowrap",
-              "[&_svg]:text-ring [&_svg]:opacity-75",
-            )} data-chrome-part="footer-proof-segment">
-              <i className={cn(
-                "w-1.5 h-1.5 rounded-full bg-ring",
-                "motion-safe:[[data-site-shell][data-motion='on']_&]:animate-terminal-pulse",
-              )} data-chrome-part="footer-proof-dot" />
-              <ProductIcon name="Cpu" size={13} /> inference · tee enclave
-            </span>
-            <span className={cn(
-              "inline-flex items-center",
-              "gap-[7px] whitespace-nowrap",
-              "[&_svg]:text-ring [&_svg]:opacity-75",
-            )} data-chrome-part="footer-proof-segment">
-              <ProductIcon name="Fingerprint" size={13} /> attestation · verifiable
-            </span>
-            <span className={cn(
-              "inline-flex items-center",
-              "gap-[7px] whitespace-nowrap",
-              "[&_svg]:text-ring [&_svg]:opacity-75",
-            )} data-chrome-part="footer-proof-segment">
-              <ProductIcon name="ReceiptText" size={13} /> settlement · solana
-            </span>
-            <span className={cn(
-              "w-[7px] h-[13px] bg-ring opacity-80",
-              "motion-safe:[[data-site-shell][data-motion='on']_&]:animate-terminal-cursor",
-            )} data-chrome-part="footer-proof-cursor" />
-          </div>
-          <a className={cn(
-            "inline-flex items-center",
-            "gap-[5px] whitespace-nowrap text-ring [font:inherit]",
-            "[&:hover]:underline [&:hover]:[text-underline-offset:4px]",
-          )} href="/verify" data-chrome-part="footer-proof-link">
-            Verify a receipt <ArrowUpRight size={13} aria-hidden="true" />
-          </a>
-        </div>
-        <div className="grid justify-items-start gap-2.5" data-chrome-part="footer-brand">
+        <div className="flex flex-wrap items-center gap-x-4" data-chrome-part="footer-brand">
           <Brand />
-          <p>Confidential AI inference, routed and verified on Solana.</p>
-          <div className={cn(
-            "flex items-center gap-3.5",
-            "[font:var(--font-weight-550)_11.5px_var(--font-mono)] tracking-eyebrow uppercase",
-            "[&_a]:inline-flex [&_a]:items-center [&_a]:gap-1 [&_a]:min-h-8 [&_a]:text-muted-foreground",
-            "[&_a:hover]:text-ring [&_a:hover]:no-underline",
-            "[&_a_svg]:text-ring [&_a_svg]:opacity-75",
-          )} data-chrome-part="footer-social" aria-label="Sonnely elsewhere">
-            <a href="https://github.com/Sonnely-AI" aria-label="Sonnely on GitHub">
+          <div className="flex items-center gap-3 text-xs" data-chrome-part="footer-social">
+            <a className={cn(footerLink, "gap-1")} href="https://github.com/Sonnely-AI" aria-label="Sonnely on GitHub">
               GitHub <ArrowUpRight size={13} aria-hidden="true" />
             </a>
-            <a href="https://x.com/sonnelyai" aria-label="Sonnely on X">
+            <a className={cn(footerLink, "gap-1")} href="https://x.com/sonnelyai" aria-label="Sonnely on X">
               X <ArrowUpRight size={13} aria-hidden="true" />
             </a>
           </div>
         </div>
-        <nav data-chrome-part="footer-nav" aria-label="Footer">
+        <nav className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 [@media(width<=560px)]:grid-cols-2" data-chrome-part="footer-nav" aria-label="Footer">
           {footerGroups.map(({ title, links }) => (
-            <section className={cn(
-              "min-w-0 grid justify-items-start content-start gap-1.5",
-              "text-[13px]",
-              "[&_h2]:text-foreground [&_h2]:[font:var(--font-weight-560)_12px_var(--font-mono)] [&_h2]:tracking-footer-meta [&_h2]:lowercase [&_h2]:mb-1",
-              "[&_h2::before]:[content:'~/'] [&_h2::before]:text-ring [&_h2::before]:opacity-75",
-              "[&_a]:inline-flex [&_a]:min-h-[31px] [&_a]:items-center [&_a]:text-muted-foreground",
-              "[&_a_svg]:[vertical-align:-1px]",
-              "[&_a:focus-visible]:[border-radius:var(--radius-detail)]",
-              "[@media(width<=560px)]:gap-0.5",
-              "[@media(width<=560px)]:[&_a]:block [@media(width<=560px)]:[&_a]:[padding:7px_0]",
-              "[@media(width<=820px)]:[&_a]:min-h-11",
-              "[[data-site-shell]:has(>_#content_>_[data-home-hero])_&_h2]:pb-1.5",
-            )} data-chrome-part="footer-group" key={title} aria-labelledby={`footer-${title.toLowerCase()}`}>
-              <h2 id={`footer-${title.toLowerCase()}`}>{title}</h2>
-              <ul>
+            <section className="min-w-0 text-sm" data-chrome-part="footer-group" key={title} aria-labelledby={`footer-${title.toLowerCase()}`}>
+              <h2 className="text-xs font-medium text-foreground" id={`footer-${title.toLowerCase()}`}>{title}</h2>
+              <ul className="flex flex-wrap gap-x-4 [@media(width<=560px)]:grid">
                 {links.map(([href, label]) => (
                   <li key={href}>
-                    <a href={href}>{label}</a>
+                    <a className={footerLink} href={href}>{label}</a>
                   </li>
                 ))}
               </ul>
             </section>
           ))}
         </nav>
-        <div className={cn(
-          "flex items-center justify-end flex-wrap",
-          "[grid-column:1_/_-1] [gap:8px_18px] [border-top:1px_solid_var(--border)] pt-[17px] [font:var(--font-weight-medium)_12px_var(--font-mono)] tracking-footer-meta",
-          "[&_>_:first-child]:mr-auto",
-          "[&_a]:inline-flex [&_a]:items-center [&_a]:gap-[5px] [&_a]:text-foreground",
-          "[&_p]:m-0 [&_p]:[font:inherit]",
-        )} data-chrome-part="footer-meta">
-          <a href="/docs/quickstart">API quickstart <ArrowUpRight size={13} aria-hidden="true" /></a>
-          <MotionSwitch icon />
-          <p>© Sonnely</p>
+        <div className="col-span-full flex flex-wrap items-center justify-between gap-x-4 border-t border-border pt-1 text-xs text-muted-foreground" data-chrome-part="footer-meta">
+          <nav aria-label="Sonnely information" className="flex flex-wrap gap-x-4">
+            {footerUtilityLinks.map(([href, label]) => (
+              <a className={footerLink} key={href} href={href}>{label}</a>
+            ))}
+          </nav>
+          <div className="flex items-center gap-4 [@media(width<=360px)]:w-full [@media(width<=360px)]:justify-between">
+            <p>© Sonnely</p>
+            <MotionSwitch icon />
+          </div>
         </div>
       </div>
     </footer>
@@ -509,17 +432,16 @@ const homeSurface = [
 ].join(" ");
 
 function ConversationFooter() {
-  const link = "inline-flex min-h-11 items-center hover:text-foreground hover:underline";
   return (
     <footer className={cn(
       siteContainer,
-      "flex shrink-0 items-center justify-between gap-2 border-t border-border pt-1 pb-[max(4px,env(safe-area-inset-bottom))]",
+      "flex shrink-0 items-center justify-between gap-2 border-t border-border pb-[env(safe-area-inset-bottom)]",
     )}>
-      <nav aria-label="Sonnely information" className="flex items-center gap-3 text-sm text-muted-foreground">
-        <a className={link} href="/privacy">Privacy</a>
-        <a className={link} href="/terms">Terms</a>
-        <a className={link} href="/contact">Support</a>
-        <a className={cn(link, "[@media(width<=820px)]:hidden")} href="/console/chat">Developer console</a>
+      <nav aria-label="Sonnely information" className="flex flex-wrap items-center gap-x-3 text-xs [@media(width<=360px)]:gap-x-2">
+        {footerUtilityLinks.map(([href, label]) => (
+          <a className={footerLink} key={href} href={href}>{label}</a>
+        ))}
+        <a className={cn(footerLink, "[@media(width<=820px)]:hidden")} href="/console/chat">Developer console</a>
       </nav>
       <MotionSwitch icon />
     </footer>
