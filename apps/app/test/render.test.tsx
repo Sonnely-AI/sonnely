@@ -103,3 +103,29 @@ it("opens a guide through real docs navigation", async () => {
   await expect.poll(() => location.pathname).toBe("/docs/quickstart");
   expect(el.querySelector("nav[aria-label='Documentation'] a[aria-current='page']")?.getAttribute("href")).toBe("/docs/quickstart");
 });
+
+it('quotes each provider when they share a model ID (spec/app/models.md, "A catalog entry is one provider model")', async () => {
+  const { el, runtime } = await renderApp();
+  await act(async () => {
+    await navigate(runtime, { tag: "Pricing" });
+  });
+  const select = el.querySelector("#estimate select");
+  if (!(select instanceof HTMLSelectElement)) throw new Error("Pricing route picker did not render");
+
+  for (const [label, charge] of [
+    ["Qwen 3.8 27B · NEAR AI", "$0.001925"],
+    ["Qwen 3.8 27B · Phala", "$0.00495"],
+    ["DeepSeek V4.1 Flash · Tinfoil", "$0.008195"],
+  ]) {
+    const option = [...select.options].find((entry) => entry.textContent === label);
+    if (!option) throw new Error(`Pricing route missing: ${label}`);
+    act(() => {
+      select.value = option.value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect({ route: select.value, charge: el.querySelector("#estimate output")?.textContent }).toEqual({
+      route: option.value,
+      charge,
+    });
+  }
+});

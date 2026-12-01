@@ -37,10 +37,11 @@ function ConsumerFrame({ page, children }: { page: ConsumerPage; children: React
   const wallet = session.state?.tag === "SignedIn" ? session.state.wallet : undefined;
   const ledger = useRemote("billing-ledger");
   const available = wallet !== undefined && ledger.state !== undefined ? balanceOf(ledger.state, wallet) : undefined;
+  const chat = page.tag === "ConsumerChat";
   return (
-    <div className="flex min-h-dvh flex-col bg-background text-foreground">
+    <div className={cn("flex flex-col bg-background text-foreground", chat ? "h-dvh" : "min-h-dvh")}>
       <a className={siteSkipLink} href="#consumer-content">Skip to content</a>
-      <header className="border-b border-border">
+      <header className="shrink-0 border-b border-border">
         <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-x-3 px-4 pt-2 sm:flex-nowrap sm:px-7 sm:py-2">
           <Brand />
           <nav aria-label="Main navigation" className="order-last flex w-full items-center gap-1 sm:order-none sm:w-auto">
@@ -62,10 +63,10 @@ function ConsumerFrame({ page, children }: { page: ConsumerPage; children: React
           </div>
         </div>
       </header>
-      <main id="consumer-content" className="min-h-0 min-w-0 flex-1">
+      <main id="consumer-content" className={cn("min-h-0 min-w-0 flex-1", chat && "flex flex-col")}>
         {children}
       </main>
-      <footer className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 sm:px-7">
+      <footer className="mx-auto flex w-full max-w-7xl shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 sm:px-7">
         <nav aria-label="Sonnely information" className="flex flex-wrap gap-4">
           {footer.map(({ label, href }) => <a key={href} className="py-2 text-sm text-muted-foreground hover:text-foreground hover:underline" href={href}>{label}</a>)}
         </nav>
@@ -88,7 +89,7 @@ function useConsumerTerms() {
 function ConsumerChat() {
   const { terms } = useConsumerTerms();
   return (
-    <div className="mx-auto max-w-4xl px-4 py-5 sm:px-7">
+    <div className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col px-4 py-3 sm:px-7 sm:py-5">
       <ChatSection surface="consumer" notices={terms} />
     </div>
   );

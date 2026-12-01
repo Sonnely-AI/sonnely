@@ -5,6 +5,7 @@ import type { Page, Section } from "../../gen/app__nav.ts";
 import { providerNames, providerOfSlug } from "./areas/site/data.ts";
 import { pages } from "./areas/site/content.ts";
 import { articles } from "./areas/site/journal.ts";
+import { pageOf } from "./routes.ts";
 
 const home = "Sonnely | Private AI Chat and Video";
 const titled = (title: string) => `${title} | Sonnely`;
@@ -24,7 +25,7 @@ const consoleTitles: Record<Section, string> = {
   Admin: "Admin Console",
 };
 
-export function titleOf(page: Page): string {
+function knownTitleOf(page: Page): string | undefined {
   switch (page.tag) {
     case "Home":
       return home;
@@ -42,7 +43,7 @@ export function titleOf(page: Page): string {
       const entry = catalog.find(
         (row) => row.provider === providerOfSlug[page.provider] && row.upstreamId === page.model,
       );
-      return entry ? titled(`${entry.name} on ${providerNames[entry.provider]}`) : home;
+      return entry ? titled(`${entry.name} on ${providerNames[entry.provider]}`) : undefined;
     }
     case "Status":
       return titled("Service status");
@@ -50,7 +51,7 @@ export function titleOf(page: Page): string {
       return titled("Field notes");
     case "Post": {
       const article = articles.find((item) => item.slug === page.slug);
-      return article ? titled(article.title) : home;
+      return article ? titled(article.title) : undefined;
     }
     case "Privacy":
       return titled("Privacy Notice");
@@ -63,10 +64,18 @@ export function titleOf(page: Page): string {
     case "Docs":
       return titled(docAt("index").title);
     case "Doc":
-      return isDoc(page.slug) ? titled(docAt(page.slug).title) : home;
+      return isDoc(page.slug) ? titled(docAt(page.slug).title) : undefined;
     case "Console":
       return titled(consoleTitles[page.section]);
     case "Unknown":
-      return home;
+      return undefined;
   }
+}
+
+export function titleOf(page: Page): string {
+  return knownTitleOf(page) ?? titled("Page not found");
+}
+
+export function navigationStatus(path: string): 200 | 404 {
+  return knownTitleOf(pageOf(path)) === undefined ? 404 : 200;
 }

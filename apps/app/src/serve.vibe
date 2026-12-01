@@ -11,6 +11,7 @@ import { HttpPlatform } from "effect/http/HttpPlatform"
 import { stateStore, store } from "./store.vibe"
 import { providerCredentials } from "./api/gateway/provider-config.vibe"
 import { validWallet } from "./api/session/signin.ts"
+import { navigationStatus } from "./web/titles.ts"
 
 export { listening }
 
@@ -61,8 +62,7 @@ export effect function validateStartup() {
   throw new StartupConfig({ missing })
 }
 
-function isNavigationRequest(request: HttpServerRequest.HttpServerRequest) {
-  const path = request.url.split("?")[0] ?? ""
+function isNavigationRequest(request: HttpServerRequest.HttpServerRequest, path: string) {
   return !["/api", "/assets"].some((prefix) => path === prefix || path.startsWith(prefix + "/")) &&
     ((request.headers["accept"] ?? "").includes("text/html") || !/\.[A-Za-z0-9]+$/.test(path))
 }
@@ -77,10 +77,15 @@ const staticFiles = (web: string) => Layer.unwrap(effect {
     "/*",
     HttpEffect.withPreResponseHandler(
       app.pipe(Effect.catch(HttpServerRespondable.toResponse)),
-      (request, response) =>
-        response.status === 404 && isNavigationRequest(request)
-          ? platform.fileResponse(index, { contentType: "text/html" }).pipe(Effect.catch(() => Effect.succeed(response)))
-          : Effect.succeed(response),
+      effect (request, response) => {
+        const pathname = request.url.split("?")[0] ?? ""
+        if (response.status != 404 || !isNavigationRequest(request, pathname)) return response
+        const fallback = effect {
+          const status = try Effect.try(() => navigationStatus(pathname))
+          return try platform.fileResponse(index, { contentType: "text/html", status })
+        }
+        return fallback catch () => response
+      },
     ),
   )
 })

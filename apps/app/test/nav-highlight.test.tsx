@@ -304,7 +304,13 @@ it("keeps the API reference mounted when the browser visits a section anchor", a
   await act(async () => {
     await navigate(runtime, { tag: "Doc", slug: "api" });
   });
-  for (const section of ["list-models", "request-limits"]) {
+  await eventually(() => {
+    const specializedLink = [...el.querySelectorAll<HTMLAnchorElement>("main a")]
+      .find((link) => link.textContent === "specialized endpoints");
+    expect(specializedLink && [specializedLink.pathname, specializedLink.hash])
+      .toEqual(["/docs/api", "#specialized-inference"]);
+  });
+  for (const section of ["list-models", "request-limits", "specialized-inference"]) {
     await eventually(() => {
       expect(el.querySelector(`#${section}`)).not.toBeNull();
     });
@@ -319,11 +325,18 @@ it("keeps the API reference mounted when the browser visits a section anchor", a
 });
 
 // spec/app/nav.md, "Story: Move around"
-it("renders the unknown route for a malformed encoded dynamic link", async () => {
-  const { el } = renderApp("/models/near-ai/%");
-  await eventually(() => {
-    expect(el.querySelector('section[aria-labelledby="notfound-recovery"] a[href="/models"]')).not.toBeNull();
-  });
+it.each([
+  ["/models/near-ai/%", "/models"],
+  ["/docs/missing", "/docs"],
+])("offers recovery for the missing page at %s", async (path, recoveryPath) => {
+  const { el } = renderApp(path);
+  const recoveryLink = () => el.querySelector<HTMLAnchorElement>(
+    `section[aria-labelledby="notfound-recovery"] a[href="${recoveryPath}"]`,
+  );
+  await eventually(() => expect(recoveryLink()).not.toBeNull());
+  expect(location.pathname).toBe(path);
+  act(() => recoveryLink()?.click());
+  await eventually(() => expect(location.pathname).toBe(recoveryPath));
 });
 
 // spec/app/nav.md, "Story: Move around"

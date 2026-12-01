@@ -2,7 +2,7 @@
 import { ArrowDown, ArrowRight, ArrowUpRight, Calculator, Fingerprint, KeyRound, Plus, ReceiptText, Terminal, Wallet } from "lucide-react";
 import { useId, useState } from "react";
 import { Button, Input, Label, Select, cn } from "@repo/ui";
-import { creditBalance, formatRate, limits, requestCharge, routeRates } from "./data.ts";
+import { creditBalance, formatRate, limits, modelDetailHref, providerNames, requestCharge, routeRates } from "./data.ts";
 import { canonicalGroups, chatModels, chatModelRoute, liveStatuses, useLiveAvailability } from "./catalog-data.ts";
 import { CatalogCards } from "./CatalogCards.tsx";
 import { eyebrow, gatewayTile, siteContainer, siteIntro, siteQuestion, siteQuestionAnswer, siteQuestionSummary, siteQuestions, siteReveal, siteSplit, terminal, terminalCaret, terminalChrome, terminalPath, textLink } from "./ui.ts";
@@ -25,6 +25,15 @@ const pricedGroups = canonicalGroups
   .filter((group) => !group.catalogOnly)
   .sort((a, b) => Number(!tokenPriced(a)) - Number(!tokenPriced(b)));
 
+const estimateRoutes = chatModels.flatMap((entry) => {
+  const route = chatModelRoute(entry);
+  return route ? [{
+    value: modelDetailHref(entry),
+    label: `${entry.name} · ${providerNames[entry.provider]}`,
+    rates: routeRates(route),
+  }] : [];
+});
+
 function tokens(value: string, maximum: number) {
   const count = Number(value);
   return value !== "" && Number.isSafeInteger(count) && count >= 0 && count <= maximum
@@ -34,12 +43,11 @@ function tokens(value: string, maximum: number) {
 
 function CostExample() {
   const fieldId = useId();
-  const [modelId, setModelId] = useState(() => chatModelRoute(chatModels[0])?.modelId ?? "");
+  const [routeValue, setRouteValue] = useState(estimateRoutes[0]?.value ?? "");
   const [input, setInput] = useState("10000");
   const [output, setOutput] = useState("1000");
-  const entry =
-    chatModels.find((model) => chatModelRoute(model)?.modelId === modelId) ?? chatModels[0];
-  const rates = entry ? routeRates(chatModelRoute(entry)!) : {};
+  const route = estimateRoutes.find(({ value }) => value === routeValue);
+  const rates = route?.rates ?? {};
   const inputTokens = tokens(input, limits.bodyBytes);
   const outputTokens = tokens(output, limits.maxOutputTokens);
   const estimate =
@@ -72,15 +80,10 @@ function CostExample() {
           <div className="grid content-start gap-3.75" data-pricing="estimate-inputs">
             <div className={pricingField}>
               <Label className={pricingLabel} htmlFor={fieldId + "-model"}>model</Label>
-              <Select id={fieldId + "-model"} className="bg-background" value={modelId} onChange={(event) => setModelId(event.target.value)}>
-                {chatModels.map((model) => {
-                  const route = chatModelRoute(model)!;
-                  return (
-                    <option key={model.provider + route.modelId} value={route.modelId}>
-                      {model.name}
-                    </option>
-                  );
-                })}
+              <Select id={fieldId + "-model"} className="bg-background" value={routeValue} onChange={(event) => setRouteValue(event.target.value)}>
+                {estimateRoutes.map(({ value, label }) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
               </Select>
             </div>
             <div className={pricingField}>
@@ -119,7 +122,7 @@ function CostExample() {
             <div className={splitPreviewBody} data-preview-part="body">
               <PreviewMetric
                 value={<output className="[font:inherit]" aria-live="polite">{estimate === null ? "Check token counts" : creditBalance(estimate)}</output>}
-                label={"per request · " + (entry?.name ?? "uncached text")}
+                label={"per request · " + (route?.label ?? "uncached text")}
               />
               <PreviewFacts label="Rates per million tokens" rows={[
                 ["input / 1M tokens", formatRate(rates.Input ?? 0)],

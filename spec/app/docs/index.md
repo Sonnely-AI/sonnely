@@ -822,7 +822,7 @@ pure val bodies: List[List[str]] = List(
         "",
         "Chat Completions accepts up to 36,000 bytes of serialized UTF-8 JSON and 1 to 32 messages. Text content can be up to 12,000 characters per message. Use `system`, `user`, or `assistant` for text, and `tool` for results on tool-capable routes. `max_tokens` accepts integers from 1 to 2,048.",
         "",
-        "Use the fields listed above and the features advertised on the selected provider route. For audio, documents, embeddings, and the Responses API, use the [specialized endpoints](#specialized-inference). See [errors and recovery](/docs/troubleshooting) for HTTP and stream failures.",
+        "Use the fields listed above and the features advertised on the selected provider route. For audio, documents, embeddings, and the Responses API, use the [specialized endpoints](/docs/api#specialized-inference). See [errors and recovery](/docs/troubleshooting) for HTTP and stream failures.",
         "",
         "## Request references and retries",
         "",
