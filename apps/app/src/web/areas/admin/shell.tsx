@@ -14,6 +14,7 @@ const descriptions: Record<string, string> = {
   support: "Triage the queue, assign ownership, and reply without losing your place.",
   traces: "Inspect request metadata, provider outcomes, and settlement amounts.",
   operators: "Admin, support, and finance wallets for this deployment.",
+  keys: "",
   payouts: "Ledger-derived margin, unsigned treasury payout preparation, and execution verification.",
   analytics: "Platform requests, spend, signups, and deposits by UTC day.",
   logs: "Privileged admin actions recorded across the workspace.",

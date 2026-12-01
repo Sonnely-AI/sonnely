@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   BarChart3,
+  KeyRound,
   LayoutDashboard,
   Landmark,
   LifeBuoy,
@@ -16,6 +17,7 @@ import { AdminCrm } from "./crm/index.tsx";
 import { AdminLogs } from "./audit.tsx";
 import { AdminOperators } from "./operators.tsx";
 import { AdminPayouts } from "./payouts.tsx";
+import { AdminKeys } from "./keys.tsx";
 
 export type AdminTab = {
   id: AdminArea;
@@ -54,6 +56,13 @@ export const adminTabs: AdminTab[] = [
     group: "Operations",
     Icon: UserCog,
     render: (wallet) => <AdminOperators key={wallet} />,
+  },
+  {
+    id: "keys",
+    label: "Keys",
+    group: "Operations",
+    Icon: KeyRound,
+    render: () => <AdminKeys />,
   },
   {
     id: "payouts",

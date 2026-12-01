@@ -11,6 +11,7 @@ import * as Session from "../../gen/app__session.effect.vibe"
 import { listedOperator, machineStreamRegistration, sessionBoundSse } from "../machines.vibe"
 import { authenticatedSession, authenticatedWallet } from "./session.vibe"
 import { operatorWallets } from "../serve.vibe"
+import { readProviderCreditBalances } from "./admin/provider-credits.vibe"
 
 const noStore = { "cache-control": "no-store" }
 
@@ -71,6 +72,20 @@ effect function getState(admin: Admin.Machine.Shape) {
   const operator = try operatorRequired(admin)
   if (operator == "") return try HttpServerResponse.json({ error: "operator access required" }, { status: 403, headers: noStore })
   return try HttpServerResponse.json(try admin.get(), { headers: noStore })
+}
+
+// spec/app/admin/index.md, "Only an administrator can read provider credits"
+effect function getProviderCredits(admin: Admin.Machine.Shape) {
+  const wallet = try authenticatedWallet()
+  if (wallet == "") return try HttpServerResponse.json({ error: "sign in required" }, { status: 401, headers: noStore })
+  if (!Admin.administratorMayReadProviderCredits(try admin.get(), wallet)) {
+    return try HttpServerResponse.json({ error: "administrator access required" }, { status: 403, headers: noStore })
+  }
+  const providers = try readProviderCreditBalances()
+  if ((try authenticatedWallet()) != wallet || !Admin.administratorMayReadProviderCredits(try admin.get(), wallet)) {
+    return try HttpServerResponse.json({ error: "administrator access required" }, { status: 403, headers: noStore })
+  }
+  return try HttpServerResponse.json({ providers }, { headers: noStore })
 }
 
 const adminUserEvents = ["grant", "revoke", "suspend", "reinstate", "register"]
@@ -433,6 +448,7 @@ export const adminApi = Layer.unwrap(effect {
     HttpRouter.add("POST", "/api/machines/admin", provideService(postSender(admin), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
     HttpRouter.add("GET", "/api/machines/admin/stream", getStream(admin)),
     HttpRouter.add("GET", "/api/admin/overview", overview(admin)),
+    HttpRouter.add("GET", "/api/admin/provider-credits", getProviderCredits(admin)),
     HttpRouter.add("POST", "/api/admin/revoke-key", provideService(postRevokeCustomerKey(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(16))),
     HttpRouter.add("GET", "/api/machines/admin-crm", getScopedState(admin, crm, projectCrm)),
     HttpRouter.add("POST", "/api/machines/admin-crm", provideService(postOperatorEvent(admin, crm, projectCrm), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),

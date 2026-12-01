@@ -142,6 +142,18 @@
         "2d5de7a32078",
         "fce9f6cdd157"
       ],
+      "## Story: Read provider credit balances": [
+        "3b0b8cac0e21"
+      ],
+      "Story: Read provider credit balances / Only an administrator can read provider credits": [
+        "bb8e6581370e",
+        "18373ca1ca04",
+        "03412128c5bd"
+      ],
+      "Story: Read provider credit balances / A missing provider balance is never shown as zero": [
+        "ebb865d0e553",
+        "64c930f453d5"
+      ],
       "## Story: Grant and revoke access": [
         "aecf7a50af58"
       ],

@@ -1,8 +1,8 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Layer, Scheduler } from "effect";
+import { ConfigProvider, Layer, Scheduler } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import * as Admin from "../gen/app__admin.effect.vibe";
 import * as Crm from "../gen/app__admin__crm.effect.vibe";
 import * as Referrals from "../gen/app__admin__referrals.effect.vibe";
@@ -46,13 +46,14 @@ function writeSession(dir: string) {
   }));
 }
 
-function makeAdminApi() {
+function makeAdminApi(env = process.env) {
   const dir = mkdtempSync(join(process.cwd(), ".tmp-admin-api-"));
   cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
   writeSession(dir);
   const scheduler = Layer.succeed(Scheduler.Scheduler, new Scheduler.MixedScheduler("sync"));
   const appLayer = Layer.provideMerge(adminApi, stateLayer(dir)).pipe(
     Layer.provide(HttpServer.layerServices),
+    Layer.provideMerge(ConfigProvider.layer(ConfigProvider.fromEnvRecord(env))),
     Layer.provideMerge(scheduler),
   );
   const app = HttpRouter.toWebHandler(appLayer);
@@ -81,6 +82,78 @@ afterEach(async () => {
 });
 
 describe("admin API", () => {
+  // spec/app/admin/index.md, "Story: Read provider credit balances"
+  it("reads provider balances only for administrators and distinguishes actual zero from inaccessible balances", async () => {
+    const nureta = "https://developer.nureta.ai/api/v3/account";
+    const venice = "https://api.venice.ai/api/v1/billing/balance";
+    const calls: { url: string; method: string; authorization: string | null }[] = [];
+    let refreshed = false;
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      calls.push({ url: request.url, method: request.method, authorization: request.headers.get("authorization") });
+      if (request.url === nureta) {
+        return Promise.resolve(Response.json({ balance_usd: refreshed ? 0 : 30.056, token: "test-nureta-credit-key" }));
+      }
+      if (request.url === venice) {
+        return Promise.resolve(refreshed
+          ? Response.json({ balances: { usd: null, diem: 2.5, bundledCredits: null, earnedCredits: 4 } })
+          : Response.json({ error: "test-venice-credit-key" }, { status: 401 }));
+      }
+      return Promise.resolve(new Response(null, { status: 404 }));
+    });
+    cleanups.push(() => { vi.unstubAllGlobals(); });
+    const { handler } = makeAdminApi({
+      NEAR_AI_API_KEY: "test-near-credit-key",
+      PHALA_AI_API_KEY: "test-phala-credit-key",
+      SONNELY_NURETA_API_KEY: "test-nureta-credit-key",
+      SONNELY_VENICE_API_KEY: "test-venice-credit-key",
+    });
+    const path = "http://localhost/api/admin/provider-credits";
+    const authorized = () => handler(new Request(path, { headers: { cookie: "sonnely_session=" + token } }));
+    const unsigned = await handler(new Request(path));
+    const signedIn = await authorized();
+    expect([unsigned.status, signedIn.status, calls.length]).toEqual([401, 403, 0]);
+
+    await grantOperator(handler);
+    const response = await authorized();
+    const first: unknown = await response.json();
+    refreshed = true;
+    const second = await authorized();
+    const snapshot: unknown = await second.json();
+    const staticProviders = [
+      { name: "NEAR AI", credit: { tag: "ProviderUnsupported" } },
+      { name: "Phala", credit: { tag: "ProviderUnsupported" } },
+      { name: "Tinfoil", credit: { tag: "ProviderUnconfigured" } },
+    ];
+    expect({
+      statuses: [response.status, second.status],
+      cache: [response.headers.get("cache-control"), second.headers.get("cache-control")],
+      first,
+      snapshot,
+      network: calls.sort((left, right) => left.url.localeCompare(right.url)),
+    }).toEqual({
+      statuses: [200, 200],
+      cache: ["no-store", "no-store"],
+      first: { providers: [
+        ...staticProviders,
+        { name: "Nureta", credit: { tag: "ProviderAvailable", amounts: [{ unit: "USD", micros: 30_056_000 }] } },
+        { name: "Venice", credit: { tag: "ProviderUnavailable" } },
+      ] },
+      snapshot: { providers: [
+        ...staticProviders,
+        { name: "Nureta", credit: { tag: "ProviderAvailable", amounts: [{ unit: "USD", micros: 0 }] } },
+        { name: "Venice", credit: { tag: "ProviderAvailable", amounts: [
+          { unit: "DIEM", micros: 2_500_000 }, { unit: "Earned credits", micros: 4_000_000 },
+        ] } },
+      ] },
+      network: [
+        { url: venice, method: "GET", authorization: "Bearer test-venice-credit-key" },
+        { url: venice, method: "GET", authorization: "Bearer test-venice-credit-key" },
+        { url: nureta, method: "GET", authorization: "Bearer test-nureta-credit-key" },
+        { url: nureta, method: "GET", authorization: "Bearer test-nureta-credit-key" },
+      ],
+    });
+  });
   // spec/app/admin/operators.md, "Only an operator can grant access"
   it("bootstraps the role-specific operator wallets from the deployment environment", async () => {
     const support = "4vMsoUT2BWatFweudnQM1xedRLKEJgM8v4z2o2o9c2d";

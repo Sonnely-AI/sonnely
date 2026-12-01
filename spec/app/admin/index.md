@@ -70,6 +70,45 @@ pure val joinedKeys: List[JoinedKey] = List(
   { projection: "crm", storage: "admin-crm" })
 ```
 
+## Story: Read provider credit balances
+
+> As an administrator, I want to check each provider's available credit so
+> I can fund accounts before inference stops.
+
+The Keys page reads provider balances on demand through documented read-only
+endpoints and the service's configured credentials. The shell sends only the
+provider name and the result, never credentials or raw provider responses.
+
+### Only an administrator can read provider credits
+
+The shell checks the signed-in wallet's current administrator role before
+asking providers and before returning their balances.
+
+```quint
+pure def administratorMayReadProviderCredits(a: Registry, wallet: str): bool =
+  wallet != "" and O::roleOf(a.ops, wallet) == "admin"
+```
+
+### A missing provider balance is never shown as zero
+
+A provider with no configured key is unconfigured. A configured provider
+without a supported balance endpoint is unsupported. A failed read has no
+balance. A valid numeric zero is displayed as a balance; provider units are
+displayed separately in millionths of each denomination.
+
+```quint
+type ProviderCreditAmount = { unit: str, micros: int }
+type ProviderCredit = ProviderUnconfigured | ProviderUnsupported | ProviderUnavailable
+  | ProviderAvailable({ amounts: List[ProviderCreditAmount] })
+type ProviderCreditRow = { name: str, credit: ProviderCredit }
+
+pure def providerCredit(configured: bool, supported: bool, amounts: List[ProviderCreditAmount]): ProviderCredit =
+  if (not(configured)) ProviderUnconfigured
+  else if (not(supported)) ProviderUnsupported
+  else if (amounts.length() == 0) ProviderUnavailable
+  else ProviderAvailable({ amounts: amounts })
+```
+
 ## Story: Grant and revoke access
 
 > As an operator, I want to add and remove operator wallets, so that the

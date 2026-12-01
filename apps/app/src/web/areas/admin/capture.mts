@@ -265,7 +265,7 @@ function seed() {
   }
 }
 
-const areas: readonly string[] = ["", "customers", "support", "traces", "operators", "payouts", "analytics", "logs"];
+const areas: readonly string[] = ["", "customers", "support", "traces", "operators", "keys", "payouts", "analytics", "logs"];
 const failures: string[] = [];
 
 type Theme = "light" | "dark";
