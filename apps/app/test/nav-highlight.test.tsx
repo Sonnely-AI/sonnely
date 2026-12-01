@@ -88,9 +88,14 @@ it("opens the Models pricing section from a retired pricing link", async () => {
 it('cycles mobile themes and keeps the choice when navigating (spec/app/console/index.md, "Story: Choose how this device shows the console")', async () => {
   const previous = readTheme();
   const { el, runtime } = renderApp("/contact");
-  const themeCycle = () => el.querySelector<HTMLButtonElement>('header [data-chrome-part="mobile-theme-cycle"]');
+  const themeCycle = () => el.querySelector<HTMLButtonElement>('header [data-chrome-part="site-theme-cycle"]');
   try {
-    act(() => setTheme("system"));
+    const menu = el.querySelector<HTMLButtonElement>('header [data-chrome-part="mobile-menu-control"]');
+    if (!menu) throw new Error("Expected the site menu control");
+    act(() => {
+      setTheme("system");
+      menu.click();
+    });
     await eventually(() => expect(themeCycle()?.dataset.themePos).toBe("system"));
     for (const theme of ["light", "dark", "system"]) {
       const button = themeCycle();
