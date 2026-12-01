@@ -17,6 +17,12 @@ const imagePayload = z.object({ data: z.array(z.object({ b64_json: z.base64().ma
 const refPattern = /^[A-Za-z0-9_:-]{16,128}$/
 const timeSchema = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER - imageTtl)
 const formatSchema = z.enum(["png", "jpg", "webp"])
+const detailsSchema = z.object({
+  prompt: z.string().min(1).max(16_384),
+  model: z.string().min(1).max(512),
+  seconds: z.number().int().positive().optional(),
+})
+type GalleryDetails = z.infer<typeof detailsSchema>
 
 type ImageFormat = z.infer<typeof formatSchema>
 export type GalleryImage = { kind: "image"; ref: string; startedAt: number; expiresAt: number; format: ImageFormat }
@@ -26,17 +32,23 @@ function mediaKey(wallet: string, ref: string, startedAt: number, expiresAt: num
   return [prefix + (format == undefined ? "video" : "image"), wallet, ref, startedAt, expiresAt, ...(format == undefined ? [] : [format])].join("/")
 }
 
+function detailsKey(key: string) {
+  return prefix + "details/" + key.slice(prefix.length)
+}
+
 function parseKey(key: string) {
   if (!key.startsWith(prefix)) return undefined
-  const [kind, wallet, ref, started, expires, format, extra] = key.slice(prefix.length).split("/")
+  const scoped = key.slice(prefix.length)
+  const details = scoped.startsWith("details/")
+  const [kind, wallet, ref, started, expires, format, extra] = (details ? scoped.slice("details/".length) : scoped).split("/")
   if (!wallet || !ref || !refPattern.test(ref) || extra != undefined) return undefined
   const startedAt = timeSchema.safeParse(started)
   const expiresAt = timeSchema.safeParse(expires)
   if (!startedAt.success || !expiresAt.success || expiresAt.data <= startedAt.data) return undefined
   const common = { ref, startedAt: startedAt.data, expiresAt: expiresAt.data }
-  if (kind == "video" && format == undefined) return { wallet, key, entry: { kind: "video" as const, ...common } }
+  if (kind == "video" && format == undefined) return { wallet, key, details, entry: { kind: "video" as const, ...common } }
   const parsed = formatSchema.safeParse(format)
-  if (kind == "image" && parsed.success) return { wallet, key, entry: { kind: "image" as const, ...common, format: parsed.data } }
+  if (kind == "image" && parsed.success) return { wallet, key, details, entry: { kind: "image" as const, ...common, format: parsed.data } }
   return undefined
 }
 
@@ -83,17 +95,35 @@ export effect function galleryKeys(wallet: string, keys: readonly string[], now:
   const cleared = try clearedAt(wallet)
   return keys.flatMap((key) => {
     const item = parseKey(key)
-    return item != undefined && item.entry.startedAt > cleared && galleryMediaVisible(item.wallet, wallet, now, item.entry.expiresAt) ? [item] : []
+    return item != undefined && !item.details && item.entry.startedAt > cleared && galleryMediaVisible(item.wallet, wallet, now, item.entry.expiresAt) ? [item] : []
   }).sort((left, right) => right.entry.startedAt - left.entry.startedAt || left.entry.ref.localeCompare(right.entry.ref))
 }
 
-export effect function keepGalleryVideo(wallet: string, ref: string, startedAt: number, expiresAt: number) {
-  if (!(try galleryHistoryOn(wallet)) || !keepsGalleryMedia(true, true, startedAt, try clearedAt(wallet))) return
-  const store = try KeyValueStore.KeyValueStore
-  try store.set(mediaKey(wallet, ref, startedAt, expiresAt), "1")
+effect function keepDetails(store: KeyValueStore.KeyValueStore, key: string, details: GalleryDetails) {
+  const parsed = try Effect.try(() => detailsSchema.safeParse(details))
+  if (parsed.success) try store.set(detailsKey(key), JSON.stringify(parsed.data))
 }
 
-export effect function keepGalleryImage(wallet: string, ref: string, startedAt: number, output: unknown) {
+export effect function readGalleryDetails(key: string) {
+  const store = try KeyValueStore.KeyValueStore
+  const raw = try store.get(detailsKey(key))
+  if (raw == undefined) return null
+  const parsed = Effect.try(() => detailsSchema.safeParse(JSON.parse(raw))) catch () => undefined
+  return parsed?.success ? parsed.data : null
+}
+
+export effect function keepGalleryVideo(wallet: string, ref: string, startedAt: number, expiresAt: number, details: GalleryDetails) {
+  if (!keepsGalleryMedia(true, try galleryHistoryOn(wallet), startedAt, try clearedAt(wallet))) return
+  const store = try KeyValueStore.KeyValueStore
+  const key = mediaKey(wallet, ref, startedAt, expiresAt)
+  try store.set(key, "1")
+  keepDetails(store, key, details) catch () => undefined
+  if (!keepsGalleryMedia(true, try galleryHistoryOn(wallet), startedAt, try clearedAt(wallet))) {
+    try removeKeys(store, [key, detailsKey(key)])
+  }
+}
+
+export effect function keepGalleryImage(wallet: string, ref: string, startedAt: number, output: unknown, details: GalleryDetails) {
   if (!refPattern.test(ref) || !keepsGalleryMedia(true, try galleryHistoryOn(wallet), startedAt, try clearedAt(wallet))) return
   const parsed = try Effect.try(() => imagePayload.safeParse(output))
   const encoded = parsed.success ? parsed.data.data[0]?.b64_json : undefined
@@ -106,12 +136,13 @@ export effect function keepGalleryImage(wallet: string, ref: string, startedAt: 
   const expiresAt = now + imageTtl
   const key = mediaKey(wallet, ref, startedAt, expiresAt, format.extension)
   try store.set(key, decoded.success)
+  keepDetails(store, key, details) catch () => undefined
   if (!keepsGalleryMedia(true, try galleryHistoryOn(wallet), startedAt, try clearedAt(wallet))) {
-    try store.remove(key)
+    try removeKeys(store, [key, detailsKey(key)])
     return
   }
   const items = (try galleryKeys(wallet, try store.keys, now)).filter(({ entry }) => entry.kind == "image")
-  try removeKeys(store, items.slice(galleryLimit).map(({ key }) => key))
+  try removeKeys(store, items.slice(galleryLimit).flatMap(({ key }) => [key, detailsKey(key)]))
 }
 
 export effect function readGalleryImage(wallet: string, ref: string, started: string, expires: string, extension: string) {

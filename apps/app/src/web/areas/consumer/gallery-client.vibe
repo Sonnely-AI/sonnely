@@ -41,3 +41,23 @@ export function watchGallery(signal: AbortSignal, publish: (snapshot: GallerySna
     }
   }, { signal })
 }
+
+const previewSchema = z.object({ details: z.object({
+  prompt: z.string(),
+  model: z.string(),
+  seconds: z.number().int().positive().optional(),
+}).nullable() })
+
+export type GalleryPreview =
+  | { status: "ready"; details: z.infer<typeof previewSchema>["details"] }
+  | { status: "missing" | "unavailable" }
+
+export function readGalleryPreview(ref: string, signal: AbortSignal) {
+  return runPromise(effect {
+    const response = requestJson(`${galleryPath}/preview/${encodeURIComponent(ref)}`, { method: "GET", signal }) catch () => undefined
+    if (response?.status == 401 || response?.status == 404) return { status: "missing" } as const
+    if (!response?.ok) return { status: "unavailable" } as const
+    const parsed = try Effect.try(() => previewSchema.safeParse(response.value))
+    return parsed.success ? { status: "ready", details: parsed.data.details } as const : { status: "unavailable" } as const
+  }, { signal })
+}

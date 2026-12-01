@@ -139,8 +139,8 @@ export function selectChat(input: ChatInput, config: ProviderConfiguration): Res
     const capable = capabilities(input.model, provider, config.agent);
     if (!row || !route) last = bad(404, "The requested model is unavailable on this provider.");
     else if (fallback && row.route !== "private-tee") last = bad(400, "Private failover requires a Private TEE route.");
-    else if (requirements.tools && !capable.tools) last = bad(400, "Tool calling is unavailable on this route. Check /v1/models.");
-    else if (requirements.structured && !capable.structured_outputs) last = bad(400, "Structured outputs are unavailable on this route. Check /v1/models.");
+    else if (requirements.tools && !capable.tools) last = bad(400, "Tool calling is unavailable on this route. Check /api/sonnely/v1/models.");
+    else if (requirements.structured && !capable.structured_outputs) last = bad(400, "Structured outputs are unavailable on this route. Check /api/sonnely/v1/models.");
     else if (!key) last = bad(503, "Managed inference is awaiting provider activation.");
     else if (input.max_cost_microusd !== undefined && estimate > input.max_cost_microusd) last = bad(400, "The estimated reservation exceeds max_cost_microusd.");
     else return [{ provider, key, upstreamModel: row.upstreamId, privacyRoute: row.route, rate: route, estimate }];

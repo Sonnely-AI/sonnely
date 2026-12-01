@@ -6,6 +6,7 @@ import { catalog } from "../../../../gen/app__console__catalog.ts";
 import { WorkspaceHeading, formatRate } from "./bits.tsx";
 import { groupCatalog, type CanonicalModel } from "../site/catalog-groups.ts";
 import { CatalogControls } from "../site/CatalogControls.tsx";
+import { modelPlaygroundHref, providerOfSlug } from "../site/data.ts";
 import {
   CatalogCards,
   type CatalogDisplayEntry,
@@ -92,6 +93,7 @@ function workloadLabel(model: CatalogModel) {
 }
 
 function displayEntry(model: CatalogModel): CatalogDisplayEntry {
+  const provider = providerOfSlug[model.provider];
   return {
     key: model.provider + "/" + model.upstreamId,
     provider: model.provider,
@@ -114,7 +116,7 @@ function displayEntry(model: CatalogModel): CatalogDisplayEntry {
       endpointPath: route.endpoint,
       docsHref: endpointDocs(route.endpoint),
       modelId: route.modelId,
-      chatHref: route.endpoint === "chat/completions" ? "/console/chat?model=" + encodeURIComponent(route.modelId) : undefined,
+      chatHref: route.endpoint === "chat/completions" && provider ? modelPlaygroundHref(route.modelId, provider) : undefined,
       rates: rateLabels.flatMap(([key, label]) =>
         route[key] < 0
           ? []

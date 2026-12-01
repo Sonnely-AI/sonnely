@@ -43,7 +43,7 @@ function PreferencesPanel({ settings, chooseTheme }: { settings: Remote<Console>
           <ThemeSwitch choose={(theme) => void chooseTheme(theme)} />
         </div>
         <div className={rowClass}>
-          <PreferenceCopy title="Ambient motion">Animate the background and the homepage request trace.</PreferenceCopy>
+          <PreferenceCopy title="Ambient motion">Animate the workspace and homepage backgrounds.</PreferenceCopy>
           <MotionSwitch />
         </div>
         <div className={rowClass}>
@@ -56,9 +56,8 @@ function PreferencesPanel({ settings, chooseTheme }: { settings: Remote<Console>
         </div>
         <div className={rowClass}>
           <PreferenceCopy title="Chat history">
-            Keep playground conversations server-side under your wallet, so they reopen on any device. Off, new
-            conversations live in the browser session only and are never written to the server. Already-kept
-            conversations stay until you clear them below.
+            Save conversations and recent gallery media under your wallet. Turning this off keeps new conversations
+            in this browser and hides the gallery. Previously saved items remain until you clear them or they expire.
           </PreferenceCopy>
           <Checkbox
             aria-label="Chat history"

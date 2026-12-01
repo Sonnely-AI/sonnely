@@ -95,25 +95,35 @@ export function chatModelRoute(entry: CatalogEntry): Route | undefined {
 
 export const endpointIds = Object.keys(workloadNames) as Endpoint[];
 
+const liveChatRouteSchema = z.looseObject({
+  provider: z.string(),
+  capabilities: z.object({ tools: z.boolean(), structured_outputs: z.boolean() }).optional(),
+});
+
 const liveModelsSchema = z.looseObject({
   data: z.array(z.looseObject({
     id: z.string(),
-    sonnely: z.looseObject({ routes: z.array(z.looseObject({ provider: z.string() })) }),
+    sonnely: z.looseObject({ routes: z.array(liveChatRouteSchema) }),
   })),
 });
 
 const liveInventorySchema = z.looseObject({ providers: z.array(z.string()) });
+type LiveChatRoute = z.infer<typeof liveChatRouteSchema>;
 
 export interface LiveAvailability {
   readonly loaded: boolean;
-  readonly chatModelIds: ReadonlySet<string>;
+  readonly chatRoutes: ReadonlyMap<string, LiveChatRoute>;
   readonly providers: ReadonlySet<string>;
 }
 
-const unloaded: LiveAvailability = { loaded: false, chatModelIds: new Set(), providers: new Set() };
+const unloaded: LiveAvailability = { loaded: false, chatRoutes: new Map(), providers: new Set() };
 let liveSnapshot: LiveAvailability = unloaded;
 const liveListeners = new Set<() => void>();
 let liveRequested = false;
+
+function chatRouteKey(modelId: string, provider: string) {
+  return provider + "/" + modelId;
+}
 
 async function loadAvailability() {
   try {
@@ -127,7 +137,9 @@ async function loadAvailability() {
     if (!models.success || !inventory.success) return;
     liveSnapshot = {
       loaded: true,
-      chatModelIds: new Set(models.data.data.filter((model) => model.sonnely.routes.length > 0).map((model) => model.id)),
+      chatRoutes: new Map(models.data.data.flatMap((model) => model.sonnely.routes.map(
+        (route) => [chatRouteKey(model.id, route.provider), route] as const,
+      ))),
       providers: new Set(inventory.data.providers),
     };
     for (const notify of liveListeners) notify();
@@ -149,8 +161,12 @@ export function useLiveAvailability(): LiveAvailability {
   return useSyncExternalStore(subscribeLive, () => liveSnapshot, () => unloaded);
 }
 
-function routeServed(endpoint: Endpoint, modelId: string, provider: ProviderId, live: LiveAvailability) {
-  if (endpoint === "ChatCompletions") return live.chatModelIds.has(modelId);
+export function liveChatRoute(modelId: string, provider: ProviderId, live: LiveAvailability) {
+  return live.chatRoutes.get(chatRouteKey(modelId, providerSlugs[provider]));
+}
+
+export function routeServed(route: Route, provider: ProviderId, live: LiveAvailability) {
+  if (route.endpoint === "ChatCompletions") return liveChatRoute(route.modelId, provider, live) !== undefined;
   return live.providers.has(providerSlugs[provider]);
 }
 
@@ -159,7 +175,7 @@ type AvailabilityEntry = Pick<CatalogEntry, "provider" | "routes">;
 export function availabilityStatus(entry: AvailabilityEntry, live: LiveAvailability): CatalogStatus {
   if (entry.routes.length === 0) return { label: "Catalog only", tone: "muted" };
   if (!live.loaded) return { label: "Routed", tone: "info" };
-  const served = entry.routes.some((route) => routeServed(route.endpoint, route.modelId, entry.provider, live));
+  const served = entry.routes.some((route) => routeServed(route, entry.provider, live));
   return served ? { label: "Available", tone: "ok" } : { label: "Unavailable", tone: "warn" };
 }
 

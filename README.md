@@ -1,5 +1,7 @@
 # Sonnely
 
+[Open Sonnely](https://sonnely.com) · [Browse models](https://sonnely.com/models) · [Read the API docs](https://sonnely.com/docs/api)
+
 Sonnely offers one consumer workspace for private AI chat, image generation,
 and video creation alongside an open-source inference gateway. Open `/chat`
 and choose a tool in the message composer. The developer workspace at
@@ -93,8 +95,12 @@ billing.
 Choose Search docs to get links and excerpts from Sonnely’s documentation.
 The model selector follows the current mode. Image generation shows the
 selected model’s price and uses the same wallet and ledger as the developer
-Playground. Recent images stay in the current browser session and can be
-downloaded.
+Playground. Open the Chats tab in the left sidebar to resume a conversation.
+Gallery shows recent images and ready videos for the connected wallet while
+history is enabled. Select an item to preview or download it and see its
+generation time, model, saved prompt, and clip length when available. Saved
+images expire after one hour. Clearing chat history removes gallery items
+and their details.
 
 Image and Video have shareable mode links at `/chat?mode=image` and
 `/chat?mode=video`. The input keeps its draft when switching tools. Video
@@ -382,4 +388,6 @@ and [provider content rules](https://nureta.ai/en/guide/nsfw-video-generation-ap
 | `apps/app/` | The application: VibeLang server + React areas in `src/web/areas/` |
 | `packages/design-system/` | Sonnely's design tokens (oklch palette, Geist fonts) |
 | `packages/ui/` | Shared shadcn-style components |
+| [Python SDK](sdk/python/pyproject.toml) | Source for the Python client and its PyPI build |
+| `public/sdk/` | Versioned SDK downloads linked from the [SDK guide](https://sonnely.com/docs/sdks) |
 | [pnpm workspace catalog](pnpm-workspace.yaml) | Pinned Vibestack compiler and Studio packages |

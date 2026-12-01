@@ -299,36 +299,105 @@ function focusHistoryPanel(panel: HTMLElement | null) {
   panel?.focus({ preventScroll: true });
 }
 
-function HistorySidebar({
-  activeId,
-  busy,
-  current,
-  historyOn,
-  historyButtonRef,
-  onClose,
-  onNew,
-  onOpen,
-  open,
-  onRemove,
-  onSearch,
-  search,
-  surface,
-  threads,
-}: {
+type HistoryContentsProps = {
   activeId: string | undefined;
   busy: boolean;
   current: Thread | undefined;
   historyOn: boolean;
-  historyButtonRef: RefObject<HTMLButtonElement | null>;
-  onClose: () => void;
-  onNew: () => void;
   onOpen: (id: string) => void;
-  open: boolean;
+  onNavigate?: () => void;
   onRemove: (id: string) => void;
   onSearch: (value: string) => void;
   search: string;
   surface: ChatSurface;
   threads: Thread[];
+  signedIn: boolean;
+};
+
+function HistoryContents({ activeId, busy, current, historyOn, onOpen, onNavigate, onRemove, onSearch, search, surface, threads, signedIn }: HistoryContentsProps) {
+  return (
+    <>
+      <SearchField
+        className="my-2"
+        inputClassName={cn(chatControlClass, "text-sm")}
+        aria-label="Search conversations"
+        placeholder="Search conversations"
+        value={search}
+        onChange={(event) => onSearch(event.target.value)}
+      />
+      {threads.length ? (
+        threads
+          .filter((thread) => thread.messages[0]?.content.toLowerCase().includes(search.toLowerCase()))
+          .map((thread) => {
+            const title = thread.messages[0]?.content || "Untitled chat";
+            return (
+              <div data-chat-part="thread-item" className="my-1 grid grid-cols-[minmax(0,_1fr)_auto] gap-1" key={thread.id}>
+                <Button
+                  type="button"
+                  variant={thread.id === activeId ? "secondary" : "ghost"}
+                  className={cn(chatControlClass, "h-auto justify-start truncate rounded-compact border-0 px-2 text-left text-sm font-normal", thread.id === activeId ? "bg-secondary" : "bg-transparent")}
+                  disabled={busy}
+                  aria-label={title}
+                  aria-current={thread.id === activeId ? "true" : undefined}
+                  onClick={() => {
+                    onNavigate?.();
+                    onOpen(thread.id);
+                  }}
+                >
+                  <span className="truncate">{title}</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className={chatIconControlClass}
+                  aria-label={"Delete " + title}
+                  disabled={busy}
+                  onClick={() => onRemove(thread.id)}
+                >
+                  <Trash2 size={14} />
+                </Button>
+              </div>
+            );
+          })
+      ) : (
+        <p className="mt-2 text-xs text-muted-foreground">
+          {surface === "consumer" && !signedIn ? "Connect a wallet to see your conversations." : historyOn
+            ? surface === "consumer"
+              ? "Your conversations appear here. History is saved to your workspace."
+              : "Your conversations appear here. History is kept server-side in this workspace."
+            : "Your conversations appear here. With chat history off they last only for this browser session."}
+        </p>
+      )}
+      {!!current?.messages.length && (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          <Button variant="outline" size="sm" type="button" className={chatControlClass} onClick={() => downloadTranscript(current)} disabled={busy}>
+            <Download size={16} aria-hidden="true" /> Export
+          </Button>
+          <CopyButton value={transcript(current, "txt")} label="Copy transcript" className={chatControlClass} />
+        </div>
+      )}
+      {surface === "developer" && (
+        <a data-chat-link className={cn(chatControlClass, "mt-2 inline-flex items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline")} href="/console/keys">
+          <KeyRound size={15} /> Set up API access
+        </a>
+      )}
+    </>
+  );
+}
+
+function HistorySidebar({
+  history,
+  historyButtonRef,
+  onClose,
+  onNew,
+  open,
+}: {
+  history: HistoryContentsProps;
+  historyButtonRef: RefObject<HTMLButtonElement | null>;
+  onClose: () => void;
+  onNew: () => void;
+  open: boolean;
 }) {
   function dismiss() {
     onClose();
@@ -353,7 +422,7 @@ function HistorySidebar({
       <div className="flex items-center justify-between gap-2">
         <strong className="text-[13px] leading-[calc(10/7)]">Conversations</strong>
         <div className="flex items-center gap-1">
-          <Button type="button" variant="outline" size="icon" className={chatIconControlClass} aria-label="New chat" onClick={onNew} disabled={busy}>
+          <Button type="button" variant="outline" size="icon" className={chatIconControlClass} aria-label="New chat" onClick={onNew} disabled={history.busy}>
             <Plus size={18} aria-hidden="true" />
           </Button>
           <Button type="button" variant="ghost" size="icon" className={chatIconControlClass} aria-label="Close history" onClick={dismiss}>
@@ -361,68 +430,7 @@ function HistorySidebar({
           </Button>
         </div>
       </div>
-      <SearchField
-        className="my-2"
-        inputClassName={cn(chatControlClass, "text-sm")}
-        aria-label="Search conversations"
-        placeholder="Search conversations"
-        value={search}
-        onChange={(event) => onSearch(event.target.value)}
-      />
-      {threads.length ? (
-        threads
-          .filter((thread) => thread.messages[0]?.content.toLowerCase().includes(search.toLowerCase()))
-          .map((thread) => {
-            const title = thread.messages[0]?.content || "Untitled chat";
-            return (
-              <div data-chat-part="thread-item" className="my-1 grid grid-cols-[minmax(0,_1fr)_auto] gap-1" key={thread.id}>
-                <Button
-                  type="button"
-                  variant={thread.id === activeId ? "secondary" : "ghost"}
-                  className={cn(chatControlClass, "h-auto justify-start truncate rounded-compact border-0 px-2 text-left text-sm font-normal", thread.id === activeId ? "bg-secondary" : "bg-transparent")}
-                  disabled={busy}
-                  aria-label={title}
-                  aria-current={thread.id === activeId ? "true" : undefined}
-                  onClick={() => onOpen(thread.id)}
-                >
-                  <span className="truncate">{title}</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className={chatIconControlClass}
-                  aria-label={"Delete " + title}
-                  disabled={busy}
-                  onClick={() => onRemove(thread.id)}
-                >
-                  <Trash2 size={14} />
-                </Button>
-              </div>
-            );
-          })
-      ) : (
-        <p className="mt-2 text-xs text-muted-foreground">
-          {historyOn
-            ? surface === "consumer"
-              ? "Your conversations appear here. History is saved to your workspace."
-              : "Your conversations appear here. History is kept server-side in this workspace."
-            : "Your conversations appear here. With chat history off they last only for this browser session."}
-        </p>
-      )}
-      {!!current?.messages.length && (
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          <Button variant="outline" size="sm" type="button" className={chatControlClass} onClick={() => downloadTranscript(current)} disabled={busy}>
-            <Download size={16} aria-hidden="true" /> Export
-          </Button>
-          <CopyButton value={transcript(current, "txt")} label="Copy transcript" className={chatControlClass} />
-        </div>
-      )}
-      {surface === "developer" && (
-        <a data-chat-link className={cn(chatControlClass, "mt-2 inline-flex items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline")} href="/console/keys">
-          <KeyRound size={15} /> Set up API access
-        </a>
-      )}
+      <HistoryContents {...history} />
     </aside>
   );
 }
@@ -456,6 +464,7 @@ function ChatToolbar({
   historyButtonRef,
   onHistory,
   onNew,
+  separateHistory,
   surface,
 }: {
   busy: boolean;
@@ -464,11 +473,12 @@ function ChatToolbar({
   historyButtonRef: RefObject<HTMLButtonElement | null>;
   onHistory: () => void;
   onNew: () => void;
+  separateHistory: boolean;
   surface: ChatSurface;
 }) {
   const tools = (
     <div data-chat-part="tools" className="flex shrink-0 justify-end gap-1.5">
-      <Button
+      {separateHistory && <Button
         variant="outline"
         size="sm"
         type="button"
@@ -480,7 +490,7 @@ function ChatToolbar({
         aria-controls="playground-history"
       >
         <History size={16} aria-hidden="true" /> <span className="max-md:hidden">History</span>
-      </Button>
+      </Button>}
       <Button variant="outline" size="sm" type="button" className={toolsButtonClass} aria-label="New chat" onClick={onNew} disabled={busy}>
         <Plus size={16} aria-hidden="true" /> <span className="max-md:hidden">New chat</span>
       </Button>
@@ -905,9 +915,24 @@ function ChatPrivacyNote({ historyOn, signedIn, surface }: { historyOn: boolean;
   );
 }
 
-type ChatPlaygroundProps = { notices?: ReactNode; surface: ChatSurface; composer?: ChatComposer };
+type ChatLayout = (content: ReactNode, conversations: (onNavigate?: () => void) => ReactNode) => ReactNode;
+type ChatPlaygroundProps = { notices?: ReactNode; surface: ChatSurface; composer?: ChatComposer; workspaceLayout?: ChatLayout };
 
-function ChatPlayground({ local, notices, surface, composer }: ChatPlaygroundProps & { local?: LocalChat }) {
+function playgroundHandoff(search: string) {
+  const params = new URLSearchParams(search);
+  const wanted = params.get("model");
+  if (!wanted) return undefined;
+  const provider = params.get("provider");
+  const model = models.find((entry) => entry.id === wanted);
+  const route = model?.routes.find((entry) => entry.provider === provider);
+  params.delete("model");
+  params.delete("provider");
+  const remaining = params.toString();
+  const unavailable = provider !== null && route === undefined;
+  return { model: unavailable ? undefined : model?.id, provider: route?.provider, unavailable, search: remaining ? "?" + remaining : "" };
+}
+
+function ChatPlayground({ local, notices, surface, composer, workspaceLayout }: ChatPlaygroundProps & { local?: LocalChat }) {
   const consumer = surface === "consumer";
   const settings = useRemote("console");
   const remote = useRemote("console__chat", local?.login.digest);
@@ -955,13 +980,12 @@ function ChatPlayground({ local, notices, surface, composer }: ChatPlaygroundPro
   function noteModelHandoff(node: HTMLDivElement | null) {
     if (!node || !ready || handoffSentRef.current) return;
     handoffSentRef.current = true;
-    const params = new URLSearchParams(window.location.search);
-    const wanted = params.get("model");
-    if (!wanted) return;
-    if (models.some((entry) => entry.id === wanted)) void chat.send({ type: "pickModel", model: wanted });
-    params.delete("model");
-    const searchText = params.toString();
-    window.history.replaceState(window.history.state, "", window.location.pathname + (searchText ? "?" + searchText : "") + window.location.hash);
+    const handoff = playgroundHandoff(window.location.search);
+    if (!handoff) return;
+    if (handoff.model && handoff.model !== model) void chat.send({ type: "pickModel", model: handoff.model });
+    if (handoff.provider) rememberSelection({ ...selection, provider: handoff.provider, fallbacks: [] });
+    if (handoff.unavailable) setError("The requested model and provider route is unavailable. Choose a route in the model selector.");
+    window.history.replaceState(window.history.state, "", window.location.pathname + handoff.search + window.location.hash);
   }
 
   function rememberSelection(next: Selection) {
@@ -969,13 +993,17 @@ function ChatPlayground({ local, notices, surface, composer }: ChatPlaygroundPro
     writeDeviceValue("sonnely.playground.selection", JSON.stringify(next));
   }
 
-  function start() {
-    void chat.send({ type: "newChat" });
+  function resetThreadView() {
     setShowHistory(false);
     setSample(null);
-    setText("");
     setError("");
     setEditIndex(null);
+  }
+
+  function start() {
+    void chat.send({ type: "newChat" });
+    resetThreadView();
+    setText("");
   }
 
   const streamTurn = (id: string, runModel: string, controller: AbortController, login: PrivateChatSession) =>
@@ -1066,30 +1094,19 @@ function ChatPlayground({ local, notices, surface, composer }: ChatPlaygroundPro
 
   function openThread(id: string) {
     void chat.send({ type: "open", id });
-    setSample(null);
-    setShowHistory(false);
+    resetThreadView();
     composerRef.current?.focus({ preventScroll: true });
-    setError("");
-    setEditIndex(null);
   }
-  return (
+  const history: HistoryContentsProps = {
+    activeId: state?.active, current: activeSample ? undefined : current, threads: state?.threads ?? [],
+    historyOn, busy, signedIn, surface,
+    search, onSearch: setSearch, onOpen: openThread,
+    onRemove: (id) => void chat.send({ type: "remove", id }),
+  };
+  const content = (
     <div ref={noteModelHandoff} data-chat-part="layout" className={conversationLayoutClass} data-history={showHistory ? "open" : undefined}>
-      <HistorySidebar
-        activeId={state?.active}
-        busy={busy}
-        current={activeSample ? undefined : current}
-        historyOn={historyOn}
-        historyButtonRef={historyButtonRef}
-        onClose={() => setShowHistory(false)}
-        onNew={start}
-        onOpen={openThread}
-        open={showHistory}
-        onRemove={(id) => void chat.send({ type: "remove", id })}
-        onSearch={setSearch}
-        search={search}
-        surface={surface}
-        threads={state?.threads ?? []}
-      />
+      {!workspaceLayout && <HistorySidebar history={history} open={showHistory} historyButtonRef={historyButtonRef}
+        onClose={() => setShowHistory(false)} onNew={start} />}
       <section data-chat-part="main" className={mainClass}>
         <ChatToolbar
           busy={busy}
@@ -1098,6 +1115,7 @@ function ChatPlayground({ local, notices, surface, composer }: ChatPlaygroundPro
           historyButtonRef={historyButtonRef}
           onHistory={() => setShowHistory(!showHistory)}
           onNew={start}
+          separateHistory={workspaceLayout === undefined}
           surface={surface}
         />
         <ChatTranscript key={activeSample ? `sample:${sample}` : `thread:${current?.id ?? ""}`}
@@ -1163,6 +1181,9 @@ function ChatPlayground({ local, notices, surface, composer }: ChatPlaygroundPro
       </section>
     </div>
   );
+  return workspaceLayout
+    ? workspaceLayout(content, (onNavigate) => <HistoryContents {...history} onNavigate={onNavigate} />)
+    : content;
 }
 
 function SignedChat({ login, ...props }: ChatPlaygroundProps & { login: PrivateChatSession }) {
@@ -1171,14 +1192,14 @@ function SignedChat({ login, ...props }: ChatPlaygroundProps & { login: PrivateC
   return <ChatPlayground local={{ login, view }} {...props} />;
 }
 
-export type ChatSectionProps = { notices?: ReactNode; composer?: ChatComposer | null; surface?: ChatSurface };
+export type ChatSectionProps = { notices?: ReactNode; composer?: ChatComposer | null; surface?: ChatSurface; workspaceLayout?: ChatLayout };
 
 /**
  * @design packages/design-system/design.md#layout-and-effects
  */
-export function ChatSection({ notices, composer, surface = "developer" }: ChatSectionProps) {
+export function ChatSection({ notices, composer, surface = "developer", workspaceLayout }: ChatSectionProps) {
   const { privateChat, revalidating } = useSession();
-  const workspace = { notices, surface, composer: composer ?? undefined };
+  const workspace = { notices, surface, composer: composer ?? undefined, workspaceLayout: surface === "consumer" ? workspaceLayout : undefined };
   const chat = privateChat ? <SignedChat login={privateChat} {...workspace} />
     : <ChatPlayground {...workspace} />;
   if (surface === "consumer") {

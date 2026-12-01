@@ -82,8 +82,8 @@ export function PrivacyPage() {
   return (
     <LegalPage
       eyebrow="Privacy Notice · Sonnely"
-      title="What Sonnely sees, and what it never stores."
-      description="The privacy boundary of the gateway, the account records behind the console, and the choices you keep."
+      title="How Sonnely handles your data."
+      description="What the gateway and model providers receive, what your wallet stores with Sonnely, and what you can clear."
       rows={[
         ["Version", termsVersion],
         ["Usage ledger", "Metadata only, no prompt bodies"],
@@ -95,17 +95,18 @@ export function PrivacyPage() {
       <section>
         <h2 className={sectionHeading} id={privacySections[0][0]}>{privacySections[0][1]}</h2>
         <p>
-          Sonnely’s HTTPS gateway receives your prompt and forwards it to a confidential inference
-          provider for execution. The gateway does not provide end-to-end encryption from your
-          device to the model enclave. The Sonnely usage ledger stores request metadata, such as
-          model, token counts, charge, status, and request IDs. It does not store prompt or
-          response bodies. Console playground chat history — the prompts and answers of your
-          conversations — is stored server-side under your wallet so conversations reopen on any
-          device. It is ordinary service data held outside the confidential enclaves that run the
-          models. In Settings you can turn chat history off so new
-          conversations live only in your browser session, and you can erase the stored history at
-          any time. Contact us for the data handling terms that apply to the compute providers
-          that execute requests.
+          Sonnely’s HTTPS gateway receives your prompt and forwards it to the selected inference
+          provider. For confidential routes, encryption from your device ends at the gateway before
+          the request reaches the model enclave. The usage ledger records the model, token counts,
+          charge, status, and request IDs. It excludes prompt and response bodies. Chat history
+          is on by default and stores prompts and answers under your wallet so conversations can
+          reopen on other devices. Sonnely holds that history outside the model enclaves.
+        </p>
+        <p>
+          Video generation sends the prompt, model, duration, and aspect ratio to Nureta. Sonnely
+          does not verify an enclave for that route. Nureta processes the prompt and keeps the
+          output under its own retention policy. Sonnely requests deletion of the upstream task
+          after saving the clip for delivery. See <a href="https://developer.nureta.ai/docs/video#data-retention">Nureta’s video data retention</a>.
         </p>
       </section>
       <section>
@@ -115,7 +116,8 @@ export function PrivacyPage() {
           key metadata and hashes, and billing records. Solana transactions, wallet addresses, and
           transfer amounts are publicly visible on-chain. We use an HTTP-only session cookie and a
           wallet signature to sign you in. Sonnely does not need your recovery phrase or private
-          key.
+          key. If you confirm you are 18 or older for video, Sonnely saves that declaration and
+          its timestamp under your wallet. Sonnely does not collect an identity document for this step.
         </p>
       </section>
       <section>
@@ -145,9 +147,16 @@ export function PrivacyPage() {
       <section>
         <h2 className={sectionHeading} id={privacySections[4][0]}>{privacySections[4][1]}</h2>
         <p>
+          While history is on, the private Gallery keeps recent images and completed videos under
+          your wallet. New saved items include the prompt and when you started generating them.
+          Saved images expire after an hour. Saved videos expire when their delivery links expire.
+          Turning history off in Settings hides the Gallery and stops saving new media and chat
+          history. Clearing history removes saved conversations and Gallery entries, including their
+          prompts and saved images. Video links already issued remain available until they expire.
+        </p>
+        <p>
           Billing and security records may be kept to resolve disputes, prevent abuse, and meet
-          legal obligations. You can turn off or clear the chat history the server keeps for your
-          wallet in the console Settings, and revoke API keys in the console. To request access,
+          legal obligations. You can revoke API keys in the console. To request access,
           correction, or deletion of data that Sonnely
           controls, use <a href="/contact">Sonnely Support</a>. Sonnely cannot alter public
           blockchain records.
