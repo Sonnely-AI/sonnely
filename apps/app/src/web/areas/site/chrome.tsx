@@ -129,11 +129,12 @@ function SiteThemeCycle({ theme, choose }: ThemeControlProps) {
       className="size-11 shrink-0 rounded-full border-border bg-card p-0 text-foreground hover:border-ring/45 [@media(width<=1120px)]:w-full [@media(width<=1120px)]:justify-between [@media(width<=1120px)]:rounded-control [@media(width<=1120px)]:px-2.5 [@media(width<=1120px)]:text-sm"
       data-chrome-part="site-theme-cycle"
       data-theme-pos={theme}
-      aria-label={`Color theme: ${themeLabel[theme]}. Activate for ${themeLabel[next]}.`}
+      aria-label={`Color theme ${themeLabel[theme]}`}
+      aria-description={`Activate for ${themeLabel[next]}.`}
       title={`${themeLabel[theme]} theme`}
       onClick={() => choose(next)}
     >
-      <span className="[@media(width>1120px)]:hidden" aria-hidden="true">Color theme</span>
+      <span className="[@media(width>1120px)]:hidden" aria-hidden="true">Color theme</span>{" "}
       <span className="inline-flex items-center gap-2" aria-hidden="true">
         <span className="text-xs text-muted-foreground [@media(width>1120px)]:hidden">{themeLabel[theme]}</span>
         <Icon className="text-ring" size={18} />
