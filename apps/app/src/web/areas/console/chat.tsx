@@ -2,8 +2,9 @@ import { readDeviceValue, writeDeviceValue } from "../../device-store.vibe";
 import { CopyButton } from "../../../components/CopyButton.tsx";
 import { Effect, Exit } from "effect";
 import { createPortal } from "react-dom";
-import { useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
+import { useCallback, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import {
+  ArrowDown,
   ArrowUp,
   ArrowUpRight,
   AudioLines,
@@ -12,7 +13,9 @@ import {
   FileText,
   Fingerprint,
   History,
+  Image as ImageIcon,
   KeyRound,
+  MessageSquare,
   MapPin,
   Pencil,
   Plus,
@@ -21,6 +24,7 @@ import {
   Sparkles,
   Square,
   Trash2,
+  Video,
   Wallet,
   X,
 } from "lucide-react";
@@ -31,6 +35,8 @@ import type { Chat, Event as ChatEvent, Message, Thread } from "../../../../gen/
 import { MarkdownContent } from "../../syntax.tsx";
 import { SearchField } from "../../search.tsx";
 import { useRemote } from "../../remote.ts";
+import { chatPath } from "../../routes.ts";
+import type { ChatComposer } from "../consumer/composer-tool.ts";
 import { useSession, type PrivateChatSession } from "../../session.ts";
 import type { ReceiptEnvelope } from "../site/receipt.ts";
 import { Playground, usePlaygroundControls } from "./playground.tsx";
@@ -162,7 +168,6 @@ const consumerSamples: Sample[] = [
 ];
 
 type ChatSurface = "consumer" | "developer";
-type ChatDraft = { text: string; write: (text: string) => void };
 
 type ChatView = { state: Chat | undefined; send: (event: ChatEvent) => Promise<boolean> };
 
@@ -453,6 +458,7 @@ function ChatToolbar({
   historyOpen,
   historyButtonRef,
   model,
+  mode,
   onHistory,
   onNew,
   onRoute,
@@ -465,6 +471,7 @@ function ChatToolbar({
   historyOpen: boolean;
   historyButtonRef: RefObject<HTMLButtonElement | null>;
   model: string;
+  mode?: ChatComposer["mode"];
   onHistory: () => void;
   onNew: () => void;
   onRoute: (model: string, provider: ProviderId, fallbacks: ProviderId[]) => void;
@@ -491,9 +498,20 @@ function ChatToolbar({
       </Button>
     </div>
   );
+  const picker = (
+    <PlaygroundRoute
+      model={model}
+      provider={provider}
+      fallbacks={fallbacks}
+      availableProviders={[...providerIds]}
+      disabled={busy}
+      onChange={onRoute}
+    />
+  );
   if (surface === "consumer") {
     return (
-      <div data-chat-part="controls" className="mb-3 flex min-w-0 justify-end [&_button]:min-h-11">
+      <div data-chat-part="controls" className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2 [&_button]:min-h-11">
+        {(mode === undefined || mode === "Text") && picker}
         {tools}
       </div>
     );
@@ -501,14 +519,7 @@ function ChatToolbar({
   if (!controls.chat || !controls.mount) return null;
   return createPortal(
     <div data-chat-part="controls" className="flex min-w-0 flex-1 flex-wrap items-center gap-2 [&_button]:min-h-11 [@media(width<=700px)]:grid [@media(width<=700px)]:grid-cols-[minmax(0,_1fr)_auto]">
-      <PlaygroundRoute
-        model={model}
-        provider={provider}
-        fallbacks={fallbacks}
-        availableProviders={[...providerIds]}
-        disabled={busy}
-        onChange={onRoute}
-      />
+      {picker}
       {tools}
     </div>,
     controls.mount,
@@ -580,15 +591,16 @@ function MessageFooter({
   );
 }
 
-function attachTranscript(viewport: HTMLDivElement | null) {
+function attachTranscript(viewport: HTMLDivElement, onAway: (away: boolean) => void) {
   const content = viewport?.firstElementChild;
-  if (!viewport || !content) return;
+  if (!content) return;
   let followingLatest = true;
   let transcriptHeight = viewport.scrollHeight;
   let viewportHeight = viewport.clientHeight;
   const recordPosition = () => {
     if (viewport.scrollHeight !== transcriptHeight || viewport.clientHeight !== viewportHeight) return;
     followingLatest = transcriptHeight - viewport.scrollTop - viewportHeight <= 24;
+    onAway(!followingLatest);
   };
   const observer = new ResizeObserver(() => {
     transcriptHeight = viewport.scrollHeight;
@@ -605,20 +617,39 @@ function attachTranscript(viewport: HTMLDivElement | null) {
 }
 
 function ChatTranscript({ hasMessages, notices, children }: { hasMessages: boolean; notices: ReactNode; children: ReactNode }) {
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const [away, setAway] = useState(false);
+  const attach = useCallback((node: HTMLDivElement | null) => {
+    viewportRef.current = node;
+    if (node && hasMessages) return attachTranscript(node, setAway);
+  }, [hasMessages]);
   return (
-    <div
-      ref={hasMessages ? attachTranscript : undefined}
-      data-chat-part="transcript"
-      className="relative min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-      role="region"
-      aria-label="Messages"
-      tabIndex={0}
-    >
-      <div className="flow-root">
-        {!hasMessages && notices}
-        {children}
-        {hasMessages && notices}
+    <div className="relative min-h-0 min-w-0 flex-1">
+      <div
+        ref={attach}
+        data-chat-part="transcript"
+        className="absolute inset-0 overflow-y-auto overscroll-y-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        role="region"
+        aria-label="Messages"
+        tabIndex={0}
+      >
+        <div className="flow-root" role="log" aria-label="Conversation" aria-live="off">
+          {!hasMessages && notices}
+          {children}
+          {hasMessages && notices}
+        </div>
       </div>
+      {hasMessages && away && (
+        <Button type="button" size="sm" variant="outline" className="absolute inset-s-1/2 bottom-2 z-1 min-h-9 -translate-x-1/2 shadow-md"
+          onClick={() => {
+            const node = viewportRef.current;
+            if (!node) return;
+            node.scrollTop = node.scrollHeight;
+            node.focus({ preventScroll: true });
+          }}>
+          <ArrowDown size={15} aria-hidden="true" /> Latest messages
+        </Button>
+      )}
     </div>
   );
 }
@@ -693,10 +724,29 @@ function MessageList({
   );
 }
 
+const composerModes = [
+  { mode: "Text", label: "Chat", Icon: MessageSquare },
+  { mode: "Image", label: "Image", Icon: ImageIcon },
+  { mode: "Video", label: "Video", Icon: Video },
+] as const;
+
+function ComposerModes({ mode }: Pick<ChatComposer, "mode">) {
+  return (
+    <nav aria-label="Composer mode" className="flex flex-wrap items-center gap-0.5">
+      {composerModes.map(({ mode: value, label, Icon }) => (
+        <Button asChild key={value} size="sm" variant={mode === value ? "secondary" : "ghost"} className="min-h-9 gap-1.5 px-2">
+          <a href={chatPath(value)} aria-current={mode === value ? "page" : undefined}><Icon size={15} aria-hidden="true" />{label}</a>
+        </Button>
+      ))}
+    </nav>
+  );
+}
+
 function ComposerPanel({
   abortRef,
   busy,
   children,
+  composer,
   composerRef,
   editing,
   onCancelEdit,
@@ -709,6 +759,7 @@ function ComposerPanel({
   abortRef: React.RefObject<AbortController | null>;
   busy: boolean;
   children: ReactNode;
+  composer?: ChatComposer;
   composerRef: React.RefObject<HTMLTextAreaElement | null>;
   editing: boolean;
   onCancelEdit: () => void;
@@ -718,9 +769,26 @@ function ComposerPanel({
   routeReady: boolean;
   text: string;
 }) {
+  const tool = composer?.selected;
+  const draft = text.trim();
+  const canSend = !busy && Boolean(draft) && (tool ? tool.canSubmit(draft) : ready && routeReady);
+  const cancel = tool?.cancel;
+  const action = tool?.actionLabel ?? "Send message";
+  const placeholder = composer?.mode === "Image" ? "Describe the image…" : composer?.mode === "Video" ? "Describe the video…"
+    : tool ? "Search Sonnely documentation…" : "Ask a question or describe a task…";
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    if (!tool) return onSubmit(event);
+    event.preventDefault();
+    if (canSend && await tool.submit(draft) && composerRef.current?.value === text) {
+      onCancelEdit();
+      onText("");
+    }
+  }
+
   return (
     <div data-chat-part="entry" className={entryClass}>
-      {editing && (
+      {editing && !tool && (
         <p data-chat-part="editing" className={cn("flex items-center justify-between gap-2.5 m-0 [padding:8px_14px]", "[[data-console-playground]_&]:[border-bottom:1px_solid_var(--border)] [[data-console-playground]_&]:text-muted-foreground [[data-console-playground]_&]:text-[0.78rem]")} role="status">
           <span>Editing an earlier message. Sending replaces it and anything after it.</span>
           <Button type="button" variant="ghost" size="sm" data-chat-part="history-save" className={historySaveClass} onClick={onCancelEdit}>
@@ -728,29 +796,31 @@ function ComposerPanel({
           </Button>
         </p>
       )}
-      <form id="playground-message-form" data-chat-part="composer" className="m-0 p-0 shadow-none" onSubmit={onSubmit}>
+      <form id="playground-message-form" data-chat-part="composer" className="m-0 p-0 shadow-none" onSubmit={(event) => void submit(event)}>
         <Textarea
           ref={composerRef}
           rows={3}
           value={text}
           onChange={(event) => onText(event.target.value)}
-          maxLength={12000}
+          maxLength={tool?.maxLength ?? 12000}
           aria-label="Message"
           enterKeyHint="send"
-          placeholder="Ask a question or describe a task…"
+          placeholder={placeholder}
           data-chat-part="composer-field"
           className={conversationMessageFieldClass}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && ready && text.trim() && !busy && routeReady) {
+            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && canSend) {
               event.preventDefault();
               event.currentTarget.form?.requestSubmit();
             }
           }}
         />
       </form>
-      <div data-chat-part="composer-controls" className="flex items-center justify-end gap-2 rounded-b-lg p-2 [border-block-start:0]">
+      {tool?.controls != null && <div className="px-3 pb-2">{tool.controls}</div>}
+      <div data-chat-part="composer-controls" className="flex flex-wrap items-center justify-end gap-2 rounded-b-lg p-2 [border-block-start:0]">
+        {composer && <div className="me-auto flex flex-wrap items-center gap-1"><ComposerModes mode={composer.mode} />{composer.options}</div>}
         {children}
-        {busy ? (
+        {busy || cancel ? (
           <Button
             variant="outline"
             type="button"
@@ -758,9 +828,10 @@ function ComposerPanel({
             className="min-h-11 flex-none px-[13px]"
             onClick={() => {
               composerRef.current?.focus({ preventScroll: true });
-              abortRef.current?.abort();
+              if (cancel && !busy) cancel();
+              else abortRef.current?.abort();
             }}
-            aria-label="Stop response"
+            aria-label={busy ? "Stop response" : "Cancel tool"}
           >
             <span>Stop</span>
             <Square size={13} aria-hidden="true" />
@@ -772,10 +843,10 @@ function ComposerPanel({
             form="playground-message-form"
             data-chat-part="send"
             className="min-h-11 flex-none px-[13px]"
-            aria-label="Send message"
-            disabled={!ready || !text.trim() || !routeReady}
+            aria-label={action}
+            disabled={!canSend}
           >
-            <span>Send</span>
+            <span className={tool ? "max-[420px]:sr-only" : undefined}>{tool?.actionLabel ?? "Send"}</span>
             <ArrowUp size={17} aria-hidden="true" />
           </Button>
         )}
@@ -787,7 +858,7 @@ function ComposerPanel({
 function EmptyPrompts({ options, onSelect }: { options: readonly Sample[]; onSelect: (index: number) => void }) {
   return (
     <section data-chat-part="starters" className="mt-5.5 grid gap-[9px]" aria-labelledby="playground-starters-title">
-      <h2 id="playground-starters-title" className={cn(welcomeHeadingClass, "text-muted-foreground")}>
+      <h2 id="playground-starters-title" className="text-sm font-medium text-muted-foreground">
         Try a sample
       </h2>
       <div data-chat-part="prompts" className="grid w-full grid-cols-3 gap-2 [@media(width<=700px)]:grid-cols-1">
@@ -827,7 +898,18 @@ function WorkloadShortcuts({ select }: { select: (endpoint: "audio/transcription
   );
 }
 
-function ChatWelcome({ consumer, onSample, ready, select }: { consumer: boolean; onSample: (index: number) => void; ready: boolean; select: (endpoint: "audio/transcriptions" | "convert/file" | "redact") => void }) {
+function ChatWelcome({ consumer, mode, onPrompt, onSample, ready, select }: { consumer: boolean; mode?: ChatComposer["mode"]; onPrompt: (prompt: string) => void; onSample: (index: number) => void; ready: boolean; select: (endpoint: "audio/transcriptions" | "convert/file" | "redact") => void }) {
+  if (mode === "Image" || mode === "Video") {
+    const prompt = mode === "Image" ? "Riverside rooftops at dawn in watercolor" : "A slow camera glide along a misty riverside at dawn";
+    return (
+      <div className="grid justify-items-center gap-4 py-10 text-center sm:py-16">
+        <h1 className={welcomeHeadingClass}>{mode === "Image" ? "Create an image" : "Create a video"}</h1>
+        <Button type="button" size="auto" variant="outline" className="min-h-10 max-w-full whitespace-normal px-3 py-2 text-sm" onClick={() => onPrompt(prompt)}>
+          {prompt}
+        </Button>
+      </div>
+    );
+  }
   return (
     <div data-chat-part="welcome" className="[margin:clamp(1rem,_9vh,_5rem)_0_1.25rem] [@media(width<=700px)]:mt-4">
       {consumer ? <h1 className={welcomeHeadingClass}>What’s on your mind?</h1> : <h2 className={welcomeHeadingClass}>What are you working on?</h2>}
@@ -853,7 +935,9 @@ function ChatPrivacyNote({ historyOn, signedIn, surface }: { historyOn: boolean;
   );
 }
 
-function ChatPlayground({ local, notices, surface, draft }: { local?: LocalChat; notices?: ReactNode; surface: ChatSurface; draft: ChatDraft | undefined }) {
+type ChatPlaygroundProps = { notices?: ReactNode; surface: ChatSurface; composer?: ChatComposer };
+
+function ChatPlayground({ local, notices, surface, composer }: ChatPlaygroundProps & { local?: LocalChat }) {
   const consumer = surface === "consumer";
   const settings = useRemote("console");
   const remote = useRemote("console__chat", local?.login.digest);
@@ -864,8 +948,8 @@ function ChatPlayground({ local, notices, surface, draft }: { local?: LocalChat;
   const state = chat.state;
   const [selection, setSelection] = useState(readSelection);
   const [localText, setLocalText] = useState("");
-  const text = draft?.text ?? localText;
-  const setText = draft?.write ?? setLocalText;
+  const text = composer?.draft.text ?? localText;
+  const setText = composer?.draft.write ?? setLocalText;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [editIndex, setEditIndex] = useState<number | null>(null);
@@ -923,7 +1007,6 @@ function ChatPlayground({ local, notices, surface, draft }: { local?: LocalChat;
     setText("");
     setError("");
     setEditIndex(null);
-    setLive(null);
   }
 
   const streamTurn = (id: string, runModel: string, controller: AbortController, login: PrivateChatSession) =>
@@ -1019,7 +1102,6 @@ function ChatPlayground({ local, notices, surface, draft }: { local?: LocalChat;
     composerRef.current?.focus({ preventScroll: true });
     setError("");
     setEditIndex(null);
-    setLive(null);
   }
   return (
     <div ref={noteModelHandoff} data-chat-part="layout" className={conversationLayoutClass} data-history={showHistory ? "open" : undefined}>
@@ -1055,9 +1137,9 @@ function ChatPlayground({ local, notices, surface, draft }: { local?: LocalChat;
             setError("");
           }}
           provider={selection.provider}
-          surface={surface}
+          surface={surface} mode={composer?.mode}
         />
-        <ChatTranscript key={activeSample ? `sample:${sample}` : `thread:${current?.id ?? ""}`} hasMessages={messages.length > 0} notices={consumer ? notices : controls.chat ? controls.notices : null}>
+        <ChatTranscript key={activeSample ? `sample:${sample}` : `thread:${current?.id ?? ""}`} hasMessages={messages.length > 0 || composer !== undefined} notices={consumer ? notices : controls.chat ? controls.notices : null}>
           {messages.length ? (
             <MessageList
               activeSample={activeSample}
@@ -1074,12 +1156,13 @@ function ChatPlayground({ local, notices, surface, draft }: { local?: LocalChat;
               surface={surface}
             />
           ) : (
-            <ChatWelcome consumer={consumer} ready={ready} select={controls.select} onSample={(index) => {
+            <ChatWelcome consumer={consumer} mode={composer?.mode} onPrompt={setText} ready={ready} select={controls.select} onSample={(index) => {
               setSample(index);
               setError("");
               setEditIndex(null);
             }} />
           )}
+          {composer?.results}
           <ChatPrivacyNote historyOn={historyOn} signedIn={signedIn} surface={surface} />
           {error && <Alert variant="destructive">{error}</Alert>}
         </ChatTranscript>
@@ -1088,6 +1171,7 @@ function ChatPlayground({ local, notices, surface, draft }: { local?: LocalChat;
           abortRef={abortRef}
           busy={busy}
           composerRef={composerRef}
+          composer={composer}
           editing={editIndex !== null}
           onCancelEdit={() => setEditIndex(null)}
           onSubmit={(event) => void sendMessage(event)}
@@ -1112,26 +1196,20 @@ function ChatPlayground({ local, notices, surface, draft }: { local?: LocalChat;
   );
 }
 
-function SignedChat({ login, notices, surface, draft }: { login: PrivateChatSession; notices?: ReactNode; surface: ChatSurface; draft: ChatDraft | undefined }) {
+function SignedChat({ login, ...props }: ChatPlaygroundProps & { login: PrivateChatSession }) {
   const { state, send } = useMachine(login.runtime);
   const view: ChatView = { state, send: async (event) => Exit.isSuccess(await send(event)) };
-  return <ChatPlayground local={{ login, view }} notices={notices} surface={surface} draft={draft} />;
+  return <ChatPlayground local={{ login, view }} {...props} />;
 }
 
 /**
  * @model spec/app/console/chat.md
  * @design packages/design-system/design.md#layout-and-effects
  */
-export function ChatSection({ notices, surface = "developer" }: { notices?: ReactNode; surface?: ChatSurface }) {
+export function ChatSection({ notices, composer, surface = "developer" }: { notices?: ReactNode; composer?: ChatComposer; surface?: ChatSurface }) {
   const { privateChat, revalidating } = useSession();
-  const [savedDraft, setSavedDraft] = useState<{ login: string | undefined; text: string }>();
-  const login = privateChat?.key;
-  const draft = surface === "consumer" ? {
-    text: savedDraft && (savedDraft.login === undefined || savedDraft.login === login) ? savedDraft.text : "",
-    write: (text: string) => setSavedDraft({ login, text }),
-  } : undefined;
-  const chat = privateChat ? <SignedChat login={privateChat} notices={notices} surface={surface} draft={draft} />
-    : <ChatPlayground notices={notices} surface={surface} draft={draft} />;
+  const chat = privateChat ? <SignedChat login={privateChat} notices={notices} surface={surface} composer={composer} />
+    : <ChatPlayground notices={notices} surface={surface} composer={composer} />;
   if (surface === "consumer") {
     return (
       <div className={cn(consolePlaygroundClass, "flex min-h-0 min-w-0 flex-1 flex-col")} data-console-playground="" hidden={revalidating}>

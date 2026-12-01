@@ -8,23 +8,24 @@ and back button speak for the same state the machine keeps.
 
 ### Pages and console sections
 
-Every page a visitor can be on. Chat and video have consumer pages. A console
-page is one of its sections. The admin section can name an admin area.
-`Journal` is the journal's index and `Post` one of its articles. `Model` carries
-the provider and the model ID. `Post` and `Doc` carry their slugs. `Verify` is
-the receipt inspector. Its pasted or uploaded receipt stays in the form.
-`Contact` is the contact page.
+Every page a visitor can open. Home links to Chat, Image, and Video in one
+consumer workspace. A console page is one of its sections, and Admin can name
+an area. `Model` carries its provider and model ID and `Doc` carries its slug.
+`Verify` is the receipt inspector. Its pasted or uploaded receipt stays in
+the form. `Contact` is the contact page. Retired Inference and Journal URLs
+show the missing-page recovery screen.
 
 ```quint
 type Section =
   | Chat | Catalog | Keys | Usage | Logs | Batch
   | Billing | Teams | Referrals | Support | Settings | Admin
 
+type ComposerMode = Text | Image | Video
+
 type Page =
-  | Home | ConsumerChat | ConsumerVideo
-  | Inference
+  | Home | ConsumerChat({ mode: ComposerMode })
   | Models | Pricing | Model({ provider: str, model: str })
-  | Status | Journal | Post({ slug: str }) | Privacy | Terms | Verify | Contact
+  | Status | Privacy | Terms | Verify | Contact
   | Docs | Doc({ slug: str })
   | Console({ section: Section, area: str })
   | Unknown
@@ -40,10 +41,11 @@ pure val initial: Nav = { page: Home, back: List() }
 
 ```quint
 pure val pageValues = Set(
-  Home, ConsumerChat, ConsumerVideo, Inference, Models, Pricing, Status, Journal, Privacy, Terms, Verify, Contact,
+  Home, ConsumerChat({ mode: Text }), ConsumerChat({ mode: Image }), ConsumerChat({ mode: Video }),
+  Models, Pricing, Status, Privacy, Terms, Verify, Contact,
   Docs,
   Model({ provider: "deepseek-ai", model: "DeepSeek-V4.1" }),
-  Post({ slug: "hello-world" }), Doc({ slug: "quickstart" }),
+  Doc({ slug: "quickstart" }),
   Console({ section: Chat, area: "" }), Console({ section: Admin, area: "crm" }),
   Unknown,
 )
@@ -90,4 +92,30 @@ pure def lawOpenThenBackReturns(n: Nav, page: Page): bool =
 
 ```quint
 pure def sometimesDeeperThanOne(n: Nav): bool = n.back.length() >= 2
+```
+
+## Story: Create from one composer
+
+> As a visitor, I want to open Chat, Image, or Video from Home or change the
+> tool in the message composer, so that I can use one workspace for creating.
+
+The same draft stays in the composer when changing tools. The workspace shows
+generation status, recovery actions, and completed media with the conversation.
+Search docs is an explicit read-only tool and returns links from the public
+documentation. Video requires a configured provider and an accepted quote.
+
+### Each composer tool has a link that reopens it
+
+Chat is the default. Image and Video use distinct mode names, so a copied
+link and browser Back restore the intended tool.
+
+```quint
+pure def modeSlug(mode: ComposerMode): str =
+  match mode { | Text => "" | Image => "image" | Video => "video" }
+
+pure def modeFromSlug(slug: str): ComposerMode =
+  if (slug == "image") Image else if (slug == "video") Video else Text
+
+pure def lawComposerLinkReopensMode(mode: ComposerMode): bool =
+  modeFromSlug(modeSlug(mode)) == mode
 ```

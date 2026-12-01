@@ -1,8 +1,9 @@
 # Sonnely
 
-Sonnely offers private AI chat and video creation alongside an open-source
-inference gateway. Open `/chat` or `/video` to use the consumer tools. The
-developer workspace at `/console/chat` keeps the API playground, key
+Sonnely offers one consumer workspace for private AI chat, image generation,
+and video creation alongside an open-source inference gateway. Open `/chat`
+and choose a tool in the message composer. The developer workspace at
+`/console/chat` keeps the API playground, key
 management, limits, and request logs. Sign in with a Solana wallet. Finalized
 USDC and SOL payments fund the same prepaid USD balance for both surfaces.
 
@@ -14,7 +15,7 @@ them is VibeLang on Effect 4. `pnpm check` simulates every machine, replays
 the generated code against the model, proves every obligation with Dafny,
 drives the HTTP shell against the spec, and explores the page with Bombadil.
 
-![Sonnely consumer homepage with Chat, Video, and Developers](.github/screenshots/sonnely-home.webp)
+![Sonnely consumer homepage](.github/screenshots/sonnely-home.webp)
 
 ## Getting started
 
@@ -28,8 +29,8 @@ pnpm build
 PORT=3010 node apps/app/dist/src/main.js
 ```
 
-Open [the local app](http://localhost:3010) and choose Chat or Video. The
-Developers link leads to the inference overview, API docs and workspace.
+Open [the local app](http://localhost:3010) and choose Chat, Image, or Video.
+The header links to the model catalog, documentation, and developer console.
 Connect a Solana Wallet Standard wallet and sign the one-time login message.
 Check the API with `curl -fsS http://localhost:3010/api/health`. In the developer
 workspace at `/console/chat`, open the account menu to switch wallets or sign out. In the console you can change workspace preferences, create a test
@@ -81,26 +82,29 @@ applied once. After `pnpm build`, run them with the account security journeys.
 pnpm -C apps/app exec vitest run test/admin-api.test.ts test/row-security.test.ts
 ```
 
-### Consumer video
+### Consumer composer
 
-A funded, signed-in wallet can check the current maximum price before
-ordering a five-second, landscape 720p clip. The quote uses the same USD
-balance as chat. The gateway checks the live quote again before reserving
-credits, and the video page shows the job status, private playback, and
-download when the result is ready. A finished clip is available for one hour.
+Chat streams text with Stop, edit, retry, and conversation history controls.
+Choose Search docs to get links and excerpts from Sonnely’s documentation in
+place of an inference request. Image generation shows the model’s fixed price
+and uses the same wallet and gateway ledger as the developer playground.
+Recent images stay in the current browser session and can be downloaded.
 
-Video availability requires the server-side `SONNELY_VENICE_API_KEY` for the
-[LongCat Distilled private provider route](https://venice.ai/models/longcat-distilled).
-The provider describes private processing as zero retention. Sonnely
-temporarily keeps the result for the signed-in wallet, and provider-side
-results can exist until retrieval and cleanup.
-[Venice privacy details](https://docs.venice.ai/overview/privacy)
+Image and Video have shareable mode links at `/chat?mode=image` and
+`/chat?mode=video`. The input keeps its draft when switching tools. Video
+checks provider availability, shows an upper-bound quote, asks for consent,
+and displays generation and private playback in the conversation. For a real
+provider, the model backend and its credentials must be configured on the
+server. The local integration tests use a simulated provider and exercise
+quote, reservation, settlement, and download through the actual HTTP shell.
 
-Before enabling live paid traffic, confirm downstream commercial use, the
-provider's content conditions and retention agreement, and the operational
-workflow for ambiguous provider submissions. Local tests exercise the real
-Sonnely HTTP and ledger flow against a simulated provider.
-[Venice terms](https://venice.ai/legal/tos)
+The composer follows Microsoft’s guidance on visible capabilities and
+recoverable errors, the W3C pattern for accessible chat updates, and the AI
+SDK tool guidance on showing execution state and requiring confirmation for
+sensitive actions.
+[Microsoft HAX](https://www.microsoft.com/en-us/haxtoolkit/ai-guidelines/)
+· [W3C chat accessibility](https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA23.html)
+· [Tool usage guidance](https://ai-sdk.dev/docs/ai-sdk-ui/chatbot-tool-usage)
 
 ## Verification
 

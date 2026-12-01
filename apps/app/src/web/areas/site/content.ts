@@ -3,11 +3,10 @@ import type { Endpoint, ProviderId } from "../../../../gen/app__models.ts";
 import { apiBasePath, apiOrigin, endpointPaths, providerSlugs } from "./data.ts";
 
 export const headerLinks = [
-  ["/inference", "Inference"],
+  ["/chat", "Chat"],
   ["/models", "Models"],
   ["/pricing", "Pricing"],
   ["/docs", "Docs"],
-  ["/blog", "Journal"],
   ["/contact", "Contact"],
 ] as const;
 
@@ -48,7 +47,7 @@ export const entryActions = {
 
 export const platformLinks = [
   {
-    href: "/inference",
+    href: "/docs/attestation",
     label: "Confidential inference",
     description: "Send a request, stream a completion, and follow its trace from routing to settlement.",
     icon: "Cpu",
@@ -142,7 +141,7 @@ const allFooterGroups = [
   {
     title: "Platform",
     links: [
-      ["/inference", "Confidential inference"],
+      ["/chat", "Chat"],
       ["/models", "Model catalog"],
       ["/pricing", "Pricing"],
       ["/console/chat", "Playground"],
@@ -161,7 +160,6 @@ const allFooterGroups = [
   {
     title: "Sonnely",
     links: [
-      ["/blog", "Journal"],
       ["/contact", "Support"],
     ],
   },

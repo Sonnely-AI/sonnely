@@ -1,4 +1,4 @@
-// spec/app/nav.md, "Story: Move around"; spec/app/billing/ledger.md, "Story: Move credit"
+// spec/app/gateway/index.md, "Story: Generate a private video with credits"; spec/app/billing/ledger.md, "Story: Move credit"
 import { useCallback, useRef, useState } from "react";
 import {
   lastVideoRef,
@@ -20,7 +20,6 @@ function pending(job: VideoJobView) {
 }
 
 export function useVideoWorkspace(wallet: string | undefined) {
-  const [prompt, setPrompt] = useState("");
   const [availability, setAvailability] = useState<Availability>("checking");
   const [quote, setQuote] = useState<number>();
   const [job, setJob] = useState<VideoJobView>();
@@ -30,7 +29,6 @@ export function useVideoWorkspace(wallet: string | undefined) {
   const operation = useRef<"quote" | "start" | undefined>(undefined);
   const unresolved = useRef<string | undefined>(undefined);
   const watcher = useRef<{ ref: string; signal: AbortSignal } | undefined>(undefined);
-  const previousWallet = useRef<string | undefined>(undefined);
 
   const watch = useCallback(async (ref: string, signal: AbortSignal, initial?: VideoJobView, linked = false) => {
     if (watcher.current?.ref === ref && watcher.current.signal === signal) return;
@@ -78,8 +76,6 @@ export function useVideoWorkspace(wallet: string | undefined) {
     operation.current = undefined;
     unresolved.current = undefined;
     watcher.current = undefined;
-    if (previousWallet.current && previousWallet.current !== wallet) setPrompt("");
-    previousWallet.current = wallet;
     const linked = wallet ? linkedVideoRef() : undefined;
     const ref = wallet && (linked ?? lastVideoRef(wallet, "attempt") ?? lastVideoRef(wallet, "job"));
     if (ref) {
@@ -114,11 +110,11 @@ export function useVideoWorkspace(wallet: string | undefined) {
     }
   }
 
-  async function submit() {
+  async function submit(prompt: string) {
     const signal = lifetime.current?.signal;
     const text = prompt.trim();
     if (!signal || signal.aborted || !wallet || quote === undefined || text === "" ||
-      availability !== "available" || operation.current || unresolved.current || (job && pending(job))) return;
+      availability !== "available" || operation.current || unresolved.current || (job && pending(job))) return false;
     operation.current = "start";
     setBusy("start");
     setError(undefined);
@@ -126,14 +122,15 @@ export function useVideoWorkspace(wallet: string | undefined) {
     rememberVideoRef(wallet, "attempt", ref);
     try {
       const started = await startVideo(ref, text, quote, wallet, signal);
-      if (signal.aborted) return;
+      if (signal.aborted) return false;
       setQuote(undefined);
       rememberVideoRef(wallet, "job", ref);
       rememberVideoRef(wallet, "attempt", "");
       setJob(started);
       if (pending(started)) void watch(ref, signal, started);
+      return true;
     } catch (failure) {
-      if (signal.aborted) return;
+      if (signal.aborted) return false;
       if (failure instanceof VideoRequestError && [400, 401, 402, 403, 409, 429].includes(failure.status)) {
         if (failure.status === 409) setQuote(undefined);
         setError(failure.message);
@@ -142,6 +139,7 @@ export function useVideoWorkspace(wallet: string | undefined) {
         setError("Checking whether generation started.");
         void watch(ref, signal);
       }
+      return false;
     } finally {
       if (!signal.aborted) {
         operation.current = undefined;
@@ -150,5 +148,5 @@ export function useVideoWorkspace(wallet: string | undefined) {
     }
   }
 
-  return { attach, availability, prompt, setPrompt, quote, requestQuote, submit, job, busy, error };
+  return { attach, availability, quote, requestQuote, submit, job, busy, error };
 }

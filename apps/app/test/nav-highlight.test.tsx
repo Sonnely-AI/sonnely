@@ -2,8 +2,7 @@
 // @vitest-environment happy-dom
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 import { afterEach, expect, it, vi } from "vitest";
-import { Layer, ManagedRuntime } from "effect";
-import * as KeyValueStore from "effect/persistence/KeyValueStore";
+import { ManagedRuntime } from "effect";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import type { Machine } from "../gen/app__nav.effect.vibe";
@@ -41,9 +40,7 @@ afterEach(() => {
 
 function renderApp(path = location.pathname, entryState: unknown = null) {
   history.replaceState(entryState, "", path);
-  const runtime: ManagedRuntime.ManagedRuntime<Machine, unknown> = ManagedRuntime.make(
-    Layer.provide(nav, KeyValueStore.layerMemory),
-  );
+  const runtime: ManagedRuntime.ManagedRuntime<Machine, unknown> = ManagedRuntime.make(nav);
   const el = document.createElement("div");
   document.body.appendChild(el);
   const root = createRoot(el);
@@ -56,6 +53,7 @@ function renderApp(path = location.pathname, entryState: unknown = null) {
   });
   mounted.push(() => {
     act(() => root.unmount());
+    void runtime.dispose();
   });
   return { el, runtime };
 }
@@ -179,17 +177,12 @@ it("keeps mobile site navigation operable through dismissal and route changes", 
   });
 });
 
-it('opens the consumer tools and returns from the developer workspace (spec/app/nav.md, "Story: Move around")', async () => {
+it('opens the consumer tools and returns from the developer workspace (spec/app/nav.md, "Story: Create from one composer")', async () => {
   const { el } = renderApp("/");
-  const linkTo = (path: string) => el.querySelector<HTMLAnchorElement>(`header a[href="${path}"]`);
+  const linkTo = (path: string) => el.querySelector<HTMLAnchorElement>(`a[href="${path}"]`);
   const expectPage = (path: string) => {
-    expect(location.pathname).toBe(path);
-    if (path === "/") {
-      expect(linkTo("/chat")).not.toBeNull();
-      expect(linkTo("/video")).not.toBeNull();
-    } else {
-      expect(el.querySelector(`nav a[href="${path}"][aria-current="page"]`)).not.toBeNull();
-    }
+    expect(location.pathname + location.search).toBe(path);
+    expect(el.querySelector("[data-navigation-path]")?.getAttribute("data-navigation-path")).toBe(path);
   };
   async function follow(path: string) {
     await eventually(() => expect(linkTo(path)).not.toBeNull());
@@ -215,15 +208,33 @@ it('opens the consumer tools and returns from the developer workspace (spec/app/
     expect([panel?.hidden, document.activeElement]).toEqual([true, trigger]);
   }
 
+  await follow("/chat?mode=image");
+  const input = el.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]');
+  if (!input) throw new Error("Expected one message input");
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(input, "Draft carried between tools");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await follow("/chat?mode=video");
+  expect(el.querySelector('textarea[aria-label="Message"]')).toBe(input);
+  expect(input.value).toBe("Draft carried between tools");
+  await goBack("/chat?mode=image");
   await follow("/chat");
   await exerciseHistory();
-  await follow("/video");
+  const searchTool = Array.from(el.querySelectorAll<HTMLButtonElement>("button[aria-pressed]")).find(button => button.textContent.includes("Search docs"));
+  if (!searchTool) throw new Error("Expected the docs lookup tool");
+  act(() => {
+    searchTool.click();
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(input, "billing");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  act(() => {
+    el.querySelector<HTMLButtonElement>('button[type="submit"][aria-label="Search docs"]')?.click();
+  });
+  await eventually(() => expect(el.querySelector('[aria-label="Documentation search results"] a[href="/docs/billing"]')).not.toBeNull());
+  await follow("/docs");
   await goBack("/chat");
-  await goBack("/");
-  await follow("/inference");
-  await follow("/console/chat");
-  await exerciseHistory();
-  await goBack("/inference");
+  await goBack("/chat?mode=image");
   await goBack("/");
 });
 
@@ -419,7 +430,7 @@ it.each([
 it("keeps the hash of a cross-page link and scrolls to its element", async () => {
   const { el } = renderApp();
   const anchor = document.createElement("a");
-  anchor.href = "/inference#evidence";
+  anchor.href = "/docs/api#specialized-inference";
   el.appendChild(anchor);
   let scrolled = "";
   const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element) {
@@ -431,7 +442,7 @@ it("keeps the hash of a cross-page link and scrolls to its element", async () =>
     });
     await eventually(() => {
       expect([location.pathname, location.hash, scrolled, document.activeElement?.id])
-        .toEqual(["/inference", "#evidence", "evidence", "evidence"]);
+        .toEqual(["/docs/api", "#specialized-inference", "specialized-inference", "specialized-inference"]);
     });
   } finally {
     scrollIntoView.mockRestore();
@@ -442,7 +453,7 @@ it("keeps the hash of a cross-page link and scrolls to its element", async () =>
 it("drops the hash when navigating without one", async () => {
   const { runtime } = renderApp();
   await act(async () => {
-    await navigate(runtime, { tag: "Inference" }, "#evidence");
+    await navigate(runtime, { tag: "Docs" }, "#browse-guides");
     await navigate(runtime, { tag: "Pricing" });
   });
   expect(location.pathname + location.hash).toBe("/pricing");

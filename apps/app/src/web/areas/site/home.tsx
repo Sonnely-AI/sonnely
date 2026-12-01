@@ -1,5 +1,5 @@
 // spec/app/nav.md, "Story: Move around"
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Image, Video } from "lucide-react";
 import { Button, cn } from "@repo/ui";
 import { siteContainer } from "./ui.ts";
 
@@ -17,7 +17,7 @@ export function Home() {
             className="text-balance text-[clamp(48px,7vw,92px)] font-650 leading-[0.96] tracking-compact-heading"
             id="home-hero-heading"
           >
-            Private AI for chat and video<span className="text-ring">.</span>
+            Private AI for chat and creation<span className="text-ring">.</span>
           </h1>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3 [@media(width<=560px)]:flex-col">
             <Button asChild size="touch" className={actionClass}>
@@ -26,16 +26,14 @@ export function Home() {
               </a>
             </Button>
             <Button asChild variant="outline" size="touch" className={actionClass}>
-              <a href="/video">Video</a>
+              <a href="/chat?mode=image"><Image size={17} aria-hidden="true" /> Create image</a>
+            </Button>
+            <Button asChild variant="outline" size="touch" className={actionClass}>
+              <a href="/chat?mode=video"><Video size={17} aria-hidden="true" /> Create video</a>
             </Button>
           </div>
         </div>
-        <img
-          src="/homepage/signal-night.webp"
-          alt=""
-          className="mt-[clamp(42px,6vw,76px)] h-[clamp(220px,32vw,430px)] w-full rounded-lg border border-border object-cover object-center [@media(width<=640px)]:object-[62%_center]"
-          fetchPriority="high"
-        />
+        <div className="mt-[clamp(42px,6vw,76px)] h-[clamp(220px,32vw,430px)] w-full rounded-lg border border-border [background:var(--signal-art)_center_/_cover] [@media(width<=640px)]:[background-position:62%_center]" aria-hidden="true" />
       </div>
     </section>
   );

@@ -66,7 +66,7 @@ export type Result = {
   documents?: string[]
 }
 const responseSchema = z.looseObject({
-  error: z.looseObject({ message: z.string().optional() }).optional(),
+  error: z.union([z.string(), z.looseObject({ message: z.string().optional() })]).optional(),
   output: z
     .array(
       z.looseObject({
@@ -83,14 +83,15 @@ const responseSchema = z.looseObject({
   text: z.string().optional(),
 })
 
-error PlaygroundRequestFailed { message: string }
+error PlaygroundRequestFailed { message: string, requestId?: string }
+
+type ImageSpend = { maximumMicros: number; idempotencyKey: string }
 
 type PlaygroundRequest = {
-  endpoint: Workload
   fields: FormData
   signal: AbortSignal
   progress: (text: string) => void
-}
+} & ({ endpoint: Workload; spend?: never } | { endpoint: "images/generations"; spend: ImageSpend })
 
 function requestFailure(cause: unknown) {
   const message = cause instanceof SyntaxError
@@ -103,7 +104,7 @@ function formText(value: FormDataEntryValue | null) {
   return typeof value === "string" ? value : ""
 }
 
-export effect function performPlaygroundRequest({ endpoint, fields, signal, progress }: PlaygroundRequest): Result!PlaygroundRequestFailed {
+export effect function performPlaygroundRequest({ endpoint, fields, signal, progress, spend }: PlaygroundRequest): Result!PlaygroundRequestFailed {
   if (endpoint === "realtime") {
     const file = try Effect.try({ try: () => uploadedFile(fields.get("file")), catch: requestFailure })
     if (!file) throw new PlaygroundRequestFailed({ message: "Choose a WAV file." })
@@ -133,14 +134,20 @@ export effect function performPlaygroundRequest({ endpoint, fields, signal, prog
 
   const payload = multipart
     ? fields
-    : try Effect.try({ try: () => JSON.stringify({ ...body, model: fields.get("model") }), catch: requestFailure })
+    : try Effect.try({
+      try: () => JSON.stringify({ ...body, model: fields.get("model"), ...(spend ? { max_cost_microusd: spend.maximumMicros } : {}) }),
+      catch: requestFailure,
+    })
   const response = webResponse("/api/console/playground/" + endpoint, {
     method: "POST",
-    headers: multipart ? undefined : { "Content-Type": "application/json" },
+    headers: multipart ? undefined : { "Content-Type": "application/json", ...(spend ? { "Idempotency-Key": spend.idempotencyKey } : {}) },
     body: payload,
     signal,
   }) catch effect (cause) => { throw requestFailure(cause) }
   const requestId = response.headers.get("X-Sonnely-Request-Id")
+  if (spend && response.headers.get("X-Sonnely-Provider") === "staging") {
+    throw new PlaygroundRequestFailed({ message: "Image generation is unavailable in this environment." })
+  }
   if (response.ok && endpoint === "audio/speech") {
     const audio = try tryPromise({ try: () => response.blob(), catch: requestFailure })
     const audioUrl = try tryPromise({ try: () => blobDataUrl(audio, signal), catch: requestFailure })
@@ -149,9 +156,15 @@ export effect function performPlaygroundRequest({ endpoint, fields, signal, prog
 
   const json: unknown = try tryPromise({ try: () => response.json(), catch: requestFailure })
   const parsed = try Effect.try({ try: () => responseSchema.safeParse(json), catch: requestFailure })
-  if (!parsed.success) throw new PlaygroundRequestFailed({ message: "The gateway returned an unreadable response." })
+  if (!parsed.success) throw new PlaygroundRequestFailed({
+    message: "The gateway returned an unreadable response.",
+    ...(requestId ? { requestId } : {}),
+  })
   const data = parsed.data
-  if (!response.ok) throw new PlaygroundRequestFailed({ message: data.error?.message ?? "The request failed." })
+  if (!response.ok) throw new PlaygroundRequestFailed({
+    message: (typeof data.error === "string" ? data.error : data.error?.message) ?? "The request failed.",
+    ...(requestId ? { requestId } : {}),
+  })
   const image = endpoint.startsWith("images/") ? data.data?.[0]?.b64_json : undefined
   const outputText = endpoint === "responses"
     ? data.output?.filter((item) => item.type === "message")

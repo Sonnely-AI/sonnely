@@ -353,7 +353,7 @@ export function ModelPage({ provider, model }: { provider: string; model: string
             <p className="text-sm leading-relaxed text-muted-foreground">{availability.body}</p>
             <nav className="mt-1 flex flex-wrap gap-x-4 gap-y-1" aria-label="Availability links">
               <a className={link} href="/status">Provider status</a>
-              <a className={link} href="/inference#routing">How routing works</a>
+              <a className={link} href="/docs/attestation">How routing works</a>
               <a className={link} href="/console/keys">Manage API keys</a>
             </nav>
           </section>

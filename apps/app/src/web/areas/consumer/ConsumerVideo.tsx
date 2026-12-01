@@ -1,63 +1,121 @@
-// spec/app/gateway/index.md, "Story: Generate a private video with credits"
-import { useState, type ReactNode } from "react";
-import { Alert } from "@repo/ui";
+// spec/app/gateway/index.md, "Story: Generate a private video with credits"; spec/app/nav.md, "Story: Create from one composer"
+import { useId, useState } from "react";
+import { Alert, Button, Checkbox, Label } from "@repo/ui";
+import { creditBalance as formatCreditBalance } from "../console/bits.tsx";
+import type { MediaComposerTool } from "./composer-tool.ts";
 import { VideoStudio, type VideoStudioProps } from "./VideoStudio.tsx";
 import { useVideoWorkspace } from "./use-video.ts";
 import { videoMedia } from "./video-client.vibe";
 
-type VideoPageProps = {
+type VideoOptions = {
   wallet: string | undefined;
-  availableCredits: number | undefined;
-  terms: ReactNode;
+  balance: number | undefined;
+  termsBlocked: boolean;
 };
 
-function videoPresentation(workspace: ReturnType<typeof useVideoWorkspace>) {
-  const { job, availability, busy } = workspace;
-  if (busy === "start" || job?.stage === "pending") return { kind: "pending" } as const;
-  if (job?.stage === "ready") return { kind: "ready", videoUrl: videoMedia(job.ref) } as const;
-  if (job?.stage === "review") return { kind: "error", message: "This generation and its reserved credits are under review." } as const;
-  if (job?.stage === "expired") return { kind: "error", message: "This video has expired." } as const;
-  if (job?.stage === "failed") return { kind: "error", message: "The provider could not finish this video." } as const;
-  if (availability === "checking") return { kind: "unavailable", reason: "Checking video availability…" } as const;
-  if (availability === "unavailable") return { kind: "unavailable", reason: "Video generation is currently unavailable." } as const;
-  return { kind: "live" } as const;
+const maxVideoPrompt = 2500;
+
+function videoPresentation({ job, busy }: ReturnType<typeof useVideoWorkspace>): VideoStudioProps | undefined {
+  if (busy === "start" || job?.stage === "pending") return { kind: "pending" };
+  if (job?.stage === "ready") return {
+    kind: "ready",
+    videoUrl: videoMedia(job.ref),
+    reopenUrl: `/chat?mode=video&job=${encodeURIComponent(job.ref)}`,
+  };
+  if (job?.stage === "review") return { kind: "error", message: "This generation and its reserved credits are under review." };
+  if (job?.stage === "expired") return { kind: "error", message: "This video has expired." };
+  if (job?.stage === "failed") return { kind: "error", message: "The provider could not finish this video." };
 }
 
-export function ConsumerVideo({ wallet, availableCredits, terms }: VideoPageProps) {
-  const workspace = useVideoWorkspace(wallet);
-  const { attach, prompt, setPrompt, quote, busy, requestQuote, submit, job } = workspace;
-  const [consentedPrice, setConsentedPrice] = useState<number>();
-  const presentation = videoPresentation(workspace);
-  const props: VideoStudioProps = {
-    ...presentation,
-    prompt,
-    quoteMicros: quote ?? null,
-    creditBalanceMicros: availableCredits ?? null,
-    authenticated: wallet !== undefined,
-    consent: quote !== undefined && consentedPrice === quote,
-    quotePending: busy === "quote",
-    onQuote: wallet && !terms && workspace.availability === "available" ? () => {
-      setConsentedPrice(undefined);
-      void requestQuote();
-    } : undefined,
-    onPromptChange: setPrompt,
-    onConsentChange: (accepted) => setConsentedPrice(accepted ? quote : undefined),
-    onGenerate: () => {
-      if (terms || quote === undefined || consentedPrice !== quote || (availableCredits ?? 0) < quote) return;
-      setConsentedPrice(undefined);
-      void submit();
-    },
-  };
+type VideoControlsProps = VideoOptions & {
+  workspace: Pick<ReturnType<typeof useVideoWorkspace>, "availability" | "busy" | "job" | "quote">;
+  consent: boolean;
+  onQuote: () => void;
+  onConsentChange: (accepted: boolean) => void;
+};
+
+function VideoControls({ wallet, balance, termsBlocked, workspace, consent, onQuote, onConsentChange }: VideoControlsProps) {
+  const consentId = useId();
+  const { availability, busy, job, quote } = workspace;
+  if (availability === "checking") return <p role="status" className="text-sm text-muted-foreground">Checking video availability…</p>;
+  if (availability === "unavailable") return <p role="status" className="text-sm text-muted-foreground">Video generation is currently unavailable.</p>;
+  if (!wallet) return <p role="status" className="text-sm text-muted-foreground">Connect a wallet to generate video.</p>;
+  if (termsBlocked || busy === "start" || job?.stage === "pending") return null;
+  if (quote === undefined) return (
+    <Button type="button" variant="outline" size="sm" onClick={onQuote} loading={busy === "quote"}>
+      Check price
+    </Button>
+  );
+  if (balance === undefined) return <p role="status" className="text-sm text-muted-foreground">Checking your credit balance…</p>;
+  const price = formatCreditBalance(quote);
+  if (balance < quote) return (
+    <p role="status" className="text-sm text-muted-foreground">
+      Maximum {price}. <a href="/console/billing" className="underline underline-offset-4">Add credits</a> to generate.
+    </p>
+  );
   return (
-    <div ref={attach} className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-7">
-      {terms}
-      {workspace.error && <Alert variant="destructive">{workspace.error}</Alert>}
-      <VideoStudio {...props} />
-      {job?.stage === "ready" && (
-        <p className="mt-3 text-sm text-muted-foreground">
-          <a href={`/video?job=${encodeURIComponent(job.ref)}`} className="underline underline-offset-4 hover:text-foreground">Open this video later</a>
-        </p>
-      )}
+    <div className="flex items-center gap-2">
+      <Checkbox id={consentId} checked={consent} onCheckedChange={(checked) => onConsentChange(checked === true)} />
+      <Label htmlFor={consentId} className="text-sm font-normal">I agree to spend up to {price}.</Label>
     </div>
   );
+}
+
+export function useChatVideo({ wallet, balance, termsBlocked }: VideoOptions) {
+  const workspace = useVideoWorkspace(wallet);
+  const { attach, availability, busy, error, job, quote, requestQuote, submit } = workspace;
+  const [consentedPrice, setConsentedPrice] = useState<number>();
+  const [submittedPrompt, setSubmittedPrompt] = useState("");
+  const consent = quote !== undefined && consentedPrice === quote;
+  const presentation = videoPresentation(workspace);
+
+  function canSubmit(prompt: string) {
+    const text = prompt.trim();
+    return Boolean(wallet) && !termsBlocked && availability === "available" && busy === undefined &&
+      job?.stage !== "pending" && quote !== undefined && balance !== undefined && balance >= quote &&
+      consent && text.length > 0 && text.length <= maxVideoPrompt;
+  }
+
+  const tool: MediaComposerTool = {
+    actionLabel: "Generate video",
+    maxLength: maxVideoPrompt,
+    canSubmit,
+    submit: async (prompt) => {
+      if (!canSubmit(prompt)) return false;
+      setConsentedPrice(undefined);
+      setSubmittedPrompt(prompt.trim());
+      return submit(prompt);
+    },
+    controls: (
+      <VideoControls
+        wallet={wallet}
+        balance={balance}
+        termsBlocked={termsBlocked}
+        workspace={workspace}
+        consent={consent}
+        onQuote={() => {
+          setConsentedPrice(undefined);
+          void requestQuote();
+        }}
+        onConsentChange={(accepted) => setConsentedPrice(accepted ? quote : undefined)}
+      />
+    ),
+  };
+  const result = (
+    <>
+      <p role="status" className="sr-only">
+        {presentation?.kind === "pending" ? "Generating video" : presentation?.kind === "ready" ? "Video ready to play or download" : ""}
+      </p>
+      {(error || presentation) && (
+        <article aria-label="Video generation" className="grid min-w-0 gap-3">
+          {submittedPrompt && presentation && (
+            <p className="max-w-[85%] justify-self-end wrap-anywhere whitespace-pre-wrap rounded-lg bg-secondary px-4 py-2.5 text-sm">{submittedPrompt}</p>
+          )}
+          {error && <Alert variant="destructive">{error}</Alert>}
+          {presentation && <VideoStudio {...presentation} />}
+        </article>
+      )}
+    </>
+  );
+  return { tool, result, attach };
 }

@@ -353,7 +353,7 @@ export function ModelsPage() {
             <p className={eyebrow}>catalog browser</p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl" id="model-comparison-title">Models and rates.</h2>
           </div>
-          <a className={link} href="/inference#routing">
+          <a className={link} href="/docs/attestation">
             How routing works <ArrowUpRight size={15} aria-hidden="true" />
           </a>
         </div>

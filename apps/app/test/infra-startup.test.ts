@@ -124,6 +124,11 @@ it('serves real deep links and uses the app recovery page for missing navigation
         "/docs/api",
         "/docs/missing",
         "/blog/missing",
+        "/blog",
+        "/inference",
+        "/observability",
+        "/chat?mode=image",
+        "/video?job=local-ref",
         "/unrecognized-page",
         "/console/admin/customers",
         "/assets/client.js",
@@ -132,15 +137,15 @@ it('serves real deep links and uses the app recovery page for missing navigation
         "/api/fixture",
         "/api/missing",
       ].map((path) => fetch(`http://127.0.0.1:${address.port}${path}`, {
-        headers: { accept: "text/html" }, signal: AbortSignal.timeout(3_000),
+        headers: { accept: "text/html" }, signal: AbortSignal.timeout(3_000), redirect: "manual",
       }).then(async (response) => {
         const body = await response.text();
-        return [response.status, body.includes("<title>Sonnely</title>")];
+        return [response.status, response.headers.get("location") ?? body.includes("<title>Sonnely</title>")];
       }))));
     }).pipe(Effect.provide(server), Effect.provide(NodeServices.layer))));
     expect(responses).toEqual([
-      [200, true], [404, true], [200, true], [404, true], [404, true], [404, true],
-      [200, true], [200, false], [404, false], [404, false], [200, false], [404, false],
+      [200, true], [404, true], [200, true], [404, true], [404, true], [404, true], [404, true], [404, true],
+      [200, true], [308, "/chat?job=local-ref&mode=video"], [404, true], [200, true], [200, false], [404, false], [404, false], [200, false], [404, false],
     ]);
   } finally {
     rmSync(web, { recursive: true, force: true });

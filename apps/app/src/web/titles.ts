@@ -4,7 +4,6 @@ import { catalog } from "../../gen/app__models.ts";
 import type { Page, Section } from "../../gen/app__nav.ts";
 import { providerNames, providerOfSlug } from "./areas/site/data.ts";
 import { pages } from "./areas/site/content.ts";
-import { articles } from "./areas/site/journal.ts";
 import { pageOf } from "./routes.ts";
 
 const home = "Sonnely | Private AI Chat and Video";
@@ -30,11 +29,7 @@ function knownTitleOf(page: Page): string | undefined {
     case "Home":
       return home;
     case "ConsumerChat":
-      return titled("Chat");
-    case "ConsumerVideo":
-      return titled("Video");
-    case "Inference":
-      return titled(pages.inference[0]);
+      return titled(page.mode === "Text" ? "Chat" : page.mode);
     case "Models":
       return titled(pages.models[0]);
     case "Pricing":
@@ -47,12 +42,6 @@ function knownTitleOf(page: Page): string | undefined {
     }
     case "Status":
       return titled("Service status");
-    case "Journal":
-      return titled("Field notes");
-    case "Post": {
-      const article = articles.find((item) => item.slug === page.slug);
-      return article ? titled(article.title) : undefined;
-    }
     case "Privacy":
       return titled("Privacy Notice");
     case "Terms":

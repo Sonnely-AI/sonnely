@@ -234,18 +234,18 @@ export function Brand({ href = "/", onClick }: { href?: string; onClick?: () => 
   );
 }
 
-export function SiteHeader({ current }: { current: string }) {
+export function SiteHeader({ current, account }: { current: string; account?: ReactNode }) {
   return (
     <header className={cn(
-      "sticky top-0 z-8 [padding-block:12px] pointer-events-none",
+      "sticky top-0 z-8 shrink-0 [padding-block:12px] pointer-events-none",
       "[@media(width<=820px)]:[padding-block:calc(8px_+_env(safe-area-inset-top))_8px] [@media(width<=820px)]:[padding-inline:env(safe-area-inset-left)_env(safe-area-inset-right)]",
     )} data-chrome-part="site-header" aria-label="Sonnely">
-      <SiteNavigation key={current} current={current} />
+      <SiteNavigation key={current} current={current} account={account} />
     </header>
   );
 }
 
-function SiteNavigation({ current }: { current: string }) {
+function SiteNavigation({ current, account }: { current: string; account?: ReactNode }) {
   const theme = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -362,9 +362,9 @@ function SiteNavigation({ current }: { current: string }) {
             {consoleAction}
           </div>
         </nav>
-        <div className="relative z-1 flex items-center gap-2 [@media(width<=820px)]:hidden" data-chrome-part="site-actions">
+        <div className={cn("relative z-1 flex shrink-0 items-center gap-2", !account && "[@media(width<=820px)]:hidden")} data-chrome-part="site-actions">
           <ThemeCycle theme={theme} choose={setTheme} />
-          {consoleAction}
+          {account ?? consoleAction}
         </div>
       </div>
     </>
@@ -376,8 +376,8 @@ export function SiteFooter() {
     <footer className={cn(
       "relative [padding-block:clamp(22px,_4vw,_48px)_25px]",
       "before:content-[''] before:absolute before:[inset:0_0_auto] before:h-[1px] before:bg-gradient-footer-divider",
-      "[[data-site-shell]:has(>_#content_>_.home)_&::before]:[content:none]",
-      "[[data-site-shell]:has(>_#content_>_.home)_&]:[padding-block:clamp(38px,_6vw,_76px)_max(28px,_env(safe-area-inset-bottom))] [[data-site-shell]:has(>_#content_>_.home)_&]:[border-block-start:0] [[data-site-shell]:has(>_#content_>_.home)_&]:[background:linear-gradient(180deg,_var(--secondary),_transparent)]",
+      "[[data-site-shell]:has(>_#content_>_[data-home-hero])_&::before]:[content:none]",
+      "[[data-site-shell]:has(>_#content_>_[data-home-hero])_&]:[padding-block:clamp(38px,_6vw,_76px)_max(28px,_env(safe-area-inset-bottom))] [[data-site-shell]:has(>_#content_>_[data-home-hero])_&]:[border-block-start:0] [[data-site-shell]:has(>_#content_>_[data-home-hero])_&]:[background:linear-gradient(180deg,_var(--secondary),_transparent)]",
     )} data-chrome-part="site-footer">
       <div className={cn(
         `${siteContainer} grid items-start`,
@@ -387,7 +387,7 @@ export function SiteFooter() {
         "[&_nav_a:hover]:underline [&_nav_a:hover]:[text-underline-offset:4px]",
         "[@media(width<=860px)]:grid-cols-[minmax(0,_1fr)]",
         "[@media(width<=560px)]:[&_nav]:grid-cols-[repeat(2,_minmax(0,_1fr))] [@media(width<=560px)]:[&_nav]:gap-4",
-        "[[data-site-shell]:has(>_#content_>_.home)_&_nav]:[gap:clamp(16px,_2.5vw,_36px)]",
+        "[[data-site-shell]:has(>_#content_>_[data-home-hero])_&_nav]:[gap:clamp(16px,_2.5vw,_36px)]",
       )} data-chrome-part="footer-inner">
         <div className={cn(
           "relative flex items-center justify-between flex-wrap",
@@ -468,7 +468,7 @@ export function SiteFooter() {
               "[@media(width<=560px)]:gap-0.5",
               "[@media(width<=560px)]:[&_a]:block [@media(width<=560px)]:[&_a]:[padding:7px_0]",
               "[@media(width<=820px)]:[&_a]:min-h-11",
-              "[[data-site-shell]:has(>_#content_>_.home)_&_h2]:pb-1.5",
+              "[[data-site-shell]:has(>_#content_>_[data-home-hero])_&_h2]:pb-1.5",
             )} data-chrome-part="footer-group" key={title} aria-labelledby={`footer-${title.toLowerCase()}`}>
               <h2 id={`footer-${title.toLowerCase()}`}>{title}</h2>
               <ul>
@@ -506,11 +506,34 @@ const homeSurface = [
   "[@media(prefers-color-scheme:light)]:[[data-site-shell]&[data-theme='system']:has(>_#content_>_:is(.hero,[data-home-hero]))]:[--signal-art:var(--signal-day)]",
 ].join(" ");
 
-export function ThemeSurface({ current, children }: { current: string; children: ReactNode }) {
+function ConversationFooter() {
+  const link = "inline-flex min-h-11 items-center hover:text-foreground hover:underline";
+  return (
+    <footer className={cn(
+      siteContainer,
+      "flex shrink-0 items-center justify-between gap-2 border-t border-border pt-1 pb-[max(4px,env(safe-area-inset-bottom))]",
+    )}>
+      <nav aria-label="Sonnely information" className="flex items-center gap-3 text-sm text-muted-foreground">
+        <a className={link} href="/privacy">Privacy</a>
+        <a className={link} href="/terms">Terms</a>
+        <a className={link} href="/contact">Support</a>
+        <a className={cn(link, "[@media(width<=820px)]:hidden")} href="/console/chat">Developer console</a>
+      </nav>
+      <MotionSwitch icon />
+    </footer>
+  );
+}
+
+export function ThemeSurface({ current, children, conversation = false, account }: {
+  current: string;
+  children: ReactNode;
+  conversation?: boolean;
+  account?: ReactNode;
+}) {
   const theme = useTheme();
   const motion = useAmbientMotion();
   return (
-    <div className={cn(siteShell, current === "/" && homeSurface)}
+    <div className={cn(siteShell, current === "/" && homeSurface, conversation && "flex h-dvh flex-col")}
       data-site-shell=""
       data-area="site"
       data-theme={theme}
@@ -520,12 +543,12 @@ export function ThemeSurface({ current, children }: { current: string; children:
         Skip to content
       </a>
       <div className={cn(workspaceScene, "[&[data-chrome-part]]:[mask-image:radial-gradient(ellipse_94%_78%_at_77%_10%,var(--art-black)_16%,transparent_90%)]")} data-chrome-part="workspace-scene" aria-hidden="true" />
-      <SiteHeader current={current} />
-      <main id="content" tabIndex={-1}>
+      <SiteHeader current={current} account={account} />
+      <main id="content" tabIndex={-1} className={conversation ? "flex min-h-0 min-w-0 flex-1 flex-col [&_[data-console-playground]]:bg-transparent" : undefined}>
         {children}
       </main>
-      <SiteFooter />
-      <AmbientVisualizer motion={motion} theme={theme} />
+      {conversation ? <ConversationFooter /> : <SiteFooter />}
+      <AmbientVisualizer key={conversation ? "chat" : "site"} motion={motion} theme={theme} />
     </div>
   );
 }

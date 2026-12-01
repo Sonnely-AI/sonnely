@@ -1,11 +1,9 @@
 // spec/app/nav.md, "Story: Move around"
-import { Effect, Exit, Layer, ManagedRuntime } from "effect";
-import * as KeyValueStore from "effect/persistence/KeyValueStore";
+import { Exit, ManagedRuntime } from "effect";
 import { use, useCallback, useRef, useState } from "react";
-import { Machine } from "../../gen/app__nav.effect.vibe";
 import { useMachine } from "../../gen/app__nav.react.ts";
 import type { Page } from "../../gen/app__nav.ts";
-import { back, nav, open } from "./nav.vibe";
+import { back, currentNavigation, nav, open } from "./nav.vibe";
 import { NavigationRuntime, type NavRuntime } from "./nav-runtime.ts";
 import { pageOf, pathOf, redirectOf } from "./routes.ts";
 import { titleOf } from "./titles.ts";
@@ -79,10 +77,10 @@ function attachBrowserNavigation(root: HTMLDivElement, runtime: NavRuntime, path
 
   async function visitHistory(event: PopStateEvent) {
     const address = location.href;
-    const target = pageOf(location.pathname);
+    const target = pageOf(location.pathname + location.search);
     const destination = { path: pathOf(target), hash: location.hash, position: savedScrollPosition(event.state) };
     cancel();
-    const result = await runtime.runPromiseExit(Effect.flatMap(Machine, (machine) => machine.get()));
+    const result = await runtime.runPromiseExit(currentNavigation());
     if (mounted.signal.aborted || address !== location.href) return;
     const state = Exit.isSuccess(result) ? result.value : undefined;
     if (state && pathOf(state.page) === destination.path) {
@@ -100,10 +98,10 @@ function attachBrowserNavigation(root: HTMLDivElement, runtime: NavRuntime, path
     const anchor = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
     if (!anchor || anchor.target || anchor.hasAttribute("download")) return;
     const url = new URL(anchor.href, location.href);
-    if (url.origin !== location.origin || url.search) return;
-    if (url.pathname === location.pathname && url.hash) return;
-    const destination = pageOf(url.pathname);
-    if (destination.tag === "Unknown") return;
+    if (url.origin !== location.origin) return;
+    if (url.pathname === location.pathname && url.search === location.search && url.hash) return;
+    const destination = pageOf(url.pathname + url.search);
+    if (destination.tag === "Unknown" || (url.search && (destination.tag !== "ConsumerChat" || url.searchParams.has("job")))) return;
     event.preventDefault();
     void navigate(runtime, destination, url.hash);
   }, { signal: mounted.signal });
@@ -115,11 +113,12 @@ function attachBrowserNavigation(root: HTMLDivElement, runtime: NavRuntime, path
   const scroll = { cancel, reveal };
   browserScroll.set(runtime, scroll);
   if (initialize) {
-    const redirect = redirectOf(path);
-    if (redirect !== null) history.replaceState(history.state, "", redirect + location.search + location.hash);
-    void runtime.runPromiseExit(open(pageOf(path)));
+    const initialPath = path.includes("?") ? path : path + location.search;
+    const redirect = redirectOf(initialPath);
+    if (redirect !== null) history.replaceState(history.state, "", redirect + location.hash);
+    void runtime.runPromiseExit(open(pageOf(redirect ?? initialPath)));
   }
-  if (location.hash) reveal({ path: pathOf(pageOf(location.pathname)), hash: location.hash });
+  if (location.hash) reveal({ path: pathOf(pageOf(location.pathname + location.search)), hash: location.hash });
 
   return () => {
     mounted.abort();
@@ -137,7 +136,7 @@ export function App({ path }: AppProps) {
   const [owned, setOwned] = useState<NavRuntime>();
   const attach = useCallback((node: HTMLDivElement | null) => {
     if (node === null || runtime !== null) return;
-    const browserRuntime = ManagedRuntime.make(Layer.provide(nav, KeyValueStore.layerStorage(() => localStorage)));
+    const browserRuntime = ManagedRuntime.make(nav);
     setOwned(browserRuntime);
     return () => { void browserRuntime.dispose(); };
   }, [runtime]);

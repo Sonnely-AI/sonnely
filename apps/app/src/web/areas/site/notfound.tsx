@@ -23,7 +23,6 @@ export function NotFound() {
           title: "Address",
           rows: [
             ["Status", "Not found"],
-            ["Moved", "/observability → /inference"],
           ],
         }}
         actionsLabel="Recovery actions"

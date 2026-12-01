@@ -1,0 +1,61 @@
+// spec/app/gateway/requests.md, "Story: Serve a metered completion"
+import { z } from "zod"
+import { performPlaygroundRequest, type Result } from "../console/playground-request.vibe"
+
+module browser {
+  export function imageRequest(prompt: string, model: string) {
+    const fields = new FormData()
+    fields.set("model", model)
+    fields.set("prompt", prompt)
+    return { fields, idempotencyKey: crypto.randomUUID() }
+  }
+
+  export function rasterFormat(value: string) {
+    const header = atob(value.slice(0, 16))
+    if (header.startsWith("\u0089PNG\r\n\u001a\n")) return { contentType: "image/png", extension: "png" }
+    if (header.startsWith("\u00ff\u00d8\u00ff")) return { contentType: "image/jpeg", extension: "jpg" }
+    if (header.startsWith("RIFF") && header.slice(8) === "WEBP") return { contentType: "image/webp", extension: "webp" }
+    return undefined
+  }
+}
+
+import { imageRequest, rasterFormat } from browser
+
+export error ChatImageFailed { message: string, requestId?: string }
+
+export type GeneratedChatImage = { source: string; extension: string; requestId: string | null }
+
+type ImageRequest = { prompt: string; model: string; maximumMicros: number; signal: AbortSignal }
+const encodedImage = z.base64()
+
+function invalidImage(result: Result) {
+  return new ChatImageFailed({
+    message: "The gateway did not return a usable image. Check Usage before retrying.",
+    ...(result.requestId ? { requestId: result.requestId } : {}),
+  })
+}
+
+export effect function generateChatImage({ prompt, model, maximumMicros, signal }: ImageRequest): GeneratedChatImage!ChatImageFailed {
+  const { fields, idempotencyKey } = try Effect.try({
+    try: () => imageRequest(prompt, model),
+    catch: () => new ChatImageFailed({ message: "The image request could not start in this browser." }),
+  })
+  const result = performPlaygroundRequest({
+    endpoint: "images/generations",
+    fields,
+    signal,
+    spend: { maximumMicros, idempotencyKey },
+    progress: () => {},
+  }) catch effect (cause) => {
+    throw new ChatImageFailed({ message: cause.message, ...(cause.requestId ? { requestId: cause.requestId } : {}) })
+  }
+  const parsed = try Effect.try({ try: () => encodedImage.safeParse(result.image), catch: () => invalidImage(result) })
+  if (!parsed.success) throw invalidImage(result)
+  const format = try Effect.try({ try: () => rasterFormat(parsed.data), catch: () => invalidImage(result) })
+  if (!format) throw invalidImage(result)
+  return {
+    source: `data:${format.contentType};base64,${parsed.data}`,
+    extension: format.extension,
+    requestId: result.requestId ?? null,
+  }
+}

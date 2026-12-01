@@ -287,13 +287,14 @@ const videoState = z.strictObject({
   charge: z.number().optional(),
 });
 
-type RequestOptions = { session?: string; body?: unknown; range?: string };
+type RequestOptions = { session?: string; body?: unknown; range?: string; idempotencyKey?: string };
 
-function playgroundRequest(path: string, { session = token, body, range }: RequestOptions = {}) {
+function playgroundRequest(path: string, { session = token, body, range, idempotencyKey }: RequestOptions = {}) {
   const headers = new Headers();
   if (session) headers.set("cookie", "sonnely_session=" + session);
   if (body !== undefined) headers.set("content-type", "application/json");
   if (range !== undefined) headers.set("range", range);
+  if (idempotencyKey !== undefined) headers.set("idempotency-key", idempotencyKey);
   return new Request("http://localhost" + path, {
     method: body === undefined ? "GET" : "POST",
     headers,
@@ -305,7 +306,7 @@ function videoRequest(handler: (request: Request) => Promise<Response>, path = "
   return handler(playgroundRequest(videoPath + path, options));
 }
 
-function seedVideoCredit(dir: string) {
+function seedPlaygroundCredit(dir: string) {
   writeFileSync(join(dir, "playground-ledger"), JSON.stringify({
     balance: fundedBalance,
     entries: [{ wallet, kind: "Credit", detail: "seed", amount: fundedBalance }],
@@ -326,14 +327,63 @@ function seedVideoCredit(dir: string) {
   }));
 }
 
-function readVideoLedger(dir: string) {
+function readPlaygroundLedger(dir: string) {
   const ledger = Ledger.parseState(JSON.parse(readFileSync(join(dir, "playground-ledger"), "utf8")));
-  if (!ledger) throw new Error("Video journey could not read its credit ledger");
+  if (!ledger) throw new Error("Playground journey could not read its credit ledger");
   return {
     balance: ledger.balance,
     entries: ledger.entries.filter(({ kind }) => kind !== "Credit").map(({ wallet, kind, amount }) => ({ wallet, kind, amount })),
   };
 }
+
+it('charges one wallet for a generated image and honors its accepted price (spec/app/gateway/requests.md, "Story: Serve a metered completion")', async () => {
+  vi.stubEnv("NEAR_AI_API_KEY", "test-provider-key");
+  const model = "black-forest-labs/FLUX.2-klein-4B";
+  const prompt = "A paper boat crossing a sunlit stream";
+  const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+  const output = { created: 1, data: [{ b64_json: png }] };
+  const calls: unknown[] = [];
+  const dir = prepareApp(seedPlaygroundCredit);
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(input, init);
+    const payload: unknown = await request.json();
+    calls.push([request.url, request.method, request.headers.get("authorization"), payload]);
+    return Response.json(output);
+  });
+  const app = openApp(dir);
+  cleanups.push(() => app.dispose());
+  const path = "/api/console/playground/images/generations";
+  const price = 13_200;
+  const body = { model, prompt, max_cost_microusd: price };
+  const idempotencyKey = "image-wallet-journey";
+  const accepted = await app.handler(playgroundRequest(path, { body, idempotencyKey }));
+  const replay = await app.handler(playgroundRequest(path, { body, idempotencyKey }));
+  const capped = await app.handler(playgroundRequest(path, { body: { ...body, max_cost_microusd: price - 1 } }));
+  const anonymous = await app.handler(playgroundRequest(path, { body, session: "" }));
+  const requestId = accepted.headers.get("x-sonnely-request-id");
+  expect({
+    result: [accepted.status, accepted.headers.get("x-sonnely-provider"), accepted.headers.get("cache-control"), await accepted.json()],
+    hasRequestId: Boolean(requestId),
+    replay: [replay.status, replay.headers.get("x-sonnely-request-id")],
+    denials: [capped.status, anonymous.status],
+    upstream: calls,
+    ledger: readPlaygroundLedger(dir),
+  }).toEqual({
+    result: [200, "near-ai", "no-store", { ...output, model, sonnely_request_id: requestId, sonnely_provider: "near-ai" }],
+    hasRequestId: true,
+    replay: [409, requestId],
+    denials: [400, 401],
+    upstream: [["https://cloud-api.near.ai/v1/images/generations", "POST", "Bearer test-provider-key", { model, prompt }]],
+    ledger: {
+      balance: fundedBalance - price,
+      entries: [
+        { wallet, kind: "Reserve", amount: price },
+        { wallet, kind: "Release", amount: price },
+        { wallet, kind: "Charge", amount: price },
+      ],
+    },
+  });
+});
 
 function stubVideoProvider(ambiguousSubmission = false) {
   const queueId = "b360bcd1-40a1-4607-8369-51a3d7c34d77";
@@ -371,7 +421,7 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
   it("leaves video unavailable and credits untouched when no provider is configured", async () => {
     vi.stubEnv("SONNELY_VENICE_API_KEY", "");
     const provider = stubVideoProvider();
-    const dir = prepareApp(seedVideoCredit);
+    const dir = prepareApp(seedPlaygroundCredit);
     const app = openApp(dir, provider.fetch);
     cleanups.push(() => app.dispose());
     const availability = await videoRequest(app.handler);
@@ -383,7 +433,7 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
       availability: [availability.status, videoAvailability.parse(await availability.json())],
       attempts: [quote.status, order.status],
       upstream: provider.calls,
-      ledger: readVideoLedger(dir),
+      ledger: readPlaygroundLedger(dir),
     }).toEqual({
       availability: [200, { available: false }],
       attempts: [503, 503],
@@ -395,7 +445,7 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
   it("honors the accepted price, resumes one paid job after restart, and restricts its clip to the charged wallet", async () => {
     vi.stubEnv("SONNELY_VENICE_API_KEY", "test-venice-key");
     const provider = stubVideoProvider();
-    const dir = prepareApp(seedVideoCredit);
+    const dir = prepareApp(seedPlaygroundCredit);
     const ref = crypto.randomUUID();
     const path = "/jobs/" + ref;
     const body = { ref, wallet, prompt: videoPrompt, maxCharge: acceptedPrice };
@@ -412,7 +462,7 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
         quote: [quote.status, videoQuote.parse(await quote.json())],
         rejected: [unsigned.status, switched.status, insufficient.status, stale.status],
         submissions: provider.calls.filter(({ action }) => action === "queue"),
-        ledger: readVideoLedger(dir),
+        ledger: readPlaygroundLedger(dir),
       }).toEqual({
         availability: [200, { available: true }],
         quote: [200, { maxCharge: acceptedPrice }],
@@ -428,7 +478,7 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
         state: videoState.parse(await submitted.json()),
         poll: videoState.parse(await status.json()),
         media: media.status,
-        ledger: readVideoLedger(dir),
+        ledger: readPlaygroundLedger(dir),
       }).toEqual({
         submission: 202,
         state: { ref, stage: "pending" },
@@ -464,7 +514,7 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
       range: [range.status, range.headers.get("content-range"), await range.text()],
       submissions: provider.calls.filter(({ action }) => action === "queue"),
       cleanup: provider.calls.filter(({ action }) => action === "complete"),
-      ledger: readVideoLedger(dir),
+      ledger: readPlaygroundLedger(dir),
     }).toEqual({
       state: ready,
       walletDenials: [404, 404, 401],
@@ -488,7 +538,7 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
     vi.stubEnv("SONNELY_VENICE_API_KEY", "test-venice-key");
     const provider = stubVideoProvider(true);
     const dir = prepareApp((dir) => {
-      seedVideoCredit(dir);
+      seedPlaygroundCredit(dir);
       writeFileSync(join(dir, "playground-admin"), JSON.stringify({
         ...Admin.initial,
         ops: { roster: [{ wallet: anotherWallet, role: "Admin" }] },
@@ -508,7 +558,7 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
       repeated: videoState.parse(await repeated.json()),
       media: media.status,
       upstream: provider.calls.filter(({ action }) => action === "queue"),
-      ledger: readVideoLedger(dir),
+      ledger: readPlaygroundLedger(dir),
     }).toEqual({
       accepted: 202,
       repeated: review,
@@ -531,7 +581,7 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
     expect({
       resolutions: [denied.status, released.status, duplicate.status, conflict.status],
       ended: videoState.parse(await ended.json()),
-      ledger: readVideoLedger(dir),
+      ledger: readPlaygroundLedger(dir),
       audit: audit?.reviews.map(({ operator, evidence, held, charged }) => ({ operator, evidence, held, charged })),
       applied: audit?.appliedReviews,
     }).toEqual({

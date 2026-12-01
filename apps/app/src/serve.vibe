@@ -12,6 +12,7 @@ import { stateStore, store } from "./store.vibe"
 import { providerCredentials } from "./api/gateway/provider-config.vibe"
 import { validWallet } from "./api/session/signin.ts"
 import { navigationStatus } from "./web/titles.ts"
+import { redirectOf } from "./web/routes.ts"
 
 export { listening }
 
@@ -81,6 +82,8 @@ const staticFiles = (web: string) => Layer.unwrap(effect {
         const pathname = request.url.split("?")[0] ?? ""
         if (response.status != 404 || !isNavigationRequest(request, pathname)) return response
         const fallback = effect {
+          const target = try Effect.try(() => redirectOf(request.url))
+          if (target != null) return HttpServerResponse.redirect(target, { status: 308 })
           const status = try Effect.try(() => navigationStatus(pathname))
           return try platform.fileResponse(index, { contentType: "text/html", status })
         }
