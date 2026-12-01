@@ -1,0 +1,45 @@
+// spec/app/nav.md, "Story: Reopen my generated media"
+import * as KeyValueStore from "effect/persistence/KeyValueStore"
+import { authenticatedWallet } from "../session.vibe"
+import { galleryHistoryOn, galleryKeys, galleryLimit, readGalleryImage, type GalleryImage, type GalleryVideoMarker } from "./gallery-store.vibe"
+import { confirmedVideoAge } from "./video-age.vibe"
+import { galleryVideoExpiry } from "./video.vibe"
+
+const galleryPath = "/api/consumer/gallery"
+const headers = { "cache-control": "private, no-store", "x-content-type-options": "nosniff" }
+
+effect function list() {
+  const wallet = try authenticatedWallet()
+  if (wallet == "") return HttpServerResponse.empty({ status: 401, headers })
+  if (!(try galleryHistoryOn(wallet))) return try HttpServerResponse.json({ entries: [] }, { headers })
+  const ageConfirmed = try confirmedVideoAge(wallet)
+  const store = try KeyValueStore.KeyValueStore
+  const now = try Clock.currentTimeMillis
+  const candidates = try galleryKeys(wallet, try store.keys, now)
+  const entries: Array<GalleryImage | GalleryVideoMarker> = []
+  for (const { entry } of candidates) {
+    if (entry.kind == "image") {
+      entries.push(entry)
+    } else if (ageConfirmed) {
+      const expiresAt = try galleryVideoExpiry(wallet, entry.ref, now)
+      if (expiresAt != undefined) entries.push({ ...entry, expiresAt })
+    }
+    if (entries.length >= galleryLimit) break
+  }
+  return try HttpServerResponse.json({ entries }, { headers })
+}
+
+effect function image() {
+  const wallet = try authenticatedWallet()
+  if (wallet == "") return HttpServerResponse.empty({ status: 401, headers })
+  const { ref, started, expires, format } = try HttpRouter.params
+  if (!ref || !started || !expires || !format) return HttpServerResponse.empty({ status: 404, headers })
+  const media = try readGalleryImage(wallet, ref, started, expires, format)
+  if (media == undefined) return HttpServerResponse.empty({ status: 404, headers })
+  return HttpServerResponse.uint8Array(media.bytes, { contentType: media.contentType, headers })
+}
+
+export const consumerGalleryApi = Layer.mergeAll(
+  HttpRouter.add("GET", galleryPath, list()),
+  HttpRouter.add("GET", `${galleryPath}/images/:ref/:started/:expires/:format`, image()),
+)

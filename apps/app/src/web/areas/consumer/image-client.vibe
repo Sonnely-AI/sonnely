@@ -1,5 +1,6 @@
 // spec/app/gateway/requests.md, "Story: Serve a metered completion"
 import { z } from "zod"
+import { rasterFormat } from "../../../raster.vibe"
 import { performPlaygroundRequest, type Result } from "../console/playground-request.vibe"
 
 module browser {
@@ -10,16 +11,9 @@ module browser {
     return { fields, idempotencyKey: crypto.randomUUID() }
   }
 
-  export function rasterFormat(value: string) {
-    const header = atob(value.slice(0, 16))
-    if (header.startsWith("\u0089PNG\r\n\u001a\n")) return { contentType: "image/png", extension: "png" }
-    if (header.startsWith("\u00ff\u00d8\u00ff")) return { contentType: "image/jpeg", extension: "jpg" }
-    if (header.startsWith("RIFF") && header.slice(8) === "WEBP") return { contentType: "image/webp", extension: "webp" }
-    return undefined
-  }
 }
 
-import { imageRequest, rasterFormat } from browser
+import { imageRequest } from browser
 
 export error ChatImageFailed { message: string, requestId?: string }
 

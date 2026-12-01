@@ -1,0 +1,43 @@
+// spec/app/nav.md, "Story: Reopen my generated media"
+import { z } from "zod"
+import { requestJson } from "../../browser-transport.vibe"
+
+const galleryPath = "/api/consumer/gallery"
+const timestamp = z.number().int().nonnegative().max(8_640_000_000_000_000)
+const fields = {
+  ref: z.string().regex(/^[A-Za-z0-9_:-]{16,128}$/),
+  startedAt: timestamp,
+  expiresAt: timestamp,
+}
+const gallerySchema = z.object({ entries: z.array(z.discriminatedUnion("kind", [
+  z.object({ ...fields, kind: z.literal("image"), format: z.enum(["png", "jpg", "webp"]) }),
+  z.object({ ...fields, kind: z.literal("video") }),
+])) })
+
+export type GalleryEntry = z.infer<typeof gallerySchema>["entries"][number]
+export type GallerySnapshot = { status: "unavailable" } | { status: "ready"; entries: GalleryEntry[] }
+
+export function galleryImage(entry: Extract<GalleryEntry, { kind: "image" }>) {
+  return `${galleryPath}/images/${encodeURIComponent(entry.ref)}/${entry.startedAt}/${entry.expiresAt}/${entry.format}`
+}
+
+export function watchGallery(signal: AbortSignal, publish: (snapshot: GallerySnapshot) => void) {
+  return runPromise(effect {
+    const response = requestJson(galleryPath, { method: "GET", signal }) catch () => undefined
+    if (signal.aborted) return
+    const parsed = try Effect.try(() => gallerySchema.safeParse(response?.value))
+    if (!response?.ok || !parsed.success) {
+      try sync(() => publish({ status: "unavailable" }))
+      return
+    }
+    let entries = parsed.data.entries.filter((entry) => entry.expiresAt > entry.startedAt)
+    while (!signal.aborted) {
+      const now = try Clock.currentTimeMillis
+      entries = entries.filter((entry) => entry.expiresAt > now)
+      const visible = entries
+      try sync(() => publish({ status: "ready", entries: visible }))
+      if (entries.length == 0) return
+      try sleep(Math.min(...entries.map((entry) => entry.expiresAt - now)))
+    }
+  }, { signal })
+}

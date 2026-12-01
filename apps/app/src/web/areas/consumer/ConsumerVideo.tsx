@@ -1,6 +1,7 @@
-// spec/app/gateway/index.md, "Story: Generate a private video with credits"; spec/app/nav.md, "Story: Create from one composer"
+// spec/app/gateway/index.md, "Story: Generate a private video with credits"; spec/app/gateway/index.md, "A video quote and submission use the selected clip length"; spec/app/nav.md, "Story: Create from one composer"
 import { useCallback, useId, useRef, useState } from "react";
-import { Alert, Bubble, BubbleContent, Button, Checkbox, Label } from "@repo/ui";
+import { Alert, Bubble, BubbleContent, Button, Checkbox, Label, Select } from "@repo/ui";
+import { ModelSelector } from "../../ModelSelector.tsx";
 import { creditBalance as formatCreditBalance } from "../console/bits.tsx";
 import type { MediaComposerTool } from "./composer-tool.ts";
 import { VideoStudio, type VideoStudioProps } from "./VideoStudio.tsx";
@@ -16,9 +17,9 @@ type VideoOptions = {
 const maxVideoPrompt = 2500;
 const videoControlClass = "min-h-11 md:min-h-9 pointer-coarse:min-h-11";
 
-function videoPresentation({ job, busy, age }: ReturnType<typeof useVideoWorkspace>): VideoStudioProps | undefined {
+function videoPresentation({ job, busy, age, submittingSince }: ReturnType<typeof useVideoWorkspace>): VideoStudioProps | undefined {
   if (age?.status !== "confirmed") return;
-  if (busy === "start" || job?.stage === "pending") return { kind: "pending" };
+  if (busy === "start" || job?.stage === "pending") return { kind: "pending", startedAt: job?.startedAt ?? submittingSince, resumable: job?.stage === "pending" && job.startedAt !== undefined };
   if (job?.stage === "ready") return {
     kind: "ready",
     videoUrl: videoMedia(job.ref),
@@ -98,7 +99,7 @@ function VideoControls({ wallet, balance, termsBlocked, workspace, consent, onQu
 
 export function useChatVideo({ wallet, balance, termsBlocked }: VideoOptions) {
   const workspace = useVideoWorkspace(wallet);
-  const { attach, availability, age, busy, error, job, modelPicker, quote, requestQuote, submit } = workspace;
+  const { attach, availability, age, busy, error, job, modelPicker, durationPicker, quote, requestQuote, submit } = workspace;
   const [consentedQuote, setConsentedQuote] = useState<VideoQuote>();
   const [submittedPrompt, setSubmittedPrompt] = useState("");
   const consent = quote !== undefined && consentedQuote === quote;
@@ -154,5 +155,21 @@ export function useChatVideo({ wallet, balance, termsBlocked }: VideoOptions) {
       )}
     </>
   );
-  return { tool, result, attach, modelPicker };
+  const videoSelectors = (
+    <>
+      <ModelSelector label="Video model" {...modelPicker} />
+      {durationPicker.selected !== undefined && (
+        <Select
+          aria-label="Clip length"
+          value={durationPicker.selected}
+          disabled={durationPicker.disabled}
+          onChange={(event) => durationPicker.pick(Number(event.currentTarget.value))}
+          className="w-auto min-h-11 shrink-0 py-1 ps-2 text-[13px] md:pointer-fine:min-h-8"
+        >
+          {durationPicker.choices.map((seconds) => <option key={seconds} value={seconds}>{seconds} sec</option>)}
+        </Select>
+      )}
+    </>
+  );
+  return { tool, result, attach, videoSelectors, latestVideo: job?.stage === "ready" ? job.ref : undefined };
 }

@@ -12,6 +12,7 @@ import * as Referrals from "../../gen/app__admin__referrals.effect.vibe"
 import { authenticatedWallet } from "./session.vibe"
 import { Fleet } from "../fleet.vibe"
 import { listedOperator, operatorBoundSse } from "../machines.vibe"
+import { galleryHistoryOn, keepGalleryImage } from "./consumer/gallery-store.vibe"
 import { type StreamFinal, cachedTokens, settleUsageCost, sliceTopResults, multipartInput, validateMultipart, parseSpecialized, specializedInputTokens, specializedRoute, keyStatusPayload, idempotentRef, validIdempotencyKey, modelsPayload, parseChatInput, providerModelsPayload, providerRequestReference, publicUsage, selectChat, sha256, tokenCharge } from "./gateway/providers.ts"
 import { providerConfiguration } from "./gateway/provider-config.vibe"
 import { callChatCandidates, callSpecialized, multipartForm, nearEvidence, phalaEvidence, readChatCompletion } from "./gateway/provider-io.vibe"
@@ -655,6 +656,9 @@ export effect function inferSpecialized(path: string, endpoint: Requests.Endpoin
   }
   const meter = opened.meter
   const providerAt = try Clock.currentTimeMillis
+  const keepImage = path == "images/generations" && key == undefined && wallet != ""
+    ? (galleryHistoryOn(wallet) catch () => false)
+    : false
   const upstream = callSpecialized(path, selected, form ?? fields) catch () => undefined
   const providerMs = try Clock.currentTimeMillis - providerAt
   if (upstream == undefined) {
@@ -699,6 +703,7 @@ export effect function inferSpecialized(path: string, endpoint: Requests.Endpoin
       const r = settled.refused as { error: unknown; status: number }
       return try refusalReply(r, servingRef)
     }
+    if (keepImage) keepGalleryImage(wallet, servingRef, providerAt, output) catch () => undefined
   }
   const body = typeof output == "object" && output != null && !Array.isArray(output) ? output as Record<string, unknown> : { data: output }
   const trimmed = try Effect.try(() => sliceTopResults(path, body, fields.top_n))

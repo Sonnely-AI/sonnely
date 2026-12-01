@@ -15,8 +15,9 @@ import * as Crm from "../gen/app__admin__crm.effect.vibe";
 import * as Referrals from "../gen/app__admin__referrals.effect.vibe";
 import * as Teams from "../gen/app__teams.effect.vibe";
 import * as Usage from "../gen/app__usage.effect.vibe";
-import { chatApi } from "../src/api/console/chat.vibe";
+import { consoleApi } from "../src/api/console.vibe";
 import { consumerVideoApi } from "../src/api/consumer/video.vibe";
+import { consumerGalleryApi } from "../src/api/consumer/gallery.vibe";
 import { fleetLive } from "../src/fleet.vibe";
 import { sessionDigest } from "../src/api/session/signin.ts";
 import { store } from "../src/serve.vibe";
@@ -62,7 +63,7 @@ function openApp(dir: string, providerFetch: typeof fetch = globalThis.fetch) {
     ),
     Layer.merge(store(dir), Layer.succeed(FetchHttpClient.Fetch, providerFetch)),
   );
-  const appLayer = Layer.provideMerge(Layer.mergeAll(chatApi, consumerVideoApi), state).pipe(
+  const appLayer = Layer.provideMerge(Layer.mergeAll(consoleApi, consumerVideoApi, consumerGalleryApi), state).pipe(
     Layer.provide(HttpServer.layerServices),
     Layer.provideMerge(scheduler),
     Layer.provideMerge(ConfigProvider.layer(ConfigProvider.fromEnv())),
@@ -278,6 +279,7 @@ const offeredVideoModels = [
   { id: "seahorse-1080p", name: "Seahorse 1080p", price: 2.7139, charge: 2_985_290 },
 ] as const;
 const [defaultVideoModel, selectedVideoModel] = offeredVideoModels;
+const selectedClip = { seconds: 8, price: 2.2183, charge: 2_440_130 };
 const directSeedanceModel = { id: "seedance2.0-fast", price: 0.1 };
 const clip = new Uint8Array([0, 0, 0, 24, ...new TextEncoder().encode("ftypisom"), 0, 0, 2, 0, ...new TextEncoder().encode("isomiso2")]);
 const acceptedPrice = defaultVideoModel.charge;
@@ -299,22 +301,25 @@ const nuretaCreateCall = {
 const videoAvailability = z.strictObject({
   available: z.boolean(),
   models: z.array(z.strictObject({ id: z.string(), name: z.string() })),
+  durations: z.array(z.number()),
 });
-const videoQuote = z.strictObject({ maxCharge: z.number(), model: z.string().optional() });
+const videoQuote = z.strictObject({ maxCharge: z.number(), model: z.string().optional(), seconds: z.number().optional() });
 const videoState = z.strictObject({
   ref: z.string(),
   stage: z.enum(["pending", "ready", "review", "failed", "expired"]),
   charge: z.number().optional(),
+  startedAt: z.number().optional(),
 });
 
-type RequestOptions = { session?: string; body?: unknown; range?: string; idempotencyKey?: string };
+type RequestOptions = { session?: string; body?: unknown; range?: string; idempotencyKey?: string; chatDigest?: string };
 
-function playgroundRequest(path: string, { session = token, body, range, idempotencyKey }: RequestOptions = {}) {
+function playgroundRequest(path: string, { session = token, body, range, idempotencyKey, chatDigest }: RequestOptions = {}) {
   const headers = new Headers();
   if (session) headers.set("cookie", "sonnely_session=" + session);
   if (body !== undefined) headers.set("content-type", "application/json");
   if (range !== undefined) headers.set("range", range);
   if (idempotencyKey !== undefined) headers.set("idempotency-key", idempotencyKey);
+  if (chatDigest !== undefined) headers.set("x-sonnely-chat-session", chatDigest);
   return new Request("http://localhost" + path, {
     method: body === undefined ? "GET" : "POST",
     headers,
@@ -324,6 +329,22 @@ function playgroundRequest(path: string, { session = token, body, range, idempot
 
 function videoRequest(handler: (request: Request) => Promise<Response>, path = "", options?: RequestOptions) {
   return handler(playgroundRequest(videoPath + path, options));
+}
+
+const galleryPath = "/api/consumer/gallery";
+const galleryEntries = z.object({ entries: z.array(z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("image"), ref: z.string(), startedAt: z.number(), expiresAt: z.number(), format: z.string() }),
+  z.strictObject({ kind: z.literal("video"), ref: z.string(), startedAt: z.number(), expiresAt: z.number() }),
+])) });
+
+async function gallery(handler: (request: Request) => Promise<Response>, session = token) {
+  const response = await handler(playgroundRequest(galleryPath, { session }));
+  expect(response.headers.get("cache-control")).toBe("private, no-store");
+  return galleryEntries.parse(await response.json()).entries;
+}
+
+function clearHistory(handler: (request: Request) => Promise<Response>) {
+  return handler(playgroundRequest("/api/machines/console__chat", { body: { type: "clearAll" }, chatDigest: sessionDigest(token) }));
 }
 
 function seedPlaygroundCredit(dir: string) {
@@ -356,7 +377,7 @@ function readPlaygroundLedger(dir: string) {
   };
 }
 
-it('charges one wallet for a generated image and honors its accepted price (spec/app/gateway/requests.md, "Story: Serve a metered completion")', async () => {
+it('charges one wallet, honors its accepted price, and reopens its image (spec/app/gateway/requests.md, "Story: Serve a metered completion"; spec/app/nav.md, "Story: Reopen my generated media")', async () => {
   vi.stubEnv("NEAR_AI_API_KEY", "test-provider-key");
   const model = "black-forest-labs/FLUX.2-klein-4B";
   const prompt = "A paper boat crossing a sunlit stream";
@@ -403,6 +424,35 @@ it('charges one wallet for a generated image and honors its accepted price (spec
       ],
     },
   });
+  const entries = await gallery(app.handler);
+  const image = entries[0];
+  if (image?.kind !== "image") throw new Error("The generated image is missing from the gallery");
+  expect(entries.map(({ kind, ref, startedAt, expiresAt }) => [kind, ref, startedAt > 0, expiresAt > startedAt])).toEqual([["image", requestId, true, true]]);
+  const imagePath = galleryPath + "/images/" + [image.ref, image.startedAt, image.expiresAt, image.format].join("/");
+  const imageResponse = await app.handler(playgroundRequest(imagePath));
+  expect({
+    owner: [imageResponse.status, imageResponse.headers.get("content-type"), imageResponse.headers.get("cache-control"),
+      Buffer.from(await imageResponse.arrayBuffer()).toString("base64")],
+    anotherWallet: await gallery(app.handler, anotherToken),
+    denied: await Promise.all([
+      app.handler(playgroundRequest(galleryPath, { session: "" })),
+      app.handler(playgroundRequest(imagePath, { session: "" })),
+      app.handler(playgroundRequest(imagePath, { session: anotherToken })),
+      app.handler(playgroundRequest(imagePath.replace(String(image.expiresAt), String(image.expiresAt + 1)))),
+    ]).then((responses) => responses.map(({ status }) => status)),
+  }).toEqual({ owner: [200, "image/png", "private, no-store", png], anotherWallet: [], denied: [401, 401, 404, 404] });
+
+  const setHistory = async (enabled: boolean) => {
+    const changed = await app.handler(playgroundRequest("/api/machines/console", { body: { type: "setHistory", on: enabled } }));
+    expect(changed.status).toBe(200);
+  };
+  await setHistory(false);
+  const privateRequest = await app.handler(playgroundRequest(path, { body, idempotencyKey: "image-without-history" }));
+  expect([privateRequest.status, await gallery(app.handler), (await app.handler(playgroundRequest(imagePath))).status]).toEqual([200, [], 404]);
+  await setHistory(true);
+  expect(await gallery(app.handler)).toEqual(entries);
+  expect((await clearHistory(app.handler)).status).toBe(200);
+  expect([await gallery(app.handler), (await app.handler(playgroundRequest(imagePath))).status]).toEqual([[], 404]);
 });
 
 async function confirmVideoAge(handler: (request: Request) => Promise<Response>, session = token) {
@@ -422,7 +472,11 @@ function stubVideoProvider({ ambiguousSubmission = false, result = { status: "ru
 } = {}) {
   const id = "cgt-20261130-video-test";
   const taskUrl = nuretaTasksUrl + "/" + id;
-  const catalog = [...offeredVideoModels, directSeedanceModel];
+  const catalog = [...offeredVideoModels, directSeedanceModel].map(({ id, price }) => {
+    const prices: Record<string, number> = { "5": price };
+    if (id === selectedVideoModel.id) prices[selectedClip.seconds] = selectedClip.price;
+    return { id, prices };
+  });
   let usage: { price_usd: number } = { price_usd: defaultVideoModel.price };
   const calls: VideoProviderCall[] = [];
   const fetch: typeof globalThis.fetch = async (input, init) => {
@@ -436,13 +490,13 @@ function stubVideoProvider({ ambiguousSubmission = false, result = { status: "ru
       ...(body === undefined ? {} : { body }),
     });
     if (url === nuretaModelsUrl && method === "GET") {
-      return Response.json({ models: catalog.map(({ id, price }) => ({ id, prices: { "5": price } })) });
+      return Response.json({ models: catalog });
     }
     if (url === nuretaTasksUrl && method === "POST") {
-      const { model } = z.object({ model: z.string() }).parse(body);
-      const offered = catalog.find(({ id }) => id === model);
-      if (offered === undefined) return new Response(null, { status: 404 });
-      usage = { price_usd: offered.price };
+      const { model, duration } = z.object({ model: z.string(), duration: z.number() }).parse(body);
+      const price = catalog.find(({ id }) => id === model)?.prices[duration];
+      if (price === undefined) return new Response(null, { status: 404 });
+      usage = { price_usd: price };
       return ambiguousSubmission
         ? Response.json({ error: "Provider response lost" }, { status: 500 })
         : Response.json({ id, status: "queued", usage }, { status: 201 });
@@ -490,23 +544,25 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
       upstream: provider.calls,
       ledger: readPlaygroundLedger(dir),
     }).toEqual({
-      availability: [200, { available: false, models: [] }],
+      availability: [200, { available: false, models: [], durations: [] }],
       attempts: [503, 503],
       upstream: [],
       ledger: { balance: fundedBalance, entries: [] },
     });
   });
 
-  it("quotes and charges the marked-up production rates, resumes a persisted job, and restricts its clip to the charged wallet", async () => {
+  it('quotes the selected length with markup and reopens the clip and gallery for its wallet (spec/app/gateway/index.md, "A video quote and submission use the selected clip length"; spec/app/nav.md, "Story: Reopen my generated media")', async () => {
     vi.stubEnv("NODE_ENV", "production");
     const provider = stubVideoProvider();
     const dir = prepareApp(seedPlaygroundCredit);
     const ref = crypto.randomUUID();
     const path = "/jobs/" + ref;
-    const { id: model, charge, price } = selectedVideoModel;
-    const body = { ref, wallet, prompt: videoPrompt, maxCharge: charge, model };
+    const { id: model } = selectedVideoModel;
+    const { charge, price, seconds } = selectedClip;
+    const body = { ref, wallet, prompt: videoPrompt, maxCharge: charge, model, seconds };
     const unlisted = directSeedanceModel.id;
     const first = openApp(dir, provider.fetch);
+    let firstPending: z.infer<typeof videoState> | undefined;
     try {
       const availability = await videoRequest(first.handler);
       const unsigned = await videoRequest(first.handler, "/quote", { session: "", body: {} });
@@ -541,7 +597,13 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
         const quote = await videoRequest(first.handler, "/quote", { body: { model: id } });
         quotes.push([quote.status, videoQuote.parse(await quote.json())]);
       }
+      const longerQuote = await videoRequest(first.handler, "/quote", { body: { model, seconds } });
+      quotes.push([longerQuote.status, videoQuote.parse(await longerQuote.json())]);
       const unlistedQuote = await videoRequest(first.handler, "/quote", { body: { model: unlisted } });
+      const unsupportedQuote = await videoRequest(first.handler, "/quote", { body: { model, seconds: 6 } });
+      const missingPrice = await videoRequest(first.handler, "/quote", { body: { model, seconds: 12 } });
+      const unsupportedOrder = await videoRequest(first.handler, "/jobs", { body: { ...body, seconds: 6 } });
+      const staleLength = await videoRequest(first.handler, "/jobs", { body: { ...body, maxCharge: selectedVideoModel.charge } });
       const switched = await videoRequest(first.handler, "/jobs", { session: anotherToken, body });
       const insufficient = await videoRequest(first.handler, "/jobs", { session: anotherToken, body: { ...body, wallet: anotherWallet } });
       const stale = await videoRequest(first.handler, "/jobs", { body: { ...body, maxCharge: charge - 1 } });
@@ -552,29 +614,40 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
       expect({
         availability: [availability.status, videoAvailability.parse(await availability.json())],
         quotes: [[legacyQuote.status, videoQuote.parse(await legacyQuote.json())], ...quotes],
-        rejected: [unsigned.status, unlistedQuote.status, switched.status, insufficient.status, stale.status, providerPriceOnly.status, unlistedOrder.status],
+        rejected: [
+          unsigned.status, unlistedQuote.status, unsupportedQuote.status, missingPrice.status, unsupportedOrder.status,
+          staleLength.status, switched.status, insufficient.status, stale.status, providerPriceOnly.status, unlistedOrder.status,
+        ],
         upstream: provider.calls,
         ledger: readPlaygroundLedger(dir),
       }).toEqual({
-        availability: [200, { available: true, models: offeredVideoModels.map(({ id, name }) => ({ id, name })) }],
-        quotes: [[200, { maxCharge: acceptedPrice }], ...offeredVideoModels.map(({ id, charge }) => [200, { maxCharge: charge, model: id }])],
-        rejected: [401, 400, 409, 402, 409, 409, 400],
-        upstream: Array.from({ length: 7 }, () => nuretaQuoteCall),
+        availability: [200, { available: true, models: offeredVideoModels.map(({ id, name }) => ({ id, name })), durations: [5, 8, 10, 12, 15] }],
+        quotes: [
+          [200, { maxCharge: acceptedPrice }],
+          ...offeredVideoModels.map(({ id, charge }) => [200, { maxCharge: charge, model: id }]),
+          [200, { maxCharge: charge, model, seconds }],
+        ],
+        rejected: [401, 400, 400, 503, 400, 409, 409, 402, 409, 409, 400],
+        upstream: Array.from({ length: 10 }, () => nuretaQuoteCall),
         ledger: { balance: fundedBalance, entries: [] },
       });
       const submitted = await videoRequest(first.handler, "/jobs", { body });
       const status = await videoRequest(first.handler, path);
       const media = await videoRequest(first.handler, path + "/media");
+      const started = videoState.parse(await submitted.json());
+      const startedAt = started.startedAt ?? 0;
+      expect(startedAt).toBeGreaterThan(0);
+      firstPending = started;
       expect({
         submission: submitted.status,
-        state: videoState.parse(await submitted.json()),
+        state: started,
         poll: videoState.parse(await status.json()),
         media: media.status,
         ledger: readPlaygroundLedger(dir),
       }).toEqual({
         submission: 202,
-        state: { ref, stage: "pending" },
-        poll: { ref, stage: "pending" },
+        state: { ref, stage: "pending", startedAt },
+        poll: { ref, stage: "pending", startedAt: started.startedAt },
         media: 404,
         ledger: { balance: fundedBalance - charge, entries: [{ wallet, kind: "Reserve", amount: charge }] },
       });
@@ -582,20 +655,29 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
       await first.dispose();
     }
 
-    provider.deliver();
     const resumed = openApp(dir, provider.fetch);
     cleanups.push(() => resumed.dispose());
     const repeated = await videoRequest(resumed.handler, "/jobs", { body });
-    expect(videoState.parse(await repeated.json()).ref).toBe(ref);
+    expect(videoState.parse(await repeated.json())).toEqual(firstPending);
+    provider.deliver();
 
     const ready = { ref, stage: "ready", charge };
-    await expect.poll(async () => videoState.parse(await (await videoRequest(resumed.handler, path)).json())).toEqual(ready);
+    await expect.poll(async () => videoState.parse(await (await videoRequest(resumed.handler, path)).json()), {
+      timeout: 7_000, interval: 100,
+    }).toEqual(ready);
     const again = await videoRequest(resumed.handler, path);
     const otherState = await videoRequest(resumed.handler, path, { session: anotherToken });
     const otherClip = await videoRequest(resumed.handler, path + "/media", { session: anotherToken });
     const unsignedClip = await videoRequest(resumed.handler, path + "/media", { session: "" });
     const media = await videoRequest(resumed.handler, path + "/media");
     const range = await videoRequest(resumed.handler, path + "/media", { range: "bytes=4-7" });
+    const galleryEntries = await gallery(resumed.handler);
+    expect(galleryEntries.map(({ kind, ref, startedAt, expiresAt }) => [kind, ref, startedAt, expiresAt > startedAt])).toEqual([
+      ["video", ref, firstPending?.startedAt, true],
+    ]);
+    expect(await gallery(resumed.handler, anotherToken)).toEqual([]);
+    expect((await clearHistory(resumed.handler)).status).toBe(200);
+    expect([await gallery(resumed.handler), (await videoRequest(resumed.handler, path + "/media")).status]).toEqual([[], 200]);
     expect({
       state: videoState.parse(await again.json()),
       walletDenials: [otherState.status, otherClip.status, unsignedClip.status],
@@ -615,7 +697,7 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
       range: [206, "bytes 4-7/" + clip.length, "ftyp"],
       pollAuthorizations: new Set([nuretaAuthorization]),
       providerChanges: [
-        { ...nuretaCreateCall, body: { ...nuretaCreateCall.body, model } },
+        { ...nuretaCreateCall, body: { ...nuretaCreateCall.body, model, duration: seconds } },
         { url: signedClipUrl, method: "GET", authorization: null },
         { url: provider.taskUrl, method: "DELETE", authorization: nuretaAuthorization },
       ],
@@ -628,8 +710,7 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
         ],
       },
     });
-
-  });
+  }, 10_000);
 
   it.each([
     {
@@ -662,13 +743,15 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
     });
     await expect.poll(async () => videoState.parse(await (await videoRequest(app.handler, path)).json())).toEqual({ ref, stage });
     const media = await videoRequest(app.handler, path + "/media");
+    const ordered = videoState.parse(await order.json());
+    expect(ordered.startedAt ?? 0).toBeGreaterThan(0);
     expect({
-      order: [order.status, videoState.parse(await order.json())],
+      order: [order.status, ordered],
       media: media.status,
       upstream: provider.calls.filter(({ method }) => method !== "DELETE"),
       ledger: readPlaygroundLedger(dir),
     }).toEqual({
-      order: [202, { ref, stage: "pending" }],
+      order: [202, { ref, stage: "pending", startedAt: ordered.startedAt }],
       media: 404,
       upstream: [nuretaQuoteCall, nuretaCreateCall, { url: provider.taskUrl, method: "GET", authorization: nuretaAuthorization }],
       ledger: { balance, entries },

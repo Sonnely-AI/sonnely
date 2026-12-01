@@ -13,6 +13,7 @@ import { TermsAcceptance, termsVersion } from "../console/terms-acceptance.tsx";
 import { workspacePreferences } from "../console/workspace-preferences.vibe";
 import { useChatImage } from "./chat-image.tsx";
 import { useChatVideo } from "./ConsumerVideo.tsx";
+import { MediaGallery } from "./MediaGallery.tsx";
 import type { ChatComposer, MediaComposerTool } from "./composer-tool.ts";
 
 function useDocsTool() {
@@ -66,12 +67,12 @@ function ChatWorkspace({ mode, draft, wallet }: Pick<ChatComposer, "mode" | "dra
   const balance = wallet && ledger.state ? balanceOf(ledger.state, wallet) : undefined;
   const termsBlocked = wallet !== undefined && !(crmProfile?.termsVersion === termsVersion && crmProfile.termsAcceptedAt > 0);
   const image = useChatImage({ wallet, balance, termsBlocked });
-  const { tool: videoTool, result: videoResult, attach: attachVideo, modelPicker: videoModels } = useChatVideo({ wallet, balance, termsBlocked });
+  const { tool: videoTool, result: videoResult, attach: attachVideo, videoSelectors, latestVideo } = useChatVideo({ wallet, balance, termsBlocked });
   const docs = useDocsTool();
   const [searchDocsEnabled, setSearchDocsEnabled] = useState(false);
   const selected = mode === "Image" ? image.tool : mode === "Video" ? videoTool : searchDocsEnabled ? docs.tool : undefined;
   const modelSelector = mode === "Image" ? <ModelSelector label="Image model" {...image.modelPicker} />
-    : mode === "Video" ? <ModelSelector label="Video model" {...videoModels} /> : undefined;
+    : mode === "Video" ? videoSelectors : undefined;
   const options = mode === "Text" ? (
     <Button type="button" variant={searchDocsEnabled ? "secondary" : "ghost"} size="sm" className="min-h-11 min-w-11 gap-1 px-1.5 text-sm md:min-h-9 md:min-w-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11" aria-pressed={searchDocsEnabled} title="Search docs"
       onClick={() => setSearchDocsEnabled(!searchDocsEnabled)}>
@@ -79,12 +80,17 @@ function ChatWorkspace({ mode, draft, wallet }: Pick<ChatComposer, "mode" | "dra
       <span className="sr-only sm:not-sr-only">Search docs</span>
     </Button>
   ) : null;
-  return (
+  const chat = (
     <div ref={attachVideo} className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col px-2 py-1 sm:px-4 sm:py-2">
       <ChatSection surface="consumer" notices={termsBlocked && crm.state !== undefined ? <TermsAcceptance onAccept={acceptTerms} /> : null}
         composer={{ mode, draft, selected, modelSelector, options, results: <>{image.result}{videoResult}{docs.result}</> }} />
     </div>
   );
+  return wallet ? (
+    <MediaGallery history={settings.state?.history} refreshKey={[image.latestImage, latestVideo].join(":")}>
+      {chat}
+    </MediaGallery>
+  ) : chat;
 }
 
 export function UnifiedChat({ mode }: { mode: ComposerMode }) {

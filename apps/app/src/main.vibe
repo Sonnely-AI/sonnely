@@ -6,6 +6,7 @@ import { heldReviewApi } from "./api/billing/reviews.vibe"
 import { providerReconciliationApi } from "./api/billing/reconciliation.vibe"
 import { consoleApi } from "./api/console.vibe"
 import { consumerVideoApi } from "./api/consumer/video.vibe"
+import { consumerGalleryApi } from "./api/consumer/gallery.vibe"
 import { docsApi } from "./api/docs.vibe"
 import { gatewayApi, gatewayState } from "./api/gateway.vibe"
 import { healthApi } from "./api/health.vibe"
@@ -38,7 +39,7 @@ effect function main() {
   const api = Layer.mergeAll(
     ratelimitApi, healthApi, sessionApi, adminApi, billingApi, providerReconciliationApi, heldReviewApi, payoutsApi,
     siteApi, docsApi, gatewayApi, realtimeApi, keysApi, usageApi, supportApi,
-    teamsApi, consoleApi, consumerVideoApi,
+    teamsApi, consoleApi, consumerVideoApi, consumerGalleryApi,
   )
   const server = try Effect.try(() => serve(web, listening(port), api, applicationState(dir)))
   provide server {

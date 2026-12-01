@@ -1,9 +1,8 @@
-// spec/app/gateway/index.md, "Story: Generate a private video with credits"
+// spec/app/gateway/index.md, "Story: Generate a private video with credits"; spec/app/gateway/index.md, "A video quote and submission use the selected clip length"
 import { FetchHttpClient, HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/http"
 
 const api = "https://developer.nureta.ai/api/v3"
 const tasks = api + "/contents/generations/tasks"
-const seconds = 5
 const clipModels = [
   { id: "seahorse-480p", name: "Seahorse 480p" },
   { id: "seahorse-720p", name: "Seahorse 720p" },
@@ -15,7 +14,9 @@ const taskIdPattern = /^cgt-[A-Za-z0-9_-]{1,124}$/
 export const promptCharacterLimit = 2_500
 
 export type VideoBackend = { apiKey: Redacted.Redacted<string>; mediaOrigin: string }
-export type VideoModel = (typeof clipModels)[number]
+type VideoModel = (typeof clipModels)[number]
+
+export type VideoSelection = { model: VideoModel; seconds: number }
 
 schema VideoTicket {
   provider: "nureta"
@@ -123,7 +124,7 @@ effect function payload(response: HttpClientResponse.HttpClientResponse) {
   return try Effect.try(() => JSON.parse(new TextDecoder().decode(bytes)))
 }
 
-export effect function quoteVideo(model: VideoModel) {
+export effect function quoteVideo({ model, seconds }: VideoSelection) {
   provide FetchHttpClient.RequestInit = requestOptions, HttpClient.TracerDisabledWhen = () => true {
     return try timeout(scoped(effect {
       const client = HttpClient.withScope(try HttpClient.HttpClient)
@@ -135,7 +136,7 @@ export effect function quoteVideo(model: VideoModel) {
   }
 }
 
-export effect function queueVideo(backend: VideoBackend, model: VideoModel, prompt: string, quotedMicros: number): QueueOutcome!unknown!HttpClient.HttpClient {
+export effect function queueVideo(backend: VideoBackend, { model, seconds }: VideoSelection, prompt: string, quotedMicros: number): QueueOutcome!unknown!HttpClient.HttpClient {
   provide FetchHttpClient.RequestInit = requestOptions, HttpClient.TracerDisabledWhen = () => true {
     return try timeout(scoped(effect {
       const client = HttpClient.withScope(try HttpClient.HttpClient)

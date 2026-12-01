@@ -1,0 +1,22 @@
+// spec/app/nav.md, "Story: Create from one composer"
+export function generationStartedAt() {
+  return Date.now()
+}
+
+export function generationClock(startedAt: number) {
+  let seconds = 0
+  return {
+    read: () => seconds,
+    subscribe: (notify: () => void) => runCallback(effect {
+      while (true) {
+        const now = try Clock.currentTimeMillis
+        const next = Math.max(0, Math.floor((now - startedAt) / 1000))
+        if (next != seconds) {
+          seconds = next
+          try sync(notify)
+        }
+        try sleep(1000)
+      }
+    }),
+  }
+}

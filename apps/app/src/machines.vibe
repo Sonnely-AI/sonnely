@@ -3,6 +3,7 @@ import * as Session from "../gen/app__session.effect.vibe"
 import * as Result from "effect/Result"
 import * as Schedule from "effect/Schedule"
 import * as Sse from "effect/encoding/Sse"
+import { clearMediaHistory } from "./api/consumer/gallery-store.vibe"
 import { authenticatedChatSession, authenticatedSession, authenticatedWallet } from "./api/session.vibe"
 import { Fleet, fleetMachineNames, type FleetMachineName } from "./fleet.vibe"
 
@@ -236,6 +237,7 @@ effect function postFleetEvent(fleet: Fleet.Shape, name: FleetMachineName, polic
     const status = rejected._tag === "NotAnEvent" ? 400 : rejected._tag === "Rejected" ? 409 : 500
     return try HttpServerResponse.json({ ok: false, error: rejected._tag }, { status, headers: noStore })
   }
+  if (name == "console__chat" && input.type == "clearAll") try clearMediaHistory(wallet)
   return try HttpServerResponse.json({ ok: true, state: sent }, { headers: noStore })
 }
 

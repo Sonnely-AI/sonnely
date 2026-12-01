@@ -70,11 +70,28 @@ pure def hasVideoAgeConfirmation(confirmation: VideoAgeConfirmation, wallet: str
   wallet != "" and confirmation.wallet == wallet and 0 <= confirmation.confirmedAt and confirmation.confirmedAt <= now
 ```
 
+### A video quote and submission use the selected clip length
+
+A single clip can be 5, 8, 10, 12 or 15 seconds long. An omitted length
+means 5 seconds. A quote uses the provider's exact price for the selected
+model and length. Changing either requires a new quote and agreement.
+Submission uses the agreed selection for both its live price check and the
+provider request.
+
+```quint
+pure val defaultVideoClipLength: int = 5
+pure val videoClipLengths: List[int] = List(defaultVideoClipLength, 8, 10, 12, 15)
+
+pure def videoClipLengthAllowed(seconds: int): bool =
+  videoClipLengths.select((offered) => offered == seconds).length() > 0
+```
+
 ### A video job begins empty and keeps only submission and delivery metadata
 
 One machine owns one durable job reference. Its terms bind the reference,
 wallet, quoted ceiling in micro-dollars, and submission deadline. The phases
-carry opaque provider or artifact identifiers as needed. Prompts, access
+carry opaque provider or artifact identifiers as needed. The recorded deadline
+and the claim window give a pending job its original start time. Prompts, access
 credentials, download URLs, and video bytes are outside the job state.
 
 ```quint
@@ -91,6 +108,9 @@ type VideoPhase =
 type VideoJob = VideoNew | VideoStarted({ terms: VideoTerms, phase: VideoPhase })
 
 pure val initial: VideoJob = VideoNew
+
+pure def videoStartedAt(terms: VideoTerms, claimWindow: int): int =
+  if (terms.claimUntil >= claimWindow) terms.claimUntil - claimWindow else 0
 
 pure def videoForWallet(v: VideoJob, wallet: str): bool =
   match v { | VideoNew => false | VideoStarted(j) => j.terms.wallet == wallet }

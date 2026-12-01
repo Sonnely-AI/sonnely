@@ -87,7 +87,7 @@ function ClearHistoryPanel({ chatDigest }: { chatDigest: string | undefined }) {
     const cleared = await chat.send({ type: "clearAll" });
     setView(
       cleared
-        ? { kind: "idle", message: "Chat history cleared from the server." }
+        ? { kind: "idle", message: "Chat history and gallery cleared." }
         : { kind: "confirming", message: "The workspace refused to clear the history." },
     );
   }
@@ -101,20 +101,18 @@ function ClearHistoryPanel({ chatDigest }: { chatDigest: string | undefined }) {
         </div>
         <div className={rowClass}>
           <PreferenceCopy title="Clear chat history">
-            Erase every playground conversation the server keeps for this wallet
-            {threads ? ` — currently ${threads}` : ""}. Export any transcript you want to keep first; clearing
-            cannot be undone.
+            Erase this wallet’s saved conversations and gallery. Export any transcripts or media you want to keep first.
           </PreferenceCopy>
           {view.kind === "idle" && (
-            <Button variant="outline" disabled={!threads} onClick={() => setView({ kind: "confirming", message: "" })}>
+            <Button variant="outline" disabled={!chatDigest} onClick={() => setView({ kind: "confirming", message: "" })}>
               Clear history
             </Button>
           )}
         </div>
         {view.kind !== "idle" && (
           <div className={rowClass}>
-            <PreferenceCopy title={`Erase ${threads === 1 ? "this conversation" : `all ${threads} conversations`}?`}>
-              The server forgets every prompt and answer it keeps for this wallet.
+            <PreferenceCopy title="Clear this wallet’s saved history?">
+              This erases {threads ? `${threads} saved conversations and` : ""} your gallery. Videos already in progress can still finish.
             </PreferenceCopy>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" disabled={busy} onClick={() => setView({ kind: "idle", message: "" })}>
