@@ -1,7 +1,7 @@
 import type { ComponentProps } from "react";
 import type { ComponentMeta } from "vibestack/stories";
 import { models } from "./areas/console/playground-data.ts";
-import type { ModelSelector } from "./model-selector.tsx";
+import type { ModelSelector } from "./ModelSelector.tsx";
 
 const choices = models.slice(0, 3).map(({ id, name }) => ({ id, name }));
 

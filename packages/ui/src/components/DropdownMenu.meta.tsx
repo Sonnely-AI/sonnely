@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, userEvent, within } from "storybook/test";
 import type { ComponentMeta } from "vibestack/stories";
 import { Button } from "./Button.tsx";
 import {
@@ -33,6 +33,7 @@ export const meta: ComponentMeta<DropdownMenuProps> = {
   args: { children: <ModelMenuExample /> },
   play: {
     Default: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+      const { waitFor } = await import("storybook/test");
       const canvas = within(canvasElement);
       const portal = within(document.body);
       const trigger = canvas.getByRole("button", { name: models.balanced });

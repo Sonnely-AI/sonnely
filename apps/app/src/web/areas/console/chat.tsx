@@ -30,7 +30,7 @@ import {
 import {
   Alert, Bubble, BubbleContent, Button, Checkbox, InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea, Label, Message as MessageFrame,
   MessageContent, MessageFooter, MessageHeader, MessageScroller, MessageScrollerButton,
-  MessageScrollerContent, MessageScrollerItem, MessageScrollerProvider, MessageScrollerViewport,
+  MessageScrollerContent, MessageScrollerItem, MessageScrollerViewport,
   Suggestion, cn,
 } from "@repo/ui";
 import { Machine } from "../../../../gen/app__console__chat.effect.vibe";
@@ -576,27 +576,28 @@ function ChatTranscript({ children, error, hasMessages, notices, privacy, result
   const notice = notices != null && <MessageScrollerItem messageId="workspace-notices">{notices}</MessageScrollerItem>;
   const hasContent = hasMessages || results != null;
   return (
-    <MessageScrollerProvider autoScroll scrollEdgeThreshold={24} defaultScrollPosition={hasMessages ? "last-anchor" : "start"}>
-      <MessageScroller className="relative min-h-0 min-w-0 flex-1">
-        <MessageScrollerViewport
-          ref={viewportRef}
-          data-chat-part="transcript"
-          className="absolute inset-0 overscroll-y-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-        >
-          <MessageScrollerContent data-chat-part="messages" aria-label="Conversation" aria-live="off" className="py-2">
-            {!hasContent && notice}
-            {children}
-            {results != null && <MessageScrollerItem messageId="tool-results" className="empty:hidden">{results}</MessageScrollerItem>}
-            <MessageScrollerItem messageId="privacy">{privacy}</MessageScrollerItem>
-            {error && <MessageScrollerItem messageId="chat-error"><Alert variant="destructive">{error}</Alert></MessageScrollerItem>}
-            {hasContent && notice}
-          </MessageScrollerContent>
-        </MessageScrollerViewport>
-        {hasContent && <MessageScrollerButton direction="end" size="sm" variant="outline"
-          className="z-1"
-          onClick={() => viewportRef.current?.focus({ preventScroll: true })} />}
-      </MessageScroller>
-    </MessageScrollerProvider>
+    <MessageScroller
+      className="relative min-h-0 min-w-0 flex-1"
+      scrollOptions={{ autoScroll: true, scrollEdgeThreshold: 24, defaultScrollPosition: hasMessages ? "last-anchor" : "start" }}
+    >
+      <MessageScrollerViewport
+        ref={viewportRef}
+        data-chat-part="transcript"
+        className="absolute inset-0 overscroll-y-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+      >
+        <MessageScrollerContent data-chat-part="messages" aria-label="Conversation" aria-live="off" className="py-2">
+          {!hasContent && notice}
+          {children}
+          {results != null && <MessageScrollerItem messageId="tool-results" className="empty:hidden">{results}</MessageScrollerItem>}
+          <MessageScrollerItem messageId="privacy">{privacy}</MessageScrollerItem>
+          {error && <MessageScrollerItem messageId="chat-error"><Alert variant="destructive">{error}</Alert></MessageScrollerItem>}
+          {hasContent && notice}
+        </MessageScrollerContent>
+      </MessageScrollerViewport>
+      {hasContent && <MessageScrollerButton direction="end" size="sm" variant="outline"
+        className="z-1"
+        onClick={() => viewportRef.current?.focus({ preventScroll: true })} />}
+    </MessageScroller>
   );
 }
 

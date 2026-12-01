@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { ArrowRight, FileUp, History } from "lucide-react";
 import { useId, useRef, useState, type FormEvent, type Ref } from "react";
 import { Alert, Attachment, Button, Input, InputGroup, InputGroupTextarea, cn } from "@repo/ui";
-import { ModelSelector } from "../../model-selector.tsx";
+import { ModelSelector } from "../../ModelSelector.tsx";
 import { providerIds, providerNames, specializedRoutes } from "./playground-data.ts";
 import { PlaygroundResultContent } from "./playground-result-content.tsx";
 import { performPlaygroundRequest, workloadOptions, type Result, type Workload } from "./playground-request.vibe";

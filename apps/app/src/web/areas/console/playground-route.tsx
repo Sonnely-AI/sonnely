@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Check } from "lucide-react";
 import { Select, Button, cn, Dialog, DialogContent, DialogTitle, DialogTrigger, fieldFocus, Label } from "@repo/ui";
-import { ModelChoices, modelChoiceClass } from "../../model-selector.tsx";
+import { ModelChoices, modelChoiceClass } from "../../ModelChoices.tsx";
 import {
   contextFormat,
   formatRate,

@@ -1,7 +1,7 @@
 import type { ComponentMeta } from "vibestack/stories";
 import { Bubble, BubbleContent } from "./Bubble.tsx";
 import { Message, MessageContent } from "./Message.tsx";
-import { MessageScrollerButton, MessageScrollerContent, MessageScrollerItem, MessageScrollerProvider, MessageScrollerViewport, type MessageScrollerProps } from "./MessageScroller.tsx";
+import { MessageScrollerButton, MessageScrollerContent, MessageScrollerItem, MessageScrollerViewport, type MessageScrollerProps } from "./MessageScroller.tsx";
 
 const turns = [
   { id: "usage", prompt: "What does the usage report show?", reply: "It shows request counts, token usage, and charges for this workspace. You can filter by model or provider." },
@@ -9,8 +9,10 @@ const turns = [
 ];
 
 export const meta: ComponentMeta<MessageScrollerProps> = {
-  decorator: (story) => <MessageScrollerProvider><div className="h-40 w-full max-w-lg">{story()}</div></MessageScrollerProvider>,
+  states: { Empty: { children: null } },
   args: {
+    className: "h-40 max-w-lg",
+    scrollOptions: { defaultScrollPosition: "start" },
     children: (
       <>
         <MessageScrollerViewport aria-label="Messages" role="region">

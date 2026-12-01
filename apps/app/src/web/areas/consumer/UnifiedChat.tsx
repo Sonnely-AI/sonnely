@@ -5,7 +5,7 @@ import { Button } from "@repo/ui";
 import { balanceOf } from "../../../../gen/app__billing__ledger.ts";
 import type { ComposerMode } from "../../../../gen/app__nav.ts";
 import { docAt, searchDocs } from "../../../docs.ts";
-import { ModelSelector } from "../../model-selector.tsx";
+import { ModelSelector } from "../../ModelSelector.tsx";
 import { useRemote } from "../../remote.ts";
 import { useSession } from "../../session.ts";
 import { ChatSection } from "../console/chat.tsx";
