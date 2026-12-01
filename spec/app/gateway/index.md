@@ -70,6 +70,22 @@ pure def hasVideoAgeConfirmation(confirmation: VideoAgeConfirmation, wallet: str
   wallet != "" and confirmation.wallet == wallet and 0 <= confirmation.confirmedAt and confirmation.confirmedAt <= now
 ```
 
+### A video quote and submission use the selected clip length
+
+A single clip can be 5, 8, 10, 12 or 15 seconds long. An omitted length
+means 5 seconds. A quote uses the provider's exact price for the selected
+model and length. Changing either requires a new quote and agreement.
+Submission uses the agreed selection for both its live price check and the
+provider request.
+
+```quint
+pure val defaultVideoClipLength: int = 5
+pure val videoClipLengths: List[int] = List(defaultVideoClipLength, 8, 10, 12, 15)
+
+pure def videoClipLengthAllowed(seconds: int): bool =
+  videoClipLengths.select((offered) => offered == seconds).length() > 0
+```
+
 ### A video job begins empty and keeps only submission and delivery metadata
 
 One machine owns one durable job reference. Its terms bind the reference,

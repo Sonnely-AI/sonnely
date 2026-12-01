@@ -1,4 +1,4 @@
-// spec/app/gateway/index.md, "Story: Generate a private video with credits"; spec/app/billing/ledger.md, "Story: Move credit"
+// spec/app/gateway/index.md, "Story: Generate a private video with credits"; spec/app/gateway/index.md, "A video quote and submission use the selected clip length"; spec/app/billing/ledger.md, "Story: Move credit"
 import { useCallback, useRef, useState } from "react";
 import type { MediaModelPicker } from "./composer-tool.ts";
 import {
@@ -14,8 +14,8 @@ import {
   VideoRequestError,
   watchVideo,
   type VideoAge,
+  type VideoCapability,
   type VideoJobView,
-  type VideoModel,
   type VideoQuote,
 } from "./video-client.vibe";
 
@@ -27,10 +27,15 @@ function pending(job: VideoJobView) {
 }
 
 export function useVideoWorkspace(wallet: string | undefined) {
-  const [models, setModels] = useState<VideoModel[]>();
-  const [selected, setSelected] = useState<string>();
-  const model = models?.find(({ id }) => id === selected) ?? models?.[0];
-  const availability: Availability = models === undefined ? "checking" : model ? "available" : "unavailable";
+  const [capability, setCapability] = useState<VideoCapability>();
+  const [selectedModel, setSelectedModel] = useState<string>();
+  const [selectedSeconds, setSelectedSeconds] = useState<number>();
+  const models = capability?.models ?? [];
+  const durations = capability?.durations ?? [];
+  const model = models.find(({ id }) => id === selectedModel) ?? models[0];
+  const seconds = selectedSeconds ?? durations[0];
+  const availability: Availability = capability === undefined ? "checking"
+    : capability.available && model && seconds !== undefined ? "available" : "unavailable";
   const [age, setAge] = useState<VideoAge | { status: "unavailable" }>();
   const [quote, setQuote] = useState<VideoQuote>();
   const [job, setJob] = useState<VideoJobView>();
@@ -112,8 +117,9 @@ export function useVideoWorkspace(wallet: string | undefined) {
     const controller = new AbortController();
     const { signal } = controller;
     lifetime.current = controller;
-    setModels(undefined);
-    setSelected(undefined);
+    setCapability(undefined);
+    setSelectedModel(undefined);
+    setSelectedSeconds(undefined);
     setAge(undefined);
     setQuote(undefined);
     setJob(undefined);
@@ -125,10 +131,10 @@ export function useVideoWorkspace(wallet: string | undefined) {
     if (wallet) void refreshAge(signal).then((status) => {
       if (status === "confirmed") resume(signal);
     });
-    void videoCapability(signal).then(({ available, models: offered }) => {
-      if (!signal.aborted) setModels(available ? offered : []);
+    void videoCapability(signal).then((offered) => {
+      if (!signal.aborted) setCapability(offered);
     }).catch(() => {
-      if (!signal.aborted) setModels([]);
+      if (!signal.aborted) setCapability({ available: false, models: [], durations: [] });
     });
     return () => controller.abort();
   }, [wallet, refreshAge, resume]);
@@ -162,12 +168,13 @@ export function useVideoWorkspace(wallet: string | undefined) {
 
   async function requestQuote() {
     const signal = lifetime.current?.signal;
-    if (!signal || signal.aborted || !wallet || age?.status !== "confirmed" || !model || operation.current || unresolved.current) return;
+    if (!signal || signal.aborted || !wallet || age?.status !== "confirmed" || availability !== "available" ||
+      !model || seconds === undefined || operation.current || unresolved.current) return;
     operation.current = "quote";
     setBusy("quote");
     setError(undefined);
     try {
-      const next = await videoQuote(model.id, signal);
+      const next = await videoQuote({ model: model.id, seconds }, signal);
       if (!signal.aborted) setQuote(next);
     } catch (failure) {
       if (!signal.aborted && failure instanceof VideoRequestError && (failure.status === 401 || failure.status === 403)) {
@@ -186,7 +193,7 @@ export function useVideoWorkspace(wallet: string | undefined) {
   async function submit(prompt: string) {
     const signal = lifetime.current?.signal;
     const text = prompt.trim();
-    if (!signal || signal.aborted || !wallet || age?.status !== "confirmed" || !quote || quote.model !== model?.id || text === "" ||
+    if (!signal || signal.aborted || !wallet || age?.status !== "confirmed" || !quote || quote.model !== model?.id || quote.seconds !== seconds || text === "" ||
       operation.current || unresolved.current || (job && pending(job))) return false;
     operation.current = "start";
     setBusy("start");
@@ -222,17 +229,32 @@ export function useVideoWorkspace(wallet: string | undefined) {
     }
   }
 
+  const pickerDisabled = busy !== undefined || job?.stage === "pending";
+  function clearQuote() {
+    setQuote(undefined);
+    setError(undefined);
+  }
+
   const modelPicker: MediaModelPicker = {
-    choices: models ?? [],
+    choices: models,
     selected: model?.id,
-    disabled: busy !== undefined || job?.stage === "pending",
+    disabled: pickerDisabled,
     emptyLabel: availability === "checking" ? "Checking video models…" : "No video models available",
     pick: (id) => {
-      if (operation.current || id === model?.id || !models?.some((choice) => choice.id === id)) return;
-      setSelected(id);
-      setQuote(undefined);
-      setError(undefined);
+      if (pickerDisabled || operation.current || id === model?.id || !models.some((choice) => choice.id === id)) return;
+      setSelectedModel(id);
+      clearQuote();
     },
   };
-  return { attach, availability, modelPicker, age, confirmAge, quote, requestQuote, submit, job, busy, error };
+  const durationPicker = {
+    choices: durations,
+    selected: seconds,
+    disabled: pickerDisabled,
+    pick: (duration: number) => {
+      if (pickerDisabled || operation.current || duration === seconds || !durations.includes(duration)) return;
+      setSelectedSeconds(duration);
+      clearQuote();
+    },
+  };
+  return { attach, availability, modelPicker, durationPicker, age, confirmAge, quote, requestQuote, submit, job, busy, error };
 }

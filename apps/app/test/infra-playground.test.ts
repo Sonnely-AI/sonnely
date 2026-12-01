@@ -278,6 +278,7 @@ const offeredVideoModels = [
   { id: "seahorse-1080p", name: "Seahorse 1080p", price: 2.7139, charge: 2_985_290 },
 ] as const;
 const [defaultVideoModel, selectedVideoModel] = offeredVideoModels;
+const selectedClip = { seconds: 8, price: 2.2183, charge: 2_440_130 };
 const directSeedanceModel = { id: "seedance2.0-fast", price: 0.1 };
 const clip = new Uint8Array([0, 0, 0, 24, ...new TextEncoder().encode("ftypisom"), 0, 0, 2, 0, ...new TextEncoder().encode("isomiso2")]);
 const acceptedPrice = defaultVideoModel.charge;
@@ -299,8 +300,9 @@ const nuretaCreateCall = {
 const videoAvailability = z.strictObject({
   available: z.boolean(),
   models: z.array(z.strictObject({ id: z.string(), name: z.string() })),
+  durations: z.array(z.number()),
 });
-const videoQuote = z.strictObject({ maxCharge: z.number(), model: z.string().optional() });
+const videoQuote = z.strictObject({ maxCharge: z.number(), model: z.string().optional(), seconds: z.number().optional() });
 const videoState = z.strictObject({
   ref: z.string(),
   stage: z.enum(["pending", "ready", "review", "failed", "expired"]),
@@ -422,7 +424,11 @@ function stubVideoProvider({ ambiguousSubmission = false, result = { status: "ru
 } = {}) {
   const id = "cgt-20261130-video-test";
   const taskUrl = nuretaTasksUrl + "/" + id;
-  const catalog = [...offeredVideoModels, directSeedanceModel];
+  const catalog = [...offeredVideoModels, directSeedanceModel].map(({ id, price }) => {
+    const prices: Record<string, number> = { "5": price };
+    if (id === selectedVideoModel.id) prices[selectedClip.seconds] = selectedClip.price;
+    return { id, prices };
+  });
   let usage: { price_usd: number } = { price_usd: defaultVideoModel.price };
   const calls: VideoProviderCall[] = [];
   const fetch: typeof globalThis.fetch = async (input, init) => {
@@ -436,13 +442,13 @@ function stubVideoProvider({ ambiguousSubmission = false, result = { status: "ru
       ...(body === undefined ? {} : { body }),
     });
     if (url === nuretaModelsUrl && method === "GET") {
-      return Response.json({ models: catalog.map(({ id, price }) => ({ id, prices: { "5": price } })) });
+      return Response.json({ models: catalog });
     }
     if (url === nuretaTasksUrl && method === "POST") {
-      const { model } = z.object({ model: z.string() }).parse(body);
-      const offered = catalog.find(({ id }) => id === model);
-      if (offered === undefined) return new Response(null, { status: 404 });
-      usage = { price_usd: offered.price };
+      const { model, duration } = z.object({ model: z.string(), duration: z.number() }).parse(body);
+      const price = catalog.find(({ id }) => id === model)?.prices[duration];
+      if (price === undefined) return new Response(null, { status: 404 });
+      usage = { price_usd: price };
       return ambiguousSubmission
         ? Response.json({ error: "Provider response lost" }, { status: 500 })
         : Response.json({ id, status: "queued", usage }, { status: 201 });
@@ -490,21 +496,22 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
       upstream: provider.calls,
       ledger: readPlaygroundLedger(dir),
     }).toEqual({
-      availability: [200, { available: false, models: [] }],
+      availability: [200, { available: false, models: [], durations: [] }],
       attempts: [503, 503],
       upstream: [],
       ledger: { balance: fundedBalance, entries: [] },
     });
   });
 
-  it("quotes and charges the marked-up production rates, resumes a persisted job, and restricts its clip to the charged wallet", async () => {
+  it('quotes, charges, and reopens a clip at the selected length for its wallet (spec/app/gateway/index.md, "A video quote and submission use the selected clip length")', async () => {
     vi.stubEnv("NODE_ENV", "production");
     const provider = stubVideoProvider();
     const dir = prepareApp(seedPlaygroundCredit);
     const ref = crypto.randomUUID();
     const path = "/jobs/" + ref;
-    const { id: model, charge, price } = selectedVideoModel;
-    const body = { ref, wallet, prompt: videoPrompt, maxCharge: charge, model };
+    const { id: model } = selectedVideoModel;
+    const { charge, price, seconds } = selectedClip;
+    const body = { ref, wallet, prompt: videoPrompt, maxCharge: charge, model, seconds };
     const unlisted = directSeedanceModel.id;
     const first = openApp(dir, provider.fetch);
     try {
@@ -541,7 +548,13 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
         const quote = await videoRequest(first.handler, "/quote", { body: { model: id } });
         quotes.push([quote.status, videoQuote.parse(await quote.json())]);
       }
+      const longerQuote = await videoRequest(first.handler, "/quote", { body: { model, seconds } });
+      quotes.push([longerQuote.status, videoQuote.parse(await longerQuote.json())]);
       const unlistedQuote = await videoRequest(first.handler, "/quote", { body: { model: unlisted } });
+      const unsupportedQuote = await videoRequest(first.handler, "/quote", { body: { model, seconds: 6 } });
+      const missingPrice = await videoRequest(first.handler, "/quote", { body: { model, seconds: 12 } });
+      const unsupportedOrder = await videoRequest(first.handler, "/jobs", { body: { ...body, seconds: 6 } });
+      const staleLength = await videoRequest(first.handler, "/jobs", { body: { ...body, maxCharge: selectedVideoModel.charge } });
       const switched = await videoRequest(first.handler, "/jobs", { session: anotherToken, body });
       const insufficient = await videoRequest(first.handler, "/jobs", { session: anotherToken, body: { ...body, wallet: anotherWallet } });
       const stale = await videoRequest(first.handler, "/jobs", { body: { ...body, maxCharge: charge - 1 } });
@@ -552,14 +565,21 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
       expect({
         availability: [availability.status, videoAvailability.parse(await availability.json())],
         quotes: [[legacyQuote.status, videoQuote.parse(await legacyQuote.json())], ...quotes],
-        rejected: [unsigned.status, unlistedQuote.status, switched.status, insufficient.status, stale.status, providerPriceOnly.status, unlistedOrder.status],
+        rejected: [
+          unsigned.status, unlistedQuote.status, unsupportedQuote.status, missingPrice.status, unsupportedOrder.status,
+          staleLength.status, switched.status, insufficient.status, stale.status, providerPriceOnly.status, unlistedOrder.status,
+        ],
         upstream: provider.calls,
         ledger: readPlaygroundLedger(dir),
       }).toEqual({
-        availability: [200, { available: true, models: offeredVideoModels.map(({ id, name }) => ({ id, name })) }],
-        quotes: [[200, { maxCharge: acceptedPrice }], ...offeredVideoModels.map(({ id, charge }) => [200, { maxCharge: charge, model: id }])],
-        rejected: [401, 400, 409, 402, 409, 409, 400],
-        upstream: Array.from({ length: 7 }, () => nuretaQuoteCall),
+        availability: [200, { available: true, models: offeredVideoModels.map(({ id, name }) => ({ id, name })), durations: [5, 8, 10, 12, 15] }],
+        quotes: [
+          [200, { maxCharge: acceptedPrice }],
+          ...offeredVideoModels.map(({ id, charge }) => [200, { maxCharge: charge, model: id }]),
+          [200, { maxCharge: charge, model, seconds }],
+        ],
+        rejected: [401, 400, 400, 503, 400, 409, 409, 402, 409, 409, 400],
+        upstream: Array.from({ length: 10 }, () => nuretaQuoteCall),
         ledger: { balance: fundedBalance, entries: [] },
       });
       const submitted = await videoRequest(first.handler, "/jobs", { body });
@@ -615,7 +635,7 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
       range: [206, "bytes 4-7/" + clip.length, "ftyp"],
       pollAuthorizations: new Set([nuretaAuthorization]),
       providerChanges: [
-        { ...nuretaCreateCall, body: { ...nuretaCreateCall.body, model } },
+        { ...nuretaCreateCall, body: { ...nuretaCreateCall.body, model, duration: seconds } },
         { url: signedClipUrl, method: "GET", authorization: null },
         { url: provider.taskUrl, method: "DELETE", authorization: nuretaAuthorization },
       ],
