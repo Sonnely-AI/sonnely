@@ -19,6 +19,7 @@ function bucketFor(method: string, path: string): Bucket | undefined {
     return { name: "video-status", attempts: videoStatusAttempts, walletAware: true }
   }
   if (method != "POST") return undefined
+  if (path == "/api/consumer/video/age") return { name: "video-age-confirmation", attempts: sessionAttempts, walletAware: true }
   if (path == "/api/consumer/video/quote") return { name: "video-quote", attempts: intentQuoteAttempts, walletAware: true }
   if (path == "/api/consumer/video/jobs") return { name: "video-order", attempts: sessionAttempts, walletAware: true }
   if (path == "/api/session/challenge") return { name: "session-challenge", attempts: sessionAttempts, walletAware: false }

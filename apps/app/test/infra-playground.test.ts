@@ -25,6 +25,7 @@ const wallet = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
 const token = "playground-session-token";
 const anotherWallet = "11111111111111111111111111111112";
 const anotherToken = "another-playground-session-token";
+const renewedToken = "renewed-playground-session-token";
 const chatModel = "deepseek-ai/DeepSeek-V4.1-Flash-1017";
 const cleanups: Array<() => void | Promise<void>> = [];
 
@@ -36,6 +37,7 @@ function prepareApp(seed?: (dir: string) => void) {
     logins: [
       { digest: sessionDigest(token), nonce: "nonce", wallet, createdAt: 1, expiresAt: Date.now() + 60_000, state: "LoginActive" },
       { digest: sessionDigest(anotherToken), nonce: "second-nonce", wallet: anotherWallet, createdAt: Date.now(), expiresAt: Date.now() + 60_000, state: "LoginActive" },
+      { digest: sessionDigest(renewedToken), nonce: "renewed-nonce", wallet, createdAt: Date.now(), expiresAt: Date.now() + 60_000, state: "LoginActive" },
     ],
   }));
   seed?.(dir);
@@ -269,16 +271,17 @@ describe("playground inference honesty", () => {
 });
 
 const videoPath = "/api/consumer/video";
+const ageResponse = z.strictObject({ status: z.enum(["required", "confirmed"]) });
 const offeredVideoModels = [
-  { id: "seahorse-480p", name: "Seahorse 480p", price: 0.18, charge: 198_000 },
-  { id: "seahorse-720p", name: "Seahorse 720p", price: 0.25, charge: 275_000 },
-  { id: "seahorse-1080p", name: "Seahorse 1080p", price: 0.5, charge: 550_000 },
+  { id: "seahorse-480p", name: "Seahorse 480p", price: 0.944, charge: 1_038_400 },
+  { id: "seahorse-720p", name: "Seahorse 720p", price: 1.3864, charge: 1_525_040 },
+  { id: "seahorse-1080p", name: "Seahorse 1080p", price: 2.7139, charge: 2_985_290 },
 ] as const;
 const [defaultVideoModel, selectedVideoModel] = offeredVideoModels;
 const directSeedanceModel = { id: "seedance2.0-fast", price: 0.1 };
 const clip = new Uint8Array([0, 0, 0, 24, ...new TextEncoder().encode("ftypisom"), 0, 0, 2, 0, ...new TextEncoder().encode("isomiso2")]);
 const acceptedPrice = defaultVideoModel.charge;
-const fundedBalance = 1_000_000;
+const fundedBalance = 5_000_000;
 const videoPrompt = "A paper boat drifting across a sunlit stream";
 const nuretaModelsUrl = "https://developer.nureta.ai/api/v3/models";
 const nuretaTasksUrl = "https://developer.nureta.ai/api/v3/contents/generations/tasks";
@@ -402,6 +405,11 @@ it('charges one wallet for a generated image and honors its accepted price (spec
   });
 });
 
+async function confirmVideoAge(handler: (request: Request) => Promise<Response>, session = token) {
+  const response = await videoRequest(handler, "/age", { session, body: { confirmed: true } });
+  expect([response.status, ageResponse.parse(await response.json())]).toEqual([200, { status: "confirmed" }]);
+}
+
 type VideoProviderCall = { url: string; method: string; authorization: string | null; body?: unknown };
 type VideoProviderResult =
   | { status: "running" }
@@ -461,15 +469,16 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
   });
 
   it.each([
-    { scenario: "no credentials", environment: "test", apiKey: "" },
+    { scenario: "no video credentials", environment: "test", apiKey: "" },
     { scenario: "production credentials", environment: "production", apiKey: nuretaKey },
-  ])("leaves video unavailable and credits untouched with $scenario", async ({ environment, apiKey }) => {
+  ])("leaves generation unavailable and credits untouched after an age confirmation with $scenario", async ({ environment, apiKey }) => {
     vi.stubEnv("NODE_ENV", environment);
     vi.stubEnv("SONNELY_NURETA_API_KEY", apiKey);
     const provider = stubVideoProvider();
     const dir = prepareApp(seedPlaygroundCredit);
     const app = openApp(dir, provider.fetch);
     cleanups.push(() => app.dispose());
+    await confirmVideoAge(app.handler);
     const availability = await videoRequest(app.handler);
     const quote = await videoRequest(app.handler, "/quote", { body: {} });
     const order = await videoRequest(app.handler, "/jobs", {
@@ -488,18 +497,43 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
     });
   });
 
-  it("honors the chosen model’s price, resumes a persisted job, and restricts its clip to the charged wallet", async () => {
+  it("quotes and charges the marked-up rates, resumes a persisted job, and restricts its clip to the charged wallet", async () => {
     const provider = stubVideoProvider();
     const dir = prepareApp(seedPlaygroundCredit);
     const ref = crypto.randomUUID();
     const path = "/jobs/" + ref;
-    const { id: model, charge } = selectedVideoModel;
+    const { id: model, charge, price } = selectedVideoModel;
     const body = { ref, wallet, prompt: videoPrompt, maxCharge: charge, model };
     const unlisted = directSeedanceModel.id;
     const first = openApp(dir, provider.fetch);
     try {
       const availability = await videoRequest(first.handler);
       const unsigned = await videoRequest(first.handler, "/quote", { session: "", body: {} });
+      const unverifiedQuote = await videoRequest(first.handler, "/quote", { body: {} });
+      const unverifiedOrder = await videoRequest(first.handler, "/jobs", { body });
+      const unverifiedStatus = await videoRequest(first.handler, path);
+      const unverifiedMedia = await videoRequest(first.handler, path + "/media");
+      const signedOut = await videoRequest(first.handler, "/age", { session: "", body: { confirmed: true } });
+      const unchecked = await videoRequest(first.handler, "/age", { body: { confirmed: false } });
+      const pending = await videoRequest(first.handler, "/age");
+      await confirmVideoAge(first.handler);
+      await confirmVideoAge(first.handler);
+      const reusedConfirmation = await videoRequest(first.handler, "/age", { session: renewedToken });
+      const otherWallet = await videoRequest(first.handler, "/age", { session: anotherToken });
+      expect({
+        gated: [unverifiedQuote.status, unverifiedOrder.status, unverifiedStatus.status, unverifiedMedia.status],
+        rejected: [signedOut.status, unchecked.status],
+        confirmations: await Promise.all([pending, reusedConfirmation, otherWallet].map(async (item) => ageResponse.parse(await item.json()).status)),
+        nureta: provider.calls,
+        ledger: readPlaygroundLedger(dir),
+      }).toEqual({
+        gated: [403, 403, 403, 403],
+        rejected: [401, 400],
+        confirmations: ["required", "confirmed", "required"],
+        nureta: [],
+        ledger: { balance: fundedBalance, entries: [] },
+      });
+      await confirmVideoAge(first.handler, anotherToken);
       const legacyQuote = await videoRequest(first.handler, "/quote", { body: {} });
       const quotes = [];
       for (const { id } of offeredVideoModels) {
@@ -510,18 +544,21 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
       const switched = await videoRequest(first.handler, "/jobs", { session: anotherToken, body });
       const insufficient = await videoRequest(first.handler, "/jobs", { session: anotherToken, body: { ...body, wallet: anotherWallet } });
       const stale = await videoRequest(first.handler, "/jobs", { body: { ...body, maxCharge: charge - 1 } });
+      const providerPriceOnly = await videoRequest(first.handler, "/jobs", {
+        body: { ...body, maxCharge: Math.round(price * 1_000_000) },
+      });
       const unlistedOrder = await videoRequest(first.handler, "/jobs", { body: { ...body, model: unlisted } });
       expect({
         availability: [availability.status, videoAvailability.parse(await availability.json())],
         quotes: [[legacyQuote.status, videoQuote.parse(await legacyQuote.json())], ...quotes],
-        rejected: [unsigned.status, unlistedQuote.status, switched.status, insufficient.status, stale.status, unlistedOrder.status],
+        rejected: [unsigned.status, unlistedQuote.status, switched.status, insufficient.status, stale.status, providerPriceOnly.status, unlistedOrder.status],
         upstream: provider.calls,
         ledger: readPlaygroundLedger(dir),
       }).toEqual({
         availability: [200, { available: true, models: offeredVideoModels.map(({ id, name }) => ({ id, name })) }],
         quotes: [[200, { maxCharge: acceptedPrice }], ...offeredVideoModels.map(({ id, charge }) => [200, { maxCharge: charge, model: id }])],
-        rejected: [401, 400, 409, 402, 409, 400],
-        upstream: Array.from({ length: 6 }, () => nuretaQuoteCall),
+        rejected: [401, 400, 409, 402, 409, 409, 400],
+        upstream: Array.from({ length: 7 }, () => nuretaQuoteCall),
         ledger: { balance: fundedBalance, entries: [] },
       });
       const submitted = await videoRequest(first.handler, "/jobs", { body });
@@ -590,6 +627,7 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
         ],
       },
     });
+
   });
 
   it.each([
@@ -615,6 +653,7 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
     const dir = prepareApp(seedPlaygroundCredit);
     const app = openApp(dir, provider.fetch);
     cleanups.push(() => app.dispose());
+    await confirmVideoAge(app.handler);
     const ref = crypto.randomUUID();
     const path = "/jobs/" + ref;
     const order = await videoRequest(app.handler, "/jobs", {
@@ -647,6 +686,7 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
     });
     const app = openApp(dir, provider.fetch);
     cleanups.push(() => app.dispose());
+    await confirmVideoAge(app.handler);
     const ref = crypto.randomUUID();
     const body = { ref, wallet, prompt: videoPrompt, maxCharge: acceptedPrice };
     const first = await videoRequest(app.handler, "/jobs", { body });

@@ -96,5 +96,5 @@ export function UnifiedChat({ mode }: { mode: ComposerMode }) {
     text: saved && (saved.login === undefined || saved.login === login) ? saved.text : "",
     write: (text: string) => setSaved({ login, text }),
   };
-  return <ChatWorkspace key={wallet ?? "guest"} mode={mode} draft={draft} wallet={wallet} />;
+  return <ChatWorkspace key={wallet === undefined ? "guest" : login ?? wallet} mode={mode} draft={draft} wallet={wallet} />;
 }

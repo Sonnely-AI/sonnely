@@ -2,21 +2,25 @@
 import { useCallback, useRef, useState } from "react";
 import type { MediaModelPicker } from "./composer-tool.ts";
 import {
+  confirmVideoAge,
   lastVideoRef,
   linkedVideoRef,
   newVideoRef,
   rememberVideoRef,
   startVideo,
+  videoAge,
   videoCapability,
   videoQuote,
   VideoRequestError,
   watchVideo,
+  type VideoAge,
   type VideoJobView,
   type VideoModel,
   type VideoQuote,
 } from "./video-client.vibe";
 
 type Availability = "checking" | "available" | "unavailable";
+type VideoOperation = "quote" | "start" | "age-confirm" | "age-check";
 
 function pending(job: VideoJobView) {
   return job.stage === "pending";
@@ -27,14 +31,31 @@ export function useVideoWorkspace(wallet: string | undefined) {
   const [selected, setSelected] = useState<string>();
   const model = models?.find(({ id }) => id === selected) ?? models?.[0];
   const availability: Availability = models === undefined ? "checking" : model ? "available" : "unavailable";
+  const [age, setAge] = useState<VideoAge | { status: "unavailable" }>();
   const [quote, setQuote] = useState<VideoQuote>();
   const [job, setJob] = useState<VideoJobView>();
-  const [busy, setBusy] = useState<"quote" | "start">();
+  const [busy, setBusy] = useState<VideoOperation>();
   const [error, setError] = useState<string>();
   const lifetime = useRef<AbortController | undefined>(undefined);
-  const operation = useRef<"quote" | "start" | undefined>(undefined);
+  const operation = useRef<VideoOperation | undefined>(undefined);
   const unresolved = useRef<string | undefined>(undefined);
   const watcher = useRef<{ ref: string; signal: AbortSignal } | undefined>(undefined);
+
+  const refreshAge = useCallback(async (signal: AbortSignal) => {
+    let age: VideoAge | { status: "unavailable" };
+    try {
+      age = await videoAge(signal);
+    } catch {
+      age = { status: "unavailable" };
+    }
+    if (signal.aborted) return;
+    setAge(age);
+    if (age.status !== "confirmed") {
+      setJob(undefined);
+      setQuote(undefined);
+    }
+    return age.status;
+  }, []);
 
   const watch = useCallback(async (ref: string, signal: AbortSignal, initial?: VideoJobView, linked = false) => {
     if (watcher.current?.ref === ref && watcher.current.signal === signal) return;
@@ -63,11 +84,28 @@ export function useVideoWorkspace(wallet: string | undefined) {
         if (!linked && previous && previous !== ref && !signal.aborted) void watch(previous, signal);
         return;
       }
+      if (failure instanceof VideoRequestError && (failure.status === 401 || failure.status === 403)) {
+        unresolved.current = ref;
+        setAge(undefined);
+        setJob(undefined);
+        setQuote(undefined);
+        if (await refreshAge(signal) !== "confirmed") return;
+        unresolved.current = undefined;
+      }
       setError("Could not check the video status. Reload this page to try again.");
     } finally {
       if (watcher.current === active) watcher.current = undefined;
     }
-  }, [wallet]);
+  }, [wallet, refreshAge]);
+
+  const resume = useCallback((signal: AbortSignal) => {
+    if (!wallet || signal.aborted) return;
+    const linked = linkedVideoRef();
+    const ref = unresolved.current ?? linked ?? lastVideoRef(wallet, "attempt") ?? lastVideoRef(wallet, "job");
+    if (!ref) return;
+    unresolved.current = ref;
+    void watch(ref, signal, undefined, linked === ref);
+  }, [wallet, watch]);
 
   const attach = useCallback((node: HTMLElement | null) => {
     if (node === null) return;
@@ -76,6 +114,7 @@ export function useVideoWorkspace(wallet: string | undefined) {
     lifetime.current = controller;
     setModels(undefined);
     setSelected(undefined);
+    setAge(undefined);
     setQuote(undefined);
     setJob(undefined);
     setError(undefined);
@@ -83,23 +122,47 @@ export function useVideoWorkspace(wallet: string | undefined) {
     operation.current = undefined;
     unresolved.current = undefined;
     watcher.current = undefined;
-    const linked = wallet ? linkedVideoRef() : undefined;
-    const ref = wallet && (linked ?? lastVideoRef(wallet, "attempt") ?? lastVideoRef(wallet, "job"));
-    if (ref) {
-      unresolved.current = ref;
-      void watch(ref, signal, undefined, linked !== undefined);
-    }
+    if (wallet) void refreshAge(signal).then((status) => {
+      if (status === "confirmed") resume(signal);
+    });
     void videoCapability(signal).then(({ available, models: offered }) => {
       if (!signal.aborted) setModels(available ? offered : []);
     }).catch(() => {
       if (!signal.aborted) setModels([]);
     });
     return () => controller.abort();
-  }, [wallet, watch]);
+  }, [wallet, refreshAge, resume]);
+
+  async function confirmAge(action: "confirm" | "check") {
+    const signal = lifetime.current?.signal;
+    if (!signal || signal.aborted || !wallet || age === undefined || age.status === "confirmed" || operation.current) return;
+    const requested = action === "confirm" ? "age-confirm" : "age-check";
+    operation.current = requested;
+    setBusy(requested);
+    setError(undefined);
+    try {
+      if (action === "check") {
+        if (await refreshAge(signal) === "confirmed") resume(signal);
+        return;
+      }
+      const status = await confirmVideoAge(signal);
+      if (!signal.aborted) {
+        setAge(status);
+        resume(signal);
+      }
+    } catch (failure) {
+      if (!signal.aborted) setError(failure instanceof VideoRequestError ? failure.message : "Could not confirm your age. Try again.");
+    } finally {
+      if (!signal.aborted) {
+        operation.current = undefined;
+        setBusy(undefined);
+      }
+    }
+  }
 
   async function requestQuote() {
     const signal = lifetime.current?.signal;
-    if (!signal || signal.aborted || !wallet || !model || operation.current || unresolved.current) return;
+    if (!signal || signal.aborted || !wallet || age?.status !== "confirmed" || !model || operation.current || unresolved.current) return;
     operation.current = "quote";
     setBusy("quote");
     setError(undefined);
@@ -107,6 +170,10 @@ export function useVideoWorkspace(wallet: string | undefined) {
       const next = await videoQuote(model.id, signal);
       if (!signal.aborted) setQuote(next);
     } catch (failure) {
+      if (!signal.aborted && failure instanceof VideoRequestError && (failure.status === 401 || failure.status === 403)) {
+        setQuote(undefined);
+        await refreshAge(signal);
+      }
       if (!signal.aborted) setError(failure instanceof VideoRequestError ? failure.message : "Could not check the video price.");
     } finally {
       if (!signal.aborted) {
@@ -119,7 +186,7 @@ export function useVideoWorkspace(wallet: string | undefined) {
   async function submit(prompt: string) {
     const signal = lifetime.current?.signal;
     const text = prompt.trim();
-    if (!signal || signal.aborted || !wallet || !quote || quote.model !== model?.id || text === "" ||
+    if (!signal || signal.aborted || !wallet || age?.status !== "confirmed" || !quote || quote.model !== model?.id || text === "" ||
       operation.current || unresolved.current || (job && pending(job))) return false;
     operation.current = "start";
     setBusy("start");
@@ -138,8 +205,9 @@ export function useVideoWorkspace(wallet: string | undefined) {
     } catch (failure) {
       if (signal.aborted) return false;
       if (failure instanceof VideoRequestError && [400, 401, 402, 403, 409, 429].includes(failure.status)) {
-        if (failure.status === 409) setQuote(undefined);
-        setError(failure.message);
+        if (failure.status === 409 || failure.status === 401 || failure.status === 403) setQuote(undefined);
+        if (failure.status === 401 || failure.status === 403) await refreshAge(signal);
+        if (!signal.aborted) setError(failure.message);
       } else {
         unresolved.current = ref;
         setError("Checking whether generation started.");
@@ -166,5 +234,5 @@ export function useVideoWorkspace(wallet: string | undefined) {
       setError(undefined);
     },
   };
-  return { attach, availability, modelPicker, quote, requestQuote, submit, job, busy, error };
+  return { attach, availability, modelPicker, age, confirmAge, quote, requestQuote, submit, job, busy, error };
 }

@@ -14,8 +14,10 @@ type VideoOptions = {
 };
 
 const maxVideoPrompt = 2500;
+const videoControlClass = "min-h-11 md:min-h-9 pointer-coarse:min-h-11";
 
-function videoPresentation({ job, busy }: ReturnType<typeof useVideoWorkspace>): VideoStudioProps | undefined {
+function videoPresentation({ job, busy, age }: ReturnType<typeof useVideoWorkspace>): VideoStudioProps | undefined {
+  if (age?.status !== "confirmed") return;
   if (busy === "start" || job?.stage === "pending") return { kind: "pending" };
   if (job?.stage === "ready") return {
     kind: "ready",
@@ -28,11 +30,34 @@ function videoPresentation({ job, busy }: ReturnType<typeof useVideoWorkspace>):
 }
 
 type VideoControlsProps = VideoOptions & {
-  workspace: Pick<ReturnType<typeof useVideoWorkspace>, "availability" | "busy" | "job" | "quote">;
+  workspace: Pick<ReturnType<typeof useVideoWorkspace>, "availability" | "age" | "confirmAge" | "busy" | "job" | "quote">;
   consent: boolean;
   onQuote: () => void;
   onConsentChange: (accepted: boolean) => void;
 };
+
+function VideoAgeControls({ age, busy, confirmAge }: Pick<VideoControlsProps["workspace"], "age" | "busy" | "confirmAge">) {
+  const ageId = useId();
+  const [accepted, setAccepted] = useState(false);
+  if (age === undefined) return <p role="status" className="text-sm text-muted-foreground">Checking age confirmation…</p>;
+  if (age.status === "unavailable") return (
+    <Button variant="outline" size="sm" className={videoControlClass} loading={busy === "age-check"} onClick={() => void confirmAge("check")}>
+      Retry age check
+    </Button>
+  );
+  const confirming = busy === "age-confirm";
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <div className="flex items-center gap-1.5">
+        <Checkbox id={ageId} checked={accepted} disabled={confirming} onCheckedChange={(checked) => setAccepted(checked === true)} />
+        <Label htmlFor={ageId} className="flex min-h-11 items-center text-sm font-normal md:min-h-9 pointer-coarse:min-h-11">I confirm I’m 18 or older.</Label>
+      </div>
+      <Button variant="outline" size="sm" className={videoControlClass} disabled={!accepted} loading={confirming} onClick={() => void confirmAge("confirm")}>
+        Confirm age
+      </Button>
+    </div>
+  );
+}
 
 function VideoControls({ wallet, balance, termsBlocked, workspace, consent, onQuote, onConsentChange }: VideoControlsProps) {
   const consentId = useId();
@@ -42,13 +67,14 @@ function VideoControls({ wallet, balance, termsBlocked, workspace, consent, onQu
     keyboardQuoteRef.current = false;
     node.focus({ preventScroll: true });
   }, []);
-  const { availability, busy, job, quote } = workspace;
+  const { availability, age, busy, job, quote, confirmAge } = workspace;
+  if (!wallet) return <p role="status" className="text-sm text-muted-foreground">Connect a wallet to generate video.</p>;
+  if (age?.status !== "confirmed") return <VideoAgeControls age={age} busy={busy} confirmAge={confirmAge} />;
   if (availability === "checking") return <p role="status" className="text-sm text-muted-foreground">Checking video availability…</p>;
   if (availability === "unavailable") return <p role="status" className="text-sm text-muted-foreground">Video generation is currently unavailable.</p>;
-  if (!wallet) return <p role="status" className="text-sm text-muted-foreground">Connect a wallet to generate video.</p>;
   if (termsBlocked || busy === "start" || job?.stage === "pending") return null;
   if (quote === undefined) return (
-    <Button type="button" variant="outline" size="sm" className="min-h-11 md:min-h-9 pointer-coarse:min-h-11" loading={busy === "quote"} onClick={(event) => {
+    <Button type="button" variant="outline" size="sm" className={videoControlClass} loading={busy === "quote"} onClick={(event) => {
       keyboardQuoteRef.current = event.detail === 0;
       onQuote();
     }}>
@@ -72,7 +98,7 @@ function VideoControls({ wallet, balance, termsBlocked, workspace, consent, onQu
 
 export function useChatVideo({ wallet, balance, termsBlocked }: VideoOptions) {
   const workspace = useVideoWorkspace(wallet);
-  const { attach, availability, busy, error, job, modelPicker, quote, requestQuote, submit } = workspace;
+  const { attach, availability, age, busy, error, job, modelPicker, quote, requestQuote, submit } = workspace;
   const [consentedQuote, setConsentedQuote] = useState<VideoQuote>();
   const [submittedPrompt, setSubmittedPrompt] = useState("");
   const consent = quote !== undefined && consentedQuote === quote;
@@ -80,7 +106,7 @@ export function useChatVideo({ wallet, balance, termsBlocked }: VideoOptions) {
 
   function canSubmit(prompt: string) {
     const text = prompt.trim();
-    return Boolean(wallet) && !termsBlocked && availability === "available" && busy === undefined &&
+    return Boolean(wallet) && !termsBlocked && availability === "available" && age?.status === "confirmed" && busy === undefined &&
       job?.stage !== "pending" && quote !== undefined && balance !== undefined && balance >= quote.maxCharge &&
       consent && text.length > 0 && text.length <= maxVideoPrompt;
   }

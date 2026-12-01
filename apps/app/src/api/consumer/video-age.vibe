@@ -1,0 +1,63 @@
+// spec/app/gateway/index.md, "A video age confirmation belongs to the wallet that accepted it"
+import * as KeyValueStore from "effect/persistence/KeyValueStore"
+import { hasVideoAgeConfirmation, type VideoAgeConfirmation } from "../../../gen/app__gateway.effect.vibe"
+import { authenticatedSession } from "../session.vibe"
+
+const agePath = "/api/consumer/video/age"
+const privateHeaders = { "cache-control": "private, no-store" }
+
+schema Confirmation {
+  confirmed: true
+}
+
+schema SavedConfirmation {
+  wallet: string
+  confirmedAt: number
+}
+
+const decodeConfirmation = Schema.decodeUnknownOption(SavedConfirmation)
+
+function confirmationKey(wallet: string) {
+  return "consumer-video-age/confirmation/" + wallet
+}
+
+export effect function confirmedVideoAge(wallet: string) {
+  const store = try KeyValueStore.KeyValueStore
+  const raw = try store.get(confirmationKey(wallet))
+  if (raw == undefined) return false
+  const parsed = Effect.try(() => JSON.parse(raw)) catch () => undefined
+  const confirmation = Option.getOrUndefined(decodeConfirmation(parsed))
+  return confirmation != undefined && hasVideoAgeConfirmation(confirmation, wallet, try Clock.currentTimeMillis)
+}
+
+effect function answer(body: unknown, status: number = 200) {
+  return try HttpServerResponse.json(body, { status, headers: privateHeaders })
+}
+
+effect function ageStatus() {
+  const { wallet } = try authenticatedSession()
+  if (wallet == "") return try answer({ error: "Sign in with a Solana wallet." }, 401)
+  return try answer({ status: (try confirmedVideoAge(wallet)) ? "confirmed" : "required" })
+}
+
+effect function confirmAge() {
+  const session = try authenticatedSession()
+  if (session.wallet == "") return try answer({ error: "Sign in with a Solana wallet." }, 401)
+  const request = try HttpServerRequest.HttpServerRequest
+  if (!request.headers["content-type"]?.startsWith("application/json")) return try answer({ error: "Send application/json." }, 415)
+  const confirmation = HttpServerRequest.schemaBodyJson(Confirmation) catch () => undefined
+  if (confirmation == undefined) return try answer({ error: "Confirm that you are 18 or older." }, 400)
+  const active = try authenticatedSession()
+  if (active.wallet != session.wallet || active.digest != session.digest) return try answer({ error: "Your wallet session changed." }, 409)
+  if (!(try confirmedVideoAge(session.wallet))) {
+    const store = try KeyValueStore.KeyValueStore
+    const record: VideoAgeConfirmation = { wallet: session.wallet, confirmedAt: try Clock.currentTimeMillis }
+    try store.set(confirmationKey(session.wallet), JSON.stringify(record))
+  }
+  return try answer({ status: "confirmed" })
+}
+
+export const ageRoutes = Layer.mergeAll(
+  HttpRouter.add("GET", agePath, ageStatus()),
+  HttpRouter.add("POST", agePath, provideService(confirmAge(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(1))),
+)

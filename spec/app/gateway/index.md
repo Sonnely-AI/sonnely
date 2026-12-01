@@ -51,8 +51,24 @@ pure val realtimeModelId: str = "voxtral-mini-4b-realtime"
 
 ## Story: Generate a private video with credits
 
-> As a signed-in creator, I want to accept a quoted maximum, start one
-> private video job, and return to download the result before it expires.
+> As a signed-in creator, I want to confirm that I am at least 18, accept a
+> quoted maximum, start one private video job, and return to download the
+> result before it expires.
+
+### A video age confirmation belongs to the wallet that accepted it
+
+A signed-in wallet can declare that its user is at least 18. The server
+records the confirmation for that wallet and requires it for the wallet's
+video quote, job submission, job view, and playback. The declaration
+records the user's statement. Public generation follows the deployment's
+age-verification requirements.
+
+```quint
+type VideoAgeConfirmation = { wallet: str, confirmedAt: int }
+
+pure def hasVideoAgeConfirmation(confirmation: VideoAgeConfirmation, wallet: str, now: int): bool =
+  wallet != "" and confirmation.wallet == wallet and 0 <= confirmation.confirmedAt and confirmation.confirmedAt <= now
+```
 
 ### A video job begins empty and keeps only submission and delivery metadata
 
