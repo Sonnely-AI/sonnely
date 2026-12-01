@@ -1,5 +1,5 @@
 // spec/app/gateway/index.md, "Story: Generate a private video with credits"; spec/app/nav.md, "Story: Create from one composer"
-import { useId, useState } from "react";
+import { useCallback, useId, useRef, useState } from "react";
 import { Alert, Button, Checkbox, Label } from "@repo/ui";
 import { creditBalance as formatCreditBalance } from "../console/bits.tsx";
 import type { MediaComposerTool } from "./composer-tool.ts";
@@ -36,13 +36,22 @@ type VideoControlsProps = VideoOptions & {
 
 function VideoControls({ wallet, balance, termsBlocked, workspace, consent, onQuote, onConsentChange }: VideoControlsProps) {
   const consentId = useId();
+  const keyboardQuoteRef = useRef(false);
+  const focusQuoteChoice = useCallback((node: HTMLElement | null) => {
+    if (!node || !keyboardQuoteRef.current) return;
+    keyboardQuoteRef.current = false;
+    node.focus({ preventScroll: true });
+  }, []);
   const { availability, busy, job, quote } = workspace;
   if (availability === "checking") return <p role="status" className="text-sm text-muted-foreground">Checking video availability…</p>;
   if (availability === "unavailable") return <p role="status" className="text-sm text-muted-foreground">Video generation is currently unavailable.</p>;
   if (!wallet) return <p role="status" className="text-sm text-muted-foreground">Connect a wallet to generate video.</p>;
   if (termsBlocked || busy === "start" || job?.stage === "pending") return null;
   if (quote === undefined) return (
-    <Button type="button" variant="outline" size="sm" onClick={onQuote} loading={busy === "quote"}>
+    <Button type="button" variant="outline" size="sm" className="min-h-11" loading={busy === "quote"} onClick={(event) => {
+      keyboardQuoteRef.current = event.detail === 0;
+      onQuote();
+    }}>
       Check price
     </Button>
   );
@@ -50,13 +59,13 @@ function VideoControls({ wallet, balance, termsBlocked, workspace, consent, onQu
   const price = formatCreditBalance(quote);
   if (balance < quote) return (
     <p role="status" className="text-sm text-muted-foreground">
-      Maximum {price}. <a href="/console/billing" className="underline underline-offset-4">Add credits</a> to generate.
+      Maximum {price}. <a ref={focusQuoteChoice} href="/console/billing" className="underline underline-offset-4">Add credits</a> to generate.
     </p>
   );
   return (
     <div className="flex items-center gap-2">
-      <Checkbox id={consentId} checked={consent} onCheckedChange={(checked) => onConsentChange(checked === true)} />
-      <Label htmlFor={consentId} className="text-sm font-normal">I agree to spend up to {price}.</Label>
+      <Checkbox ref={focusQuoteChoice} id={consentId} checked={consent} onCheckedChange={(checked) => onConsentChange(checked === true)} />
+      <Label htmlFor={consentId} className="flex min-h-10 items-center text-sm font-normal">I agree to spend up to {price}.</Label>
     </div>
   );
 }

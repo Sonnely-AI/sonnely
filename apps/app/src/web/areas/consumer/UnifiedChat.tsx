@@ -70,9 +70,10 @@ function ChatWorkspace({ mode, draft, wallet }: Pick<ChatComposer, "mode" | "dra
   const [searchDocsEnabled, setSearchDocsEnabled] = useState(false);
   const selected = mode === "Image" ? image.tool : mode === "Video" ? videoTool : searchDocsEnabled ? docs.tool : undefined;
   const options = mode === "Text" ? (
-    <Button type="button" variant={searchDocsEnabled ? "secondary" : "ghost"} size="sm" aria-pressed={searchDocsEnabled}
+    <Button type="button" variant={searchDocsEnabled ? "secondary" : "ghost"} size="sm" className="min-h-11 min-w-11 gap-1.5 px-2 text-sm" aria-pressed={searchDocsEnabled} title="Search docs"
       onClick={() => setSearchDocsEnabled(!searchDocsEnabled)}>
-      <BookOpen size={15} aria-hidden="true" /> Search docs
+      <BookOpen size={16} aria-hidden="true" />
+      <span className="sr-only sm:not-sr-only">Search docs</span>
     </Button>
   ) : null;
   return (

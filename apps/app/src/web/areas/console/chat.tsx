@@ -67,6 +67,12 @@ const conversationMessageFieldClass = [
   "[@media(height<=42rem),_(width<=720px)_and_(height<=48rem)]:min-h-12 [@media(height<=42rem),_(width<=720px)_and_(height<=48rem)]:h-[clamp(3rem,_11dvh,_6rem)] [@media(height<=42rem),_(width<=720px)_and_(height<=48rem)]:max-h-[22dvh]",
 ].join(" ");
 
+const compactMessageFieldClass = [
+  "block min-h-11 max-h-[min(8rem,24dvh)] border-0 bg-transparent px-3 py-2.5 text-base shadow-none",
+  "supports-[field-sizing:content]:resize-none",
+  "focus-visible:border-transparent focus-visible:shadow-none focus-visible:ring-0 focus-visible:outline-none",
+].join(" ");
+
 const welcomeHeadingClass = "text-[clamp(1.75rem,_4vw,_3rem)] [[data-chat-part='welcome']_&]:mb-[5px] [[data-chat-part='welcome']_&]:leading-[1.1] [[data-chat-part='welcome']_&]:font-560 [[data-chat-part='welcome']_&]:tracking-page-heading";
 
 const mainClass = [
@@ -732,10 +738,10 @@ const composerModes = [
 
 function ComposerModes({ mode }: Pick<ChatComposer, "mode">) {
   return (
-    <nav aria-label="Composer mode" className="flex flex-wrap items-center gap-0.5">
+    <nav aria-label="Composer mode" className="flex min-w-0 flex-wrap items-center">
       {composerModes.map(({ mode: value, label, Icon }) => (
-        <Button asChild key={value} size="sm" variant={mode === value ? "secondary" : "ghost"} className="min-h-9 gap-1.5 px-2">
-          <a href={chatPath(value)} aria-current={mode === value ? "page" : undefined}><Icon size={15} aria-hidden="true" />{label}</a>
+        <Button asChild key={value} size="sm" variant={mode === value ? "secondary" : "ghost"} className="min-h-11 gap-1 px-2 text-sm max-[360px]:px-1.5">
+          <a href={chatPath(value)} aria-current={mode === value ? "page" : undefined}><Icon size={14} aria-hidden="true" />{label}</a>
         </Button>
       ))}
     </nav>
@@ -775,7 +781,7 @@ function ComposerPanel({
   const cancel = tool?.cancel;
   const action = tool?.actionLabel ?? "Send message";
   const placeholder = composer?.mode === "Image" ? "Describe the image…" : composer?.mode === "Video" ? "Describe the video…"
-    : tool ? "Search Sonnely documentation…" : "Ask a question or describe a task…";
+    : tool ? "Search docs…" : composer ? "Message Sonnely…" : "Ask a question or describe a task…";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     if (!tool) return onSubmit(event);
@@ -785,6 +791,40 @@ function ComposerPanel({
       onText("");
     }
   }
+
+  const actionClass = composer ? "size-11 shrink-0" : "min-h-11 flex-none px-[13px]";
+  const submitAction = busy || cancel ? (
+    <Button
+      variant="outline"
+      size={composer ? "icon" : undefined}
+      type="button"
+      data-chat-part="send"
+      className={actionClass}
+      onClick={() => {
+        composerRef.current?.focus({ preventScroll: true });
+        if (cancel && !busy) cancel();
+        else abortRef.current?.abort();
+      }}
+      aria-label={busy ? "Stop response" : "Cancel tool"}
+    >
+      {!composer && <span>Stop</span>}
+      <Square size={13} aria-hidden="true" />
+    </Button>
+  ) : (
+    <Button
+      variant="primary"
+      size={composer ? "icon" : undefined}
+      type="submit"
+      form="playground-message-form"
+      data-chat-part="send"
+      className={actionClass}
+      aria-label={action}
+      disabled={!canSend}
+    >
+      {!composer && <span>Send</span>}
+      <ArrowUp size={17} aria-hidden="true" />
+    </Button>
+  );
 
   return (
     <div data-chat-part="entry" className={entryClass}>
@@ -796,61 +836,38 @@ function ComposerPanel({
           </Button>
         </p>
       )}
-      <form id="playground-message-form" data-chat-part="composer" className="m-0 p-0 shadow-none" onSubmit={(event) => void submit(event)}>
-        <Textarea
-          ref={composerRef}
-          rows={3}
-          value={text}
-          onChange={(event) => onText(event.target.value)}
-          maxLength={tool?.maxLength ?? 12000}
-          aria-label="Message"
-          enterKeyHint="send"
-          placeholder={placeholder}
-          data-chat-part="composer-field"
-          className={conversationMessageFieldClass}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && canSend) {
-              event.preventDefault();
-              event.currentTarget.form?.requestSubmit();
-            }
-          }}
-        />
-      </form>
-      {tool?.controls != null && <div className="px-3 pb-2">{tool.controls}</div>}
-      <div data-chat-part="composer-controls" className="flex flex-wrap items-center justify-end gap-2 rounded-b-lg p-2 [border-block-start:0]">
-        {composer && <div className="me-auto flex flex-wrap items-center gap-1"><ComposerModes mode={composer.mode} />{composer.options}</div>}
-        {children}
-        {busy || cancel ? (
-          <Button
-            variant="outline"
-            type="button"
-            data-chat-part="send"
-            className="min-h-11 flex-none px-[13px]"
-            onClick={() => {
-              composerRef.current?.focus({ preventScroll: true });
-              if (cancel && !busy) cancel();
-              else abortRef.current?.abort();
+      <div className={cn(composer && "flex items-end gap-1 px-1.5 pt-1.5")}>
+        <form id="playground-message-form" data-chat-part="composer" className="m-0 min-w-0 flex-1 p-0 shadow-none" onSubmit={(event) => void submit(event)}>
+          <Textarea
+            ref={composerRef}
+            rows={composer ? 1 : 3}
+            value={text}
+            onChange={(event) => onText(event.target.value)}
+            maxLength={tool?.maxLength ?? 12000}
+            aria-label="Message"
+            enterKeyHint="send"
+            placeholder={placeholder}
+            data-chat-part="composer-field"
+            className={composer ? compactMessageFieldClass : conversationMessageFieldClass}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && canSend) {
+                event.preventDefault();
+                event.currentTarget.form?.requestSubmit();
+              }
             }}
-            aria-label={busy ? "Stop response" : "Cancel tool"}
-          >
-            <span>Stop</span>
-            <Square size={13} aria-hidden="true" />
-          </Button>
-        ) : (
-          <Button
-            variant="primary"
-            type="submit"
-            form="playground-message-form"
-            data-chat-part="send"
-            className="min-h-11 flex-none px-[13px]"
-            aria-label={action}
-            disabled={!canSend}
-          >
-            <span className={tool ? "max-[420px]:sr-only" : undefined}>{tool?.actionLabel ?? "Send"}</span>
-            <ArrowUp size={17} aria-hidden="true" />
-          </Button>
-        )}
+          />
+        </form>
+        {composer && submitAction}
       </div>
+      <div data-chat-part="composer-controls" className={cn(
+        "flex flex-wrap items-center rounded-b-lg",
+        composer ? "justify-between gap-x-1 px-1.5 pb-1" : "justify-end gap-2 p-2",
+      )}>
+        {composer && <><ComposerModes mode={composer.mode} />{composer.options}</>}
+        {children}
+        {!composer && submitAction}
+      </div>
+      {tool?.controls != null && <div className="px-3 pb-2 empty:hidden">{tool.controls}</div>}
     </div>
   );
 }
@@ -1121,7 +1138,7 @@ function ChatPlayground({ local, notices, surface, composer }: ChatPlaygroundPro
         surface={surface}
         threads={threads}
       />
-      <section data-chat-part="main" className={mainClass}>
+      <section data-chat-part="main" className={cn(mainClass, consumer && "max-sm:px-1.5")}>
         <ChatToolbar
           busy={busy}
           controls={controls}
