@@ -2,7 +2,7 @@
 import { Effect } from "effect";
 import { Download, Image as ImageIcon } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
-import { Alert, Button } from "@repo/ui";
+import { Alert, Bubble, BubbleContent, Button } from "@repo/ui";
 import { creditBalance } from "../console/bits.tsx";
 import { specializedRoutes } from "../console/playground-data.ts";
 import type { MediaComposerTool, MediaModelPicker } from "./composer-tool.ts";
@@ -28,8 +28,10 @@ type ImageViewer = { wallet: string | undefined; balance: number | undefined; te
 
 function ImageTurn({ turn }: { turn: ImageResult }) {
   return (
-    <article aria-label="Image generation" className="grid min-w-0 gap-3">
-      <p className="max-w-[85%] justify-self-end wrap-anywhere whitespace-pre-wrap rounded-lg bg-secondary px-4 py-2.5 text-sm">{turn.prompt}</p>
+    <article aria-label="Image generation" className="grid min-w-0 gap-2">
+      <Bubble variant="secondary" className="justify-self-end">
+        <BubbleContent asChild className="whitespace-pre-wrap"><p>{turn.prompt}</p></BubbleContent>
+      </Bubble>
       {turn.kind === "pending" && <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><ImageIcon className="size-4" aria-hidden="true" />Generating image…</p>}
       {turn.kind === "stopped" && <p role="status" className="text-sm text-muted-foreground">Stopped waiting. Check Usage for the request’s status.</p>}
       {turn.kind === "failed" && (
@@ -39,11 +41,11 @@ function ImageTurn({ turn }: { turn: ImageResult }) {
         </Alert>
       )}
       {turn.kind === "generated" && (
-        <figure className="grid max-w-lg gap-2 overflow-hidden rounded-lg border border-border bg-card p-2">
+        <figure className="grid max-w-lg gap-1 overflow-hidden rounded-lg border border-border bg-card p-1.5">
           <img alt="Generated image" src={turn.image.source} className="max-h-[54dvh] w-full rounded-md object-contain" />
-          <figcaption className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-muted-foreground">
+          <figcaption className="flex flex-wrap items-center justify-between gap-1 px-1 text-xs text-muted-foreground">
             <span>Download to keep this image.</span>
-            <Button asChild variant="ghost" size="sm">
+            <Button asChild variant="ghost" size="sm" className="min-h-11 md:min-h-9 pointer-coarse:min-h-11">
               <a href={turn.image.source} download={`sonnely-image.${turn.image.extension}`}><Download className="size-4" aria-hidden="true" />Download image</a>
             </Button>
           </figcaption>

@@ -11,12 +11,12 @@ export type MessageProps = ComponentProps<"div"> & {
  * @design packages/design-system/design.md#layout-and-effects
  */
 export function Message({ align = "start", className, ...props }: MessageProps) {
-  return <div data-slot="message" data-align={align} className={cn("group/message relative flex w-full min-w-0 gap-2 text-sm data-[align=end]:flex-row-reverse", className)} {...props} />;
+  return <div data-slot="message" data-align={align} className={cn("group/message relative flex w-full min-w-0 gap-1.5 text-sm data-[align=end]:flex-row-reverse", className)} {...props} />;
 }
 
 /** Holds a message's header, body and footer. */
 export function MessageContent({ className, ...props }: ComponentProps<"div">) {
-  return <div data-slot="message-content" className={cn("flex w-full min-w-0 flex-col gap-2 wrap-break-word group-data-[align=end]/message:items-end", className)} {...props} />;
+  return <div data-slot="message-content" className={cn("flex w-full max-w-full min-w-0 flex-col gap-1 wrap-break-word group-data-[align=end]/message:items-end", className)} {...props} />;
 }
 
 /** Names the sender or model. */

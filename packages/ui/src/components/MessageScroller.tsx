@@ -34,7 +34,7 @@ export function MessageScrollerViewport({ className, ...props }: MessageScroller
 
 /** Contains the transcript rows and their live-region settings. */
 export function MessageScrollerContent({ className, ...props }: MessageScrollerContentProps) {
-  return <MessageScrollerPrimitive.Content data-slot="message-scroller-content" className={cn("flex min-w-0 flex-col gap-3", className)} {...props} />;
+  return <MessageScrollerPrimitive.Content data-slot="message-scroller-content" className={cn("flex min-w-0 flex-col gap-2.5", className)} {...props} />;
 }
 
 /** A transcript row. Give messages stable ids and mark the prompts that begin turns with `scrollAnchor`. */
@@ -46,7 +46,7 @@ export function MessageScrollerItem({ className, ...props }: MessageScrollerItem
 export function MessageScrollerButton({ children, className, direction = "end", render, size = "sm", variant = "outline", ...props }: MessageScrollerButtonProps) {
   return (
     <MessageScrollerPrimitive.Button data-slot="message-scroller-button" data-direction={direction} direction={direction} className={cn(
-      "absolute inset-s-1/2 -translate-x-1/2 shadow-sm data-[direction=end]:bottom-2 data-[direction=start]:top-2 data-[active=false]:invisible",
+      "absolute inset-s-1/2 min-h-9 -translate-x-1/2 shadow-sm max-md:min-h-11 pointer-coarse:min-h-11 data-[direction=end]:bottom-2 data-[direction=start]:top-2 data-[active=false]:invisible",
       className,
     )} render={render ?? <Button size={size} variant={variant} />} {...props}>
       {children ?? (direction === "end" ? "Jump to latest" : "Jump to start")}

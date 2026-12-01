@@ -39,5 +39,5 @@ export function Bubble({ align = "start", className, variant = "default", ...pro
 /** The visible content of a `Bubble`. */
 export function BubbleContent({ asChild = false, className, ...props }: BubbleContentProps) {
   const Comp = asChild ? Slot : "div";
-  return <Comp data-slot="bubble-content" className={cn("w-fit max-w-full min-w-0 rounded-xl border border-transparent px-3 py-2 text-sm leading-relaxed wrap-anywhere", asChild && focusRing, className)} {...props} />;
+  return <Comp data-slot="bubble-content" className={cn("w-fit max-w-full min-w-0 rounded-lg border border-transparent px-2 py-1.5 text-sm leading-normal wrap-anywhere", asChild && focusRing, className)} {...props} />;
 }

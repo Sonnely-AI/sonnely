@@ -2,24 +2,6 @@ import { cn, Select } from "@repo/ui";
 import { createContext, use, useRef, useState, type ReactNode } from "react";
 import { PlaygroundInference, workloadOptions, type Workload } from "./playground-inference.tsx";
 
-const requestToolbarClass = "flex shrink-0 flex-wrap items-center gap-2.5 border-b border-border [padding:.625rem_clamp(.75rem,_2vw,_1.25rem)]";
-
-const compactToolbarClass = [
-  "[@media(height<=42rem),_(width<=720px)_and_(height<=48rem)]:grid [@media(height<=42rem),_(width<=720px)_and_(height<=48rem)]:grid-cols-[minmax(0,_1fr)_auto] [@media(height<=42rem),_(width<=720px)_and_(height<=48rem)]:[gap:.375rem_.625rem] [@media(height<=42rem),_(width<=720px)_and_(height<=48rem)]:py-1.5",
-  "[@media(width<=420px)]:grid [@media(width<=420px)]:grid-cols-[minmax(0,_1fr)] [@media(width<=420px)]:gap-1.5 [@media(width<=420px)]:py-1.5",
-].join(" ");
-
-const toolbarControlsClass = "flex flex-1 items-center flex-wrap gap-2 min-w-0 min-h-12 [@media(width<=700px)]:basis-full";
-
-const compactControlsClass = "[@media(height<=42rem),_(width<=720px)_and_(height<=48rem)]:row-start-2 [@media(height<=42rem),_(width<=720px)_and_(height<=48rem)]:col-span-full [@media(height<=42rem),_(width<=720px)_and_(height<=48rem)]:min-h-0";
-
-const routePathClass = "ms-auto text-muted-foreground text-[.75rem] [overflow-wrap:anywhere] [@media(width<=680px)]:ms-0";
-
-const compactRoutePathClass = [
-  "[@media(height<=42rem),_(width<=720px)_and_(height<=48rem)]:row-start-1 [@media(height<=42rem),_(width<=720px)_and_(height<=48rem)]:col-start-2 [@media(height<=42rem),_(width<=720px)_and_(height<=48rem)]:ms-0 [@media(height<=42rem),_(width<=720px)_and_(height<=48rem)]:text-[.6875rem]",
-  "[@media(width<=420px)]:row-start-3 [@media(width<=420px)]:col-start-1 [@media(width<=420px)]:whitespace-normal",
-].join(" ");
-
 const playgroundModeClass = "motion-safe:[&:not([hidden])]:animate-playground-content-in";
 
 const groups = {
@@ -62,11 +44,11 @@ export function Playground({ children, signedIn, notices }: { children: ReactNod
 
   return (
     <div data-playground-canvas data-playground-chat={chat ? "" : undefined} className={chat ? "flex min-h-0 min-w-0 flex-1 flex-col" : "min-w-0"}>
-      <div data-playground-request-toolbar className={cn(requestToolbarClass, chat && compactToolbarClass)}>
-        <label data-playground-endpoint-picker className="flex min-w-0 max-w-full flex-initial flex-wrap items-center gap-x-3 gap-y-1.5 text-[.875rem] font-550 [@media(width<=680px)]:w-full">
+      <div data-playground-request-toolbar className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 border-b border-border px-2 py-1 md:flex md:flex-wrap md:px-3 md:py-1.5">
+        <label data-playground-endpoint-picker className="block min-w-0 md:max-w-56">
           <span className="sr-only">Endpoint</span>
           <Select
-            className="min-h-11 w-[min(19.5rem,_100%)] max-w-full [[data-playground-endpoint-picker]_&]:[font:inherit] [@media(width<=700px)]:w-full"
+            className="min-h-11 w-full max-w-full px-2.5 text-base font-550 md:min-h-9 md:text-sm pointer-coarse:min-h-11"
             ref={endpointPickerRef}
             value={endpoint}
             disabled={running}
@@ -86,8 +68,8 @@ export function Playground({ children, signedIn, notices }: { children: ReactNod
             ))}
           </Select>
         </label>
-        <div data-playground-toolbar-controls className={cn(toolbarControlsClass, chat && compactControlsClass)} ref={setControls} />
-        <code data-playground-route-path className={cn(routePathClass, chat && compactRoutePathClass)}>{route}</code>
+        <div data-playground-toolbar-controls className="col-span-full row-start-2 flex min-w-0 flex-1 flex-wrap items-center gap-1 empty:hidden" ref={setControls} />
+        <code data-playground-route-path className="col-start-2 row-start-1 max-w-28 wrap-anywhere text-end text-xs text-muted-foreground md:ms-auto md:max-w-none">{route}</code>
       </div>
       <PlaygroundControlsContext
         value={{
@@ -100,7 +82,7 @@ export function Playground({ children, signedIn, notices }: { children: ReactNod
           },
         }}
       >
-        <div data-playground-stage className={chat ? "flex min-h-0 min-w-0 flex-1 flex-col" : "min-w-0 [min-block-size:clamp(30rem,_calc(100dvh_-_9rem),_49rem)]"}>
+        <div data-playground-stage className={cn("min-w-0", chat && "flex min-h-0 flex-1 flex-col")}>
           {!chat && notices}
           <div data-playground-mode className={cn(playgroundModeClass, chat && "flex min-h-0 flex-1 flex-col")} hidden={!chat}>
             {children}

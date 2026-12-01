@@ -34,16 +34,16 @@ function useDocsTool() {
   return {
     tool,
     result: query && (
-      <section aria-label="Documentation search results" aria-live="polite" className="my-3 grid gap-2 rounded-lg border border-border bg-card p-4 text-sm">
+      <section aria-label="Documentation search results" aria-live="polite" className="my-1.5 grid gap-1 rounded-lg border border-border bg-card p-2.5 text-sm">
         <h2 className="font-semibold">Documentation results</h2>
         <p className="wrap-anywhere text-muted-foreground">{query}</p>
         {results.length ? (
-          <ul className="grid gap-1">
+          <ul className="grid gap-0.5">
             {results.map(({ id, url }) => {
               const { title, description } = docAt(url.slice("/docs/".length) || "index");
               return (
                 <li key={id}>
-                  <a href={url} className="grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 rounded-md px-2 py-1 hover:bg-accent">
+                  <a href={url} className="grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 rounded-md px-1.5 py-1 leading-tight hover:bg-accent md:min-h-9 pointer-coarse:min-h-11">
                     <strong className="wrap-anywhere">{title}</strong>
                     <ArrowUpRight size={14} className="text-muted-foreground" aria-hidden="true" />
                     <span className="line-clamp-1 text-muted-foreground">{description}</span>
@@ -73,14 +73,14 @@ function ChatWorkspace({ mode, draft, wallet }: Pick<ChatComposer, "mode" | "dra
   const modelSelector = mode === "Image" ? <ModelSelector label="Image model" {...image.modelPicker} />
     : mode === "Video" ? <ModelSelector label="Video model" {...videoModels} /> : undefined;
   const options = mode === "Text" ? (
-    <Button type="button" variant={searchDocsEnabled ? "secondary" : "ghost"} size="sm" className="min-h-11 min-w-11 gap-1.5 px-2 text-sm" aria-pressed={searchDocsEnabled} title="Search docs"
+    <Button type="button" variant={searchDocsEnabled ? "secondary" : "ghost"} size="sm" className="min-h-11 min-w-11 gap-1 px-1.5 text-sm md:min-h-9 md:min-w-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11" aria-pressed={searchDocsEnabled} title="Search docs"
       onClick={() => setSearchDocsEnabled(!searchDocsEnabled)}>
       <BookOpen size={16} aria-hidden="true" />
       <span className="sr-only sm:not-sr-only">Search docs</span>
     </Button>
   ) : null;
   return (
-    <div ref={attachVideo} className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col px-3 py-2 sm:px-6 sm:py-3">
+    <div ref={attachVideo} className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col px-2 py-1 sm:px-4 sm:py-2">
       <ChatSection surface="consumer" notices={termsBlocked && crm.state !== undefined ? <TermsAcceptance onAccept={acceptTerms} /> : null}
         composer={{ mode, draft, selected, modelSelector, options, results: <>{image.result}{videoResult}{docs.result}</> }} />
     </div>

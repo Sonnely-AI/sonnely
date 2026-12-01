@@ -15,7 +15,7 @@ export type AttachmentProps = Omit<ComponentProps<"div">, "children"> & {
  */
 export function Attachment({ filename, onRemove, className, ...props }: AttachmentProps) {
   return (
-    <div data-slot="attachment" className={cn("inline-flex min-h-9 max-w-full min-w-0 items-center gap-2 rounded-control border border-border bg-secondary px-2.5 text-sm text-secondary-foreground", className)} {...props}>
+    <div data-slot="attachment" className={cn("inline-flex min-h-8 max-w-full min-w-0 items-center gap-1.5 rounded-control border border-border bg-secondary px-2.5 text-sm text-secondary-foreground", className)} {...props}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-4 shrink-0 text-muted-foreground">
         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
         <path d="M14 2v6h6" />
@@ -27,7 +27,7 @@ export function Attachment({ filename, onRemove, className, ...props }: Attachme
           type="button"
           variant="ghost"
           size="auto"
-          className="-me-1.5 size-8 shrink-0 rounded-control text-muted-foreground"
+          className="-me-1.5 size-8 shrink-0 rounded-control text-muted-foreground [@media(width<=720px),_(pointer:coarse)]:size-11"
           aria-label={`Remove ${filename}`}
           onClick={onRemove}
         >

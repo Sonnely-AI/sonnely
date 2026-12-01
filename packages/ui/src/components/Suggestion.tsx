@@ -18,7 +18,7 @@ export function Suggestion({ suggestion, onClick, children, className, variant =
       data-slot="suggestion"
       variant={variant}
       size={size}
-      className={cn("rounded-pill", className)}
+      className={cn("rounded-pill", size === "sm" && "px-2.5", className)}
       onClick={() => onClick?.(suggestion)}
       {...props}
     >

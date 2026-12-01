@@ -48,12 +48,14 @@ import { models, providerIds, providerNames, providerRoute, type ProviderId } fr
 import { PlaygroundRoute } from "./playground-route.tsx";
 import { streamReply } from "./playground-stream.vibe";
 
-const conversationHistoryClass = "absolute end-2.5 top-2.5 z-4 max-h-[min(28rem,_65vh)] w-[min(19rem,_calc(100%_-_1.25rem))] overflow-auto rounded-md border border-border bg-card px-[13px] py-[19px] shadow-sm";
+const conversationHistoryClass = "absolute end-2 top-2 z-4 max-h-[min(28rem,_65vh)] w-[min(19rem,_calc(100%_-_1.25rem))] overflow-auto rounded-md border border-border bg-card p-3 shadow-sm";
 
-const toolsButtonClass = "min-h-11 [@media(width<=700px)]:w-11 [@media(width<=700px)]:px-0";
+const chatControlClass = "min-h-9 max-md:min-h-11 pointer-coarse:min-h-11";
+const chatIconControlClass = "size-9 max-md:size-11 pointer-coarse:size-11";
+const toolsButtonClass = cn(chatControlClass, "max-md:w-11 max-md:px-0");
 
 const markdownClass = [
-  "text-base leading-[1.65] wrap-anywhere",
+  "text-base leading-normal wrap-anywhere",
   "[&_:is(pre,_table)]:max-w-full [&_:is(pre,_table)]:overflow-auto",
   "[&_[data-streamdown='code-block']]:max-w-full [&_[data-streamdown='code-block']]:border-border [&_[data-streamdown='code-block']]:bg-card",
   "[&_[data-streamdown='code-block-header']]:border-b [&_[data-streamdown='code-block-header']]:border-border [&_[data-streamdown='code-block-header']]:px-2.5 [&_[data-streamdown='code-block-header']]:text-muted-foreground",
@@ -61,17 +63,13 @@ const markdownClass = [
   "[&_[data-streamdown='code-block-body']_pre]:bg-transparent",
 ].join(" ");
 
-const historySaveClass = "min-h-6.5 border-0 bg-transparent px-[3px] text-ring underline underline-offset-3 enabled:cursor-pointer [@media(width<=720px)]:min-h-11";
+const historySaveClass = cn(chatControlClass, "border-0 bg-transparent px-1 text-ring underline underline-offset-3 enabled:cursor-pointer");
 
-const compactMessageFieldClass = "block min-h-11 max-h-[min(8rem,24dvh)] px-3 py-2.5 text-base";
+const compactMessageFieldClass = cn(chatControlClass, "block max-h-[min(8rem,24dvh)] px-2.5 py-1.5 text-base");
 
 const welcomeHeadingClass = "text-[clamp(1.75rem,_4vw,_3rem)] [[data-chat-part='welcome']_&]:mb-[5px] [[data-chat-part='welcome']_&]:leading-[1.1] [[data-chat-part='welcome']_&]:font-560 [[data-chat-part='welcome']_&]:tracking-page-heading";
 
-const mainClass = [
-  "m-auto flex min-h-0 w-[min(53rem,_100%)] flex-1 flex-col [padding:clamp(2.25rem,_6vh,_4rem)_clamp(1rem,_4vw,_2rem)_1.5rem]",
-  "max-sm:px-1.5 [@media(width<=700px)_and_(height>48rem)]:pt-[1.625rem]",
-  "[@media(height<=42rem),_(width<=720px)_and_(height<=48rem)]:py-2.5",
-].join(" ");
+const mainClass = "m-auto flex min-h-0 w-[min(53rem,_100%)] flex-1 flex-col px-1.5 py-2 sm:px-4 md:py-4 [@media(height<=42rem)]:py-2";
 
 const consolePlaygroundClass = ([
   "text-foreground bg-background font-sans text-[15px] leading-[1.5]",
@@ -354,17 +352,17 @@ function HistorySidebar({
       <div className="flex items-center justify-between gap-2">
         <strong className="text-[13px] leading-[calc(10/7)]">Conversations</strong>
         <div className="flex items-center gap-1">
-          <Button type="button" variant="outline" size="icon" className="size-11" aria-label="New chat" onClick={onNew} disabled={busy}>
+          <Button type="button" variant="outline" size="icon" className={chatIconControlClass} aria-label="New chat" onClick={onNew} disabled={busy}>
             <Plus size={18} aria-hidden="true" />
           </Button>
-          <Button type="button" variant="ghost" size="icon" className="size-11" aria-label="Close history" onClick={dismiss}>
+          <Button type="button" variant="ghost" size="icon" className={chatIconControlClass} aria-label="Close history" onClick={dismiss}>
             <X size={18} aria-hidden="true" />
           </Button>
         </div>
       </div>
       <SearchField
-        className="mt-4 mb-2.5"
-        inputClassName="text-[13px]"
+        className="my-2"
+        inputClassName={cn(chatControlClass, "text-sm")}
         aria-label="Search conversations"
         placeholder="Search conversations"
         value={search}
@@ -376,11 +374,11 @@ function HistorySidebar({
           .map((thread) => {
             const title = thread.messages[0]?.content || "Untitled chat";
             return (
-              <div data-chat-part="thread-item" className="my-[5px] grid grid-cols-[minmax(0,_1fr)_28px] gap-1" key={thread.id}>
+              <div data-chat-part="thread-item" className="my-1 grid grid-cols-[minmax(0,_1fr)_auto] gap-1" key={thread.id}>
                 <Button
                   type="button"
                   variant={thread.id === activeId ? "secondary" : "ghost"}
-                  className={cn("h-auto min-h-0 justify-start truncate rounded-compact border-0 p-[5px] text-left text-[13px] font-normal", thread.id === activeId ? "bg-secondary" : "bg-transparent")}
+                  className={cn(chatControlClass, "h-auto justify-start truncate rounded-compact border-0 px-2 text-left text-sm font-normal", thread.id === activeId ? "bg-secondary" : "bg-transparent")}
                   disabled={busy}
                   aria-label={title}
                   aria-current={thread.id === activeId ? "true" : undefined}
@@ -392,7 +390,7 @@ function HistorySidebar({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="size-7"
+                  className={chatIconControlClass}
                   aria-label={"Delete " + title}
                   disabled={busy}
                   onClick={() => onRemove(thread.id)}
@@ -412,15 +410,15 @@ function HistorySidebar({
         </p>
       )}
       {!!current?.messages.length && (
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          <Button variant="outline" size="sm" type="button" onClick={() => downloadTranscript(current)} disabled={busy}>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          <Button variant="outline" size="sm" type="button" className={chatControlClass} onClick={() => downloadTranscript(current)} disabled={busy}>
             <Download size={16} aria-hidden="true" /> Export
           </Button>
-          <CopyButton value={transcript(current, "txt")} label="Copy transcript" />
+          <CopyButton value={transcript(current, "txt")} label="Copy transcript" className={chatControlClass} />
         </div>
       )}
       {surface === "developer" && (
-        <a data-chat-link className="mt-7 inline-flex items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline" href="/console/keys">
+        <a data-chat-link className={cn(chatControlClass, "mt-2 inline-flex items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline")} href="/console/keys">
           <KeyRound size={15} /> Set up API access
         </a>
       )}
@@ -489,8 +487,8 @@ function ChatToolbar({
   );
   const toolbar = (
     <div data-chat-part="controls" className={cn(
-      "flex min-w-0 items-center justify-end [&_button]:min-h-11",
-      surface === "consumer" ? "mb-3" : "flex-1",
+      "flex min-w-0 items-center justify-end",
+      surface === "consumer" ? "mb-2" : "flex-1",
     )}>
       {tools}
     </div>
@@ -529,22 +527,22 @@ function ChatMessageActions({
   surface: ChatSurface;
 }) {
   if (activeSample) return message.role === "Assistant" ? (
-    <MessageFooter><CopyButton value={message.content} label="Copy response" variant="ghost" /></MessageFooter>
+    <MessageFooter><CopyButton value={message.content} label="Copy response" variant="ghost" className={chatControlClass} /></MessageFooter>
   ) : null;
   return (
-    <MessageFooter data-chat-part="message-footer" className="mt-1.5 flex flex-wrap items-center justify-between gap-2.5">
-      <span data-chat-part="message-stamp" className="shrink-0 whitespace-nowrap text-muted-foreground text-[0.72rem] empty:hidden">
+    <MessageFooter data-chat-part="message-footer" className="gap-x-2">
+      <span data-chat-part="message-stamp" className="shrink-0 whitespace-nowrap empty:hidden">
         {stopped && isLast ? "Stopped" : ""}
         {surface === "developer" ? (stopped && isLast ? " · " : "") + providerName : ""}
       </span>
-      <span data-chat-part="message-actions" className="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-1">
-        {message.role === "Assistant" && !(busy && isLast) && <CopyButton value={message.content} label="Copy response" />}
+      <span data-chat-part="message-actions" className="flex min-w-0 flex-wrap items-center gap-1">
+        {message.role === "Assistant" && !(busy && isLast) && <CopyButton value={message.content} label="Copy response" variant="ghost" className={chatControlClass} />}
         {surface === "developer" && message.role === "Assistant" && lastReceipt && lastReceipt.thread === currentId && isLast && (
           <>
-            <Button variant="outline" size="sm" type="button" onClick={() => downloadReceipt(lastReceipt.envelope)}>
+            <Button variant="ghost" size="sm" type="button" className={chatControlClass} onClick={() => downloadReceipt(lastReceipt.envelope)}>
               <Download size={14} aria-hidden="true" /> Download receipt
             </Button>
-            <Button asChild variant="outline" size="sm">
+            <Button asChild variant="ghost" size="sm" className={chatControlClass}>
               <a href="/verify">
                 Inspect receipt <ArrowUpRight size={13} aria-hidden="true" />
               </a>
@@ -552,12 +550,12 @@ function ChatMessageActions({
           </>
         )}
         {message.role === "User" && (
-          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => onEdit(index)}>
+          <Button type="button" variant="ghost" size="sm" className={chatControlClass} disabled={busy} onClick={() => onEdit(index)}>
             <Pencil size={13} aria-hidden="true" /> Edit
           </Button>
         )}
         {isLast && ready && (
-          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onRetry}>
+          <Button type="button" variant="ghost" size="sm" className={chatControlClass} disabled={busy} onClick={onRetry}>
             <RotateCcw size={13} aria-hidden="true" /> Retry
           </Button>
         )}
@@ -585,7 +583,7 @@ function ChatTranscript({ children, error, hasMessages, notices, privacy, result
           data-chat-part="transcript"
           className="absolute inset-0 overscroll-y-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         >
-          <MessageScrollerContent data-chat-part="messages" aria-label="Conversation" aria-live="off" className="gap-4 py-3">
+          <MessageScrollerContent data-chat-part="messages" aria-label="Conversation" aria-live="off" className="py-2">
             {!hasContent && notice}
             {children}
             {results != null && <MessageScrollerItem messageId="tool-results" className="empty:hidden">{results}</MessageScrollerItem>}
@@ -595,7 +593,7 @@ function ChatTranscript({ children, error, hasMessages, notices, privacy, result
           </MessageScrollerContent>
         </MessageScrollerViewport>
         {hasContent && <MessageScrollerButton direction="end" size="sm" variant="outline"
-          className="absolute inset-s-1/2 bottom-2 z-1 min-h-9 -translate-x-1/2 shadow-md"
+          className="z-1"
           onClick={() => viewportRef.current?.focus({ preventScroll: true })} />}
       </MessageScroller>
     </MessageScrollerProvider>
@@ -633,15 +631,15 @@ function MessageList({
     <>
       {activeSample && (
         <MessageScrollerItem messageId="sample-note">
-          <p data-chat-part="sample-note" className="mb-2 text-muted-foreground text-xs font-590">Sample transcript</p>
+          <p data-chat-part="sample-note" className="text-muted-foreground text-xs font-590">Sample transcript</p>
         </MessageScrollerItem>
       )}
       {keyedMessages(messages).map(({ key, message }, index) => (
         <MessageScrollerItem key={key} messageId={key} scrollAnchor={message.role === "User"}>
           <MessageFrame data-chat-part="message" data-chat-role={message.role.toLowerCase()}
-            align={message.role === "User" ? "end" : "start"} className="gap-1.5">
-            <MessageContent className="min-w-0 max-w-full gap-1.5">
-              <MessageHeader className="font-mono text-xs text-muted-foreground">
+            align={message.role === "User" ? "end" : "start"}>
+            <MessageContent>
+              <MessageHeader className="font-mono">
                 {message.role === "User" ? "You" : activeSample ? "Sonnely sample" : surface === "consumer" ? "Assistant" : nameOf(message.model || fallbackModel)}
               </MessageHeader>
               {message.role === "Assistant" ? (
@@ -696,7 +694,7 @@ function ComposerModes({ mode }: Pick<ChatComposer, "mode">) {
   return (
     <nav aria-label="Composer mode" className="flex min-w-0 flex-wrap items-center">
       {composerModes.map(({ mode: value, label, Icon }) => (
-        <Button asChild key={value} size="sm" variant={mode === value ? "secondary" : "ghost"} className="min-h-11 gap-1 px-2 text-sm max-[360px]:px-1.5">
+        <Button asChild key={value} size="sm" variant={mode === value ? "secondary" : "ghost"} className={cn(chatControlClass, "gap-1 px-2 text-sm max-[360px]:px-1.5")}>
           <a href={chatPath(value)} aria-current={mode === value ? "page" : undefined}><Icon size={14} aria-hidden="true" />{label}</a>
         </Button>
       ))}
@@ -756,7 +754,7 @@ function ComposerPanel({
       size="icon"
       type="button"
       data-chat-part="send"
-      className="size-11 shrink-0"
+      className={cn(chatIconControlClass, "shrink-0")}
       onClick={() => {
         composerRef.current?.focus({ preventScroll: true });
         if (cancel && !busy) cancel();
@@ -772,7 +770,7 @@ function ComposerPanel({
       size="icon"
       type="submit"
       data-chat-part="send"
-      className="size-11 shrink-0"
+      className={cn(chatIconControlClass, "shrink-0")}
       aria-label={action}
       disabled={!canSend}
     >
@@ -784,7 +782,7 @@ function ComposerPanel({
     <form data-chat-part="composer" className="min-w-0 shrink-0" onSubmit={(event) => void submit(event)}>
       <InputGroup data-chat-part="entry" className={entryClass}>
         {editing && !tool && (
-          <p data-chat-part="editing" className={cn("flex items-center justify-between gap-2.5 m-0 [padding:8px_14px]", "[[data-console-playground]_&]:[border-bottom:1px_solid_var(--border)] [[data-console-playground]_&]:text-muted-foreground [[data-console-playground]_&]:text-[0.78rem]")} role="status">
+          <p data-chat-part="editing" className={cn("flex items-center justify-between gap-2 m-0 px-2.5 py-1", "[[data-console-playground]_&]:[border-bottom:1px_solid_var(--border)] [[data-console-playground]_&]:text-muted-foreground [[data-console-playground]_&]:text-[0.78rem]")} role="status">
             <span>Editing an earlier message. Sending replaces it and anything after it.</span>
             <Button type="button" variant="ghost" size="sm" data-chat-part="history-save" className={historySaveClass} onClick={onCancelEdit}>
               Cancel
@@ -809,9 +807,9 @@ function ComposerPanel({
             }
           }}
         />
-        {tool?.controls != null && <div className="px-3 pb-2 empty:hidden">{tool.controls}</div>}
+        {tool?.controls != null && <div className="px-2.5 pb-1 empty:hidden">{tool.controls}</div>}
         <InputGroupAddon align="block-end" role="group" aria-label="Message controls" data-chat-part="composer-controls"
-          className="flex flex-wrap items-center justify-between gap-1 px-1.5 pb-1.5">
+          className="flex flex-wrap items-center justify-between gap-1 px-1 pb-1">
           {composer && <><ComposerModes mode={composer.mode} />{composer.options}</>}
           {children}
           <div className="ms-auto flex min-w-0 max-w-full items-center justify-end gap-1">
@@ -826,11 +824,11 @@ function ComposerPanel({
 
 function EmptyPrompts({ options, onSelect }: { options: readonly Sample[]; onSelect: (index: number) => void }) {
   return (
-    <section data-chat-part="starters" className="mt-5.5 grid gap-[9px]" aria-labelledby="playground-starters-title">
+    <section data-chat-part="starters" className="mt-3 grid gap-1.5" aria-labelledby="playground-starters-title">
       <h2 id="playground-starters-title" className="text-sm font-medium text-muted-foreground">
         Try a sample
       </h2>
-      <div data-chat-part="prompts" className="grid w-full grid-cols-3 gap-2 [@media(width<=700px)]:grid-cols-1">
+      <div data-chat-part="prompts" className="grid w-full grid-cols-3 gap-1.5 [@media(width<=700px)]:grid-cols-1">
         {options.map(({ prompt, title, icon: Icon }, index) => (
           <Suggestion
             type="button"
@@ -839,7 +837,7 @@ function EmptyPrompts({ options, onSelect }: { options: readonly Sample[]; onSel
             suggestion={title}
             aria-description={prompt}
             data-chat-part="prompt"
-            className="h-auto min-h-11 justify-start gap-2 rounded-control border border-border bg-card px-2.5 py-2 text-left hover:bg-secondary"
+            className={cn(chatControlClass, "h-auto justify-start gap-1.5 rounded-control border border-border bg-card px-2.5 py-1 text-left whitespace-normal hover:bg-secondary")}
             onClick={() => onSelect(index)}
           >
             <Icon size={17} className="text-primary" aria-hidden="true" />
@@ -854,14 +852,14 @@ function EmptyPrompts({ options, onSelect }: { options: readonly Sample[]; onSel
 
 function WorkloadShortcuts({ select }: { select: (endpoint: "audio/transcriptions" | "convert/file" | "redact") => void }) {
   return (
-    <div data-chat-part="workload-shortcuts" className="mt-4.5 flex flex-wrap gap-2" aria-label="Other inference tasks" role="group">
-      <Button type="button" variant="outline" className="min-h-11 rounded-pill px-3.5" onClick={() => select("audio/transcriptions")}>
+    <div data-chat-part="workload-shortcuts" className="mt-3 flex flex-wrap gap-1.5" aria-label="Other inference tasks" role="group">
+      <Button type="button" variant="outline" className={cn(chatControlClass, "rounded-pill px-3")} onClick={() => select("audio/transcriptions")}>
         <AudioLines size={17} className="text-ring" aria-hidden="true" /> Transcribe audio
       </Button>
-      <Button type="button" variant="outline" className="min-h-11 rounded-pill px-3.5" onClick={() => select("convert/file")}>
+      <Button type="button" variant="outline" className={cn(chatControlClass, "rounded-pill px-3")} onClick={() => select("convert/file")}>
         <FileText size={17} className="text-ring" aria-hidden="true" /> Convert a PDF
       </Button>
-      <Button type="button" variant="outline" className="min-h-11 rounded-pill px-3.5" onClick={() => select("redact")}>
+      <Button type="button" variant="outline" className={cn(chatControlClass, "rounded-pill px-3")} onClick={() => select("redact")}>
         <ShieldCheck size={17} className="text-ring" aria-hidden="true" /> Redact text
       </Button>
     </div>
@@ -872,16 +870,16 @@ function ChatWelcome({ consumer, mode, onPrompt, onSample, ready, select }: { co
   if (mode === "Image" || mode === "Video") {
     const prompt = mode === "Image" ? "Riverside rooftops at dawn in watercolor" : "A slow camera glide along a misty riverside at dawn";
     return (
-      <div className="grid justify-items-center gap-4 py-10 text-center sm:py-16">
+      <div data-chat-part="welcome" className="grid justify-items-center gap-3 py-5 text-center sm:py-8">
         <h1 className={welcomeHeadingClass}>{mode === "Image" ? "Create an image" : "Create a video"}</h1>
-        <Button type="button" size="auto" variant="outline" className="min-h-10 max-w-full whitespace-normal px-3 py-2 text-sm" onClick={() => onPrompt(prompt)}>
+        <Button type="button" size="auto" variant="outline" className={cn(chatControlClass, "max-w-full whitespace-normal px-2.5 py-1 text-sm")} onClick={() => onPrompt(prompt)}>
           {prompt}
         </Button>
       </div>
     );
   }
   return (
-    <div data-chat-part="welcome" className="[margin:clamp(1rem,_9vh,_5rem)_0_1.25rem] [@media(width<=700px)]:mt-4">
+    <div data-chat-part="welcome" className="mt-3 mb-2.5 md:mt-8">
       {consumer ? <h1 className={welcomeHeadingClass}>What’s on your mind?</h1> : <h2 className={welcomeHeadingClass}>What are you working on?</h2>}
       {ready ? (!consumer && <WorkloadShortcuts select={select} />) : <EmptyPrompts options={consumer ? consumerSamples : developerSamples} onSelect={onSample} />}
     </div>
@@ -890,7 +888,7 @@ function ChatWelcome({ consumer, mode, onPrompt, onSample, ready, select }: { co
 
 function ChatPrivacyNote({ historyOn, signedIn, surface }: { historyOn: boolean; signedIn: boolean; surface: ChatSurface }) {
   return (
-    <p data-chat-part="note" className="flex flex-wrap items-center justify-center gap-1.5 text-center text-xs text-muted-foreground [&[data-chat-part]]:mt-[13px]">
+    <p data-chat-part="note" className="flex flex-wrap items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
       <BadgeCheck size={15} className="flex-none" />
       {!signedIn
         ? surface === "consumer"
@@ -1150,7 +1148,7 @@ function ChatPlayground({ local, notices, surface, composer }: ChatPlaygroundPro
           text={text}
         >
           {ready && !consumer && (
-            <Label data-chat-part="receipt-opt-in" className="flex min-h-11 w-fit items-center gap-2 px-2 text-[0.8rem] font-normal text-muted-foreground">
+            <Label data-chat-part="receipt-opt-in" className={cn(chatControlClass, "flex w-fit items-center gap-1.5 px-1 text-sm font-normal text-muted-foreground")}>
               <Checkbox
                 checked={selection.receipt}
                 disabled={busy}

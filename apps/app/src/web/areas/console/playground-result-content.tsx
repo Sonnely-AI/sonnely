@@ -4,10 +4,10 @@ import { cn, Button } from "@repo/ui";
 import { HighlightedCode, MarkdownContent } from "../../syntax.tsx";
 import type { Workload } from "./playground-inference.tsx";
 
-const playgroundArtifactClass = cn("grid gap-3 justify-items-start m-0", ([
+const playgroundArtifactClass = cn("m-0 grid justify-items-start gap-1.5", ([
   "[[data-console-playground]_&_figcaption]:text-muted-foreground [[data-console-playground]_&_figcaption]:text-[.8125rem]",
   "[[data-console-playground]_&_img]:[inline-size:auto] [[data-console-playground]_&_img]:[max-block-size:min(28rem,_58vh)] [[data-console-playground]_&_img]:object-contain",
-  "[[data-console-playground]_&_figcaption]:flex [[data-console-playground]_&_figcaption]:items-center [[data-console-playground]_&_figcaption]:flex-wrap [[data-console-playground]_&_figcaption]:[gap:.75rem]",
+  "[[data-console-playground]_&_figcaption]:flex [[data-console-playground]_&_figcaption]:items-center [[data-console-playground]_&_figcaption]:flex-wrap [[data-console-playground]_&_figcaption]:gap-2",
 ].join(" ")));
 
 const playgroundMarkdownClass = ([
@@ -19,8 +19,8 @@ const playgroundMarkdownClass = ([
   "[[data-console-playground]_&:is([data-playground-markdown],[data-chat-part='markdown'])_[data-streamdown='code-block-body']_pre]:bg-transparent",
 ].join(" "));
 
-const playgroundResultListClass = cn("grid gap-2 m-0 ps-0", ([
-  "[[data-console-playground]_&_:is(li,_div)]:flex [[data-console-playground]_&_:is(li,_div)]:items-baseline [[data-console-playground]_&_:is(li,_div)]:justify-between [[data-console-playground]_&_:is(li,_div)]:[gap:.75rem] [[data-console-playground]_&_:is(li,_div)]:[padding:.625rem_.75rem] [[data-console-playground]_&_:is(li,_div)]:border [[data-console-playground]_&_:is(li,_div)]:border-border [[data-console-playground]_&_:is(li,_div)]:rounded-control [[data-console-playground]_&_:is(li,_div)]:[overflow-wrap:anywhere]",
+const playgroundResultListClass = cn("m-0 grid gap-1 ps-0", ([
+  "[[data-console-playground]_&_:is(li,_div)]:flex [[data-console-playground]_&_:is(li,_div)]:items-baseline [[data-console-playground]_&_:is(li,_div)]:justify-between [[data-console-playground]_&_:is(li,_div)]:gap-2 [[data-console-playground]_&_:is(li,_div)]:px-2.5 [[data-console-playground]_&_:is(li,_div)]:py-1.5 [[data-console-playground]_&_:is(li,_div)]:border [[data-console-playground]_&_:is(li,_div)]:border-border [[data-console-playground]_&_:is(li,_div)]:rounded-control [[data-console-playground]_&_:is(li,_div)]:wrap-anywhere",
   "[[data-console-playground]_ol&]:[counter-reset:rank]",
   "[[data-console-playground]_ol&_li::before]:[counter-increment:rank] [[data-console-playground]_ol&_li::before]:[content:counter(rank)] [[data-console-playground]_ol&_li::before]:text-muted-foreground",
   "[[data-console-playground]_&_li_>_span]:[flex:1]",
@@ -52,7 +52,7 @@ export function PlaygroundResultContent({
         <img src={imageUrl} alt="Generated output" />
         <figcaption>
           <span>PNG preview</span>
-          <Button asChild variant="outline" size="sm">
+          <Button asChild variant="outline" size="sm" className="min-h-11 md:min-h-9 pointer-coarse:min-h-11">
             <a download="sonnely-image.png" href={imageUrl}>
               <Download size={16} aria-hidden="true" /> Download image
             </a>
@@ -63,9 +63,9 @@ export function PlaygroundResultContent({
 
   if (audioUrl)
     return (
-      <div className={"[[data-console-playground]_&]:flex [[data-console-playground]_&]:items-center [[data-console-playground]_&]:flex-wrap [[data-console-playground]_&]:[gap:.75rem]"} data-playground-audio-output>
+      <div className="flex flex-wrap items-center gap-1.5" data-playground-audio-output>
         <audio controls src={audioUrl} aria-label="Synthesized speech" />
-        <Button asChild variant="outline" size="sm">
+        <Button asChild variant="outline" size="sm" className="min-h-11 md:min-h-9 pointer-coarse:min-h-11">
           <a download="sonnely-speech.wav" href={audioUrl}>
             <Download size={16} aria-hidden="true" /> Download WAV
           </a>

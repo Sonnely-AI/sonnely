@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Check, ChevronDown } from "lucide-react";
+import { Check } from "lucide-react";
 import { Select, Button, cn, Dialog, DialogContent, DialogTitle, DialogTrigger, fieldFocus, Label } from "@repo/ui";
-import { ModelChoices, ModelLabel, modelChoiceClass } from "../../model-selector.tsx";
+import { ModelChoices, modelChoiceClass } from "../../model-selector.tsx";
 import {
   contextFormat,
   formatRate,
@@ -13,29 +13,17 @@ import {
   type ProviderId,
 } from "./playground-data.ts";
 
-const playgroundRouteDialogClass = cn("max-h-[calc(100dvh-2rem)] max-w-3xl gap-0 overflow-hidden p-0", ([
-  "[width:min(740px,_calc(100%_-_24px))] [max-height:calc(100dvh_-_24px)] overflow-hidden",
-  "[&_[data-search-field]]:[margin-block-end:6px]",
+const playgroundRouteDialogClass = [
+  "w-[calc(100%-1.5rem)] max-w-2xl max-h-[calc(100dvh-1.5rem)] gap-0 overflow-hidden p-0",
+  "[&>button]:top-0 [&>button]:right-0 [&>button]:grid [&>button]:size-9 [&>button]:place-items-center pointer-coarse:[&>button]:size-11",
   "[@media(width<=720px)]:top-auto [@media(width<=720px)]:bottom-0 [@media(width<=720px)]:w-full [@media(width<=720px)]:max-w-[none] [@media(width<=720px)]:[max-height:min(700px,_calc(100dvh_-_8px))] [@media(width<=720px)]:[border-radius:var(--radius-xl)_var(--radius-xl)_0_0] [@media(width<=720px)]:[translate:-50%_0]",
-  "[@media(width<=720px)]:[&_footer]:[padding-bottom:max(12px,_env(safe-area-inset-bottom))]",
-].join(" ")));
+  "[@media(width<=720px)]:[&>button]:size-11 [@media(width<=720px)]:[&_footer]:pb-[max(.5rem,env(safe-area-inset-bottom))]",
+].join(" ");
 
-const playgroundRouteBodyClass = cn("grid max-h-[calc(100dvh-10rem)] overflow-y-auto overscroll-contain md:grid-cols-2", ([
-  "grid grid-cols-[minmax(0,_1.1fr)_minmax(0,_0.9fr)] items-start gap-[15px] min-h-0 [padding:14px_16px] overflow-y-auto [overscroll-behavior:contain]",
-  "[@media(width<=720px)]:grid-cols-[minmax(0,_1fr)]",
-].join(" ")));
-
-const playgroundModelResultsClass = cn("grid max-h-48 gap-1 overflow-y-auto md:max-h-[min(45dvh,25rem)]", ([
-  "grid [max-block-size:min(45dvh,_25rem)] gap-[3px] overflow-y-auto",
-  "[@media(width<=720px)]:[max-block-size:min(20dvh,_12rem)]",
-  "[@media(width<=720px)]:[&_button]:min-h-11",
-].join(" ")));
-
-const playgroundFallbackFieldClass = cn("grid gap-1.5", ([
-  "[[data-playground-route-dialog]_&]:grid [[data-playground-route-dialog]_&]:min-w-0 [[data-playground-route-dialog]_&]:gap-1",
-  "[[data-playground-route-dialog]_&_label]:block [[data-playground-route-dialog]_&_label]:border-0 [[data-playground-route-dialog]_&_label]:p-0 [[data-playground-route-dialog]_&_label]:min-h-0 [[data-playground-route-dialog]_&_label]:bg-transparent [[data-playground-route-dialog]_&_label]:text-[0.8rem]",
-  "[[data-playground-route-dialog]_&_select]:min-h-11 [[data-playground-route-dialog]_&_select]:max-w-full",
-].join(" ")));
+const playgroundRouteBodyClass = "grid min-h-0 items-start overflow-y-auto overscroll-contain md:grid-cols-[minmax(0,1.1fr)_minmax(0,.9fr)]";
+const playgroundModelResultsClass = "max-h-[min(45dvh,25rem)] overflow-y-auto [@media(width<=720px)]:max-h-[min(22dvh,12rem)]";
+const playgroundFallbackFieldClass = "grid min-w-0 gap-1 [&_label]:text-xs";
+const routeControlClass = "min-h-11 md:min-h-9 pointer-coarse:min-h-11";
 
 function availableRoutes(model: ChatModel, providers: readonly ProviderId[]) {
   return providers.flatMap((provider) => providerRoute(model, provider) ?? []);
@@ -43,7 +31,8 @@ function availableRoutes(model: ChatModel, providers: readonly ProviderId[]) {
 
 const fallbackSelectClass = cn(
   fieldFocus,
-  "h-11 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-50",
+  "w-full rounded-md border border-input bg-background px-2.5 text-base text-foreground disabled:cursor-not-allowed disabled:opacity-50 md:h-9 md:text-sm pointer-coarse:h-11",
+  routeControlClass,
 );
 
 const modelChoices = models.map(({ id, name, mark, type, context }) => ({
@@ -102,38 +91,35 @@ export function PlaygroundRoute({
         <Button
           type="button"
           variant="outline"
-          size="touch"
+          size="sm"
           data-playground-route-trigger
-          aria-description="Choose model and provider."
+          aria-description={`Choose model and provider. ${detail}.`}
           disabled={disabled}
-          className="min-w-0 max-w-full justify-between gap-1.5 px-2.5 text-left"
+          title={current.name}
+          className="min-h-11 min-w-0 max-w-full gap-0 px-2 text-left md:min-h-8 pointer-coarse:min-h-11"
         >
-          <span data-playground-route-label className="flex min-w-0 items-center gap-2">
-            <ModelLabel model={{ name: current.name, mark: current.mark, detail }} />
-          </span>
-          <ChevronDown size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span className="truncate">{current.name}</span>
         </Button>
       </DialogTrigger>
       <DialogContent data-playground-route-dialog className={playgroundRouteDialogClass}>
-        <div className="border-b border-border px-5 py-4">
+        <div className="flex min-h-11 shrink-0 items-center border-b border-border ps-3 pe-12">
           <DialogTitle>Choose a model</DialogTitle>
         </div>
         <div data-playground-route-body className={playgroundRouteBodyClass}>
-          <section className="grid content-start gap-3 border-b border-border p-4 md:border-r md:border-b-0" aria-labelledby="playground-model-options">
+          <section className="grid content-start gap-1.5 border-b border-border p-2.5 md:border-r md:border-b-0 md:p-3" aria-labelledby="playground-model-options">
             <h3 id="playground-model-options" className="text-xs font-medium text-muted-foreground">
               Model
             </h3>
             <ModelChoices choices={modelChoices} selected={draft.model} pick={selectModel} className={playgroundModelResultsClass} />
           </section>
-          <section data-playground-providers className={cn("grid content-start gap-3 p-4", "[&_>_div]:grid [&_>_div]:gap-1.5")} aria-labelledby="playground-provider-options">
+          <section data-playground-providers className="grid content-start gap-1.5 p-2.5 md:p-3" aria-labelledby="playground-provider-options">
             <h3 id="playground-provider-options" className="text-xs font-medium text-muted-foreground">
               Provider
             </h3>
-            <p className="text-sm text-foreground">{next.name}</p>
             {routes.length ? (
               <>
                 <p className="text-xs text-muted-foreground">USD per million tokens</p>
-                <div className="grid gap-1">
+                <div className="grid gap-0.5">
                   {routes.map((route) => {
                     const selected = draft.provider === route.provider;
                     return (
@@ -165,7 +151,7 @@ export function PlaygroundRoute({
               </p>
             )}
             {fallbackOptions.length > 0 && (
-              <div data-playground-fallback-pickers className={cn("grid gap-3 border-t border-border pt-3", "[[data-playground-route-dialog]_&]:grid [[data-playground-route-dialog]_&]:gap-[9px] [[data-playground-route-dialog]_&]:[margin-block-start:10px] [[data-playground-route-dialog]_&]:[padding-block-start:10px] [[data-playground-route-dialog]_&]:[border-top:1px_solid_var(--border)]")}>
+              <div data-playground-fallback-pickers className="grid gap-1.5 border-t border-border pt-2">
                 <div data-playground-fallback-field className={playgroundFallbackFieldClass}>
                   <Label htmlFor="playground-first-fallback">First fallback</Label>
                   <Select
@@ -214,12 +200,14 @@ export function PlaygroundRoute({
             )}
           </section>
         </div>
-        <footer className="flex justify-end gap-2 border-t border-border px-5 py-4">
-          <Button variant="outline" type="button" onClick={() => openPicker(false)}>
+        <footer className="flex shrink-0 justify-end gap-1.5 border-t border-border px-3 py-1.5">
+          <Button variant="outline" size="sm" className={routeControlClass} type="button" onClick={() => openPicker(false)}>
             Cancel
           </Button>
           <Button
             type="button"
+            size="sm"
+            className={routeControlClass}
             disabled={disabled || !selectedRoute}
             onClick={() => {
               if (!selectedRoute) return;

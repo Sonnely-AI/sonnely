@@ -6,10 +6,10 @@ import { Textarea, type TextareaProps } from "./Textarea.tsx";
 export type InputGroupProps = ComponentProps<"div">;
 
 const addonAlignment = {
-  "inline-start": "order-first ps-3",
-  "inline-end": "order-last pe-3",
-  "block-start": "order-first w-full flex-wrap px-3 pt-2",
-  "block-end": "order-last w-full flex-wrap px-3 pb-2",
+  "inline-start": "order-first ps-2",
+  "inline-end": "order-last pe-2",
+  "block-start": "order-first w-full flex-wrap px-2 pt-1",
+  "block-end": "order-last w-full flex-wrap px-2 pb-1",
 };
 
 export type InputGroupAddonProps = ComponentProps<"div"> & {
@@ -47,7 +47,7 @@ export function InputGroupAddon({ align = "inline-start", className, ...props }:
     <div
       data-slot="input-group-addon"
       data-align={align}
-      className={cn("flex min-w-0 shrink-0 items-center gap-2", addonAlignment[align], className)}
+      className={cn("flex min-w-0 shrink-0 items-center gap-1", addonAlignment[align], className)}
       {...props}
     />
   );
@@ -59,7 +59,7 @@ export function InputGroupTextarea({ className, ...props }: InputGroupTextareaPr
     <Textarea
       data-slot="input-group-control"
       className={cn(
-        "min-h-12 min-w-0 flex-1 resize-none rounded-none border-0 bg-transparent px-3 py-2 shadow-none focus-visible:ring-0 aria-invalid:focus-visible:ring-0 forced-colors:focus-visible:outline-offset-0",
+        "min-h-9 min-w-0 flex-1 resize-none rounded-none border-0 bg-transparent px-2.5 py-1.5 shadow-none focus-visible:ring-0 aria-invalid:focus-visible:ring-0 forced-colors:focus-visible:outline-offset-0 max-md:min-h-11 pointer-coarse:min-h-11",
         className,
       )}
       {...props}
@@ -68,6 +68,6 @@ export function InputGroupTextarea({ className, ...props }: InputGroupTextareaPr
 }
 
 /** Applies the shared button semantics to a compact input-group action. */
-export function InputGroupButton({ variant = "ghost", size = "icon", ...props }: InputGroupButtonProps) {
-  return <Button data-slot="input-group-button" variant={variant} size={size} {...props} />;
+export function InputGroupButton({ variant = "ghost", size = "icon", className, ...props }: InputGroupButtonProps) {
+  return <Button data-slot="input-group-button" variant={variant} size={size} className={cn("max-md:min-h-11 max-md:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11", className)} {...props} />;
 }

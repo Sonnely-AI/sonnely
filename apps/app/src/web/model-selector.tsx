@@ -20,6 +20,8 @@ type ModelSelection = {
   pick: (id: string) => void;
 };
 
+const modelTargetHeight = "min-h-9 max-md:min-h-11 pointer-coarse:min-h-11";
+
 export function ModelSelector({ label, choices, selected, disabled, emptyLabel, pick }: ModelSelection & {
   label: string;
   disabled: boolean;
@@ -29,9 +31,9 @@ export function ModelSelector({ label, choices, selected, disabled, emptyLabel, 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="touch" className="min-w-0 max-w-full justify-between px-2.5" disabled={disabled || choices.length === 0} aria-label={`${label}: ${name}`}>
+        <Button variant="outline" size="auto" className={cn(modelTargetHeight, "min-w-0 max-w-full justify-between gap-1.5 px-2 py-1 text-[13px] md:pointer-fine:[[data-chat-part='composer']_&]:min-h-8")} disabled={disabled || choices.length === 0} aria-label={`${label}: ${name}`} title={name}>
           <span className="truncate">{name}</span>
-          <ChevronDown size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+          <ChevronDown size={13} className="shrink-0 text-muted-foreground [[data-chat-part='composer']_&]:hidden" aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-w-[min(20rem,calc(100vw-1rem))]">
@@ -39,7 +41,7 @@ export function ModelSelector({ label, choices, selected, disabled, emptyLabel, 
           <DropdownMenuGroup>
             <DropdownMenuLabel>{label}</DropdownMenuLabel>
             {choices.map((item) => (
-              <DropdownMenuRadioItem key={item.id} value={item.id} textValue={item.name} className="min-h-11">
+              <DropdownMenuRadioItem key={item.id} value={item.id} textValue={item.name}>
                 <ModelLabel model={item} />
               </DropdownMenuRadioItem>
             ))}
@@ -53,17 +55,18 @@ export function ModelSelector({ label, choices, selected, disabled, emptyLabel, 
 export function ModelLabel({ model }: { model: Pick<ModelChoice, "name" | "mark" | "detail"> }) {
   return (
     <>
-      {model.mark && <span className="grid size-8 shrink-0 place-items-center rounded-control bg-accent font-mono text-xs font-660 text-ring" aria-hidden="true">{model.mark}</span>}
-      <span className="grid min-w-0 flex-1 gap-0.5">
-        <strong className="truncate text-sm font-medium">{model.name}</strong>
-        {model.detail && <small className="truncate text-xs text-muted-foreground">{model.detail}</small>}
+      {model.mark && <span className="grid size-6 shrink-0 place-items-center rounded-control bg-accent font-mono text-xs font-660 text-ring" aria-hidden="true">{model.mark}</span>}
+      <span className="grid min-w-0 flex-1">
+        <strong className="truncate text-sm leading-4 font-medium">{model.name}</strong>
+        {model.detail && <small className="truncate text-xs leading-3.5 text-muted-foreground">{model.detail}</small>}
       </span>
     </>
   );
 }
 
 export const modelChoiceClass = (selected: boolean) => cn(
-  "h-auto w-full justify-start gap-3 rounded-lg border px-3 py-2 text-left whitespace-normal",
+  modelTargetHeight,
+  "h-auto w-full justify-start gap-2 rounded-control border px-2 py-0.5 text-left whitespace-normal focus-visible:ring-inset",
   selected ? "border-border bg-accent hover:bg-accent" : "border-transparent hover:bg-accent/70",
 );
 
@@ -73,15 +76,15 @@ export function ModelChoices({ choices, selected, pick, className }: ModelSelect
   const matches = choices.filter((item) => `${item.name} ${item.id} ${item.detail ?? ""}`.toLowerCase().includes(query));
   return (
     <>
-      <SearchField value={search} onChange={(event) => setSearch(event.currentTarget.value)} placeholder="Find a model" aria-label="Find a model" />
-      <div data-playground-model-results className={cn("grid gap-1 overflow-y-auto", className)}>
+      <SearchField inputClassName={cn(modelTargetHeight, "py-1")} value={search} onChange={(event) => setSearch(event.currentTarget.value)} placeholder="Find a model" aria-label="Find a model" />
+      <div data-playground-model-results className={cn("grid gap-0.5 overflow-y-auto", className)}>
         {matches.map((item) => (
           <Button key={item.id} variant="ghost" aria-pressed={selected === item.id} onClick={() => pick(item.id)} className={modelChoiceClass(selected === item.id)}>
             <ModelLabel model={item} />
-            {selected === item.id && <Check size={17} className="text-primary" aria-hidden="true" />}
+            {selected === item.id && <Check size={14} className="text-primary" aria-hidden="true" />}
           </Button>
         ))}
-        {!matches.length && <p className="px-2 py-3 text-sm text-muted-foreground" role="status">No models match your search.</p>}
+        {!matches.length && <p className="px-2 py-2 text-sm text-muted-foreground" role="status">No models match your search.</p>}
       </div>
     </>
   );
