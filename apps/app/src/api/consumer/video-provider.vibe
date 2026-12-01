@@ -87,8 +87,6 @@ function httpsUrl(value: string) {
 }
 
 export effect function videoBackend() {
-  const environment = Config.withDefault(Config.String("NODE_ENV"), "") catch () => ""
-  if (environment == "production") return undefined
   const apiKey = (Config.withDefault(Config.String("SONNELY_NURETA_API_KEY"), "") catch () => "").trim()
   const origin = (Config.withDefault(Config.String("SONNELY_NURETA_MEDIA_ORIGIN"), "") catch () => "").trim()
   const url = httpsUrl(origin)

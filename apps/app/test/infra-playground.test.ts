@@ -469,11 +469,11 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
   });
 
   it.each([
-    { scenario: "no video credentials", environment: "test", apiKey: "" },
-    { scenario: "production credentials", environment: "production", apiKey: nuretaKey },
-  ])("leaves generation unavailable and credits untouched after an age confirmation with $scenario", async ({ environment, apiKey }) => {
-    vi.stubEnv("NODE_ENV", environment);
-    vi.stubEnv("SONNELY_NURETA_API_KEY", apiKey);
+    { missing: "SONNELY_NURETA_API_KEY" },
+    { missing: "SONNELY_NURETA_MEDIA_ORIGIN" },
+  ])("keeps production video and credits untouched without $missing", async ({ missing }) => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv(missing, "");
     const provider = stubVideoProvider();
     const dir = prepareApp(seedPlaygroundCredit);
     const app = openApp(dir, provider.fetch);
@@ -497,7 +497,8 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
     });
   });
 
-  it("quotes and charges the marked-up rates, resumes a persisted job, and restricts its clip to the charged wallet", async () => {
+  it("quotes and charges the marked-up production rates, resumes a persisted job, and restricts its clip to the charged wallet", async () => {
+    vi.stubEnv("NODE_ENV", "production");
     const provider = stubVideoProvider();
     const dir = prepareApp(seedPlaygroundCredit);
     const ref = crypto.randomUUID();

@@ -362,16 +362,14 @@ The Video tool offers three Nureta Seahorse resolutions. It adds Sonnely's
 the signed-in wallet to confirm that its user is at least 18. Sonnely
 keeps a dated wallet record of that declaration.
 
-For a non-production smoke test, set `SONNELY_NURETA_API_KEY` and
+To enable generation, set `SONNELY_NURETA_API_KEY` and
 `SONNELY_NURETA_MEDIA_ORIGIN` in the deployment's secret manager. The
 media origin must match the exact HTTPS origin of Nureta's signed video
-downloads. Sign in with a funded wallet, accept the age statement, select a
-model, and accept its quote. Generate a neutral clip and compare the quote
-with the wallet charge and playback result.
-
-Production generation is disabled while Sonnely confirms an age check
-that meets [Nureta's downstream requirements](https://nureta.ai/en/guide/nsfw-video-generation-api)
-and the requirements in its launch regions.
+downloads. Sign in with a funded wallet, accept the age statement and
+current terms, select a model, and accept its quote. Generate a neutral clip
+and compare the quote with the wallet charge and playback result. Use
+[Nureta's developer guide](https://nureta.ai/en/guide/nsfw-video-generation-api)
+for provider pricing and content rules.
 
 ## Layout
 
