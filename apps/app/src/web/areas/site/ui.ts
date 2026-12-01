@@ -11,7 +11,7 @@ export const cardLinkArrow = "ms-auto text-muted-foreground";
 
 export const siteShell = [
   "isolate m-0 min-h-dvh bg-background font-sans text-[15px] leading-[1.5] text-foreground [:where(&)]:[background-image:radial-gradient(ellipse_78%_38%_at_68%_12%,var(--effect-haze),transparent)]",
-  "[--site-header-height:88px] [--site-mobile-header-height:calc(72px+env(safe-area-inset-top))] [--site-section-gap:clamp(46px,7vw,100px)] [--site-anchor-offset:24px] [--market-inset:clamp(15px,2.5vw,32px)] [--workspace-scene-opacity:0.46]",
+  "[--site-header-height:68px] [@media(width<=1120px)]:[--site-header-height:calc(64px+env(safe-area-inset-top))] [--site-section-gap:clamp(46px,7vw,100px)] [--site-anchor-offset:24px] [--market-inset:clamp(15px,2.5vw,32px)] [--workspace-scene-opacity:0.46]",
   "[--field-focus-edge:var(--control-focus-edge)] [--field-focus-glow:--alpha(var(--ring)_/_15%)] [--primary-hover:var(--primary-over)]",
   "[--effect-glass:--alpha(var(--effect-glass-tone)_/_84%)] dark:[--effect-glass:--alpha(var(--effect-glass-tone)_/_82%)]",
   "[--effect-rim:--alpha(var(--effect-rim-tone)_/_95%)] dark:[--effect-rim:--alpha(var(--effect-rim-tone)_/_13%)]",

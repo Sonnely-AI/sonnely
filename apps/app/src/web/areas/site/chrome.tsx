@@ -214,21 +214,18 @@ export function Brand({ href = "/", onClick }: { href?: string; onClick?: () => 
       "text-[21px] tracking-wordmark font-690 whitespace-nowrap",
       "[[data-console-part='rail-top']_&]:text-[19px]",
       "[@media(width<=720px)]:[[data-console-part='compact-brand']_&]:gap-1.5 [@media(width<=720px)]:[[data-console-part='compact-brand']_&]:text-[17px]",
-      "[@media(width<=820px)]:[[data-chrome-part='site-nav']_&]:text-[18px]",
-      "[@media(width<=350px)]:[[data-chrome-part='site-nav']_&]:gap-[5px]",
-      "[@media(width<=820px)]:[[data-chrome-part='site-nav']_>_&]:[min-block-size:44px]",
+      "[[data-chrome-part='site-nav']_>_&]:min-h-11 [[data-chrome-part='site-nav']_>_&]:shrink-0 [[data-chrome-part='site-nav']_>_&]:gap-1.5",
     )} href={href} data-chrome-part="brand" aria-label="Sonnely" onClick={onClick}>
       <span className={cn(
         siteBrandIcon,
         "[@media(width<=720px)]:[[data-console-part='compact-brand']_&]:grid [@media(width<=720px)]:[[data-console-part='compact-brand']_&]:w-[29px] [@media(width<=720px)]:[[data-console-part='compact-brand']_&]:h-[29px]",
         "[@media(width<=365px)]:[[data-console-part='compact-brand']_&]:w-[25px] [@media(width<=365px)]:[[data-console-part='compact-brand']_&]:h-[25px]",
-        "[@media(350px<width<=820px)]:[[data-chrome-part='site-nav']_&]:w-7.5 [@media(350px<width<=820px)]:[[data-chrome-part='site-nav']_&]:h-7.5",
-        "[@media(width<=350px)]:[[data-chrome-part='site-nav']_&]:w-[25px] [@media(width<=350px)]:[[data-chrome-part='site-nav']_&]:h-[25px] [@media(width<=350px)]:[[data-chrome-part='site-nav']_&]:mr-0",
+        "[[data-chrome-part='site-nav']_&]:mr-0 [[data-chrome-part='site-nav']_&]:size-8 [@media(width<=1120px)]:[[data-chrome-part='site-nav']_&]:size-7.5 [@media(width<=350px)]:[[data-chrome-part='site-nav']_&]:size-6.5",
       )} data-chrome-part="brand-icon" aria-hidden="true" />
       <span className={cn(
         siteWordmark,
         "[@media(width<=620px)]:[[data-console-part='compact-brand']_&]:w-17.5",
-        "[@media(width<=620px)]:[[data-chrome-part='site-header']_&]:w-18.5",
+        "[[data-chrome-part='site-nav']_&]:w-22 [@media(width<=620px)]:[[data-chrome-part='site-nav']_&]:w-18.5",
         "[@media(width<=440px)]:[:is([data-chrome-part='site-nav'],[data-console-part='console-bar']):has([data-header-balance])_&]:hidden",
       )} data-chrome-part="brand-wordmark" aria-hidden="true" />
     </a>
@@ -238,8 +235,8 @@ export function Brand({ href = "/", onClick }: { href?: string; onClick?: () => 
 export function SiteHeader({ current }: { current: string }) {
   return (
     <header className={cn(
-      "sticky top-0 z-8 shrink-0 [padding-block:12px] pointer-events-none",
-      "[@media(width<=820px)]:[padding-block:calc(8px_+_env(safe-area-inset-top))_8px] [@media(width<=820px)]:[padding-inline:env(safe-area-inset-left)_env(safe-area-inset-right)]",
+      "sticky top-0 z-8 shrink-0 py-2 pointer-events-none",
+      "[@media(width<=1120px)]:[padding-block:calc(6px_+_env(safe-area-inset-top))_6px] [@media(width<=1120px)]:[padding-inline:env(safe-area-inset-left)_env(safe-area-inset-right)]",
     )} data-chrome-part="site-header" aria-label="Sonnely">
       <SiteNavigation key={current} current={current} />
     </header>
@@ -252,10 +249,7 @@ function SiteNavigation({ current }: { current: string }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const navigationId = useId();
   const consoleAction = (
-    <Button asChild size="touch" className={cn(
-      "rounded-full",
-      "[@media(width<=1280px)]:[padding-inline:12px] [@media(width<=1120px)]:w-full",
-    )} data-chrome-action="accent">
+    <Button asChild size="touch" className="rounded-full px-3 [@media(width<=1120px)]:w-full" data-chrome-action="accent">
       <a href="/console/chat" onClick={() => setMobileOpen(false)}>
         Open console <ArrowUpRight size={15} aria-hidden="true" />
       </a>
@@ -286,11 +280,9 @@ function SiteNavigation({ current }: { current: string }) {
       <div
         className={cn(
           `${siteContainer} relative z-1`,
-          "flex items-center justify-between gap-6 min-h-16 [padding:9px_12px_9px_20px] rounded-panel pointer-events-auto",
+          "flex min-h-13 items-center gap-3 rounded-panel px-3 py-0.75 pointer-events-auto",
           chromeGlass,
-          "[@media(width<=1280px)]:gap-3 [@media(width<=1280px)]:[padding-inline:12px]",
-          "[@media(width<=1120px)]:min-h-14 [@media(width<=1120px)]:[padding:5px_8px_5px_12px] [@media(width<=1120px)]:gap-2 [@media(width<=1120px)]:rounded-xl",
-          "[@media(width<=440px)]:gap-1",
+          "[@media(width<=1120px)]:gap-1 [@media(width<=1120px)]:rounded-xl [@media(width<=1120px)]:px-2",
           current === "/" && "shadow-edge-highlight [@media(width<=720px)]:[background:--alpha(var(--popover)_/_94%)]",
         )}
         data-chrome-part="site-nav"
@@ -340,8 +332,8 @@ function SiteNavigation({ current }: { current: string }) {
           </span>
         </Button>
         <nav className={cn(
-          "z-1 flex items-center gap-6.5 text-[14px] font-520 [@media(width<=1280px)]:gap-3",
-          "[@media(width<=1120px)]:absolute [@media(width<=1120px)]:[inset:calc(100%_+_7px)_0_auto] [@media(width<=1120px)]:gap-0.5 [@media(width<=1120px)]:min-w-0 [@media(width<=1120px)]:[max-height:calc(100dvh_-_var(--site-mobile-header-height)_-_16px_-_env(safe-area-inset-bottom))] [@media(width<=1120px)]:overflow-auto [@media(width<=1120px)]:overscroll-contain [@media(width<=1120px)]:p-2 [@media(width<=1120px)]:border [@media(width<=1120px)]:border-border [@media(width<=1120px)]:rounded-lg [@media(width<=1120px)]:bg-popover [@media(width<=1120px)]:shadow-mobile-navigation",
+          "z-1 flex grow items-center gap-0.5 text-sm font-520",
+          "[@media(width<=1120px)]:absolute [@media(width<=1120px)]:[inset:calc(100%_+_7px)_0_auto] [@media(width<=1120px)]:gap-0.5 [@media(width<=1120px)]:min-w-0 [@media(width<=1120px)]:[max-height:calc(100dvh_-_var(--site-header-height)_-_16px_-_env(safe-area-inset-bottom))] [@media(width<=1120px)]:overflow-auto [@media(width<=1120px)]:overscroll-contain [@media(width<=1120px)]:p-2 [@media(width<=1120px)]:border [@media(width<=1120px)]:border-border [@media(width<=1120px)]:rounded-lg [@media(width<=1120px)]:bg-popover [@media(width<=1120px)]:shadow-mobile-navigation",
           mobileOpen ? "[@media(width<=1120px)]:grid" : "[@media(width<=1120px)]:hidden",
         )} id={navigationId} aria-label="Main navigation" data-mobile-open={mobileOpen || undefined}>
           {headerLinks.map(([href, label]) => (
@@ -349,7 +341,7 @@ function SiteNavigation({ current }: { current: string }) {
               key={href}
               href={href}
               className={cn(
-                "inline-flex items-center min-h-8 [&:hover]:underline [&:hover]:underline-offset-4",
+                "inline-flex min-h-9 items-center rounded-control px-2.5 hover:bg-accent hover:text-foreground",
                 "aria-[current=page]:bg-accent aria-[current=page]:text-foreground",
                 "[@media(width<=1120px)]:flex [@media(width<=1120px)]:min-h-11 [@media(width<=1120px)]:[padding:6px_11px] [@media(width<=1120px)]:rounded-control [@media(width<=1120px)]:text-[0.94rem]",
               )}
@@ -359,12 +351,15 @@ function SiteNavigation({ current }: { current: string }) {
               {label}
             </a>
           ))}
-          <div className="[@media(width<=1120px)]:mt-1 [@media(width<=1120px)]:border-t [@media(width<=1120px)]:border-border [@media(width<=1120px)]:pt-2">
+          <div className="[@media(width>1120px)]:ms-auto [@media(width>1120px)]:ps-3 [@media(width<=1120px)]:mt-1 [@media(width<=1120px)]:border-t [@media(width<=1120px)]:border-border [@media(width<=1120px)]:pt-2">
             {consoleAction}
           </div>
         </nav>
-        <div className="relative z-1 flex min-w-0 items-center gap-2" data-chrome-part="site-actions">
-          <div className="[@media(width<=1120px)]:hidden"><ThemeCycle theme={theme} choose={setTheme} /></div>
+        <div className={cn(
+          "relative z-1 flex min-w-0 items-center gap-1.5 [&_[data-header-account]]:gap-1.5 [&_[data-header-balance]>svg]:hidden",
+          "[@media(width>1120px)]:[&_[data-header-balance]]:flex-row [@media(width>1120px)]:[&_[data-header-balance]]:gap-1.5 [@media(width>1120px)]:[&_[data-header-balance]]:px-2.5 [@media(width>1120px)]:[&_[data-header-balance]>span]:text-sm",
+        )} data-chrome-part="site-actions">
+          <div className="[@media(width<=1120px)]:hidden [&_[data-chrome-part=theme-switch]]:h-10 [&_[data-chrome-part=theme-switch]]:w-22"><ThemeCycle theme={theme} choose={setTheme} /></div>
           <HeaderAccount />
         </div>
       </div>
