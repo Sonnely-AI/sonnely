@@ -2,7 +2,7 @@
 import { CopyButton } from "../../../components/CopyButton.tsx";
 import { Button, cn, focusRing } from "@repo/ui";
 import { ArrowUpRight, ChevronDown } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { CanonicalModel, CatalogIdentity } from "./catalog-groups.ts";
 
 export type CatalogRateKind = "input" | "cache" | "output" | "request" | "session";
@@ -300,6 +300,7 @@ export function CatalogCards({
   filterSignature: string;
   statuses?: ReadonlyMap<string, CatalogStatus>;
 }) {
+  const headingId = useId();
   const [paging, setPaging] = useState({ signature: "", page: 1 });
   const pageCount = Math.max(1, Math.ceil(groups.length / pageSize));
   const requestedPage = paging.signature === filterSignature ? paging.page : 1;
@@ -308,7 +309,8 @@ export function CatalogCards({
   const visible = groups.slice(start, start + pageSize);
   const choose = (next: number) => setPaging({ signature: filterSignature, page: next });
   return (
-    <div className="grid min-w-0 gap-2.5" id="model-rates">
+    <section className="grid min-w-0 gap-2.5" id="model-rates" aria-labelledby={headingId}>
+      <h2 id={headingId} className="sr-only">Model results</h2>
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <p className="font-mono text-xs text-muted-foreground" role="status">
           {groups.length === 0 ? "no models match your filters" : (
@@ -332,6 +334,6 @@ export function CatalogCards({
           <Pagination label="Catalog pages below results" page={page} pageCount={pageCount} choose={choose} />
         </div>
       )}
-    </div>
+    </section>
   );
 }

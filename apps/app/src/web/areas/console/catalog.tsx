@@ -213,7 +213,6 @@ export function CatalogSection() {
         ]}
         onFilterChange={(id, value) => filterSetters[id](value)}
       />
-      <h2 className="sr-only">Model results</h2>
       <CatalogCards groups={displayed} filterSignature={filterSignature} />
       <aside className="border-t border-border pt-2 text-xs text-muted-foreground">
         Rates shown are the final Sonnely rates.{" "}
