@@ -119,20 +119,25 @@ const themeThumbPosition = {
   light: "[transform:translateX(200%)]",
 };
 
-function MenuThemeCycle({ theme, choose }: ThemeControlProps) {
+function SiteThemeCycle({ theme, choose }: ThemeControlProps) {
   const Icon = themeIcon[theme];
   const next = nextTheme[theme];
   return (
     <Button
       size="touch"
       variant="outline"
-      className="w-full justify-between rounded-control px-2.5 text-sm"
-      data-chrome-part="mobile-theme-cycle"
+      className="size-11 shrink-0 rounded-full border-border bg-card p-0 text-foreground hover:border-ring/45 [@media(width<=1120px)]:w-full [@media(width<=1120px)]:justify-between [@media(width<=1120px)]:rounded-control [@media(width<=1120px)]:px-2.5 [@media(width<=1120px)]:text-sm"
+      data-chrome-part="site-theme-cycle"
       data-theme-pos={theme}
       aria-label={`Color theme: ${themeLabel[theme]}. Activate for ${themeLabel[next]}.`}
+      title={`${themeLabel[theme]} theme`}
       onClick={() => choose(next)}
     >
-      Color theme <Icon size={18} aria-hidden="true" />
+      <span className="[@media(width>1120px)]:hidden" aria-hidden="true">Color theme</span>
+      <span className="inline-flex items-center gap-2" aria-hidden="true">
+        <span className="text-xs text-muted-foreground [@media(width>1120px)]:hidden">{themeLabel[theme]}</span>
+        <Icon className="text-ring" size={18} />
+      </span>
     </Button>
   );
 }
@@ -350,10 +355,9 @@ function SiteNavigation({ current }: { current: string }) {
             "[@media(width<=1120px)]:[&_[data-header-account]_[data-wallet-button]>[data-wallet-button-label]]:inline [@media(width<=1120px)]:[&_[data-header-account]_[data-wallet-button]>[data-wallet-button-chevron]]:block [@media(width<=1120px)]:[&_[data-header-account]_[data-wallet-button]>[data-wallet-button-chevron]]:ms-auto",
             "[@media(width<=1120px)]:[&_[data-wallet-pop]]:static [@media(width<=1120px)]:[&_[data-wallet-pop]]:mt-1 [@media(width<=1120px)]:[&_[data-wallet-pop]]:w-full",
           )} data-chrome-part="site-actions">
-            <div className="[@media(width<=1120px)]:hidden [&_[data-chrome-part=theme-switch]]:h-10 [&_[data-chrome-part=theme-switch]]:w-22"><ThemeCycle theme={theme} choose={setTheme} /></div>
-            <div className="[@media(width>1120px)]:hidden"><MenuThemeCycle theme={theme} choose={setTheme} /></div>
             <HeaderAccount />
           </div>
+          <SiteThemeCycle theme={theme} choose={setTheme} />
           <Button asChild size="touch" className="rounded-full px-3 [@media(width<=1120px)]:w-full" data-chrome-action="accent">
             <a href="/console/chat" onClick={() => setMobileOpen(false)}>
               Open console <ArrowUpRight size={15} aria-hidden="true" />
