@@ -42,7 +42,7 @@ export function MotionSwitch({ icon = false }: { icon?: boolean }) {
       "[&[data-motion-toggle='switch']_span]:w-4 [&[data-motion-toggle='switch']_span]:h-4 [&[data-motion-toggle='switch']_span]:rounded-full [&[data-motion-toggle='switch']_span]:bg-muted-foreground [&[data-motion-toggle='switch']_span]:[transition:transform_0.18s]",
       "[&[data-motion-toggle='switch'][aria-checked='true']]:bg-ring",
       "[&[data-motion-toggle='switch'][aria-checked='true']_span]:[transform:translateX(18px)] [&[data-motion-toggle='switch'][aria-checked='true']_span]:bg-art-pure",
-      "data-[motion-toggle=footer]:[width:max-content] data-[motion-toggle=footer]:min-h-11 data-[motion-toggle=footer]:shrink-0",
+      icon && "w-max min-w-11 shrink-0 gap-1 px-2 text-xs max-md:min-h-11 pointer-coarse:min-h-11",
       "[&[data-motion-toggle='footer'][aria-checked='true']_svg]:text-ring",
     )}
       variant={icon ? "outline" : "ghost"}
@@ -59,7 +59,7 @@ export function MotionSwitch({ icon = false }: { icon?: boolean }) {
     >
       {icon ? (
         <>
-          <AudioLines size={16} aria-hidden="true" /> Motion
+          <AudioLines size={14} aria-hidden="true" /> Motion
         </>
       ) : (
         <span />

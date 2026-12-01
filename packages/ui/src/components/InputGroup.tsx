@@ -33,6 +33,7 @@ export function InputGroup({ className, ...props }: InputGroupProps) {
         "relative flex w-full min-w-0 items-center rounded-control border border-input bg-card text-foreground transition-colors",
         "has-[>[data-align=block-start]]:flex-col has-[>[data-align=block-end]]:flex-col",
         "has-[[data-slot=input-group-control]:focus-visible]:border-ring has-[[data-slot=input-group-control]:focus-visible]:ring-2 has-[[data-slot=input-group-control]:focus-visible]:ring-ring/30",
+        "forced-colors:has-[[data-slot=input-group-control]:focus-visible]:outline-solid forced-colors:has-[[data-slot=input-group-control]:focus-visible]:outline-2 forced-colors:has-[[data-slot=input-group-control]:focus-visible]:outline-offset-2",
         "has-[[data-slot=input-group-control][aria-invalid=true]]:border-destructive has-[[data-slot=input-group-control][aria-invalid=true]:focus-visible]:ring-destructive",
         className,
       )}
@@ -59,7 +60,7 @@ export function InputGroupTextarea({ className, ...props }: InputGroupTextareaPr
     <Textarea
       data-slot="input-group-control"
       className={cn(
-        "min-h-9 min-w-0 flex-1 resize-none rounded-none border-0 bg-transparent px-2.5 py-1.5 shadow-none focus-visible:ring-0 aria-invalid:focus-visible:ring-0 forced-colors:focus-visible:outline-offset-0 max-md:min-h-11 pointer-coarse:min-h-11",
+        "min-h-9 min-w-0 flex-1 resize-none rounded-none border-0 bg-transparent px-2.5 py-1.5 shadow-none focus-visible:outline-none focus-visible:ring-0 aria-invalid:focus-visible:ring-0 forced-colors:focus-visible:outline-none max-md:min-h-11 pointer-coarse:min-h-11",
         className,
       )}
       {...props}

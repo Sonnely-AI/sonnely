@@ -126,7 +126,11 @@ function SiteThemeCycle({ theme, choose }: ThemeControlProps) {
     <Button
       size="touch"
       variant="outline"
-      className="size-11 shrink-0 rounded-full border-border bg-card p-0 text-foreground hover:border-ring/45 [@media(width<=1120px)]:w-full [@media(width<=1120px)]:justify-between [@media(width<=1120px)]:rounded-control [@media(width<=1120px)]:px-2.5 [@media(width<=1120px)]:text-sm"
+      className={cn(
+        "size-11 shrink-0 rounded-full border-border bg-card p-0 text-foreground hover:border-ring/45",
+        "[@media(width>1120px)_and_(pointer:fine)]:size-9 [@media(width>1120px)_and_(pointer:fine)]:min-h-9",
+        "[@media(width<=1120px)]:w-full [@media(width<=1120px)]:justify-between [@media(width<=1120px)]:rounded-control [@media(width<=1120px)]:px-2.5 [@media(width<=1120px)]:text-sm",
+      )}
       data-chrome-part="site-theme-cycle"
       data-theme-pos={theme}
       aria-label={`Color theme ${themeLabel[theme]}`}
@@ -351,6 +355,9 @@ function SiteNavigation({ current }: { current: string }) {
           <div className={cn(
             "ms-auto flex items-center gap-1.5 [&_[data-header-account]]:gap-1.5",
             "[&_[data-header-balance]]:flex-row [&_[data-header-balance]]:gap-1.5 [&_[data-header-balance]]:px-2.5 [&_[data-header-balance]>span]:text-sm [&_[data-header-balance]>svg]:hidden",
+            "[@media(width>1120px)_and_(pointer:fine)]:[&_[data-header-account]]:gap-1 [@media(width>1120px)_and_(pointer:fine)]:[&_:is([data-header-balance],_[data-wallet-button])]:min-h-9",
+            "[@media(width>1120px)_and_(pointer:fine)]:[&_[data-header-balance]]:gap-1 [@media(width>1120px)_and_(pointer:fine)]:[&_[data-header-balance]]:px-2",
+            "[@media(width>1120px)_and_(pointer:fine)]:[&_[data-wallet-button]]:gap-1.5 [@media(width>1120px)_and_(pointer:fine)]:[&_[data-wallet-button]]:px-2.5 [@media(width>1120px)_and_(pointer:fine)]:[&_[data-wallet-button]]:py-0",
             "[@media(width<=1120px)]:ms-0 [@media(width<=1120px)]:grid [@media(width<=1120px)]:border-t [@media(width<=1120px)]:border-border [@media(width<=1120px)]:pt-2 [@media(width<=1120px)]:[&_[data-header-account]]:grid [@media(width<=1120px)]:[&_[data-header-balance]]:justify-between",
             "[@media(width<=1120px)]:[&_[data-header-account]_[data-wallet-button]]:w-full [@media(width<=1120px)]:[&_[data-header-account]_[data-wallet-button]]:justify-start [@media(width<=1120px)]:[&_[data-header-account]_[data-wallet-button]]:rounded-control [@media(width<=1120px)]:[&_[data-header-account]_[data-wallet-button]]:px-2.5",
             "[@media(width<=1120px)]:[&_[data-header-account]_[data-wallet-button]>[data-wallet-button-label]]:inline [@media(width<=1120px)]:[&_[data-header-account]_[data-wallet-button]>[data-wallet-button-chevron]]:block [@media(width<=1120px)]:[&_[data-header-account]_[data-wallet-button]>[data-wallet-button-chevron]]:ms-auto",
@@ -359,7 +366,10 @@ function SiteNavigation({ current }: { current: string }) {
             <HeaderAccount />
           </div>
           <SiteThemeCycle theme={theme} choose={setTheme} />
-          <Button asChild size="touch" className="rounded-full px-3 [@media(width<=1120px)]:w-full" data-chrome-action="accent">
+          <Button asChild size="touch" className={cn(
+            "rounded-full px-3 [@media(width<=1120px)]:w-full",
+            "[@media(width>1120px)_and_(pointer:fine)]:min-h-9 [@media(width>1120px)_and_(pointer:fine)]:gap-1.5 [@media(width>1120px)_and_(pointer:fine)]:px-2.5 [@media(width>1120px)_and_(pointer:fine)]:py-0",
+          )} data-chrome-action="accent">
             <a href="/console/chat" onClick={() => setMobileOpen(false)}>
               Open console <ArrowUpRight size={15} aria-hidden="true" />
             </a>
