@@ -67,7 +67,7 @@ export function WorkspaceHeading({
         </span>
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight text-balance">{title}</h1>
-          <p className="mt-1 max-w-prose text-sm text-muted-foreground">{description}</p>
+          {description ? <p className="mt-1 max-w-prose text-sm text-muted-foreground">{description}</p> : null}
         </div>
       </div>
       {children ? <div className="flex flex-wrap items-center justify-end gap-2.5">{children}</div> : null}

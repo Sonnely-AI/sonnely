@@ -1,0 +1,27 @@
+// spec/app/admin/index.md, "Story: Read provider credit balances"
+import { z } from "zod"
+import type { ProviderCreditRow } from "../../../../gen/app__admin.ts"
+import { requestJson } from "../../browser-transport.vibe"
+
+const ProviderCredits = z.object({
+  providers: z.array(z.object({
+    name: z.string(),
+    credit: z.discriminatedUnion("tag", [
+      z.object({ tag: z.literal("ProviderUnconfigured") }),
+      z.object({ tag: z.literal("ProviderUnsupported") }),
+      z.object({ tag: z.literal("ProviderUnavailable") }),
+      z.object({ tag: z.literal("ProviderAvailable"), amounts: z.array(z.object({ unit: z.string(), micros: z.int() })) }),
+    ]),
+  })),
+}) satisfies z.ZodType<{ providers: ProviderCreditRow[] }>
+
+error ProviderCreditsUnavailable { message: string }
+
+export function readProviderCredits() {
+  return runPromise(effect {
+    const response = requestJson("/api/admin/provider-credits") catch () => undefined
+    const data = try Effect.try(() => ProviderCredits.safeParse(response?.value))
+    if (!response?.ok || !data.success) throw new ProviderCreditsUnavailable({ message: "Provider balances unavailable." })
+    return data.data.providers
+  })
+}

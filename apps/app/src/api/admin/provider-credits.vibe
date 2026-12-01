@@ -1,0 +1,76 @@
+// spec/app/admin/index.md, "Story: Read provider credit balances"
+import { HttpClient, HttpClientRequest } from "effect/http"
+import { providerCredit, type ProviderCreditAmount, type ProviderCreditRow } from "../../../gen/app__admin.effect.vibe"
+import { providerKeys, type ProviderId } from "../gateway/providers.ts"
+import { outboundJson } from "../outbound.vibe"
+
+schema NuretaAccount { balance_usd: number }
+schema VeniceBalances {
+  usd: number | null
+  diem: number | null
+  bundledCredits: number | null
+  earnedCredits: number | null
+}
+schema VeniceAccount { balances: VeniceBalances }
+
+const decodeNureta = Schema.decodeUnknownOption(NuretaAccount)
+const decodeVenice = Schema.decodeUnknownOption(VeniceAccount)
+
+function amounts(entries: readonly (readonly [string, number | null])[]): ProviderCreditAmount[] {
+  const result: ProviderCreditAmount[] = []
+  for (const [unit, amount] of entries) {
+    if (amount == null) continue
+    const micros = Math.round(amount * 1_000_000)
+    if (!Number.isSafeInteger(micros)) return []
+    result.push({ unit, micros })
+  }
+  return result
+}
+
+function nuretaBalance(value: unknown) {
+  const account = Option.getOrUndefined(decodeNureta(value))
+  return account == undefined ? [] : amounts([["USD", account.balance_usd]])
+}
+
+function veniceBalance(value: unknown) {
+  const account = Option.getOrUndefined(decodeVenice(value))
+  if (account == undefined) return []
+  const balance = account.balances
+  return amounts([["USD", balance.usd ?? 0], ["DIEM", balance.diem], ["Bundled credits", balance.bundledCredits], ["Earned credits", balance.earnedCredits]])
+}
+
+type ProviderSource = {
+  name: string
+  setting: string
+  reader?: { url: string; parse(value: unknown): ProviderCreditAmount[] }
+}
+
+const sources = {
+  "near-ai": { name: "NEAR AI", setting: providerKeys["near-ai"] },
+  phala: { name: "Phala", setting: providerKeys.phala },
+  tinfoil: { name: "Tinfoil", setting: providerKeys.tinfoil },
+  nureta: {
+    name: "Nureta",
+    setting: "SONNELY_NURETA_API_KEY",
+    reader: { url: "https://developer.nureta.ai/api/v3/account", parse: nuretaBalance },
+  },
+  venice: {
+    name: "Venice",
+    setting: "SONNELY_VENICE_API_KEY",
+    reader: { url: "https://api.venice.ai/api/v1/billing/balance", parse: veniceBalance },
+  },
+} satisfies Record<ProviderId | "nureta" | "venice", ProviderSource>
+
+effect function readCredit({ name, setting, reader }: ProviderSource): ProviderCreditRow!! {
+  const key = (Config.String(setting) catch () => "").trim()
+  if (key == "" || reader == undefined) return { name, credit: providerCredit(key != "", reader != undefined, []) }
+  const request = HttpClientRequest.bearerToken(HttpClientRequest.get(reader.url), key)
+  provide HttpClient.TracerDisabledWhen = () => true {
+    const raw = outboundJson(request, 8_000) catch () => undefined
+    return { name, credit: providerCredit(true, true, reader.parse(raw)) }
+  }
+}
+
+export effect function readProviderCreditBalances() {
+  return try Effect.forEach(Object.values(sources), readCredit, { concurrency: "unbounded" })
+}
