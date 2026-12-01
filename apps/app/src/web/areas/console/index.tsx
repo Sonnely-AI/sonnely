@@ -3,7 +3,7 @@ import type { Page } from "../../../../gen/app__nav.ts";
 import { ConsoleFrame, useConsolePlaygroundNotices } from "./frame.tsx";
 import { BatchSection } from "./batch.tsx";
 import { CatalogSection } from "./catalog.tsx";
-import { ChatSection } from "./chat.tsx";
+import { ChatSection } from "./ChatSection.tsx";
 import { LogsSection } from "./logs.tsx";
 import { Referrals } from "./referrals.tsx";
 import { SettingsSection } from "./settings.tsx";

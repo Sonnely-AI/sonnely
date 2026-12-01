@@ -3,7 +3,8 @@ import { CopyButton } from "../../../components/CopyButton.tsx";
 import { createPortal } from "react-dom";
 import { ArrowRight, FileUp, History } from "lucide-react";
 import { useId, useRef, useState, type FormEvent, type Ref } from "react";
-import { cn, Select, Alert, Button, Input, Textarea } from "@repo/ui";
+import { Alert, Attachment, Button, Input, InputGroup, InputGroupTextarea, cn } from "@repo/ui";
+import { ModelSelector } from "../../ModelSelector.tsx";
 import { providerIds, providerNames, specializedRoutes } from "./playground-data.ts";
 import { PlaygroundResultContent } from "./playground-result-content.tsx";
 import { performPlaygroundRequest, workloadOptions, type Result, type Workload } from "./playground-request.vibe";
@@ -16,21 +17,21 @@ const playgroundRunHistoryClass = cn("relative self-center", ([
   "[@media(width<=480px)]:[[data-console-playground]_&]:static",
 ].join(" ")));
 
-const playgroundRunListClass = cn("grid gap-1.5 [margin-block-start:.5rem] absolute z-3 [min-inline-size:min(16rem,_calc(100vw_-_3rem))] p-2.5", ([
+const playgroundRunListClass = cn("absolute z-3 mt-1 grid min-w-[min(16rem,calc(100vw-2rem))] gap-1 p-1.5", ([
   "[[data-console-playground]_&_p]:text-muted-foreground [[data-console-playground]_&_p]:text-[.8125rem]",
-  "[[data-console-playground]_&_button]:flex [[data-console-playground]_&_button]:items-baseline [[data-console-playground]_&_button]:flex-wrap [[data-console-playground]_&_button]:[gap:.25rem_.625rem] [[data-console-playground]_&_button]:justify-between [[data-console-playground]_&_button]:[min-block-size:2.75rem] [[data-console-playground]_&_button]:[padding:.5rem_.625rem] [[data-console-playground]_&_button]:border [[data-console-playground]_&_button]:border-border [[data-console-playground]_&_button]:rounded-control [[data-console-playground]_&_button]:bg-background [[data-console-playground]_&_button]:[overflow-wrap:anywhere] [[data-console-playground]_&_button]:[text-align:start]",
+  "[[data-console-playground]_&_button]:flex [[data-console-playground]_&_button]:items-baseline [[data-console-playground]_&_button]:flex-wrap [[data-console-playground]_&_button]:gap-x-2 [[data-console-playground]_&_button]:gap-y-0.5 [[data-console-playground]_&_button]:justify-between [[data-console-playground]_&_button]:min-h-11 md:[[data-console-playground]_&_button]:min-h-9 pointer-coarse:[[data-console-playground]_&_button]:min-h-11 [[data-console-playground]_&_button]:px-2 [[data-console-playground]_&_button]:py-1 [[data-console-playground]_&_button]:border [[data-console-playground]_&_button]:border-border [[data-console-playground]_&_button]:rounded-control [[data-console-playground]_&_button]:bg-background [[data-console-playground]_&_button]:wrap-anywhere [[data-console-playground]_&_button]:text-start",
   "[[data-console-playground]_&_button[aria-pressed='true']]:border-ring [[data-console-playground]_&_button[aria-pressed='true']]:bg-accent",
   "[[data-console-playground]_&]:[inset-inline-end:0] [[data-console-playground]_&]:[inset-block-start:100%] [[data-console-playground]_&]:border [[data-console-playground]_&]:border-border [[data-console-playground]_&]:rounded-sm [[data-console-playground]_&]:bg-card [[data-console-playground]_&]:shadow-sm",
 ].join(" ")));
 
-const playgroundFileClass = cn("grid gap-2 p-3.5", ([
+const playgroundFileClass = cn("grid gap-1.5 p-2", ([
   "[[data-console-playground]_&_p]:text-muted-foreground",
   "[[data-console-playground]_&]:[border:1px_dashed_var(--border)] [[data-console-playground]_&]:rounded-sm",
   "[[data-console-playground]_&_p]:text-[.875rem] [[data-console-playground]_&_p]:[overflow-wrap:anywhere]",
   "[[data-console-playground]_&_label_span]:flex [[data-console-playground]_&_label_span]:items-center [[data-console-playground]_&_label_span]:[gap:.5rem]",
 ].join(" ")));
 
-const playgroundRequestClass = cn(cn("grid content-start gap-4 [padding:1rem_clamp(.875rem,_2vw,_1.375rem)] [min-inline-size:0]", ([
+const playgroundRequestClass = cn(cn("grid min-w-0 content-start gap-2.5 px-3 py-2", ([
   "[[data-console-part='console'][data-motion='on']_&:is([data-console-part='console-content']_>_*,_[data-chat-part='entry'],_[data-playground-entry])]:animate-workspace-content-in",
   "[[data-console-part='console'][data-motion='off']_&:is([data-console-part='console-content']_>_*,_[data-chat-part='entry'],_[data-playground-entry])]:animate-none",
 ].join(" "))), ([
@@ -38,14 +39,13 @@ const playgroundRequestClass = cn(cn("grid content-start gap-4 [padding:1rem_cla
   "[[data-console-playground]_&:is([data-playground-entry],[data-chat-part='entry'])]:bg-card [[data-console-playground]_&:is([data-playground-entry],[data-chat-part='entry'])]:border [[data-console-playground]_&:is([data-playground-entry],[data-chat-part='entry'])]:border-border [[data-console-playground]_&:is([data-playground-entry],[data-chat-part='entry'])]:rounded-xl [[data-console-playground]_&:is([data-playground-entry],[data-chat-part='entry'])]:shadow-sm",
   "[[data-console-playground]_[data-playground-editor]_&]:p-0 [[data-console-playground]_[data-playground-editor]_&]:border-0 [[data-console-playground]_[data-playground-editor]_&]:rounded-none [[data-console-playground]_[data-playground-editor]_&]:bg-transparent [[data-console-playground]_[data-playground-editor]_&]:shadow-none",
   "[[data-console-playground]_[data-playground-editor]_&:has(textarea:focus-visible)]:[outline:none]",
-  "[[data-console-playground]_[data-playground-editor]_&_textarea]:rounded-sm [[data-console-playground]_[data-playground-editor]_&_textarea]:[min-block-size:6rem]",
+  "[[data-console-playground]_[data-playground-editor]_&_textarea]:rounded-sm [[data-console-playground]_[data-playground-editor]_&_textarea]:min-h-12",
 ].join(" ")));
 
-const playgroundRunActionsClass = cn("flex flex-wrap justify-end items-center gap-2", ([
+const playgroundRunActionsClass = cn("flex flex-wrap items-center justify-end gap-1.5", ([
   "[[data-console-playground]_&_p]:text-muted-foreground",
   "[[data-console-playground]_&_p]:[flex-basis:100%] [[data-console-playground]_&_p]:[text-align:end]",
-  "[[data-console-playground]_&_>_button]:[min-block-size:2.75rem]",
-  "[[data-console-playground]_[data-playground-editor]_&]:items-center [[data-console-playground]_[data-playground-editor]_&]:[padding-block-start:.75rem] [[data-console-playground]_[data-playground-editor]_&]:[border-block-start:1px_solid_var(--border)]",
+  "[[data-console-playground]_[data-playground-editor]_&]:items-center [[data-console-playground]_[data-playground-editor]_&]:border-t [[data-console-playground]_[data-playground-editor]_&]:border-border [[data-console-playground]_[data-playground-editor]_&]:pt-2",
 ].join(" ")));
 
 const playgroundRouteSummaryClass = cn("flex flex-wrap justify-between [gap:.25rem_.75rem]", ([
@@ -55,14 +55,14 @@ const playgroundRouteSummaryClass = cn("flex flex-wrap justify-between [gap:.25r
   "[[data-console-playground]_[data-playground-editor]_&]:[flex:1_1_12rem] [[data-console-playground]_[data-playground-editor]_&]:justify-start [[data-console-playground]_[data-playground-editor]_&]:items-center",
 ].join(" ")));
 
-const playgroundPaneHeaderClass = cn("flex items-center justify-between flex-wrap gap-3 [min-block-size:3.25rem] [padding:.75rem_clamp(.875rem,_2vw,_1.375rem)]", ([
+const playgroundPaneHeaderClass = cn("flex min-h-10 flex-wrap items-center justify-between gap-1.5 px-3 py-1.5", ([
   "[[data-console-playground]_&]:[border-block-end:1px_solid_var(--border)]",
-  "[[data-console-playground]_&_h2]:text-[1.125rem] [[data-console-playground]_&_h2]:tracking-tight",
+  "[[data-console-playground]_&_h2]:text-base [[data-console-playground]_&_h2]:tracking-tight",
   "[[data-console-playground]_[data-playground-editor]_&]:[padding-inline:0]",
 ].join(" ")));
 
-const playgroundResultClass = cn("grid content-start gap-4 [padding:1rem_clamp(.875rem,_2vw,_1.375rem)] [min-inline-size:0] flex-1", ([
-  "[[data-console-playground]_&_pre]:m-0 [[data-console-playground]_&_pre]:[padding:.875rem] [[data-console-playground]_&_pre]:[max-block-size:26rem] [[data-console-playground]_&_pre]:overflow-auto [[data-console-playground]_&_pre]:whitespace-pre-wrap [[data-console-playground]_&_pre]:[overflow-wrap:anywhere] [[data-console-playground]_&_pre]:bg-background [[data-console-playground]_&_pre]:border [[data-console-playground]_&_pre]:border-border [[data-console-playground]_&_pre]:rounded-sm [[data-console-playground]_&_pre]:text-[.875rem]",
+const playgroundResultClass = cn("grid min-w-0 flex-1 content-start gap-2 px-3 py-2", ([
+  "[[data-console-playground]_&_pre]:m-0 [[data-console-playground]_&_pre]:p-2 [[data-console-playground]_&_pre]:[max-block-size:26rem] [[data-console-playground]_&_pre]:overflow-auto [[data-console-playground]_&_pre]:whitespace-pre-wrap [[data-console-playground]_&_pre]:wrap-anywhere [[data-console-playground]_&_pre]:bg-background [[data-console-playground]_&_pre]:border [[data-console-playground]_&_pre]:border-border [[data-console-playground]_&_pre]:rounded-sm [[data-console-playground]_&_pre]:text-sm",
   "[[data-console-playground]_&_img]:block [[data-console-playground]_&_img]:[max-inline-size:100%]",
   "[[data-console-playground]_&_audio]:block [[data-console-playground]_&_audio]:[max-inline-size:100%]",
   "[[data-console-playground]_&_img]:rounded-sm",
@@ -70,7 +70,7 @@ const playgroundResultClass = cn("grid content-start gap-4 [padding:1rem_clamp(.
   "[[data-console-playground]_[data-playground-editor]_[data-playground-output][data-idle]_&]:p-0",
 ].join(" ")));
 
-const playgroundResultFooterClass = cn("flex items-center justify-between flex-wrap gap-3 [padding:.75rem_1rem]", ([
+const playgroundResultFooterClass = cn("flex flex-wrap items-center justify-between gap-1.5 px-3 py-1.5", ([
   "[[data-console-playground]_&_code]:text-muted-foreground [[data-console-playground]_&_code]:text-[.75rem] [[data-console-playground]_&_code]:[overflow-wrap:anywhere]",
   "[[data-console-playground]_&]:text-[.8125rem]",
   "[[data-console-playground]_&_a]:underline [[data-console-playground]_&_a]:[text-underline-offset:.18em]",
@@ -79,22 +79,17 @@ const playgroundResultFooterClass = cn("flex items-center justify-between flex-w
   "[[data-console-playground]_[data-playground-editor]_&]:[padding-inline:0]",
 ].join(" ")));
 
-const playgroundEditorClass = ([
-  "[[data-console-playground]_&]:[width:min(53rem,_100%)] [[data-console-playground]_&]:[margin-inline:auto] [[data-console-playground]_&]:[padding:clamp(2.25rem,_6vh,_4rem)_clamp(1rem,_4vw,_2rem)_1.5rem]",
-  "[@media(width<=700px)]:[[data-console-playground]_&]:[padding-block-start:1.625rem]",
-].join(" "));
+const playgroundEditorClass = "mx-auto w-full max-w-4xl px-3 py-3 md:px-5 md:py-5";
 
-const playgroundEditorTitleClass = cn("[margin:0_0_1.25rem] flex items-baseline justify-between flex-wrap gap-2.5", ([
-  "[[data-console-playground]_&_h2]:text-[clamp(1.5rem,_3vw,_2.375rem)] [[data-console-playground]_&_h2]:font-560 [[data-console-playground]_&_h2]:leading-[1.12] [[data-console-playground]_&_h2]:tracking-compact-heading",
+const playgroundEditorTitleClass = cn("mb-2.5 flex flex-wrap items-center justify-between gap-1.5", ([
+  "[[data-console-playground]_&_h2]:text-xl md:[[data-console-playground]_&_h2]:text-2xl [[data-console-playground]_&_h2]:font-560 [[data-console-playground]_&_h2]:leading-tight [[data-console-playground]_&_h2]:tracking-compact-heading",
   "[@media(width<=480px)]:[[data-console-playground]_&]:items-start",
   "[@media(width<=480px)]:[[data-console-playground]_&:has([data-playground-run-history])]:relative",
 ].join(" ")));
 
 const playgroundPaneClass = cn("[min-inline-size:0] flex flex-col [min-block-size:26rem]", ([
-  "[[data-console-playground]_&_label]:grid [[data-console-playground]_&_label]:[gap:.375rem] [[data-console-playground]_&_label]:font-550",
-  "[[data-console-playground]_&_select]:[inline-size:100%] [[data-console-playground]_&_select]:[min-inline-size:0] [[data-console-playground]_&_select]:[min-block-size:2.75rem] [[data-console-playground]_&_select]:[font:inherit] [[data-console-playground]_&_select]:font-normal",
+  "[[data-console-playground]_&_label]:grid [[data-console-playground]_&_label]:gap-1 [[data-console-playground]_&_label]:font-550",
   "[[data-console-playground]_&_textarea]:[inline-size:100%] [[data-console-playground]_&_textarea]:[min-inline-size:0] [[data-console-playground]_&_textarea]:[min-block-size:2.75rem] [[data-console-playground]_&_textarea]:[font:inherit] [[data-console-playground]_&_textarea]:font-normal",
-  "[[data-console-playground]_&_input]:[inline-size:100%] [[data-console-playground]_&_input]:[min-inline-size:0] [[data-console-playground]_&_input]:[min-block-size:2.75rem] [[data-console-playground]_&_input]:[font:inherit] [[data-console-playground]_&_input]:font-normal",
   "[[data-console-playground]_&_textarea]:[resize:vertical]",
   "[@media(width<=680px)]:[[data-console-playground]_&]:[min-block-size:0]",
   "[[data-console-playground]_[data-playground-editor]_&]:[min-block-size:0]",
@@ -103,7 +98,8 @@ const playgroundPaneClass = cn("[min-inline-size:0] flex flex-col [min-block-siz
 type Run = { id: string; model: string; provider: string; at: number; title: string; result: Result };
 type WorkloadOption = (typeof workloadOptions)[Workload];
 
-const requestTextareaClass = "min-h-24 rounded-md font-normal";
+const requestControlClass = "min-h-11 md:min-h-9 pointer-coarse:min-h-11";
+const requestTextareaClass = "rounded-md px-2.5 py-1.5 text-base font-normal";
 
 function RunHistory({
   runs,
@@ -127,7 +123,7 @@ function RunHistory({
 
   return (
     <div data-playground-run-history className={playgroundRunHistoryClass}>
-      <Button ref={triggerRef} type="button" variant="outline" size="sm" aria-expanded={open} onClick={() => setOpen((current) => !current)}>
+      <Button ref={triggerRef} type="button" variant="outline" size="sm" className={requestControlClass} aria-expanded={open} onClick={() => setOpen((current) => !current)}>
         <History size={16} aria-hidden="true" /> Recent runs
       </Button>
       {open && (
@@ -160,34 +156,42 @@ function RequestFields({
   fileName: string;
   onFileName: (name: string) => void;
 }) {
+  const uploadRef = useRef<HTMLInputElement>(null);
   return (
     <>
       {"field" in workload && (
         <label>
           {workload.field === "query" ? "Search query" : workload.field === "state" ? "State" : workload.field === "prompt" ? "Image prompt" : "Input text"}
-          <Textarea name={workload.field} rows={endpoint === "rerank" || endpoint === "systemone" ? 2 : 6} required disabled={busy} defaultValue={workload.example} className={requestTextareaClass} />
+          <InputGroup>
+            <InputGroupTextarea name={workload.field} rows={endpoint === "rerank" || endpoint === "systemone" ? 2 : 4} required disabled={busy} defaultValue={workload.example} className={requestTextareaClass} />
+          </InputGroup>
         </label>
       )}
       {endpoint === "rerank" && (
         <label>
           Documents, one per line
-          <Textarea name="documents" rows={4} required disabled={busy} defaultValue={"A guide to transaction fees\nHow to resize an image"} className={requestTextareaClass} />
+          <InputGroup>
+            <InputGroupTextarea name="documents" rows={3} required disabled={busy} defaultValue={"A guide to transaction fees\nHow to resize an image"} className={requestTextareaClass} />
+          </InputGroup>
         </label>
       )}
       {endpoint === "systemone" && (
         <label>
           Decision question
-          <Textarea name="question" rows={3} required disabled={busy} defaultValue="Does this request concern billing?" className={requestTextareaClass} />
+          <InputGroup>
+            <InputGroupTextarea name="question" rows={2} required disabled={busy} defaultValue="Does this request concern billing?" className={requestTextareaClass} />
+          </InputGroup>
         </label>
       )}
       {"upload" in workload && (
         <div data-playground-file className={playgroundFileClass}>
-          <label>
+          <label className={cn("relative cursor-pointer items-center rounded-control border border-border bg-background px-2.5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring", requestControlClass)}>
             <span>
-              <FileUp size={18} aria-hidden="true" /> Upload file
+              <FileUp size={16} aria-hidden="true" /> Upload file
             </span>
             <Input
-              className="sr-only"
+              className="absolute inset-0 size-full cursor-pointer opacity-0"
+              ref={uploadRef}
               type="file"
               name={workload.upload}
               accept={workload.accept}
@@ -198,7 +202,14 @@ function RequestFields({
             />
           </label>
           <p id={fileHintId}>{"hint" in workload ? workload.hint : "Maximum file size 2 MB."}</p>
-          {fileName && <p data-playground-file-name>{fileName}</p>}
+          {fileName && <Attachment filename={fileName} data-playground-file-name="" onRemove={busy ? undefined : () => {
+            const input = uploadRef.current;
+            if (input) {
+              input.value = "";
+              input.focus({ preventScroll: true });
+            }
+            onFileName("");
+          }} />}
         </div>
       )}
     </>
@@ -206,7 +217,6 @@ function RequestFields({
 }
 
 function RequestForm({
-  formId,
   endpoint,
   workload,
   busy,
@@ -220,7 +230,6 @@ function RequestForm({
   onStop,
   onSubmit,
 }: {
-  formId: string;
   endpoint: Workload;
   workload: WorkloadOption;
   busy: boolean;
@@ -235,7 +244,7 @@ function RequestForm({
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }) {
   return (
-    <form id={formId} data-playground-request className={playgroundRequestClass} data-playground-entry onSubmit={onSubmit}>
+    <form data-playground-request className={playgroundRequestClass} data-playground-entry onSubmit={onSubmit}>
       <RequestFields endpoint={endpoint} workload={workload} busy={busy} fileHintId={fileHintId} fileName={fileName} onFileName={onFileName} />
       <div data-playground-run-actions className={playgroundRunActionsClass}>
         <div data-playground-route-summary className={playgroundRouteSummaryClass}>
@@ -248,11 +257,11 @@ function RequestForm({
             )}
           </span>
         </div>
-        <Button ref={runButtonRef} type="submit" disabled={Boolean(blocked)} aria-disabled={busy}>
+        <Button ref={runButtonRef} type="submit" size="sm" className={requestControlClass} disabled={Boolean(blocked)} aria-disabled={busy}>
           {busy ? "Running…" : "Run request"} <ArrowRight size={17} aria-hidden="true" />
         </Button>
         {busy && (
-          <Button type="button" variant="outline" onClick={() => onStop()}>
+          <Button type="button" variant="outline" size="sm" className={requestControlClass} onClick={() => onStop()}>
             Stop waiting
           </Button>
         )}
@@ -282,7 +291,7 @@ function ResultPane({
   imageUrl?: string;
 }) {
   return (
-    <section className={"[[data-console-playground]_[data-playground-editor]_&:not([data-idle])]:[margin-block-start:1.125rem] [[data-console-playground]_[data-playground-editor]_&:not([data-idle])]:[border-block-start:1px_solid_var(--border)]"} data-playground-output aria-label="Result" data-idle={(!busy && !result && !error && !notice) || undefined}>
+    <section className="[&:not([data-idle])]:mt-2.5 [&:not([data-idle])]:border-t [&:not([data-idle])]:border-border" data-playground-output aria-label="Result" data-idle={(!busy && !result && !error && !notice) || undefined}>
       {(busy || result || error || notice) && (
         <header data-playground-pane-header className={playgroundPaneHeaderClass}>
           <div>
@@ -297,10 +306,7 @@ function ResultPane({
         </header>
       )}
       <div data-playground-result className={playgroundResultClass}>
-        <p className={cn(result ? "sr-only" : undefined, ([
-          "[[data-console-playground]_&[data-playground-result-status]]:text-muted-foreground",
-          "[[data-console-playground]_&[data-playground-result-status]:empty]:[margin-block-end:-1rem]",
-        ].join(" ")))} data-playground-result-status={result ? undefined : ""} role="status">
+        <p className={result || (!busy && !notice) ? "sr-only" : "text-muted-foreground"} data-playground-result-status={result ? undefined : ""} role="status">
           {busy ? "Running request…" : result ? "Request completed." : notice}
         </p>
         {error && (
@@ -340,7 +346,6 @@ export function PlaygroundInference({
   controls: HTMLDivElement | null;
 }) {
   const id = useId();
-  const formId = id + "-request";
   const fileHintId = id + "-file-hint";
   const pendingRef = useRef<AbortController | null>(null);
   const [selectedModel, setSelectedModel] = useState("");
@@ -355,7 +360,7 @@ export function PlaygroundInference({
   const [fileName, setFileName] = useState("");
   const workload = workloadOptions[endpoint];
   const routes = specializedRoutes(endpoint);
-  const modelIds = routes.map((route) => route.modelId);
+  const modelIds = [...new Set(routes.map((route) => route.modelId))];
   const model = modelIds.includes(selectedModel) ? selectedModel : (modelIds[0] ?? "");
   const route = routes.find((item) => item.modelId === model);
   const requestPrice = route && route.request >= 0 ? route.request / 1_000_000 : route && route.session >= 0 ? route.session / 1_000_000 : null;
@@ -382,6 +387,7 @@ export function PlaygroundInference({
     event.preventDefault();
     if (blocked || pendingRef.current) return;
     const fields = new FormData(event.currentTarget);
+    fields.set("model", model);
     const input = "field" in workload ? fields.get(workload.field) : null;
     const upload = "upload" in workload ? fields.get(workload.upload) : null;
     const title = (
@@ -422,20 +428,13 @@ export function PlaygroundInference({
       <section data-playground-pane className={playgroundPaneClass} aria-label="Request">
         {controls &&
           createPortal(
-            <div className={"[[data-console-playground]_[data-playground-request-toolbar]_&_select]:[inline-size:min(16rem,_100%)]"} data-playground-model-select>
-              <label>
-                <span className="sr-only">Model</span>
-                <Select name="model" form={formId} value={model} disabled={busy} onChange={(event) => setSelectedModel(event.currentTarget.value)}>
-                  {modelIds.map((id) => (
-                    <option key={id}>{id}</option>
-                  ))}
-                </Select>
-              </label>
+            <div className="min-w-0 max-w-64" data-playground-model-select>
+              <ModelSelector label="Model" choices={modelIds.map((id) => ({ id, name: id }))} selected={model}
+                disabled={busy} emptyLabel="No models available" pick={setSelectedModel} />
             </div>,
             controls,
           )}
         <RequestForm
-          formId={formId}
           endpoint={endpoint}
           workload={workload}
           busy={busy}

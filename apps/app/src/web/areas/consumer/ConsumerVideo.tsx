@@ -1,6 +1,6 @@
 // spec/app/gateway/index.md, "Story: Generate a private video with credits"; spec/app/nav.md, "Story: Create from one composer"
 import { useCallback, useId, useRef, useState } from "react";
-import { Alert, Button, Checkbox, Label } from "@repo/ui";
+import { Alert, Bubble, BubbleContent, Button, Checkbox, Label } from "@repo/ui";
 import { creditBalance as formatCreditBalance } from "../console/bits.tsx";
 import type { MediaComposerTool } from "./composer-tool.ts";
 import { VideoStudio, type VideoStudioProps } from "./VideoStudio.tsx";
@@ -48,7 +48,7 @@ function VideoControls({ wallet, balance, termsBlocked, workspace, consent, onQu
   if (!wallet) return <p role="status" className="text-sm text-muted-foreground">Connect a wallet to generate video.</p>;
   if (termsBlocked || busy === "start" || job?.stage === "pending") return null;
   if (quote === undefined) return (
-    <Button type="button" variant="outline" size="sm" className="min-h-11" loading={busy === "quote"} onClick={(event) => {
+    <Button type="button" variant="outline" size="sm" className="min-h-11 md:min-h-9 pointer-coarse:min-h-11" loading={busy === "quote"} onClick={(event) => {
       keyboardQuoteRef.current = event.detail === 0;
       onQuote();
     }}>
@@ -63,9 +63,9 @@ function VideoControls({ wallet, balance, termsBlocked, workspace, consent, onQu
     </p>
   );
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-1.5">
       <Checkbox ref={focusQuoteChoice} id={consentId} checked={consent} onCheckedChange={(checked) => onConsentChange(checked === true)} />
-      <Label htmlFor={consentId} className="flex min-h-10 items-center text-sm font-normal">I agree to spend up to {price}.</Label>
+      <Label htmlFor={consentId} className="flex min-h-11 items-center text-sm font-normal md:min-h-9 pointer-coarse:min-h-11">I agree to spend up to {price}.</Label>
     </div>
   );
 }
@@ -116,9 +116,11 @@ export function useChatVideo({ wallet, balance, termsBlocked }: VideoOptions) {
         {presentation?.kind === "pending" ? "Generating video" : presentation?.kind === "ready" ? "Video ready to play or download" : ""}
       </p>
       {(error || presentation) && (
-        <article aria-label="Video generation" className="grid min-w-0 gap-3">
+        <article aria-label="Video generation" className="grid min-w-0 gap-2">
           {submittedPrompt && presentation && (
-            <p className="max-w-[85%] justify-self-end wrap-anywhere whitespace-pre-wrap rounded-lg bg-secondary px-4 py-2.5 text-sm">{submittedPrompt}</p>
+            <Bubble variant="secondary" className="justify-self-end">
+              <BubbleContent asChild className="whitespace-pre-wrap"><p>{submittedPrompt}</p></BubbleContent>
+            </Bubble>
           )}
           {error && <Alert variant="destructive">{error}</Alert>}
           {presentation && <VideoStudio {...presentation} />}
