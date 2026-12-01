@@ -20,7 +20,7 @@ import {
 } from "./bits.tsx";
 import { providerIds, providerNames } from "./logs-shared.tsx";
 
-const defaults = { days: "7", provider: "", model: "", keyName: "", status: "" };
+type LogFilters = Pick<Logs, "provider" | "model" | "keyName"> & { days: string; status: string };
 const statusLabels: Record<LogStatus, string> = {
   Pending: "In progress",
   Complete: "Completed",
@@ -394,7 +394,7 @@ function LogResults({ rows, error, open }: { rows: LogRow[]; error: string | und
   );
 }
 
-function machineDraft(state: Logs): typeof defaults {
+function machineDraft(state: Logs): LogFilters {
   return {
     days: windowDays[state.window],
     provider: state.provider,
@@ -408,10 +408,10 @@ function filtersAreDefault(state: Logs | undefined) {
   return !state || (state.window === "Week" && !state.provider && !state.model && !state.keyName && state.showing.tag === "AnyStatus");
 }
 
-function FiltersForm({ initial, logs }: { initial: typeof defaults; logs: Remote<Logs> }) {
+function FiltersForm({ initial, logs }: { initial: LogFilters; logs: Remote<Logs> }) {
   const [draft, setDraft] = useState(initial);
 
-  async function sendFilters(applied: typeof defaults) {
+  async function sendFilters(applied: LogFilters) {
     await logs.send({ type: "setWindow", window: windows[applied.days] ?? "Week" });
     await logs.send({ type: "setProvider", provider: applied.provider });
     await logs.send({
@@ -594,23 +594,21 @@ export function LogsSection() {
                   <Search size={16} aria-hidden="true" /> Find request
                 </Button>
               </form>
-              <FilterPanel
-                label="Filter requests"
-                active={
-                  state
-                    ? [
-                        state.window !== "Week",
-                        !!state.provider,
-                        !!state.model,
-                        !!state.keyName,
-                        state.showing.tag !== "AnyStatus",
-                      ].filter(Boolean).length
-                    : 0
-                }
-                className="grid min-w-0 gap-3"
-              >
-                <FiltersForm key={filterSignature} initial={state ? machineDraft(state) : defaults} logs={logs} />
-              </FilterPanel>
+              {state ? (
+                <FilterPanel
+                  label="Filter requests"
+                  active={[
+                    state.window !== "Week",
+                    !!state.provider,
+                    !!state.model,
+                    !!state.keyName,
+                    state.showing.tag !== "AnyStatus",
+                  ].filter(Boolean).length}
+                  className="grid min-w-0 gap-3"
+                >
+                  <FiltersForm key={filterSignature} initial={machineDraft(state)} logs={logs} />
+                </FilterPanel>
+              ) : !logs.error && <p className={captionClass} role="status">Loading filters…</p>}
             </section>
           </Card>
           <LogResults key={state ? windowDays[state.window] + state.provider + state.model + state.keyName + state.showing.tag : "loading"} rows={rows} error={logs.error} open={openDetail} />

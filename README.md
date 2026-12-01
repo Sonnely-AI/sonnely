@@ -1,11 +1,11 @@
 # Sonnely
 
-Confidential AI inference on Solana. Sonnely is an open-source gateway for
-confidential model inference: stream completions through an OpenAI-compatible
-API, set spending limits on API keys, and see token usage and exact charges in
-a workspace. A visitor signs in with a Solana wallet; finalized USDC and SOL
-payments fund credits through Solana Pay, and inference is paid from the
-credit balance.
+Sonnely offers one consumer workspace for private AI chat, image generation,
+and video creation alongside an open-source inference gateway. Open `/chat`
+and choose a tool in the message composer. The developer workspace at
+`/console/chat` keeps the API playground, key
+management, limits, and request logs. Sign in with a Solana wallet. Finalized
+USDC and SOL payments fund the same prepaid USD balance for both surfaces.
 
 Built with [Vibestack](https://github.com/lalalune/vibestack) — thank you to
 its authors. Every application rule lives as a story in `spec/` with a Quint
@@ -15,7 +15,7 @@ them is VibeLang on Effect 4. `pnpm check` simulates every machine, replays
 the generated code against the model, proves every obligation with Dafny,
 drives the HTTP shell against the spec, and explores the page with Bombadil.
 
-![Sonnely homepage with the confidential inference request trace](.github/screenshots/sonnely-home.webp)
+![Sonnely consumer homepage](.github/screenshots/sonnely-home.webp)
 
 ## Getting started
 
@@ -29,10 +29,11 @@ pnpm build
 PORT=3010 node apps/app/dist/src/main.js
 ```
 
-Open [the local app](http://localhost:3010), visit `/models` and `/docs`, and
-check the API with `curl -fsS http://localhost:3010/api/health`. Open
-`/console/chat`, connect a Solana Wallet Standard wallet, and sign the one-time login
-message. In the console you can change workspace preferences, create a test
+Open [the local app](http://localhost:3010) and choose Chat, Image, or Video.
+The header links to the model catalog, documentation, and developer console.
+Connect a Solana Wallet Standard wallet and sign the one-time login message.
+Check the API with `curl -fsS http://localhost:3010/api/health`. In the developer
+workspace at `/console/chat`, open the account menu to switch wallets or sign out. In the console you can change workspace preferences, create a test
 API key, inspect usage and sign out. Use a disposable wallet and local state
 for this walkthrough. Live inference needs an enabled provider and a funded
 account. On-chain funding needs a configured treasury and Solana RPC for the
@@ -80,6 +81,36 @@ applied once. After `pnpm build`, run them with the account security journeys.
 ```sh
 pnpm -C apps/app exec vitest run test/admin-api.test.ts test/row-security.test.ts
 ```
+
+### Consumer composer
+
+Chat streams text with Stop, edit, retry, and conversation history controls.
+The developer Playground at `/console/chat` uses the same compact composer
+and keeps its endpoint picker, provider controls, and verification receipts.
+The site header shows the signed-in wallet’s credit balance, with a link to
+billing.
+
+Choose Search docs to get links and excerpts from Sonnely’s documentation.
+The model selector follows the current mode. Image generation shows the
+selected model’s price and uses the same wallet and ledger as the developer
+Playground. Recent images stay in the current browser session and can be
+downloaded.
+
+Image and Video have shareable mode links at `/chat?mode=image` and
+`/chat?mode=video`. The input keeps its draft when switching tools. Video
+quotes the selected model, asks for consent, and displays generation and
+private playback in the conversation. A video model becomes selectable when
+its provider is configured on the server. The local integration tests use a
+simulated provider and exercise quote, reservation, settlement, and download
+through the actual HTTP shell.
+
+The composer follows Microsoft’s guidance on visible capabilities and
+recoverable errors, the W3C pattern for accessible chat updates, and the AI
+SDK tool guidance on showing execution state and requiring confirmation for
+sensitive actions.
+[Microsoft HAX](https://www.microsoft.com/en-us/haxtoolkit/ai-guidelines/)
+· [W3C chat accessibility](https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA23.html)
+· [Tool usage guidance](https://ai-sdk.dev/docs/ai-sdk-ui/chatbot-tool-usage)
 
 ## Verification
 

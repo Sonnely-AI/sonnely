@@ -1,8 +1,13 @@
 // spec/app/nav.md, "Story: Move around"
-import { Machine, stored } from "../../gen/app__nav.effect.vibe"
+import { Machine, machine } from "../../gen/app__nav.effect.vibe"
 import type { Page } from "../../gen/app__nav.ts"
 
-export const nav = stored("nav2")
+export const nav = machine()
+
+export effect function currentNavigation() {
+  const machine = try Machine
+  return try machine.get()
+}
 
 export effect function open(page: Page) {
   const machine = try Machine

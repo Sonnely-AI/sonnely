@@ -107,7 +107,7 @@ describe("production startup validation", () => {
 });
 
 
-it('serves real deep links and keeps missing assets and API URLs as 404s (spec/app/nav.md, "Story: Move around")', async () => {
+it('serves real deep links and uses the app recovery page for missing navigation URLs (spec/app/nav.md, "Story: Move around")', async () => {
   const web = mkdtempSync(join(tmpdir(), "sonnely-static-routing-"));
   mkdirSync(join(web, "assets"));
   writeFileSync(join(web, "index.html"), "<!doctype html><title>Sonnely</title>");
@@ -115,11 +115,23 @@ it('serves real deep links and keeps missing assets and API URLs as 404s (spec/a
   const api = HttpRouter.add("GET", "/api/fixture", HttpServerResponse.text("ok"));
   const server = serve(web, listening(0), api, Layer.empty);
   try {
-    const statuses = await Effect.runPromise(Effect.scoped(Effect.gen(function* () {
+    const responses = await Effect.runPromise(Effect.scoped(Effect.gen(function* () {
       const { address } = yield* HttpServer.HttpServer;
       if (!("port" in address)) throw new Error("Expected a local TCP address");
       return yield* Effect.promise(() => Promise.all([
+        "/models/near-ai/anthropic/claude-fable-5",
         "/models/provider/model.v2",
+        "/docs/api",
+        "/docs/missing",
+        "/blog/missing",
+        "/blog",
+        "/inference",
+        "/observability",
+        "/chat?mode=image",
+        "/video?job=local-ref",
+        "/pricing",
+        "/models",
+        "/unrecognized-page",
         "/console/admin/customers",
         "/assets/client.js",
         "/assets/missing.js",
@@ -127,13 +139,16 @@ it('serves real deep links and keeps missing assets and API URLs as 404s (spec/a
         "/api/fixture",
         "/api/missing",
       ].map((path) => fetch(`http://127.0.0.1:${address.port}${path}`, {
-        headers: { accept: "text/html" }, signal: AbortSignal.timeout(3_000),
+        headers: { accept: "text/html" }, signal: AbortSignal.timeout(3_000), redirect: "manual",
       }).then(async (response) => {
-        await response.body?.cancel();
-        return response.status;
+        const body = await response.text();
+        return [response.status, response.headers.get("location") ?? body.includes("<title>Sonnely</title>")];
       }))));
     }).pipe(Effect.provide(server), Effect.provide(NodeServices.layer))));
-    expect(statuses).toEqual([200, 200, 200, 404, 404, 200, 404]);
+    expect(responses).toEqual([
+      [200, true], [404, true], [200, true], [404, true], [404, true], [404, true], [404, true], [404, true],
+      [200, true], [308, "/chat?job=local-ref&mode=video"], [308, "/models#pricing"], [200, true], [404, true], [200, true], [200, false], [404, false], [404, false], [200, false], [404, false],
+    ]);
   } finally {
     rmSync(web, { recursive: true, force: true });
   }

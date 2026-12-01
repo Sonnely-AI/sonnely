@@ -1,5 +1,5 @@
 // spec/app/nav.md, "Pages and console sections"
-import type { Page, Section } from "../../gen/app__nav.ts";
+import { modeFromSlug, modeSlug, type ComposerMode, type Page, type Section } from "../../gen/app__nav.ts";
 
 const sections: Record<string, Section> = {
   chat: "Chat",
@@ -30,16 +30,27 @@ function decodeParts(parts: readonly string[]): string[] | undefined {
   return decoded;
 }
 
+function routeParts(path: string) {
+  const queryIndex = path.indexOf("?");
+  const pathname = queryIndex < 0 ? path : path.slice(0, queryIndex);
+  return {
+    pathname: pathname.replace(/\/+$/, "") || "/",
+    query: new URLSearchParams(queryIndex < 0 ? "" : path.slice(queryIndex + 1)),
+  };
+}
+
+export function chatPath(mode: ComposerMode) {
+  const slug = modeSlug(mode);
+  return slug ? `/chat?mode=${slug}` : "/chat";
+}
+
 export function pathOf(page: Page): string {
   switch (page.tag) {
     case "Home": return "/";
-    case "Inference": return "/inference";
+    case "ConsumerChat": return chatPath(page.mode);
     case "Models": return "/models";
-    case "Pricing": return "/pricing";
     case "Model": return `/models/${page.provider}/${page.model}`;
     case "Status": return "/status";
-    case "Journal": return "/blog";
-    case "Post": return `/blog/${page.slug}`;
     case "Privacy": return "/privacy";
     case "Terms": return "/terms";
     case "Verify": return "/verify";
@@ -52,18 +63,20 @@ export function pathOf(page: Page): string {
 }
 
 export function redirectOf(path: string): string | null {
-  const clean = path.replace(/\/+$/, "") || "/";
-  if (clean === "/observability") return "/inference";
-  return null;
+  const { pathname, query } = routeParts(path);
+  if (pathname === "/pricing") return "/models#pricing";
+  if (pathname !== "/video") return null;
+  query.set("mode", "video");
+  return `/chat?${query}`;
 }
 
 export function pageOf(path: string): Page {
-  const clean = path.replace(/\/+$/, "") || "/";
-  if (clean === "/") return { tag: "Home" };
-  const parts = clean.slice(1).split("/");
+  const { pathname, query } = routeParts(path);
+  if (pathname === "/") return { tag: "Home" };
+  const parts = pathname.slice(1).split("/");
   switch (parts[0]) {
-    case "inference": return { tag: "Inference" };
-    case "observability": return { tag: "Inference" };
+    case "chat": return parts.length === 1 ? { tag: "ConsumerChat", mode: modeFromSlug(query.get("mode") ?? "") } : { tag: "Unknown" };
+    case "video": return parts.length === 1 ? { tag: "ConsumerChat", mode: "Video" } : { tag: "Unknown" };
     case "models": {
       if (parts.length <= 2) return { tag: "Models" };
       const dynamic = decodeParts(parts.slice(1));
@@ -72,16 +85,10 @@ export function pageOf(path: string): Page {
         : { tag: "Unknown" };
     }
     case "status": return { tag: "Status" };
-    case "blog": {
-      if (!parts[1]) return { tag: "Journal" };
-      const slug = decodeParts(parts.slice(1));
-      return slug ? { tag: "Post", slug: slug.join("/") } : { tag: "Unknown" };
-    }
     case "privacy": return { tag: "Privacy" };
     case "terms": return { tag: "Terms" };
     case "verify": return { tag: "Verify" };
     case "contact": return { tag: "Contact" };
-    case "pricing": return { tag: "Pricing" };
     case "docs": {
       if (!parts[1]) return { tag: "Docs" };
       const slug = decodeParts(parts.slice(1));

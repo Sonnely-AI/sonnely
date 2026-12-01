@@ -122,7 +122,10 @@ export function AdminCrm({ view, canOpenCustomer = true }: { view: CrmView; canO
     }
   }
 
-  if (account) return <CustomerWorkspace id={account} onBack={() => setAccount("")} />;
+  if (account) return <CustomerWorkspace id={account} onBack={() => {
+    setAccount("");
+    refresh();
+  }} />;
   if (view === "support") return <SupportInbox onOpenCustomer={canOpenCustomer ? setAccount : undefined} />;
 
   const title = { customers: "Customers", support: "Support inbox", traces: "Request traces" };

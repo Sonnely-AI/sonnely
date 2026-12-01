@@ -1,0 +1,131 @@
+// spec/app/nav.md, "Story: Move around"; spec/app/billing/ledger.md, "Story: Move credit"
+import { z } from "zod"
+import { browserJson } from "../../browser-transport.vibe"
+import { readDeviceValue, writeDeviceValue } from "../../device-store.vibe"
+import { waitUnlessAborted } from "../../schedule.vibe"
+
+const videoApi = "/api/consumer/video"
+const price = z.number().int().positive().max(Number.MAX_SAFE_INTEGER)
+const refSchema = z.uuid()
+const modelId = z.string().min(1)
+const modelSchema = z.object({ id: modelId, name: z.string().min(1) })
+const capabilitySchema = z.object({ available: z.boolean(), models: z.array(modelSchema) })
+const quoteSchema = z.object({ maxCharge: price, model: modelId })
+export type VideoModel = z.infer<typeof modelSchema>
+export type VideoQuote = z.infer<typeof quoteSchema>
+const jobSchema = z.object({
+  ref: refSchema,
+  stage: z.enum(["pending", "ready", "review", "failed", "expired"]),
+  charge: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
+})
+
+export type VideoJobView = z.infer<typeof jobSchema>
+
+export error VideoRequestError { status: number, message: string }
+
+async function requestVideo<T>(path: string, schema: z.ZodType<T>, signal: AbortSignal, value?: unknown) {
+  const response = await browserJson(videoApi + path, value === undefined
+    ? { method: "GET", signal }
+    : { method: "POST", signal, value })
+  if (!response.ok) {
+    const message = response.status === 401 ? "Sign in to continue."
+      : response.status === 402 ? "Add credits before generating."
+      : response.status === 403 ? "Video is unavailable for this account."
+      : response.status === 409 ? "Check the latest price and try again."
+      : response.status === 429 ? "Try again in a moment."
+      : "Video is temporarily unavailable."
+    throw new VideoRequestError({ status: response.status, message })
+  }
+  const parsed = schema.safeParse(response.value)
+  if (!parsed.success) throw new VideoRequestError({ status: 502, message: "Video returned an unexpected response." })
+  return parsed.data
+}
+
+export function videoCapability(signal: AbortSignal) {
+  return requestVideo("", capabilitySchema, signal)
+}
+
+export async function videoQuote(model: string, signal: AbortSignal) {
+  const quote = await requestVideo("/quote", quoteSchema, signal, { model })
+  if (quote.model !== model) throw new VideoRequestError({ status: 502, message: "Video returned a price for a different model." })
+  return quote
+}
+
+async function videoWithReference(job: VideoJobView, ref: string) {
+  if (job.ref !== ref) throw new VideoRequestError({ status: 502, message: "Video returned an unexpected reference." })
+  return job
+}
+
+type VideoStart = { ref: string; prompt: string; quote: VideoQuote; wallet: string; signal: AbortSignal }
+
+export async function startVideo({ ref, prompt, quote, wallet, signal }: VideoStart) {
+  return videoWithReference(await requestVideo("/jobs", jobSchema, signal, { ref, prompt, ...quote, wallet }), ref)
+}
+
+async function readVideo(ref: string, signal: AbortSignal) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const response = await requestVideo(`/jobs/${encodeURIComponent(ref)}`, jobSchema, signal)
+      return videoWithReference(response, ref)
+    } catch (failure) {
+      if (signal.aborted || attempt >= 2 || (failure instanceof VideoRequestError && failure.status < 500)) throw failure
+      await waitUnlessAborted(1500, signal)
+    }
+  }
+}
+
+export async function watchVideo(ref: string, signal: AbortSignal, publish: (job: VideoJobView) => void, initial?: VideoJobView) {
+  let snapshot = initial ?? await readVideo(ref, signal)
+  while (!signal.aborted) {
+    publish(snapshot)
+    if (snapshot.stage !== "pending") return
+    await waitUnlessAborted(5000, signal)
+    if (signal.aborted) return
+    snapshot = await readVideo(ref, signal)
+  }
+}
+
+module browser {
+  export function newVideoRef() {
+    return crypto.randomUUID()
+  }
+
+  export function linkedVideoQuery() {
+    return new URLSearchParams(location.search).get("job")
+  }
+}
+import { linkedVideoQuery, newVideoRef } from browser
+export { newVideoRef }
+
+export function linkedVideoRef() {
+  const result = refSchema.safeParse(linkedVideoQuery())
+  return result.success ? result.data : undefined
+}
+
+export function videoMedia(ref: string) {
+  return `${videoApi}/jobs/${encodeURIComponent(ref)}/media`
+}
+
+type VideoRefKind = "job" | "attempt"
+
+function deviceKey(wallet: string, kind: VideoRefKind) {
+  return `consumer-video:${kind}:${wallet}`
+}
+
+export function lastVideoRef(wallet: string, kind: VideoRefKind) {
+  try {
+    const saved = readDeviceValue(deviceKey(wallet, kind))
+    const ref = refSchema.safeParse(saved)
+    return ref.success ? ref.data : undefined
+  } catch {
+    return undefined
+  }
+}
+
+export function rememberVideoRef(wallet: string, kind: VideoRefKind, ref: string) {
+  try {
+    writeDeviceValue(deviceKey(wallet, kind), ref)
+  } catch {
+    return
+  }
+}

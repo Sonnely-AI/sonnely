@@ -18,7 +18,7 @@ export const limits = {
   defaultOutputTokens: 512,
   maxOutputTokens: 2_048,
 } as const;
-export const termsVersion = "2026-11-21";
+export { termsVersion } from "../../../../gen/app__admin__crm.ts";
 export const providerSlugs: Record<ProviderId, string> = {
   NearAI: "near-ai",
   Phala: "phala",

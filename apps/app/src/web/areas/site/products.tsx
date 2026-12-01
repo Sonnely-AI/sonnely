@@ -80,7 +80,7 @@ const inferenceBriefRows = [
 ] as const;
 
 const directoryBriefs = {
-  "/inference": {
+  "/docs/attestation": {
     title: "Inference API",
     rows: inferenceBriefRows,
   },

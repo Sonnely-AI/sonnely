@@ -2,8 +2,7 @@
 // @vitest-environment happy-dom
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 import { afterEach, expect, it, vi } from "vitest";
-import { Layer, ManagedRuntime } from "effect";
-import * as KeyValueStore from "effect/persistence/KeyValueStore";
+import { ManagedRuntime } from "effect";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import type { Machine } from "../gen/app__nav.effect.vibe";
@@ -41,9 +40,7 @@ afterEach(() => {
 
 function renderApp(path = location.pathname, entryState: unknown = null) {
   history.replaceState(entryState, "", path);
-  const runtime: ManagedRuntime.ManagedRuntime<Machine, unknown> = ManagedRuntime.make(
-    Layer.provide(nav, KeyValueStore.layerMemory),
-  );
+  const runtime: ManagedRuntime.ManagedRuntime<Machine, unknown> = ManagedRuntime.make(nav);
   const el = document.createElement("div");
   document.body.appendChild(el);
   const root = createRoot(el);
@@ -56,6 +53,7 @@ function renderApp(path = location.pathname, entryState: unknown = null) {
   });
   mounted.push(() => {
     act(() => root.unmount());
+    void runtime.dispose();
   });
   return { el, runtime };
 }
@@ -70,7 +68,7 @@ async function eventually(check: () => void) {
 it("highlights the route just opened, not the one before", async () => {
   const { el, runtime } = renderApp();
   await act(async () => {
-    await navigate(runtime, { tag: "Pricing" });
+    await navigate(runtime, { tag: "Contact" });
     await navigate(runtime, { tag: "Models" });
   });
   const current = el.querySelector("nav[aria-label='Main navigation'] a[aria-current='page']");
@@ -78,16 +76,18 @@ it("highlights the route just opened, not the one before", async () => {
 });
 
 // spec/app/nav.md, "Story: Move around"
-it("opens a public route at entry", async () => {
+it("opens the Models pricing section from a retired pricing link", async () => {
   const { el } = renderApp("/pricing");
   await eventually(() => {
-    expect(el.querySelector("nav[aria-label='Main navigation'] a[aria-current='page']")?.getAttribute("href")).toBe("/pricing");
+    expect([location.pathname, location.hash]).toEqual(["/models", "#pricing"]);
+    expect(el.querySelector("nav[aria-label='Main navigation'] a[aria-current='page']")?.getAttribute("href")).toBe("/models");
+    expect(el.querySelector("#pricing #estimate")).not.toBeNull();
   });
 });
 
 it('cycles mobile themes and keeps the choice when navigating (spec/app/console/index.md, "Story: Choose how this device shows the console")', async () => {
   const previous = readTheme();
-  const { el, runtime } = renderApp("/pricing");
+  const { el, runtime } = renderApp("/contact");
   const themeCycle = () => el.querySelector<HTMLButtonElement>('header [data-chrome-part="mobile-theme-cycle"]');
   try {
     act(() => setTheme("system"));
@@ -109,7 +109,7 @@ it('cycles mobile themes and keeps the choice when navigating (spec/app/console/
 
 // spec/app/nav.md, "Story: Move around"
 it("keeps mobile site navigation operable through dismissal and route changes", async () => {
-  const { el } = renderApp("/pricing");
+  const { el } = renderApp("/contact");
   function trigger() {
     const control = el.querySelector<HTMLButtonElement>('[data-chrome-part="mobile-menu-control"]');
     if (!control) throw new Error("Expected the site menu control");
@@ -167,7 +167,7 @@ it("keeps mobile site navigation operable through dismissal and route changes", 
   openMenu();
   act(() => history.back());
   await eventually(() => {
-    expect(location.pathname).toBe("/pricing");
+    expect(location.pathname).toBe("/contact");
     expectClosed();
   });
 
@@ -175,8 +175,95 @@ it("keeps mobile site navigation operable through dismissal and route changes", 
   act(() => el.querySelector<HTMLAnchorElement>('[data-chrome-part="site-header"] [data-chrome-part="brand"]')?.click());
   await eventually(() => {
     expect(location.pathname).toBe("/");
-    expectClosed();
+    expect(panel.isConnected).toBe(false);
   });
+});
+
+it('opens the consumer tools and returns from the developer workspace (spec/app/nav.md, "Story: Create from one composer")', async () => {
+  const { el } = renderApp("/");
+  const linkTo = (path: string) => el.querySelector<HTMLAnchorElement>(`a[href="${path}"]`);
+  const expectPage = (path: string) => {
+    expect(location.pathname + location.search).toBe(path);
+    expect(el.querySelector("[data-navigation-path]")?.getAttribute("data-navigation-path")).toBe(path);
+  };
+  async function follow(path: string) {
+    await eventually(() => expect(linkTo(path)).not.toBeNull());
+    act(() => linkTo(path)?.click());
+    await eventually(() => expectPage(path));
+  }
+  async function goBack(path: string) {
+    act(() => history.back());
+    await eventually(() => expectPage(path));
+  }
+
+  async function exerciseHistory() {
+    const button = () => el.querySelector<HTMLButtonElement>('button[aria-label="History"]');
+    await eventually(() => expect(button()).not.toBeNull());
+    const trigger = button();
+    if (!trigger) throw new Error("Expected the chat History control");
+    act(() => trigger.click());
+    const panel = el.querySelector<HTMLElement>("#playground-history");
+    expect([panel?.hidden, document.activeElement]).toEqual([false, panel]);
+    act(() => {
+      panel?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect([panel?.hidden, document.activeElement]).toEqual([true, trigger]);
+  }
+
+  await follow("/chat?mode=image");
+  await eventually(() => expect(el.querySelector<HTMLSelectElement>('select[aria-label="Image model"]')?.value).toBeTruthy());
+  const input = el.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]');
+  if (!input) throw new Error("Expected one message input");
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(input, "Draft carried between tools");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await follow("/chat?mode=video");
+  expect(el.querySelector('select[aria-label="Video model"]')).not.toBeNull();
+  expect(el.querySelector('textarea[aria-label="Message"]')).toBe(input);
+  expect(input.value).toBe("Draft carried between tools");
+  await goBack("/chat?mode=image");
+  await follow("/chat");
+  await exerciseHistory();
+  const searchTool = Array.from(el.querySelectorAll<HTMLButtonElement>("button[aria-pressed]")).find(button => button.textContent.includes("Search docs"));
+  if (!searchTool) throw new Error("Expected the docs lookup tool");
+  act(() => {
+    searchTool.click();
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(input, "billing");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  act(() => {
+    el.querySelector<HTMLButtonElement>('button[type="submit"][aria-label="Search docs"]')?.click();
+  });
+  await eventually(() => expect(el.querySelector('[aria-label="Documentation search results"] a[href="/docs/billing"]')).not.toBeNull());
+  await follow("/docs");
+  await follow("/console/chat");
+  const developerComposer = () => el.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]');
+  await eventually(() => expect(developerComposer()).not.toBeNull());
+  const developerDraft = developerComposer();
+  const endpoint = el.querySelector<HTMLSelectElement>("[data-playground-endpoint-picker] select");
+  if (!developerDraft || !endpoint) throw new Error("Expected the Playground input and endpoint controls");
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(developerDraft, "An unfinished developer prompt");
+    developerDraft.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const selectEndpoint = (value: string) => act(() => {
+    endpoint.value = value;
+    endpoint.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  selectEndpoint("images/generations");
+  const modelSelect = () => el.querySelector<HTMLSelectElement>('select[name="model"]');
+  await eventually(() => expect(modelSelect()?.value).toBeTruthy());
+  expect(developerDraft.closest("[data-playground-mode]")?.hasAttribute("hidden")).toBe(true);
+  selectEndpoint("chat");
+  await eventually(() => expect(developerDraft.closest("[data-playground-mode]")?.hasAttribute("hidden")).toBe(false));
+  expect(developerComposer()).toBe(developerDraft);
+  expect(developerDraft.value).toBe("An unfinished developer prompt");
+  await exerciseHistory();
+  await goBack("/docs");
+  await goBack("/chat");
+  await goBack("/chat?mode=image");
+  await goBack("/");
 });
 
 // spec/app/nav.md, "Story: Move around"
@@ -219,18 +306,39 @@ it("keeps an invite URL until the browser stores its cookie", async () => {
 
 // spec/app/nav.md, "Story: Move around"
 it("uses browser history between public and console pages", async () => {
-  const { el, runtime } = renderApp("/pricing");
+  const { el, runtime } = renderApp("/contact");
   await act(async () => {
     await navigate(runtime, { tag: "Console", section: "Keys", area: "" });
   });
-  await eventually(() => {
-    expect(el.querySelector("nav[aria-label='Workspace navigation'] a[aria-current='page']")?.getAttribute("href")).toBe("/console/keys");
+  const activeWorkspacePath = () => el.querySelector("nav[aria-label='Workspace navigation'] a[aria-current='page']")?.getAttribute("href");
+  await eventually(() => expect(activeWorkspacePath()).toBe("/console/keys"));
+  const jumpTo = el.querySelector<HTMLButtonElement>('button[aria-label^="Jump to"]');
+  if (!jumpTo) throw new Error("Expected the Jump to control");
+  act(() => jumpTo.click());
+  const search = el.querySelector<HTMLInputElement>('dialog[aria-label="Quick navigation"] input[type=search]');
+  if (!search) throw new Error("Expected the workspace search input");
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(search, "Request logs");
+    search.dispatchEvent(new Event("input", { bubbles: true }));
   });
+  act(() => {
+    search.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+  });
+  expect(document.activeElement?.getAttribute("href")).toBe("/console/logs");
+  act(() => {
+    search.focus();
+    search.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  });
+  await eventually(() => expect([location.pathname, activeWorkspacePath()]).toEqual(["/console/logs", "/console/logs"]));
+  act(() => {
+    history.back();
+  });
+  await eventually(() => expect(activeWorkspacePath()).toBe("/console/keys"));
   act(() => {
     history.back();
   });
   await eventually(() => {
-    expect(el.querySelector("nav[aria-label='Main navigation'] a[aria-current='page']")?.getAttribute("href")).toBe("/pricing");
+    expect(el.querySelector("nav[aria-label='Main navigation'] a[aria-current='page']")?.getAttribute("href")).toBe("/contact");
   });
   act(() => {
     history.forward();
@@ -250,10 +358,10 @@ it("returns to the request and reading position with the browser Back button", a
   });
   scrollTo(0, 242);
   await act(async () => {
-    await navigate(runtime, { tag: "Pricing" });
+    await navigate(runtime, { tag: "Contact" });
   });
   await eventually(() => {
-    expect(el.querySelector("nav[aria-label='Main navigation'] a[aria-current='page']")?.getAttribute("href")).toBe("/pricing");
+    expect(el.querySelector("nav[aria-label='Main navigation'] a[aria-current='page']")?.getAttribute("href")).toBe("/contact");
   });
   expect(scrollY).toBe(0);
   act(() => history.back());
@@ -272,7 +380,13 @@ it("keeps the API reference mounted when the browser visits a section anchor", a
   await act(async () => {
     await navigate(runtime, { tag: "Doc", slug: "api" });
   });
-  for (const section of ["list-models", "request-limits"]) {
+  await eventually(() => {
+    const specializedLink = [...el.querySelectorAll<HTMLAnchorElement>("main a")]
+      .find((link) => link.textContent === "specialized endpoints");
+    expect(specializedLink && [specializedLink.pathname, specializedLink.hash])
+      .toEqual(["/docs/api", "#specialized-inference"]);
+  });
+  for (const section of ["list-models", "request-limits", "specialized-inference"]) {
     await eventually(() => {
       expect(el.querySelector(`#${section}`)).not.toBeNull();
     });
@@ -286,19 +400,65 @@ it("keeps the API reference mounted when the browser visits a section anchor", a
   }
 });
 
-// spec/app/nav.md, "Story: Move around"
-it("renders the unknown route for a malformed encoded dynamic link", async () => {
-  const { el } = renderApp("/models/near-ai/%");
-  await eventually(() => {
-    expect(el.querySelector('section[aria-labelledby="notfound-recovery"] a[href="/models"]')).not.toBeNull();
+// spec/app/docs/index.md, "Story: Read the documentation"
+it("dismisses keyboard search and returns to its input", async () => {
+  const { el } = renderApp("/docs");
+  const search = () => el.querySelector<HTMLInputElement>("input[type=search]");
+  await eventually(() => expect(search()).not.toBeNull());
+  const input = search();
+  if (!input) throw new Error("Expected the documentation search input");
+  act(() => {
+    input.focus();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, "Batch inference");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
   });
+  const results = () => el.querySelector("[data-docs-part=search-results]");
+  await eventually(() => expect(results()).not.toBeNull());
+  act(() => {
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+  });
+  expect(results()?.contains(document.activeElement)).toBe(true);
+  act(() => {
+    document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  });
+  expect([results(), document.activeElement, input.value]).toEqual([null, input, "Batch inference"]);
+});
+
+// spec/app/docs/index.md, "Story: Serve the documentation as markdown"
+it("lets the browser open the guide's Markdown URL", async () => {
+  const { el } = renderApp("/docs/quickstart");
+  const link = () => el.querySelector<HTMLAnchorElement>('a[href="/llms.mdx/docs/quickstart/content.md"]');
+  await eventually(() => expect(link()).not.toBeNull());
+  let opensDocument = false;
+  document.addEventListener("click", (event) => {
+    opensDocument = !event.defaultPrevented;
+    event.preventDefault();
+  }, { once: true });
+  act(() => link()?.click());
+  expect(opensDocument).toBe(true);
+});
+
+// spec/app/nav.md, "Story: Move around"
+it.each([
+  ["/404", "/docs"],
+  ["/models/near-ai/%", "/models"],
+  ["/docs/missing", "/docs"],
+])("offers recovery for the missing page at %s", async (path, recoveryPath) => {
+  const { el } = renderApp(path);
+  const recoveryLink = () => el.querySelector<HTMLAnchorElement>(
+    `section[aria-labelledby="notfound-recovery"] a[href="${recoveryPath}"]`,
+  );
+  await eventually(() => expect(recoveryLink()).not.toBeNull());
+  expect(location.pathname).toBe(path);
+  act(() => recoveryLink()?.click());
+  await eventually(() => expect(location.pathname).toBe(recoveryPath));
 });
 
 // spec/app/nav.md, "Story: Move around"
 it("keeps the hash of a cross-page link and scrolls to its element", async () => {
   const { el } = renderApp();
   const anchor = document.createElement("a");
-  anchor.href = "/inference#evidence";
+  anchor.href = "/docs/api#specialized-inference";
   el.appendChild(anchor);
   let scrolled = "";
   const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element) {
@@ -310,7 +470,7 @@ it("keeps the hash of a cross-page link and scrolls to its element", async () =>
     });
     await eventually(() => {
       expect([location.pathname, location.hash, scrolled, document.activeElement?.id])
-        .toEqual(["/inference", "#evidence", "evidence", "evidence"]);
+        .toEqual(["/docs/api", "#specialized-inference", "specialized-inference", "specialized-inference"]);
     });
   } finally {
     scrollIntoView.mockRestore();
@@ -321,8 +481,8 @@ it("keeps the hash of a cross-page link and scrolls to its element", async () =>
 it("drops the hash when navigating without one", async () => {
   const { runtime } = renderApp();
   await act(async () => {
-    await navigate(runtime, { tag: "Inference" }, "#evidence");
-    await navigate(runtime, { tag: "Pricing" });
+    await navigate(runtime, { tag: "Docs" }, "#browse-guides");
+    await navigate(runtime, { tag: "Contact" });
   });
-  expect(location.pathname + location.hash).toBe("/pricing");
+  expect(location.pathname + location.hash).toBe("/contact");
 });

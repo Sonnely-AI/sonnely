@@ -84,21 +84,29 @@ function CommandGroup({ label, items, onRun }: { label: string; items: CommandAc
   return (
     <div className="mt-2 border-t border-border pt-2 first:mt-0 first:border-t-0 first:pt-0" role="group" aria-label={label}>
       <p className="px-3 pt-1 pb-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase">{label}</p>
-      {items.map(({ title, Icon, done, command }) => (
-        <Button
-          variant="ghost"
-          key={command.kind === "navigate" ? command.path : command.kind}
-          className="h-11 w-full justify-start gap-3 rounded-md px-3 font-normal"
-          onClick={(event) => {
-            const host = event.currentTarget.closest("dialog");
-            if (host) onRun(command, host);
-          }}
-        >
-          {done ? <Check size={17} aria-hidden /> : <Icon size={17} aria-hidden />}
-          <span className="flex-1 text-left">{done ? "Copied" : title}</span>
-          <ArrowRight size={15} aria-hidden className="text-muted-foreground" />
-        </Button>
-      ))}
+      {items.map(({ title, Icon, done, command }) => {
+        const content = (
+          <>
+            {done ? <Check size={17} aria-hidden /> : <Icon size={17} aria-hidden />}
+            <span className="flex-1 text-left">{done ? "Copied" : title}</span>
+            <ArrowRight size={15} aria-hidden className="text-muted-foreground" />
+          </>
+        );
+        return (
+          <Button
+            asChild={command.kind === "navigate"}
+            variant="ghost"
+            key={command.kind === "navigate" ? command.path : command.kind}
+            className="h-11 w-full justify-start gap-3 rounded-md px-3 font-normal"
+            onClick={(event) => {
+              const host = event.currentTarget.closest("dialog");
+              if (host) onRun(command, host);
+            }}
+          >
+            {command.kind === "navigate" ? <a href={command.path}>{content}</a> : content}
+          </Button>
+        );
+      })}
     </div>
   );
 }
@@ -134,12 +142,10 @@ function OpenCommandMenu({ onClose, pages, onToggleTheme, inviteUrl }: Omit<Comm
     };
   }, []);
 
-  function go(path: string, host: HTMLDialogElement) {
+  function rememberDestination(path: string) {
     const next = [{ title: titleFor(path), path }, ...recents.filter((item) => item.path !== path)].slice(0, 5);
     setRecents(next);
     writeRecents(next);
-    host.close();
-    window.location.assign(path);
   }
 
   async function copyInvite(host: HTMLDialogElement) {
@@ -160,7 +166,8 @@ function OpenCommandMenu({ onClose, pages, onToggleTheme, inviteUrl }: Omit<Comm
   function run(command: Command, host: HTMLDialogElement) {
     switch (command.kind) {
       case "navigate":
-        go(command.path, host);
+        rememberDestination(command.path);
+        host.close();
         break;
       case "theme":
         onToggleTheme?.();
@@ -184,12 +191,8 @@ function OpenCommandMenu({ onClose, pages, onToggleTheme, inviteUrl }: Omit<Comm
     ...(inviteUrl ? [{ title: "Copy invite link", Icon: Link2, done: copied, command: { kind: "copy" as const } }] : []),
   ];
   const actionItems = actions.filter(({ title }) => match(title));
-  const choices = [
-    ...recentItems.map((item) => ({ kind: "navigate" as const, path: item.path })),
-    ...pageItems.map((item) => ({ kind: "navigate" as const, path: item.path })),
-    ...actionItems.map((item) => item.command),
-  ];
-
+  const hasResults = recentItems.length > 0 || pageItems.length > 0 || actionItems.length > 0;
+  const choices = () => Array.from(resultsRef.current?.querySelectorAll<HTMLElement>("a[href], button") ?? []);
 
   return (
     <dialog
@@ -212,13 +215,13 @@ function OpenCommandMenu({ onClose, pages, onToggleTheme, inviteUrl }: Omit<Comm
           return;
         }
         if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-        const buttons = Array.from(resultsRef.current?.querySelectorAll("button") ?? []);
-        if (buttons.length === 0) return;
+        const items = choices();
+        if (items.length === 0) return;
         event.preventDefault();
-        const index = buttons.findIndex((button) => button === document.activeElement);
+        const index = items.findIndex((item) => item === document.activeElement);
         const next = event.key === "ArrowDown" ? index + 1 : index - 1;
-        if (next < 0 || next >= buttons.length) inputRef.current?.focus();
-        else buttons[next]?.focus();
+        if (next < 0 || next >= items.length) inputRef.current?.focus();
+        else items[next]?.focus();
       }}
     >
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b border-border px-3 pt-1.5 pb-3 text-muted-foreground transition-colors focus-within:border-ring focus-within:text-foreground">
@@ -232,11 +235,7 @@ function OpenCommandMenu({ onClose, pages, onToggleTheme, inviteUrl }: Omit<Comm
           onChange={(event) => setQuery(event.target.value)}
           className="h-auto border-0 bg-transparent px-0 shadow-none focus-visible:border-transparent focus-visible:ring-0"
           onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              const host = event.currentTarget.closest("dialog");
-              const command = choices[0];
-              if (host && command) run(command, host);
-            }
+            if (event.key === "Enter") choices()[0]?.click();
           }}
         />
         <Button
@@ -263,7 +262,7 @@ function OpenCommandMenu({ onClose, pages, onToggleTheme, inviteUrl }: Omit<Comm
           }))} />
         )}
         {!!actionItems.length && <CommandGroup label="Actions" onRun={run} items={actionItems} />}
-        {!choices.length && (
+        {!hasResults && (
           <p className="p-3 text-sm text-muted-foreground" role="status">
             No matching pages or actions.
           </p>

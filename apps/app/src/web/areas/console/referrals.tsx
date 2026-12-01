@@ -42,6 +42,7 @@ export function Referrals() {
   const username = settings?.username;
   const loaded = referrals.state !== undefined;
   const code = wallet ? referrals.state?.codes.find(invite => invite.owner === wallet)?.code ?? "" : "";
+  const error = code && referrals.error === "Rejected" ? undefined : referrals.error;
   const attemptedWalletRef = useRef("");
   const [pendingWallet, setPendingWallet] = useState("");
   const [failedWallet, setFailedWallet] = useState("");
@@ -70,7 +71,7 @@ export function Referrals() {
   return (
     <div className="grid min-w-0 gap-4 pb-7">
       <WorkspaceHeading icon={Users} title="Referrals" description="Track invitations from wallet sign-up through funding and first paid request." />
-      <FailureNotice className="break-words" message={referrals.error ?? ""} />
+      <FailureNotice className="break-words" message={error} />
       <Card asChild>
         <section className="gap-5" ref={prepareInvite}>
           <div className="flex flex-wrap items-start justify-between gap-4">

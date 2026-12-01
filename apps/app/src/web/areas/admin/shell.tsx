@@ -37,7 +37,7 @@ export function AdminTabs({
   badges: { openTickets: number; overdueTasks: number } | undefined;
 }) {
   return (
-    <nav data-admin-tabs="" className="mt-3.5 mb-[18px] flex gap-0.5 overflow-x-auto rounded-md border border-border bg-card p-1 [scrollbar-width:thin]" aria-label="Admin sections">
+    <nav data-admin-tabs="" className="mt-3.5 mb-[18px] flex flex-wrap gap-0.5 rounded-md border border-border bg-card p-1" aria-label="Admin sections">
       {adminTabs.map(({ id, label, Icon }) => {
         const badge = badgeFor(id, badges);
         return (

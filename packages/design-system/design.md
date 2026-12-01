@@ -129,7 +129,6 @@ this prose into tokens. To change the design, describe it, and have the change w
 | `theme-switch-active-core` | oklch(0.9703348 0.0141752 274.3153259) | oklch(0.2299911 0.019226 5.3849993) |
 | `theme-switch-hover` | oklch(0.7947998 0.068266 346.0869109) | oklch(0.5195866 0.0824914 357.5383562) |
 | `menu-active-edge` | oklch(0.6844649 0.0995894 272.6568737) | oklch(0.5009033 0.0837546 19.8463412) |
-| `footer-proof-surface` | oklch(0.97672 0.00924 277.168) | oklch(0.19076 0.00904 302.704) |
 | `model-mark-smoke` | oklch(0.814 0.067 272.75) | oklch(0.37875 0.0545 331.65) |
 | `control-focus-edge` | oklch(0.50336 0.15112 267.636) | oklch(0.67072 0.1252 5.59601) |
 | `primary-over` | oklch(0.39015 0.1717 281.46) | oklch(0.53465 0.19125 23.715) |
@@ -193,8 +192,6 @@ this prose into tokens. To change the design, describe it, and have the change w
 | `gradient.inference-banner` | linear-gradient(90deg,light-dark(color-mix(in srgb,var(--art-inference-overlay) 97%,transparent),color-mix(in srgb,var(--art-inference-overlay) 96%,transparent)),light-dark(color-mix(in srgb,var(--art-inference-overlay) 89%,transparent),color-mix(in srgb,var(--art-inference-overlay) 86%,transparent)) 36%,transparent 76%) |
 | `gradient.inference-banner-mobile` | linear-gradient(180deg,transparent 12%,light-dark(color-mix(in srgb,var(--art-inference-overlay) 78%,transparent),color-mix(in srgb,var(--art-inference-overlay) 65%,transparent)) 53%,light-dark(color-mix(in srgb,var(--art-inference-overlay) 98%,transparent),color-mix(in srgb,var(--art-inference-overlay) 97%,transparent)) 92%) |
 | `gradient.wordmark` | linear-gradient(175deg,var(--foreground) 32%,color-mix(in srgb,var(--foreground) 84%,var(--ring))) |
-| `gradient.footer-divider` | linear-gradient(90deg,var(--border),color-mix(in oklch,var(--ring) 62%,var(--border)) 50%,var(--border)) |
-| `gradient.footer-scan` | linear-gradient(100deg,transparent 34%,color-mix(in oklch,var(--ring) 8%,transparent) 50%,transparent 66%) |
 | `gradient.onboarding-scene` | linear-gradient(175deg,light-dark(color-mix(in srgb,var(--onboarding-scene-high) 86%,transparent),color-mix(in srgb,var(--onboarding-scene-high) 45%,transparent)),light-dark(color-mix(in srgb,var(--onboarding-scene-mid) 49%,transparent),color-mix(in srgb,var(--onboarding-scene-mid) 64%,transparent)) 49%,light-dark(color-mix(in srgb,var(--onboarding-scene-low) 94%,transparent),color-mix(in srgb,var(--onboarding-scene-low) 88%,transparent)) 89%) |
 | `gradient.request-veil` | linear-gradient(180deg,transparent 62%,color-mix(in srgb,var(--art-scrim) 24%,transparent) 100%) |
 | `gradient.onboarding-wordmark` | linear-gradient(175deg,var(--onboarding-scene-ink) 32%,color-mix(in srgb,var(--onboarding-scene-ink) 84%,var(--ring))) |
@@ -260,7 +257,7 @@ this prose into tokens. To change the design, describe it, and have the change w
 | `z.35` | 35 |
 | `z.40` | 40 |
 | `z.100` | 100 |
-| `keyframes.footer-scan` | to{translate:115% 0} |
+| `keyframes.terminal-scan` | to{translate:115% 0} |
 | `keyframes.footer-cursor-blink` | 0%, 54%{opacity:0.8} 55%, 100%{opacity:0} |
 | `keyframes.footer-pulse` | 0%{box-shadow:0 0 0 0 color-mix(in oklch, var(--ring) 45%, transparent)} 70%{box-shadow:0 0 0 6px transparent} 100%{box-shadow:0 0 0 0 transparent} |
 | `keyframes.ember-lift` | 0%{transform:translate(0, 20px);opacity:0} 30%{opacity:0.84} 100%{transform:translate(var(--travel), -60px);opacity:0} |
@@ -277,8 +274,7 @@ this prose into tokens. To change the design, describe it, and have the change w
 | `keyframes.workspace-onboarding-orbit` | to{transform:rotate(360deg)} |
 | `keyframes.playground-content-in` | from{opacity:0.65;transform:translateY(3px)} to{opacity:1;transform:translateY(0)} |
 | `animate.request-ticker` | request-ticker-tick 3.6s linear infinite |
-| `animate.footer-scan` | footer-scan 9s linear infinite |
-| `animate.terminal-scan` | footer-scan 11s linear infinite |
+| `animate.terminal-scan` | terminal-scan 11s linear infinite |
 | `animate.terminal-cursor` | footer-cursor-blink 1.16s steps(1) infinite |
 | `animate.terminal-pulse` | footer-pulse 2.6s var(--ease-standard) infinite |
 | `animate.surface-enter` | settle-in 0.24s var(--ease-standard) both |

@@ -5,6 +5,7 @@ const windowMs = 60_000
 const maxEntries = 10_000
 const sessionAttempts = 10
 const intentQuoteAttempts = 30
+const videoStatusAttempts = 40
 const machineWriteAttempts = 120
 
 interface Bucket {
@@ -14,7 +15,12 @@ interface Bucket {
 }
 
 function bucketFor(method: string, path: string): Bucket | undefined {
+  if (method == "GET" && /^\/api\/consumer\/video\/jobs\/[^/]+$/.test(path)) {
+    return { name: "video-status", attempts: videoStatusAttempts, walletAware: true }
+  }
   if (method != "POST") return undefined
+  if (path == "/api/consumer/video/quote") return { name: "video-quote", attempts: intentQuoteAttempts, walletAware: true }
+  if (path == "/api/consumer/video/jobs") return { name: "video-order", attempts: sessionAttempts, walletAware: true }
   if (path == "/api/session/challenge") return { name: "session-challenge", attempts: sessionAttempts, walletAware: false }
   if (path == "/api/session/verify") return { name: "session-verify", attempts: sessionAttempts, walletAware: false }
   if (path == "/api/billing/intents/quote") return { name: "billing-intents-quote", attempts: intentQuoteAttempts, walletAware: true }
