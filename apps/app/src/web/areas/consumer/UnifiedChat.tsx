@@ -67,12 +67,12 @@ function ChatWorkspace({ mode, draft, wallet }: Pick<ChatComposer, "mode" | "dra
   const balance = wallet && ledger.state ? balanceOf(ledger.state, wallet) : undefined;
   const termsBlocked = wallet !== undefined && !(crmProfile?.termsVersion === termsVersion && crmProfile.termsAcceptedAt > 0);
   const image = useChatImage({ wallet, balance, termsBlocked });
-  const { tool: videoTool, result: videoResult, attach: attachVideo, modelPicker: videoModels, latestVideo } = useChatVideo({ wallet, balance, termsBlocked });
+  const { tool: videoTool, result: videoResult, attach: attachVideo, videoSelectors, latestVideo } = useChatVideo({ wallet, balance, termsBlocked });
   const docs = useDocsTool();
   const [searchDocsEnabled, setSearchDocsEnabled] = useState(false);
   const selected = mode === "Image" ? image.tool : mode === "Video" ? videoTool : searchDocsEnabled ? docs.tool : undefined;
   const modelSelector = mode === "Image" ? <ModelSelector label="Image model" {...image.modelPicker} />
-    : mode === "Video" ? <ModelSelector label="Video model" {...videoModels} /> : undefined;
+    : mode === "Video" ? videoSelectors : undefined;
   const options = mode === "Text" ? (
     <Button type="button" variant={searchDocsEnabled ? "secondary" : "ghost"} size="sm" className="min-h-11 min-w-11 gap-1 px-1.5 text-sm md:min-h-9 md:min-w-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11" aria-pressed={searchDocsEnabled} title="Search docs"
       onClick={() => setSearchDocsEnabled(!searchDocsEnabled)}>

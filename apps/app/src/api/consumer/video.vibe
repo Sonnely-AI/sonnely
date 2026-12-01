@@ -1,4 +1,4 @@
-// spec/app/gateway/index.md, "Story: Generate a private video with credits"
+// spec/app/gateway/index.md, "Story: Generate a private video with credits"; spec/app/gateway/index.md, "A video quote and submission use the selected clip length"
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import { FetchHttpClient, HttpClient } from "effect/http"
 import * as Admin from "../../../gen/app__admin.effect.vibe"
@@ -31,10 +31,12 @@ type VideoWork = {
 
 schema VideoQuote {
   model?: string
+  seconds?: number
 }
 
 schema VideoOrder {
   model?: string
+  seconds?: number
   wallet: string
   ref: string
   prompt: string
@@ -105,8 +107,8 @@ effect function acceptedTerms(wallet: string) {
   return profiles.some((profile) => profile.wallet == wallet && profile.termsVersion == Crm.termsVersion && profile.termsAcceptedAt > 0)
 }
 
-effect function livePrice(model: Provider.VideoModel) {
-  const provider = Provider.quoteVideo(model) catch () => undefined
+effect function livePrice(selection: Provider.VideoSelection) {
+  const provider = Provider.quoteVideo(selection) catch () => undefined
   if (provider == undefined || provider <= 0 || provider > 10_000_000 || !Number.isSafeInteger(provider)) return undefined
   return { provider, charge: markedUp(provider) }
 }
@@ -148,10 +150,16 @@ effect function quote(backend: Provider.VideoBackend | undefined) {
   if (input == undefined) return try reply({ error: "Choose an available video model." }, 400)
   const model = Provider.resolveVideoModel(input.model)
   if (model == undefined) return try reply({ error: "Choose an available video model." }, 400)
-  const price = try livePrice(model)
+  const seconds = input.seconds ?? Video.defaultVideoClipLength
+  if (!Video.videoClipLengthAllowed(seconds)) return try reply({ error: "Choose a supported clip length." }, 400)
+  const price = try livePrice({ model, seconds })
   if (price == undefined) return try unavailable()
   if ((try authenticatedWallet()) != wallet || !(try Age.confirmedVideoAge(wallet))) return try ageRequired()
-  return try reply(input.model == undefined ? { maxCharge: price.charge } : { maxCharge: price.charge, model: model.id })
+  return try reply({
+    maxCharge: price.charge,
+    ...(input.model == undefined ? {} : { model: model.id }),
+    ...(input.seconds == undefined ? {} : { seconds }),
+  })
 }
 
 effect function recordFailure(machine: Video.Machine.Shape, job: Extract<Video.VideoJob, { tag: "VideoStarted" }>) {
@@ -198,6 +206,8 @@ effect function submit(locks: Set<string>, backend: Provider.VideoBackend | unde
   if (parsed.wallet != wallet) return try reply({ error: "Your wallet session changed. Review the quote again." }, 409)
   if (backend == undefined) return try unavailable()
   if (!(try Age.confirmedVideoAge(wallet))) return try ageRequired()
+  const seconds = parsed.seconds ?? Video.defaultVideoClipLength
+  if (!Video.videoClipLengthAllowed(seconds)) return try reply({ error: "Choose a supported clip length." }, 400)
   const key = jobKey(wallet, parsed.ref)
   if (locks.has(key)) {
     const state = try storedVideo(key)
@@ -215,7 +225,8 @@ effect function submit(locks: Set<string>, backend: Provider.VideoBackend | unde
       if (!(try acceptedTerms(wallet))) return try reply({ error: "Accept the current terms before generating a video." }, 403)
       const model = Provider.resolveVideoModel(parsed.model)
       if (model == undefined) return try reply({ error: "Choose an available video model." }, 400)
-      const quote = try livePrice(model)
+      const selection = { model, seconds }
+      const quote = try livePrice(selection)
       if (quote == undefined) return try unavailable()
       const price = quote.charge
       if (price > parsed.maxCharge) return try reply({ error: "The price changed. Review the new quote." }, 409)
@@ -237,7 +248,7 @@ effect function submit(locks: Set<string>, backend: Provider.VideoBackend | unde
         return try reply({ error: "Insufficient compute credits." }, 402)
       }
       keepGalleryVideo(wallet, parsed.ref, now, artifactExpiry(claimed.terms)) catch () => undefined
-      const outcome = Provider.queueVideo(backend, model, parsed.prompt.trim(), quote.provider) catch () => undefined
+      const outcome = Provider.queueVideo(backend, selection, parsed.prompt.trim(), quote.provider) catch () => undefined
       if (outcome == undefined || outcome.kind == "unknown") {
         const review = try machine.send({ type: "reviewVideo" })
         return review.tag == "VideoStarted" ? try reply(projection(review), 202) : try unavailable()
@@ -525,7 +536,11 @@ export const consumerVideoApi = Layer.unwrap(effect {
   fork.scoped worker(work, backend)
   return Layer.mergeAll(
     Age.ageRoutes,
-    HttpRouter.add("GET", "/api/consumer/video", reply({ available, models: available ? Provider.videoModels() : [] })),
+    HttpRouter.add("GET", "/api/consumer/video", reply({
+      available,
+      models: available ? Provider.videoModels() : [],
+      durations: available ? Video.videoClipLengths : [],
+    })),
     HttpRouter.add("POST", "/api/consumer/video/quote", provideService(provideService(quote(backend), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(4)), HttpClient.HttpClient, client)),
     HttpRouter.add("POST", jobPath, provideService(provideService(submit(work.locks, backend), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(24)), HttpClient.HttpClient, client)),
     HttpRouter.add("GET", "/api/consumer/video/jobs/:ref", provideService(status(work, backend), HttpClient.HttpClient, client)),
