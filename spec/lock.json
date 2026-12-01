@@ -666,54 +666,58 @@
         "bd757c511edb",
         "113f74cb3f57"
       ],
+      "Story: Generate a private video with credits / A video quote and submission use the selected clip length": [
+        "6421ea08933b",
+        "9f367298edfd"
+      ],
       "Story: Generate a private video with credits / A video job begins empty and keeps only submission and delivery metadata": [
-        "72499ad420bc",
-        "1a3c6aae71bd"
+        "4a472fc6d5ee",
+        "a3136b08d1ba"
       ],
       "Story: Generate a private video with credits / A job can be claimed for submission only once with the wallet's quoted ceiling": [
         "69a3198346c7",
         "80a8f3054801",
-        "817414d1ba6e"
+        "349e4608d3ec"
       ],
       "Story: Generate a private video with credits / A provider's acknowledgement makes a submitted job available for polling": [
         "100dd77be885",
         "dbc59f10de4b",
-        "817414d1ba6e"
+        "349e4608d3ec"
       ],
       "Story: Generate a private video with credits / An uncertain submission or delivery goes to review": [
         "0fedb80da6b7",
         "da3977451b94",
-        "817414d1ba6e"
+        "349e4608d3ec"
       ],
       "Story: Generate a private video with credits / A confirmed no-charge failure ends the job": [
         "f6cb21550534",
         "008df1eaecbd",
-        "f553e5532c36"
+        "b5bdd23aafe1"
       ],
       "Story: Generate a private video with credits / A verified result settles once at or below the quoted ceiling": [
         "1626a70a327b",
         "4150a3458e27",
-        "817414d1ba6e"
+        "349e4608d3ec"
       ],
       "Story: Generate a private video with credits / An artifact expires without changing the paid amount": [
         "81d1528b62a5",
         "d532eb0ddfb5",
-        "817414d1ba6e"
+        "349e4608d3ec"
       ],
       "Story: Generate a private video with credits / Every recorded charge stays within the accepted quote": [
         "e3b0c44298fc",
         "237d8bf1ba6a",
-        "817414d1ba6e"
+        "349e4608d3ec"
       ],
       "Story: Generate a private video with credits / A claimed job keeps its identity and quote": [
         "e3b0c44298fc",
         "1ddb80e6feda",
-        "817414d1ba6e"
+        "349e4608d3ec"
       ],
       "Story: Generate a private video with credits / A video can become ready, expire, fail without a charge, or require review": [
         "e3b0c44298fc",
         "e3a1d9935bc7",
-        "45aff5c582c2"
+        "ca5b2b364678"
       ]
     },
     "spec/app/models.md": {
@@ -938,7 +942,7 @@
         "cf0552327a84"
       ],
       "Story: Erase what the workspace keeps / Clearing drops every thread and unopens the open one": [
-        "d0819aa16de4",
+        "57e6beacbeaf",
         "fcbc5c726c7e",
         "8ec4f51d1c8c"
       ],
@@ -1613,12 +1617,23 @@
         "bac526c07162"
       ],
       "## Story: Create from one composer": [
-        "fb2c1512e4e1"
+        "df7b82e140ae"
       ],
       "Story: Create from one composer / Each composer tool has a link that reopens it": [
         "2c5d952285f4",
         "c83d000c41cb",
         "bac526c07162"
+      ],
+      "## Story: Reopen my generated media": [
+        "d55d7bf7c777"
+      ],
+      "Story: Reopen my generated media / Gallery retention follows the workspace history choice": [
+        "352ccc7394a2",
+        "4ac51ff7b45b"
+      ],
+      "Story: Reopen my generated media / Only the active wallet can reopen unexpired gallery media": [
+        "0c83734c8541",
+        "356e8f5ad73c"
       ]
     },
     "spec/app/session.md": {
