@@ -1,3 +1,4 @@
+// spec/app/console/chat.md, "Story: Converse with a model"
 import { readDeviceValue, writeDeviceValue } from "../../device-store.vibe";
 import { CopyButton } from "../../../components/CopyButton.tsx";
 import { Effect, Exit } from "effect";
@@ -1173,7 +1174,6 @@ function SignedChat({ login, ...props }: ChatPlaygroundProps & { login: PrivateC
 export type ChatSectionProps = { notices?: ReactNode; composer?: ChatComposer | null; surface?: ChatSurface };
 
 /**
- * @model spec/app/console/chat.md
  * @design packages/design-system/design.md#layout-and-effects
  */
 export function ChatSection({ notices, composer, surface = "developer" }: ChatSectionProps) {
