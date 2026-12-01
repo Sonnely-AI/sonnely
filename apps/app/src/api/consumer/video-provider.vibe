@@ -4,14 +4,18 @@ import { FetchHttpClient, HttpClient, HttpClientRequest, type HttpClientResponse
 const api = "https://developer.nureta.ai/api/v3"
 const tasks = api + "/contents/generations/tasks"
 const seconds = 5
-const clipModel = { id: "seahorse-480p", name: "Seahorse 480p" }
+const clipModels = [
+  { id: "seahorse-480p", name: "Seahorse 480p" },
+  { id: "seahorse-720p", name: "Seahorse 720p" },
+  { id: "seahorse-1080p", name: "Seahorse 1080p" },
+] as const
 const maxVideoBytes = 16 * 1024 * 1024
 const metadataBytes = 64 * 1024
 const taskIdPattern = /^cgt-[A-Za-z0-9_-]{1,124}$/
 export const promptCharacterLimit = 2_500
 
 export type VideoBackend = { apiKey: Redacted.Redacted<string>; mediaOrigin: string }
-export type VideoModel = typeof clipModel
+export type VideoModel = (typeof clipModels)[number]
 
 schema VideoTicket {
   provider: "nureta"
@@ -55,11 +59,11 @@ const requestOptions: RequestInit = { cache: "no-store", redirect: "error", cred
 error InvalidProviderResponse {}
 
 export function videoModels() {
-  return [clipModel]
+  return clipModels
 }
 
 export function resolveVideoModel(id: string | undefined) {
-  return id == undefined || id == clipModel.id ? clipModel : undefined
+  return id == undefined ? clipModels[0] : clipModels.find((model) => model.id == id)
 }
 
 function micros(usd: number | undefined) {

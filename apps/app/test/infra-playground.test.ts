@@ -269,12 +269,17 @@ describe("playground inference honesty", () => {
 });
 
 const videoPath = "/api/consumer/video";
-const videoModel = "seahorse-480p";
+const offeredVideoModels = [
+  { id: "seahorse-480p", name: "Seahorse 480p", price: 0.18, charge: 198_000 },
+  { id: "seahorse-720p", name: "Seahorse 720p", price: 0.25, charge: 275_000 },
+  { id: "seahorse-1080p", name: "Seahorse 1080p", price: 0.5, charge: 550_000 },
+] as const;
+const [defaultVideoModel, selectedVideoModel] = offeredVideoModels;
+const directSeedanceModel = { id: "seedance2.0-fast", price: 0.1 };
 const clip = new Uint8Array([0, 0, 0, 24, ...new TextEncoder().encode("ftypisom"), 0, 0, 2, 0, ...new TextEncoder().encode("isomiso2")]);
-const acceptedPrice = 198_000;
+const acceptedPrice = defaultVideoModel.charge;
 const fundedBalance = 1_000_000;
 const videoPrompt = "A paper boat drifting across a sunlit stream";
-const nuretaPrice = 0.18;
 const nuretaModelsUrl = "https://developer.nureta.ai/api/v3/models";
 const nuretaTasksUrl = "https://developer.nureta.ai/api/v3/contents/generations/tasks";
 const nuretaMediaOrigin = "https://media.nureta.test";
@@ -286,7 +291,7 @@ const nuretaCreateCall = {
   url: nuretaTasksUrl,
   method: "POST",
   authorization: nuretaAuthorization,
-  body: { model: videoModel, content: [{ type: "text", text: videoPrompt }], duration: 5, ratio: "16:9" },
+  body: { model: defaultVideoModel.id, content: [{ type: "text", text: videoPrompt }], duration: 5, ratio: "16:9" },
 };
 const videoAvailability = z.strictObject({
   available: z.boolean(),
@@ -409,7 +414,8 @@ function stubVideoProvider({ ambiguousSubmission = false, result = { status: "ru
 } = {}) {
   const id = "cgt-20261130-video-test";
   const taskUrl = nuretaTasksUrl + "/" + id;
-  const usage = { price_usd: nuretaPrice };
+  const catalog = [...offeredVideoModels, directSeedanceModel];
+  let usage: { price_usd: number } = { price_usd: defaultVideoModel.price };
   const calls: VideoProviderCall[] = [];
   const fetch: typeof globalThis.fetch = async (input, init) => {
     const request = new Request(input, init);
@@ -422,9 +428,13 @@ function stubVideoProvider({ ambiguousSubmission = false, result = { status: "ru
       ...(body === undefined ? {} : { body }),
     });
     if (url === nuretaModelsUrl && method === "GET") {
-      return Response.json({ models: [{ id: videoModel, prices: { "5": nuretaPrice } }] });
+      return Response.json({ models: catalog.map(({ id, price }) => ({ id, prices: { "5": price } })) });
     }
     if (url === nuretaTasksUrl && method === "POST") {
+      const { model } = z.object({ model: z.string() }).parse(body);
+      const offered = catalog.find(({ id }) => id === model);
+      if (offered === undefined) return new Response(null, { status: 404 });
+      usage = { price_usd: offered.price };
       return ambiguousSubmission
         ? Response.json({ error: "Provider response lost" }, { status: 500 })
         : Response.json({ id, status: "queued", usage }, { status: 201 });
@@ -483,30 +493,35 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
     const dir = prepareApp(seedPlaygroundCredit);
     const ref = crypto.randomUUID();
     const path = "/jobs/" + ref;
-    const body = { ref, wallet, prompt: videoPrompt, maxCharge: acceptedPrice, model: videoModel };
-    const unlisted = "unlisted-video-model";
+    const { id: model, charge } = selectedVideoModel;
+    const body = { ref, wallet, prompt: videoPrompt, maxCharge: charge, model };
+    const unlisted = directSeedanceModel.id;
     const first = openApp(dir, provider.fetch);
     try {
       const availability = await videoRequest(first.handler);
       const unsigned = await videoRequest(first.handler, "/quote", { session: "", body: {} });
       const legacyQuote = await videoRequest(first.handler, "/quote", { body: {} });
-      const quote = await videoRequest(first.handler, "/quote", { body: { model: videoModel } });
+      const quotes = [];
+      for (const { id } of offeredVideoModels) {
+        const quote = await videoRequest(first.handler, "/quote", { body: { model: id } });
+        quotes.push([quote.status, videoQuote.parse(await quote.json())]);
+      }
       const unlistedQuote = await videoRequest(first.handler, "/quote", { body: { model: unlisted } });
       const switched = await videoRequest(first.handler, "/jobs", { session: anotherToken, body });
       const insufficient = await videoRequest(first.handler, "/jobs", { session: anotherToken, body: { ...body, wallet: anotherWallet } });
-      const stale = await videoRequest(first.handler, "/jobs", { body: { ...body, maxCharge: acceptedPrice - 1 } });
+      const stale = await videoRequest(first.handler, "/jobs", { body: { ...body, maxCharge: charge - 1 } });
       const unlistedOrder = await videoRequest(first.handler, "/jobs", { body: { ...body, model: unlisted } });
       expect({
         availability: [availability.status, videoAvailability.parse(await availability.json())],
-        quotes: [[legacyQuote.status, videoQuote.parse(await legacyQuote.json())], [quote.status, videoQuote.parse(await quote.json())]],
+        quotes: [[legacyQuote.status, videoQuote.parse(await legacyQuote.json())], ...quotes],
         rejected: [unsigned.status, unlistedQuote.status, switched.status, insufficient.status, stale.status, unlistedOrder.status],
         upstream: provider.calls,
         ledger: readPlaygroundLedger(dir),
       }).toEqual({
-        availability: [200, { available: true, models: [{ id: videoModel, name: "Seahorse 480p" }] }],
-        quotes: [[200, { maxCharge: acceptedPrice }], [200, { maxCharge: acceptedPrice, model: videoModel }]],
+        availability: [200, { available: true, models: offeredVideoModels.map(({ id, name }) => ({ id, name })) }],
+        quotes: [[200, { maxCharge: acceptedPrice }], ...offeredVideoModels.map(({ id, charge }) => [200, { maxCharge: charge, model: id }])],
         rejected: [401, 400, 409, 402, 409, 400],
-        upstream: Array.from({ length: 4 }, () => nuretaQuoteCall),
+        upstream: Array.from({ length: 6 }, () => nuretaQuoteCall),
         ledger: { balance: fundedBalance, entries: [] },
       });
       const submitted = await videoRequest(first.handler, "/jobs", { body });
@@ -523,7 +538,7 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
         state: { ref, stage: "pending" },
         poll: { ref, stage: "pending" },
         media: 404,
-        ledger: { balance: fundedBalance - acceptedPrice, entries: [{ wallet, kind: "Reserve", amount: acceptedPrice }] },
+        ledger: { balance: fundedBalance - charge, entries: [{ wallet, kind: "Reserve", amount: charge }] },
       });
     } finally {
       await first.dispose();
@@ -535,7 +550,7 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
     const repeated = await videoRequest(resumed.handler, "/jobs", { body });
     expect(videoState.parse(await repeated.json()).ref).toBe(ref);
 
-    const ready = { ref, stage: "ready", charge: acceptedPrice };
+    const ready = { ref, stage: "ready", charge };
     await expect.poll(async () => videoState.parse(await (await videoRequest(resumed.handler, path)).json())).toEqual(ready);
     const again = await videoRequest(resumed.handler, path);
     const otherState = await videoRequest(resumed.handler, path, { session: anotherToken });
@@ -562,16 +577,16 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
       range: [206, "bytes 4-7/" + clip.length, "ftyp"],
       pollAuthorizations: new Set([nuretaAuthorization]),
       providerChanges: [
-        nuretaCreateCall,
+        { ...nuretaCreateCall, body: { ...nuretaCreateCall.body, model } },
         { url: signedClipUrl, method: "GET", authorization: null },
         { url: provider.taskUrl, method: "DELETE", authorization: nuretaAuthorization },
       ],
       ledger: {
-        balance: fundedBalance - acceptedPrice,
+        balance: fundedBalance - charge,
         entries: [
-          { wallet, kind: "Reserve", amount: acceptedPrice },
-          { wallet, kind: "Release", amount: acceptedPrice },
-          { wallet, kind: "Charge", amount: acceptedPrice },
+          { wallet, kind: "Reserve", amount: charge },
+          { wallet, kind: "Release", amount: charge },
+          { wallet, kind: "Charge", amount: charge },
         ],
       },
     });
