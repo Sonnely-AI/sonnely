@@ -648,7 +648,11 @@
         "047c8fef4a20"
       ],
       "## Story: Generate a private video with credits": [
-        "88cbbd732f30"
+        "62d896c05bd0"
+      ],
+      "Story: Generate a private video with credits / A video age confirmation belongs to the wallet that accepted it": [
+        "bd757c511edb",
+        "113f74cb3f57"
       ],
       "Story: Generate a private video with credits / A video job begins empty and keeps only submission and delivery metadata": [
         "72499ad420bc",

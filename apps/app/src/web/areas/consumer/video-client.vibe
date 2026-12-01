@@ -1,4 +1,4 @@
-// spec/app/nav.md, "Story: Move around"; spec/app/billing/ledger.md, "Story: Move credit"
+// spec/app/gateway/index.md, "Story: Generate a private video with credits"; spec/app/nav.md, "Story: Move around"; spec/app/billing/ledger.md, "Story: Move credit"
 import { z } from "zod"
 import { browserJson } from "../../browser-transport.vibe"
 import { readDeviceValue, writeDeviceValue } from "../../device-store.vibe"
@@ -11,6 +11,9 @@ const modelId = z.string().min(1)
 const modelSchema = z.object({ id: modelId, name: z.string().min(1) })
 const capabilitySchema = z.object({ available: z.boolean(), models: z.array(modelSchema) })
 const quoteSchema = z.object({ maxCharge: price, model: modelId })
+const ageStatusSchema = z.object({ status: z.enum(["required", "confirmed"]) })
+const ageConfirmedSchema = z.object({ status: z.literal("confirmed") })
+export type VideoAge = z.infer<typeof ageStatusSchema>
 export type VideoModel = z.infer<typeof modelSchema>
 export type VideoQuote = z.infer<typeof quoteSchema>
 const jobSchema = z.object({
@@ -43,6 +46,14 @@ async function requestVideo<T>(path: string, schema: z.ZodType<T>, signal: Abort
 
 export function videoCapability(signal: AbortSignal) {
   return requestVideo("", capabilitySchema, signal)
+}
+
+export function videoAge(signal: AbortSignal) {
+  return requestVideo("/age", ageStatusSchema, signal)
+}
+
+export function confirmVideoAge(signal: AbortSignal) {
+  return requestVideo("/age", ageConfirmedSchema, signal, { confirmed: true })
 }
 
 export async function videoQuote(model: string, signal: AbortSignal) {

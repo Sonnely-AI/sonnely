@@ -355,6 +355,22 @@ window. If the old instance has not released the lock by then, the replacement f
 instead of splitting writes; once the release happens, the waiting boot continues immediately.
 The container healthcheck start period is longer than that handover window.
 
+### Video
+
+The Video tool offers three Nureta Seahorse resolutions. It adds Sonnely's
+10% markup to the live five-second provider quote. The Chat composer asks
+the signed-in wallet to confirm that its user is at least 18. Sonnely
+keeps a dated wallet record of that declaration.
+
+To enable generation, set `SONNELY_NURETA_API_KEY` and
+`SONNELY_NURETA_MEDIA_ORIGIN` in the deployment's secret manager. The
+media origin must match the exact HTTPS origin of Nureta's signed video
+downloads. Sign in with a funded wallet, accept the age statement and
+current terms, select a model, and accept its quote. Generate a neutral clip
+and compare the quote with the wallet charge and playback result. Use
+[Nureta's developer guide](https://nureta.ai/en/guide/nsfw-video-generation-api)
+for provider pricing and content rules.
+
 ## Layout
 
 | Path | What |

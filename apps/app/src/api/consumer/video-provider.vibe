@@ -1,65 +1,102 @@
 // spec/app/gateway/index.md, "Story: Generate a private video with credits"
 import { FetchHttpClient, HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/http"
 
-const api = "https://api.venice.ai/api/v1/video/"
-const defaultVideoModel = {
-  id: "longcat-distilled-text-to-video",
-  name: "LongCat Distilled",
-  options: { duration: "5s", resolution: "720p", aspect_ratio: "16:9" },
-}
-const models = [defaultVideoModel]
-export type VideoModel = (typeof models)[number]
-
-export function videoModels() {
-  return models.map(({ id, name }) => ({ id, name }))
-}
-
-export function resolveVideoModel(id: string | undefined) {
-  return id == undefined ? defaultVideoModel : models.find((model) => model.id == id)
-}
+const api = "https://developer.nureta.ai/api/v3"
+const tasks = api + "/contents/generations/tasks"
+const seconds = 5
+const clipModels = [
+  { id: "seahorse-480p", name: "Seahorse 480p" },
+  { id: "seahorse-720p", name: "Seahorse 720p" },
+  { id: "seahorse-1080p", name: "Seahorse 1080p" },
+] as const
 const maxVideoBytes = 16 * 1024 * 1024
-const metadataBytes = 16 * 1024
-const queueIdPattern = /^[A-Za-z0-9_-]{1,128}$/
+const metadataBytes = 64 * 1024
+const taskIdPattern = /^cgt-[A-Za-z0-9_-]{1,124}$/
 export const promptCharacterLimit = 2_500
 
-export type VideoTicket = { queueId: string; model?: string; downloadUrl?: string }
+export type VideoBackend = { apiKey: Redacted.Redacted<string>; mediaOrigin: string }
+export type VideoModel = (typeof clipModels)[number]
 
-type QueueOutcome = { kind: "queued"; ticket: VideoTicket } | { kind: "rejected" } | { kind: "unknown" }
-type RetrieveOutcome = { kind: "ready"; bytes: Uint8Array } | { kind: "pending" } | { kind: "unknown" }
-
-schema Quoted { quote: number }
-schema QueueResponse {
-  model: string
-  queue_id: string
-  download_url?: string
+schema VideoTicket {
+  provider: "nureta"
+  taskId: string
+  quotedMicros: number
 }
-schema PollResponse { status: string }
 
-const readQuote = Schema.decodeUnknownOption(Quoted)
-const readQueue = Schema.decodeUnknownOption(QueueResponse)
-const readPending = Schema.decodeUnknownOption(PollResponse)
+schema ModelPrice {
+  id: string
+  prices: Record<string, number>
+}
+
+schema Catalog {
+  models: ModelPrice[]
+}
+
+schema Usage {
+  price_usd: number
+  refunded?: boolean
+}
+
+schema ResultMedia {
+  video_url?: string
+}
+
+schema TaskView {
+  id: string
+  status: string
+  usage: Usage
+  content?: ResultMedia
+}
+
+type QueueOutcome = { kind: "queued"; ticket: VideoTicket; review: boolean } | { kind: "rejected" } | { kind: "unknown" }
+type RetrieveOutcome = { kind: "ready"; bytes: Uint8Array } | { kind: "pending" } | { kind: "refunded" } | { kind: "review" }
+
+const readCatalog = Schema.decodeUnknownOption(Catalog)
+const readTask = Schema.decodeUnknownOption(TaskView)
+const readTicket = Schema.decodeUnknownOption(VideoTicket)
+const requestOptions: RequestInit = { cache: "no-store", redirect: "error", credentials: "omit" }
 
 error InvalidProviderResponse {}
 
-function shareUrl(value: string) {
+export function videoModels() {
+  return clipModels
+}
+
+export function resolveVideoModel(id: string | undefined) {
+  return id == undefined ? clipModels[0] : clipModels.find((model) => model.id == id)
+}
+
+function micros(usd: number | undefined) {
+  return usd != undefined && Number.isFinite(usd) && usd > 0 && usd <= 10 ? Math.round(usd * 1_000_000) : undefined
+}
+
+export function decodeVideoTicket(raw: unknown) {
+  const ticket = Option.getOrUndefined(readTicket(raw))
+  return ticket != undefined && taskIdPattern.test(ticket.taskId) && Number.isSafeInteger(ticket.quotedMicros) &&
+    ticket.quotedMicros > 0 && ticket.quotedMicros <= 10_000_000 ? ticket : undefined
+}
+
+function httpsUrl(value: string) {
   try {
     const url = new URL(value)
-    return url.protocol == "https:" && url.hostname == "private-share.venice.ai" &&
-      url.port == "" && url.username == "" && url.password == "" && url.hash == "" &&
-      url.pathname.startsWith("/v1/share/read/") && value.length <= 4096 ? url.toString() : undefined
+    return url.protocol == "https:" && url.port == "" && url.username == "" && url.password == "" && url.hash == "" &&
+      value.length <= 4096 ? url : undefined
   } catch {
     return undefined
   }
 }
 
-function fill(chunks: Uint8Array[], length: number) {
-  const bytes = new Uint8Array(length)
-  let position = 0
-  for (const chunk of chunks) {
-    bytes.set(chunk, position)
-    position += chunk.length
-  }
-  return bytes
+export effect function videoBackend() {
+  const apiKey = (Config.withDefault(Config.String("SONNELY_NURETA_API_KEY"), "") catch () => "").trim()
+  const origin = (Config.withDefault(Config.String("SONNELY_NURETA_MEDIA_ORIGIN"), "") catch () => "").trim()
+  const url = httpsUrl(origin)
+  return apiKey != "" && url != undefined && url.pathname == "/" && url.search == ""
+    ? { apiKey: Redacted.make(apiKey), mediaOrigin: url.origin }
+    : undefined
+}
+
+function authorization({ apiKey }: VideoBackend) {
+  return { authorization: "Bearer " + Redacted.value(apiKey) }
 }
 
 effect function boundedBody(response: HttpClientResponse.HttpClientResponse, limit: number) {
@@ -72,7 +109,13 @@ effect function boundedBody(response: HttpClientResponse.HttpClientResponse, lim
     if (size > limit) throw new InvalidProviderResponse()
     chunks.push(chunk)
   })
-  return fill(chunks, size)
+  const bytes = new Uint8Array(size)
+  let position = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, position)
+    position += chunk.length
+  }
+  return bytes
 }
 
 effect function payload(response: HttpClientResponse.HttpClientResponse) {
@@ -80,81 +123,66 @@ effect function payload(response: HttpClientResponse.HttpClientResponse) {
   return try Effect.try(() => JSON.parse(new TextDecoder().decode(bytes)))
 }
 
-export effect function quoteVideo(key: string, model: VideoModel) {
-  provide FetchHttpClient.RequestInit = { cache: "no-store", redirect: "error" }, HttpClient.TracerPropagationEnabled = false {
+export effect function quoteVideo(model: VideoModel) {
+  provide FetchHttpClient.RequestInit = requestOptions, HttpClient.TracerDisabledWhen = () => true {
     return try timeout(scoped(effect {
       const client = HttpClient.withScope(try HttpClient.HttpClient)
-      const request = try HttpClientRequest.bodyJson(HttpClientRequest.post(api + "quote", {
-        headers: { authorization: "Bearer " + key },
-      }), { ...model.options, model: model.id })
-      const response = try client.execute(request)
+      const response = try client.get(api + "/models")
       if (response.status != 200) throw new InvalidProviderResponse()
-      const body = Option.getOrUndefined(readQuote(try payload(response)))
-      if (body == undefined || !Number.isFinite(body.quote) || body.quote <= 0 || body.quote > 10) throw new InvalidProviderResponse()
-      return Math.ceil(body.quote * 1_000_000)
+      const catalog = Option.getOrUndefined(readCatalog(try payload(response)))
+      return micros(catalog?.models.find(({ id }) => id == model.id)?.prices[seconds])
     }), "12 seconds")
   }
 }
 
-export effect function queueVideo(key: string, model: VideoModel, prompt: string): QueueOutcome!unknown!HttpClient.HttpClient {
-  provide FetchHttpClient.RequestInit = { cache: "no-store", redirect: "error" }, HttpClient.TracerPropagationEnabled = false {
+export effect function queueVideo(backend: VideoBackend, model: VideoModel, prompt: string, quotedMicros: number): QueueOutcome!unknown!HttpClient.HttpClient {
+  provide FetchHttpClient.RequestInit = requestOptions, HttpClient.TracerDisabledWhen = () => true {
     return try timeout(scoped(effect {
       const client = HttpClient.withScope(try HttpClient.HttpClient)
-      const request = try HttpClientRequest.bodyJson(HttpClientRequest.post(api + "queue", {
-        headers: { authorization: "Bearer " + key },
-      }), { ...model.options, model: model.id, prompt })
+      const request = try HttpClientRequest.bodyJson(HttpClientRequest.post(tasks, { headers: authorization(backend) }), {
+        model: model.id, content: [{ type: "text", text: prompt }], duration: seconds, ratio: "16:9",
+      })
       const response = try client.execute(request)
-      if ([400, 401, 402, 403, 404, 413, 429].includes(response.status)) return { kind: "rejected" } as const
-      if (response.status != 200) return { kind: "unknown" } as const
-      const body = Option.getOrUndefined(readQueue(try payload(response)))
-      if (body == undefined || body.model != model.id || !queueIdPattern.test(body.queue_id)) return { kind: "unknown" } as const
-      const downloadUrl = body.download_url == undefined ? undefined : shareUrl(body.download_url)
-      if (body.download_url != undefined && downloadUrl == undefined) return { kind: "unknown" } as const
-      return { kind: "queued", ticket: { queueId: body.queue_id, model: model.id, ...(downloadUrl == undefined ? {} : { downloadUrl }) } } as const
+      if ([400, 401, 403, 404, 413, 422, 429].includes(response.status)) return { kind: "rejected" } as const
+      if (response.status != 201) return { kind: "unknown" } as const
+      const raw = try payload(response)
+      const task = Option.getOrUndefined(readTask(raw))
+      if (task == undefined || !taskIdPattern.test(task.id)) return { kind: "unknown" } as const
+      return {
+        kind: "queued",
+        ticket: { provider: "nureta", taskId: task.id, quotedMicros },
+        review: micros(task.usage.price_usd) != quotedMicros,
+      } as const
     }), "20 seconds")
   }
 }
 
-function isVideo(response: HttpClientResponse.HttpClientResponse) {
-  return response.status == 200 && response.headers["content-type"]?.split(";")[0]?.trim() == "video/mp4"
-}
-
-export effect function retrieveVideo(key: string, ticket: VideoTicket): RetrieveOutcome!unknown!HttpClient.HttpClient {
-  const model = resolveVideoModel(ticket.model)
-  if (!model || !queueIdPattern.test(ticket.queueId)) return { kind: "unknown" }
-  provide FetchHttpClient.RequestInit = { cache: "no-store", redirect: "error" }, HttpClient.TracerPropagationEnabled = false {
+export effect function retrieveVideo(backend: VideoBackend, ticket: VideoTicket): RetrieveOutcome!unknown!HttpClient.HttpClient {
+  provide FetchHttpClient.RequestInit = requestOptions, HttpClient.TracerDisabledWhen = () => true {
     return try timeout(scoped(effect {
       const client = HttpClient.withScope(try HttpClient.HttpClient)
-      const request = try HttpClientRequest.bodyJson(HttpClientRequest.post(api + "retrieve", {
-        headers: { authorization: "Bearer " + key },
-      }), { model: model.id, queue_id: ticket.queueId, delete_media_on_completion: false })
-      const response = try client.execute(request)
-      if (isVideo(response)) return { kind: "ready", bytes: try boundedBody(response, maxVideoBytes) } as const
-      if (response.status != 200 || !response.headers["content-type"]?.startsWith("application/json")) return { kind: "unknown" } as const
-      const body = Option.getOrUndefined(readPending(try payload(response)))
-      if (body?.status == "PROCESSING") return { kind: "pending" } as const
-      const url = ticket.downloadUrl == undefined ? undefined : shareUrl(ticket.downloadUrl)
-      if (body?.status != "COMPLETED" || url == undefined) return { kind: "unknown" } as const
-      const downloaded = try client.get(url)
-      if (!isVideo(downloaded)) return { kind: "unknown" } as const
-      return { kind: "ready", bytes: try boundedBody(downloaded, maxVideoBytes) } as const
+      const response = try client.get(tasks + "/" + ticket.taskId, { headers: authorization(backend) })
+      if (response.status != 200) throw new InvalidProviderResponse()
+      const task = Option.getOrUndefined(readTask(try payload(response)))
+      if (task == undefined || task.id != ticket.taskId) return { kind: "review" } as const
+      if ((task.status == "failed" || task.status == "cancelled") && task.usage.refunded == true) return { kind: "refunded" } as const
+      if (micros(task.usage.price_usd) != ticket.quotedMicros || task.usage.refunded == true) return { kind: "review" } as const
+      if (task.status == "queued" || task.status == "running") return { kind: "pending" } as const
+      const url = task.content?.video_url == undefined ? undefined : httpsUrl(task.content.video_url)
+      if (task.status != "succeeded" || url == undefined || url.origin != backend.mediaOrigin) return { kind: "review" } as const
+      const media = try client.get(url.toString())
+      if (media.status != 200 || media.headers["content-type"]?.split(";")[0]?.trim() != "video/mp4") throw new InvalidProviderResponse()
+      return { kind: "ready", bytes: try boundedBody(media, maxVideoBytes) } as const
     }), "30 seconds")
   }
 }
 
-export effect function completeVideo(key: string, ticket: VideoTicket) {
-  const model = resolveVideoModel(ticket.model)
-  if (!model || !queueIdPattern.test(ticket.queueId)) throw new InvalidProviderResponse()
-  provide FetchHttpClient.RequestInit = { cache: "no-store", redirect: "error" }, HttpClient.TracerPropagationEnabled = false {
-    try timeout(scoped(effect {
+export effect function completeVideo(backend: VideoBackend, ticket: VideoTicket) {
+  provide FetchHttpClient.RequestInit = requestOptions, HttpClient.TracerDisabledWhen = () => true {
+    return try timeout(scoped(effect {
       const client = HttpClient.withScope(try HttpClient.HttpClient)
-      const url = ticket.downloadUrl == undefined ? undefined : shareUrl(ticket.downloadUrl)
-      if (url != undefined) client.del(url) catch () => undefined
-      const request = try HttpClientRequest.bodyJson(HttpClientRequest.post(api + "complete", {
-        headers: { authorization: "Bearer " + key },
-      }), { model: model.id, queue_id: ticket.queueId })
-      const result = try client.execute(request)
-      if (result.status != 200 && result.status != 404) throw new InvalidProviderResponse()
+      const result = try client.del(tasks + "/" + ticket.taskId, { headers: authorization(backend) })
+      return result.status == 200 || result.status == 404
     }), "12 seconds")
   }
 }
