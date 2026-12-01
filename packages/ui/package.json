@@ -23,9 +23,11 @@
   "dependencies": {
     "@radix-ui/react-checkbox": "catalog:",
     "@radix-ui/react-dialog": "catalog:",
+    "@radix-ui/react-dropdown-menu": "catalog:",
     "@radix-ui/react-label": "catalog:",
     "@radix-ui/react-progress": "catalog:",
     "@radix-ui/react-slot": "catalog:",
+    "@shadcn/react": "0.3.1",
     "class-variance-authority": "catalog:",
     "clsx": "catalog:",
     "tailwind-merge": "catalog:"

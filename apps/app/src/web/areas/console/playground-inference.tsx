@@ -3,7 +3,8 @@ import { CopyButton } from "../../../components/CopyButton.tsx";
 import { createPortal } from "react-dom";
 import { ArrowRight, FileUp, History } from "lucide-react";
 import { useId, useRef, useState, type FormEvent, type Ref } from "react";
-import { cn, Select, Alert, Button, Input, Textarea } from "@repo/ui";
+import { Alert, Attachment, Button, Input, InputGroup, InputGroupTextarea, cn } from "@repo/ui";
+import { ModelSelector } from "../../model-selector.tsx";
 import { providerIds, providerNames, specializedRoutes } from "./playground-data.ts";
 import { PlaygroundResultContent } from "./playground-result-content.tsx";
 import { performPlaygroundRequest, workloadOptions, type Result, type Workload } from "./playground-request.vibe";
@@ -92,9 +93,7 @@ const playgroundEditorTitleClass = cn("[margin:0_0_1.25rem] flex items-baseline 
 
 const playgroundPaneClass = cn("[min-inline-size:0] flex flex-col [min-block-size:26rem]", ([
   "[[data-console-playground]_&_label]:grid [[data-console-playground]_&_label]:[gap:.375rem] [[data-console-playground]_&_label]:font-550",
-  "[[data-console-playground]_&_select]:[inline-size:100%] [[data-console-playground]_&_select]:[min-inline-size:0] [[data-console-playground]_&_select]:[min-block-size:2.75rem] [[data-console-playground]_&_select]:[font:inherit] [[data-console-playground]_&_select]:font-normal",
   "[[data-console-playground]_&_textarea]:[inline-size:100%] [[data-console-playground]_&_textarea]:[min-inline-size:0] [[data-console-playground]_&_textarea]:[min-block-size:2.75rem] [[data-console-playground]_&_textarea]:[font:inherit] [[data-console-playground]_&_textarea]:font-normal",
-  "[[data-console-playground]_&_input]:[inline-size:100%] [[data-console-playground]_&_input]:[min-inline-size:0] [[data-console-playground]_&_input]:[min-block-size:2.75rem] [[data-console-playground]_&_input]:[font:inherit] [[data-console-playground]_&_input]:font-normal",
   "[[data-console-playground]_&_textarea]:[resize:vertical]",
   "[@media(width<=680px)]:[[data-console-playground]_&]:[min-block-size:0]",
   "[[data-console-playground]_[data-playground-editor]_&]:[min-block-size:0]",
@@ -160,34 +159,42 @@ function RequestFields({
   fileName: string;
   onFileName: (name: string) => void;
 }) {
+  const uploadRef = useRef<HTMLInputElement>(null);
   return (
     <>
       {"field" in workload && (
         <label>
           {workload.field === "query" ? "Search query" : workload.field === "state" ? "State" : workload.field === "prompt" ? "Image prompt" : "Input text"}
-          <Textarea name={workload.field} rows={endpoint === "rerank" || endpoint === "systemone" ? 2 : 6} required disabled={busy} defaultValue={workload.example} className={requestTextareaClass} />
+          <InputGroup>
+            <InputGroupTextarea name={workload.field} rows={endpoint === "rerank" || endpoint === "systemone" ? 2 : 6} required disabled={busy} defaultValue={workload.example} className={requestTextareaClass} />
+          </InputGroup>
         </label>
       )}
       {endpoint === "rerank" && (
         <label>
           Documents, one per line
-          <Textarea name="documents" rows={4} required disabled={busy} defaultValue={"A guide to transaction fees\nHow to resize an image"} className={requestTextareaClass} />
+          <InputGroup>
+            <InputGroupTextarea name="documents" rows={4} required disabled={busy} defaultValue={"A guide to transaction fees\nHow to resize an image"} className={requestTextareaClass} />
+          </InputGroup>
         </label>
       )}
       {endpoint === "systemone" && (
         <label>
           Decision question
-          <Textarea name="question" rows={3} required disabled={busy} defaultValue="Does this request concern billing?" className={requestTextareaClass} />
+          <InputGroup>
+            <InputGroupTextarea name="question" rows={3} required disabled={busy} defaultValue="Does this request concern billing?" className={requestTextareaClass} />
+          </InputGroup>
         </label>
       )}
       {"upload" in workload && (
         <div data-playground-file className={playgroundFileClass}>
-          <label>
+          <label className="relative min-h-11 cursor-pointer items-center rounded-control border border-border bg-background px-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
             <span>
               <FileUp size={18} aria-hidden="true" /> Upload file
             </span>
             <Input
-              className="sr-only"
+              className="absolute inset-0 size-full cursor-pointer opacity-0"
+              ref={uploadRef}
               type="file"
               name={workload.upload}
               accept={workload.accept}
@@ -198,7 +205,14 @@ function RequestFields({
             />
           </label>
           <p id={fileHintId}>{"hint" in workload ? workload.hint : "Maximum file size 2 MB."}</p>
-          {fileName && <p data-playground-file-name>{fileName}</p>}
+          {fileName && <Attachment filename={fileName} data-playground-file-name="" onRemove={busy ? undefined : () => {
+            const input = uploadRef.current;
+            if (input) {
+              input.value = "";
+              input.focus({ preventScroll: true });
+            }
+            onFileName("");
+          }} />}
         </div>
       )}
     </>
@@ -206,7 +220,6 @@ function RequestFields({
 }
 
 function RequestForm({
-  formId,
   endpoint,
   workload,
   busy,
@@ -220,7 +233,6 @@ function RequestForm({
   onStop,
   onSubmit,
 }: {
-  formId: string;
   endpoint: Workload;
   workload: WorkloadOption;
   busy: boolean;
@@ -235,7 +247,7 @@ function RequestForm({
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }) {
   return (
-    <form id={formId} data-playground-request className={playgroundRequestClass} data-playground-entry onSubmit={onSubmit}>
+    <form data-playground-request className={playgroundRequestClass} data-playground-entry onSubmit={onSubmit}>
       <RequestFields endpoint={endpoint} workload={workload} busy={busy} fileHintId={fileHintId} fileName={fileName} onFileName={onFileName} />
       <div data-playground-run-actions className={playgroundRunActionsClass}>
         <div data-playground-route-summary className={playgroundRouteSummaryClass}>
@@ -340,7 +352,6 @@ export function PlaygroundInference({
   controls: HTMLDivElement | null;
 }) {
   const id = useId();
-  const formId = id + "-request";
   const fileHintId = id + "-file-hint";
   const pendingRef = useRef<AbortController | null>(null);
   const [selectedModel, setSelectedModel] = useState("");
@@ -355,7 +366,7 @@ export function PlaygroundInference({
   const [fileName, setFileName] = useState("");
   const workload = workloadOptions[endpoint];
   const routes = specializedRoutes(endpoint);
-  const modelIds = routes.map((route) => route.modelId);
+  const modelIds = [...new Set(routes.map((route) => route.modelId))];
   const model = modelIds.includes(selectedModel) ? selectedModel : (modelIds[0] ?? "");
   const route = routes.find((item) => item.modelId === model);
   const requestPrice = route && route.request >= 0 ? route.request / 1_000_000 : route && route.session >= 0 ? route.session / 1_000_000 : null;
@@ -382,6 +393,7 @@ export function PlaygroundInference({
     event.preventDefault();
     if (blocked || pendingRef.current) return;
     const fields = new FormData(event.currentTarget);
+    fields.set("model", model);
     const input = "field" in workload ? fields.get(workload.field) : null;
     const upload = "upload" in workload ? fields.get(workload.upload) : null;
     const title = (
@@ -422,20 +434,13 @@ export function PlaygroundInference({
       <section data-playground-pane className={playgroundPaneClass} aria-label="Request">
         {controls &&
           createPortal(
-            <div className={"[[data-console-playground]_[data-playground-request-toolbar]_&_select]:[inline-size:min(16rem,_100%)]"} data-playground-model-select>
-              <label>
-                <span className="sr-only">Model</span>
-                <Select name="model" form={formId} value={model} disabled={busy} onChange={(event) => setSelectedModel(event.currentTarget.value)}>
-                  {modelIds.map((id) => (
-                    <option key={id}>{id}</option>
-                  ))}
-                </Select>
-              </label>
+            <div className="min-w-0 max-w-64" data-playground-model-select>
+              <ModelSelector label="Model" choices={modelIds.map((id) => ({ id, name: id }))} selected={model}
+                disabled={busy} emptyLabel="No models available" pick={setSelectedModel} />
             </div>,
             controls,
           )}
         <RequestForm
-          formId={formId}
           endpoint={endpoint}
           workload={workload}
           busy={busy}

@@ -1,10 +1,11 @@
 // spec/app/nav.md, "Story: Create from one composer"
 import { ArrowUpRight, BookOpen } from "lucide-react";
 import { useState } from "react";
-import { Button, Select } from "@repo/ui";
+import { Button } from "@repo/ui";
 import { balanceOf } from "../../../../gen/app__billing__ledger.ts";
 import type { ComposerMode } from "../../../../gen/app__nav.ts";
 import { docAt, searchDocs } from "../../../docs.ts";
+import { ModelSelector } from "../../model-selector.tsx";
 import { useRemote } from "../../remote.ts";
 import { useSession } from "../../session.ts";
 import { ChatSection } from "../console/chat.tsx";
@@ -12,7 +13,7 @@ import { TermsAcceptance, termsVersion } from "../console/terms-acceptance.tsx";
 import { workspacePreferences } from "../console/workspace-preferences.vibe";
 import { useChatImage } from "./chat-image.tsx";
 import { useChatVideo } from "./ConsumerVideo.tsx";
-import type { ChatComposer, MediaComposerTool, MediaModelPicker } from "./composer-tool.ts";
+import type { ChatComposer, MediaComposerTool } from "./composer-tool.ts";
 
 function useDocsTool() {
   const [query, setQuery] = useState("");
@@ -57,21 +58,6 @@ function useDocsTool() {
   };
 }
 
-function ModelSelector({ label, picker }: { label: string; picker: MediaModelPicker }) {
-  return (
-    <Select
-      aria-label={label}
-      className="w-auto min-w-0 max-w-full min-h-11 text-sm"
-      value={picker.selected ?? ""}
-      disabled={picker.disabled || picker.choices.length === 0}
-      onChange={(event) => picker.pick(event.currentTarget.value)}
-    >
-      {picker.choices.length === 0 && <option value="">{picker.emptyLabel}</option>}
-      {picker.choices.map(({ id, name }) => <option value={id} key={id}>{name}</option>)}
-    </Select>
-  );
-}
-
 function ChatWorkspace({ mode, draft, wallet }: Pick<ChatComposer, "mode" | "draft"> & { wallet: string | undefined }) {
   const settings = useRemote("console");
   const crm = useRemote("admin-crm");
@@ -84,8 +70,8 @@ function ChatWorkspace({ mode, draft, wallet }: Pick<ChatComposer, "mode" | "dra
   const docs = useDocsTool();
   const [searchDocsEnabled, setSearchDocsEnabled] = useState(false);
   const selected = mode === "Image" ? image.tool : mode === "Video" ? videoTool : searchDocsEnabled ? docs.tool : undefined;
-  const modelSelector = mode === "Image" ? <ModelSelector label="Image model" picker={image.modelPicker} />
-    : mode === "Video" ? <ModelSelector label="Video model" picker={videoModels} /> : undefined;
+  const modelSelector = mode === "Image" ? <ModelSelector label="Image model" {...image.modelPicker} />
+    : mode === "Video" ? <ModelSelector label="Video model" {...videoModels} /> : undefined;
   const options = mode === "Text" ? (
     <Button type="button" variant={searchDocsEnabled ? "secondary" : "ghost"} size="sm" className="min-h-11 min-w-11 gap-1.5 px-2 text-sm" aria-pressed={searchDocsEnabled} title="Search docs"
       onClick={() => setSearchDocsEnabled(!searchDocsEnabled)}>
