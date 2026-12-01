@@ -1192,19 +1192,19 @@ function SignedChat({ login, ...props }: ChatPlaygroundProps & { login: PrivateC
   return <ChatPlayground local={{ login, view }} {...props} />;
 }
 
-export type ChatSectionProps = { notices?: ReactNode; composer?: ChatComposer | null; surface?: ChatSurface; workspaceLayout?: ChatLayout };
+export type ChatSectionProps = { notices?: ReactNode; composer?: ChatComposer | null; surface?: ChatSurface; workspaceLayout?: ChatLayout; className?: string };
 
 /**
  * @design packages/design-system/design.md#layout-and-effects
  */
-export function ChatSection({ notices, composer, surface = "developer", workspaceLayout }: ChatSectionProps) {
+export function ChatSection({ notices, composer, surface = "developer", workspaceLayout, className }: ChatSectionProps) {
   const { privateChat, revalidating } = useSession();
   const workspace = { notices, surface, composer: composer ?? undefined, workspaceLayout: surface === "consumer" ? workspaceLayout : undefined };
   const chat = privateChat ? <SignedChat login={privateChat} {...workspace} />
     : <ChatPlayground {...workspace} />;
   if (surface === "consumer") {
     return (
-      <div className={cn(consolePlaygroundClass, "flex min-h-0 min-w-0 flex-1 flex-col")} data-console-playground="" hidden={revalidating}>
+      <div className={cn(consolePlaygroundClass, "flex min-h-0 min-w-0 flex-1 flex-col", className)} data-console-playground="" hidden={revalidating}>
         <div key={privateChat?.key} data-playground-chat="" className="flex min-h-0 min-w-0 flex-1 flex-col">
           {chat}
         </div>
@@ -1212,7 +1212,7 @@ export function ChatSection({ notices, composer, surface = "developer", workspac
     );
   }
   return (
-    <div className={consolePlaygroundClass} data-console-playground="" hidden={revalidating}>
+    <div className={cn(consolePlaygroundClass, className)} data-console-playground="" hidden={revalidating}>
       <Playground key={privateChat?.key} signedIn={privateChat !== undefined} notices={notices}>
         {chat}
       </Playground>

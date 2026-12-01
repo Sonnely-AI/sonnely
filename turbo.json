@@ -16,7 +16,7 @@
       "outputs": ["generated/**"]
     },
     "@repo/app#gen": {
-      "dependsOn": ["//#gen", "@repo/ui#gen"],
+      "dependsOn": ["@repo/app#typecheck", "@repo/ui#gen"],
       "outputs": ["generated/**"]
     },
     "build": {
@@ -25,6 +25,10 @@
     },
     "typecheck": {
       "dependsOn": ["gen", "//#gen", "@repo/design-system#build"],
+      "outputs": [".vibe/declarations/**"]
+    },
+    "@repo/app#typecheck": {
+      "dependsOn": ["//#gen", "@repo/design-system#build"],
       "outputs": [".vibe/declarations/**"]
     },
     "test": {

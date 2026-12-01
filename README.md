@@ -152,13 +152,11 @@ service setup or credentials.
 
 ## Vibestack Studio
 
-From the repository root after the frozen install, generate the application and
-shared UI catalogs, then start Studio.
+From the repository root after the frozen install, build the app and its
+Studio catalogs, then start Studio.
 
 ```sh
 pnpm build
-pnpm -C apps/app gen
-pnpm -C packages/ui gen
 pnpm studio --port 0
 ```
 
