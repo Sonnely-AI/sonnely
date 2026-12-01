@@ -469,7 +469,8 @@ export function ConsoleFrame({ section, children }: { section: Section; children
   const bootstrapOperator = Boolean(signedIn && admin.state && roster?.length === 0);
   const role: ConsoleProfile["role"] = operator ? operatorRoles[operator.role] : bootstrapOperator ? "admin" : "member";
   const { crmProfile, saveCrmProfile, saveProfile, chooseTheme, acceptTerms } = workspacePreferences({ wallet: signedIn, settings, crm });
-  const termsRequired = Boolean(signedIn) && crm.state !== undefined && crmProfile?.termsVersion !== termsVersion;
+  const acceptedTerms = crmProfile?.termsVersion === termsVersion && crmProfile.termsAcceptedAt > 0;
+  const termsRequired = Boolean(signedIn) && crm.state !== undefined && !acceptedTerms;
   const profile: ConsoleProfile | null = signedIn
     ? {
         wallet: signedIn,

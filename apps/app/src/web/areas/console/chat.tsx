@@ -22,6 +22,7 @@ import {
   Square,
   Trash2,
   Wallet,
+  X,
 } from "lucide-react";
 import { cn, Alert, Button, Checkbox, Label, Textarea } from "@repo/ui";
 import { Machine } from "../../../../gen/app__console__chat.effect.vibe";
@@ -292,6 +293,10 @@ function keyedMessages(messages: Message[]) {
   });
 }
 
+function focusHistoryPanel(panel: HTMLElement | null) {
+  panel?.focus({ preventScroll: true });
+}
+
 function HistorySidebar({
   activeId,
   busy,
@@ -323,25 +328,36 @@ function HistorySidebar({
   surface: ChatSurface;
   threads: Thread[];
 }) {
+  function dismiss() {
+    onClose();
+    historyButtonRef.current?.focus({ preventScroll: true });
+  }
+
   return (
     <aside
       id="playground-history"
+      ref={open ? focusHistoryPanel : undefined}
+      tabIndex={-1}
       data-chat-part="sessions" className={conversationHistoryClass}
       hidden={!open}
       aria-label="Conversation history"
       onKeyDown={(event) => {
         if (event.key === "Escape") {
           event.stopPropagation();
-          onClose();
-          historyButtonRef.current?.focus();
+          dismiss();
         }
       }}
     >
       <div className="flex items-center justify-between gap-2">
         <strong className="text-[13px] leading-[calc(10/7)]">Conversations</strong>
-        <Button type="button" variant="outline" size="icon" className="size-7" aria-label="New chat" onClick={onNew} disabled={busy}>
-          <Plus size={18} />
-        </Button>
+        <div className="flex items-center gap-1">
+          <Button type="button" variant="outline" size="icon" className="size-11" aria-label="New chat" onClick={onNew} disabled={busy}>
+            <Plus size={18} aria-hidden="true" />
+          </Button>
+          <Button type="button" variant="ghost" size="icon" className="size-11" aria-label="Close history" onClick={dismiss}>
+            <X size={18} aria-hidden="true" />
+          </Button>
+        </div>
       </div>
       <SearchField
         className="mt-4 mb-2.5 [&_input]:mt-4 [&_input]:mb-2.5 [&_input]:text-[13px]"

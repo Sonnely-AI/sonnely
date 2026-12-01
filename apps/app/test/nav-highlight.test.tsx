@@ -201,12 +201,28 @@ it('opens the consumer tools and returns from the developer workspace (spec/app/
     await eventually(() => expectPage(path));
   }
 
+  async function exerciseHistory() {
+    const button = () => el.querySelector<HTMLButtonElement>('button[aria-label="History"]');
+    await eventually(() => expect(button()).not.toBeNull());
+    const trigger = button();
+    if (!trigger) throw new Error("Expected the chat History control");
+    act(() => trigger.click());
+    const panel = el.querySelector<HTMLElement>("#playground-history");
+    expect([panel?.hidden, document.activeElement]).toEqual([false, panel]);
+    act(() => {
+      panel?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect([panel?.hidden, document.activeElement]).toEqual([true, trigger]);
+  }
+
   await follow("/chat");
+  await exerciseHistory();
   await follow("/video");
   await goBack("/chat");
   await goBack("/");
   await follow("/inference");
   await follow("/console/chat");
+  await exerciseHistory();
   await goBack("/inference");
   await goBack("/");
 });
@@ -255,9 +271,30 @@ it("uses browser history between public and console pages", async () => {
   await act(async () => {
     await navigate(runtime, { tag: "Console", section: "Keys", area: "" });
   });
-  await eventually(() => {
-    expect(el.querySelector("nav[aria-label='Workspace navigation'] a[aria-current='page']")?.getAttribute("href")).toBe("/console/keys");
+  const activeWorkspacePath = () => el.querySelector("nav[aria-label='Workspace navigation'] a[aria-current='page']")?.getAttribute("href");
+  await eventually(() => expect(activeWorkspacePath()).toBe("/console/keys"));
+  const jumpTo = el.querySelector<HTMLButtonElement>('button[aria-label^="Jump to"]');
+  if (!jumpTo) throw new Error("Expected the Jump to control");
+  act(() => jumpTo.click());
+  const search = el.querySelector<HTMLInputElement>('dialog[aria-label="Quick navigation"] input[type=search]');
+  if (!search) throw new Error("Expected the workspace search input");
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(search, "Request logs");
+    search.dispatchEvent(new Event("input", { bubbles: true }));
   });
+  act(() => {
+    search.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+  });
+  expect(document.activeElement?.getAttribute("href")).toBe("/console/logs");
+  act(() => {
+    search.focus();
+    search.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  });
+  await eventually(() => expect([location.pathname, activeWorkspacePath()]).toEqual(["/console/logs", "/console/logs"]));
+  act(() => {
+    history.back();
+  });
+  await eventually(() => expect(activeWorkspacePath()).toBe("/console/keys"));
   act(() => {
     history.back();
   });
@@ -324,8 +361,47 @@ it("keeps the API reference mounted when the browser visits a section anchor", a
   }
 });
 
+// spec/app/docs/index.md, "Story: Read the documentation"
+it("dismisses keyboard search and returns to its input", async () => {
+  const { el } = renderApp("/docs");
+  const search = () => el.querySelector<HTMLInputElement>("input[type=search]");
+  await eventually(() => expect(search()).not.toBeNull());
+  const input = search();
+  if (!input) throw new Error("Expected the documentation search input");
+  act(() => {
+    input.focus();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, "Batch inference");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const results = () => el.querySelector("[data-docs-part=search-results]");
+  await eventually(() => expect(results()).not.toBeNull());
+  act(() => {
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+  });
+  expect(results()?.contains(document.activeElement)).toBe(true);
+  act(() => {
+    document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  });
+  expect([results(), document.activeElement, input.value]).toEqual([null, input, "Batch inference"]);
+});
+
+// spec/app/docs/index.md, "Story: Serve the documentation as markdown"
+it("lets the browser open the guide's Markdown URL", async () => {
+  const { el } = renderApp("/docs/quickstart");
+  const link = () => el.querySelector<HTMLAnchorElement>('a[href="/llms.mdx/docs/quickstart/content.md"]');
+  await eventually(() => expect(link()).not.toBeNull());
+  let opensDocument = false;
+  document.addEventListener("click", (event) => {
+    opensDocument = !event.defaultPrevented;
+    event.preventDefault();
+  }, { once: true });
+  act(() => link()?.click());
+  expect(opensDocument).toBe(true);
+});
+
 // spec/app/nav.md, "Story: Move around"
 it.each([
+  ["/404", "/docs"],
   ["/models/near-ai/%", "/models"],
   ["/docs/missing", "/docs"],
 ])("offers recovery for the missing page at %s", async (path, recoveryPath) => {

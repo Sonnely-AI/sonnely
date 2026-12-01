@@ -102,8 +102,10 @@ function attachBrowserNavigation(root: HTMLDivElement, runtime: NavRuntime, path
     const url = new URL(anchor.href, location.href);
     if (url.origin !== location.origin || url.search) return;
     if (url.pathname === location.pathname && url.hash) return;
+    const destination = pageOf(url.pathname);
+    if (destination.tag === "Unknown") return;
     event.preventDefault();
-    void navigate(runtime, pageOf(url.pathname), url.hash);
+    void navigate(runtime, destination, url.hash);
   }, { signal: mounted.signal });
   addEventListener("popstate", (event) => void visitHistory(event), { signal: mounted.signal });
   addEventListener("hashchange", () => {

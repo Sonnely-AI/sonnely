@@ -304,6 +304,7 @@ function Sidebar({ slug, collapsed, onCollapse, onOpenEnd }: { slug: string; col
 }
 
 function SearchDocs() {
+  const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const results = useMemo(() => searchDocs(query).results.slice(0, 8), [query]);
@@ -317,8 +318,15 @@ function SearchDocs() {
           setOpen(false);
         }
       }}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !showResults) return;
+        event.preventDefault();
+        inputRef.current?.focus({ preventScroll: true });
+        setOpen(false);
+      }}
     >
       <SearchField
+        ref={inputRef}
         className="min-h-[34px] bg-popover pe-8 text-[13px]"
         id="docs-search-input"
         value={query}

@@ -20,44 +20,44 @@
         "2186cee1de52"
       ],
       "Story: Keep customer relationship state / Customer profiles are keyed by wallet": [
-        "db607e97ec6f",
-        "b6529d5e18f1",
+        "034a30cb951a",
+        "60df2818a207",
         "f8313c550323"
       ],
       "Story: Keep customer relationship state / The CRM tables start empty": [
         "afd65814e000",
         "6c58c7e06bb0",
-        "475cdbced5d7"
+        "7ffdad9e946a"
       ],
       "Story: Keep customer relationship state / An internal note is appended once": [
         "e3b0c44298fc",
         "c437d61dba8e",
-        "5ed28b17a78b"
+        "5d2b5eabf474"
       ],
       "Story: Keep customer relationship state / A follow-up is created, completed and reopened without losing it": [
         "e3b0c44298fc",
         "8503acc5a20e",
-        "5ed28b17a78b"
+        "5d2b5eabf474"
       ],
       "Story: Keep customer relationship state / Flags are one row per customer and flag": [
         "f991116f754a",
         "4186511da0e3",
-        "5ed28b17a78b"
+        "5d2b5eabf474"
       ],
       "Story: Keep customer relationship state / Saved views belong to their operator": [
         "e3b0c44298fc",
         "0d6dac6b0c7c",
-        "5ed28b17a78b"
+        "5d2b5eabf474"
       ],
       "Story: Keep customer relationship state / A balance adjustment is recorded without overdrawing the balance read": [
         "e3b0c44298fc",
         "9daa274504f1",
-        "5ed28b17a78b"
+        "5d2b5eabf474"
       ],
       "Story: Keep customer relationship state / Relationship work is reachable": [
         "e3b0c44298fc",
         "f00215180a4a",
-        "5ed28b17a78b"
+        "5d2b5eabf474"
       ],
       "## Story: Review customers": [
         "9d7c4ca7b2f2"
@@ -646,6 +646,58 @@
       "Domain / The realtime endpoint takes its dedicated transcription model": [
         "a73c8e827bff",
         "047c8fef4a20"
+      ],
+      "## Story: Generate a private video with credits": [
+        "88cbbd732f30"
+      ],
+      "Story: Generate a private video with credits / A video job begins empty and keeps only submission and delivery metadata": [
+        "72499ad420bc",
+        "1a3c6aae71bd"
+      ],
+      "Story: Generate a private video with credits / A job can be claimed for submission only once with the wallet's quoted ceiling": [
+        "69a3198346c7",
+        "80a8f3054801",
+        "817414d1ba6e"
+      ],
+      "Story: Generate a private video with credits / A provider's acknowledgement makes a submitted job available for polling": [
+        "100dd77be885",
+        "dbc59f10de4b",
+        "817414d1ba6e"
+      ],
+      "Story: Generate a private video with credits / An uncertain submission or delivery goes to review": [
+        "0fedb80da6b7",
+        "da3977451b94",
+        "817414d1ba6e"
+      ],
+      "Story: Generate a private video with credits / A confirmed no-charge failure ends the job": [
+        "f6cb21550534",
+        "008df1eaecbd",
+        "f553e5532c36"
+      ],
+      "Story: Generate a private video with credits / A verified result settles once at or below the quoted ceiling": [
+        "1626a70a327b",
+        "4150a3458e27",
+        "817414d1ba6e"
+      ],
+      "Story: Generate a private video with credits / An artifact expires without changing the paid amount": [
+        "81d1528b62a5",
+        "d532eb0ddfb5",
+        "817414d1ba6e"
+      ],
+      "Story: Generate a private video with credits / Every recorded charge stays within the accepted quote": [
+        "e3b0c44298fc",
+        "237d8bf1ba6a",
+        "817414d1ba6e"
+      ],
+      "Story: Generate a private video with credits / A claimed job keeps its identity and quote": [
+        "e3b0c44298fc",
+        "1ddb80e6feda",
+        "817414d1ba6e"
+      ],
+      "Story: Generate a private video with credits / A video can become ready, expire, fail without a charge, or require review": [
+        "e3b0c44298fc",
+        "e3a1d9935bc7",
+        "45aff5c582c2"
       ]
     },
     "spec/app/models.md": {
@@ -1034,13 +1086,13 @@
       ],
       "Domain / The catalog lists every guide in sidebar order": [
         "5f4c949f216c",
-        "a538eadfa3de",
+        "0529e0a7a11f",
         "b2644373e008"
       ],
       "Domain / The docs a slug names are found in the catalog": [
         "aa5491904f24",
         "6414ed7141e9",
-        "64711d7fb821"
+        "3b6bc18bce1e"
       ],
       "## Story: Read the documentation": [
         "857732ca033e"
@@ -1048,27 +1100,27 @@
       "Story: Read the documentation / Every guide is listed once": [
         "1deed32c5101",
         "07cdc09c1c1a",
-        "4ccb2b5eb613"
+        "559c60a0281b"
       ],
       "Story: Read the documentation / The sidebar leads with the overview": [
         "cf68d9a5bde6",
         "b774c2bf3a71",
-        "4ccb2b5eb613"
+        "559c60a0281b"
       ],
       "Story: Read the documentation / Every guide sits in a named section": [
         "0baaf63e6497",
         "068e26040bf6",
-        "4ccb2b5eb613"
+        "559c60a0281b"
       ],
       "Story: Read the documentation / Each section lists its guides": [
         "da640dd0906a",
         "2164593c4d2c",
-        "4ccb2b5eb613"
+        "559c60a0281b"
       ],
       "Story: Read the documentation / A guide is found by its slug": [
         "e3b0c44298fc",
         "1fc12c476627",
-        "4ccb2b5eb613"
+        "559c60a0281b"
       ],
       "## Story: Move between guides": [
         "7e59cb118b33"
@@ -1076,17 +1128,17 @@
       "Story: Move between guides / Previous and next follow the catalog order": [
         "dd17af011d87",
         "70aa77234e30",
-        "4ccb2b5eb613"
+        "559c60a0281b"
       ],
       "Story: Move between guides / The ends of the catalog have no neighbour": [
         "e3b0c44298fc",
         "9f64180365d3",
-        "64711d7fb821"
+        "3b6bc18bce1e"
       ],
       "Story: Move between guides / A guide's neighbours are guides": [
         "e3b0c44298fc",
         "db17aa7f1252",
-        "4ccb2b5eb613"
+        "559c60a0281b"
       ],
       "## Story: Serve the documentation as markdown": [
         "ecd86e492de8"
@@ -1094,17 +1146,17 @@
       "Story: Serve the documentation as markdown / The catalog holds the guides the product ships": [
         "8533fbbc85bc",
         "76873d6b2826",
-        "64711d7fb821"
+        "3b6bc18bce1e"
       ],
       "Story: Serve the documentation as markdown / Every doc a feed serves is readable": [
         "9b5bc8b27cbd",
         "75575e7bfa1c",
-        "4ccb2b5eb613"
+        "559c60a0281b"
       ],
       "Story: Serve the documentation as markdown / Every endpoint the reference lists is documented": [
         "9315137d3e66",
         "da9dc41d0c1b",
-        "4ccb2b5eb613"
+        "559c60a0281b"
       ]
     },
     "spec/app/gateway/batch.md": {
@@ -1507,14 +1559,14 @@
         "e3b0c44298fc"
       ],
       "Domain / Pages and console sections": [
-        "6c13ab8e1c50",
-        "660d48e5ef99",
+        "75267c397715",
+        "506dd24af68a",
         "c2829debbd38"
       ],
       "Domain / Navigation starts on the home page with nowhere to go back to": [
         "e3b0c44298fc",
-        "5e01fdd420ee",
-        "6fc9513e4fa0"
+        "1af28e1a6354",
+        "9e51e49c2294"
       ],
       "## Story: Move around": [
         "7f6064769965"
@@ -1522,27 +1574,27 @@
       "Story: Move around / Any page can be opened": [
         "5d64f362f658",
         "18a2e54b8831",
-        "6fc9513e4fa0"
+        "9e51e49c2294"
       ],
       "Story: Move around / Going back is possible only after opening a page": [
         "e3b0c44298fc",
         "2e10b4a349ac",
-        "04222cfae80c"
+        "27701ac840a8"
       ],
-      "Story: Move around / Opening a page leaves it showing": [
+      "Story: Move around / Opening a page puts the prior page first in the back history": [
         "e3b0c44298fc",
         "747bc12f386b",
-        "6fc9513e4fa0"
+        "9e51e49c2294"
       ],
       "Story: Move around / Opening then going back returns where it started": [
         "e3b0c44298fc",
         "16d63d0e33c7",
-        "9924ad9e98fb"
+        "19a3a4937de3"
       ],
       "Story: Move around / Going back twice needs two pages opened": [
         "e3b0c44298fc",
         "8da3ffea64e8",
-        "6fc9513e4fa0"
+        "9e51e49c2294"
       ]
     },
     "spec/app/session.md": {

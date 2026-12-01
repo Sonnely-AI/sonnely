@@ -84,6 +84,7 @@ function TabPanel({
       role="tabpanel"
       id={"crm-panel-" + id}
       aria-labelledby={"crm-tab-" + id}
+      tabIndex={0}
       className="grid min-w-0 gap-2.5"
       hidden={tab !== id}
     >
@@ -459,8 +460,8 @@ function CustomerSummary({ data }: { data: CustomerDetail }) {
         <div>
           <dt className="text-xs text-muted-foreground">Terms</dt>
           <dd className="break-words">
-            {data.acceptedTerms
-              ? data.acceptedTerms + (data.acceptedAt ? " · " + localTime(data.acceptedAt) : "")
+            {data.acceptedTerms && data.acceptedAt
+              ? data.acceptedTerms + " · " + localTime(data.acceptedAt)
               : "Awaiting acceptance"}
           </dd>
         </div>
@@ -478,32 +479,40 @@ function CustomerTabBar({
   tab: RecordTab;
   choose: (tab: RecordTab) => void;
 }) {
+  const tabs = [
+    { id: "activity", label: "Activity" },
+    { id: "requests", label: "Requests" },
+    { id: "billing", label: "Billing" },
+    { id: "support", label: "Support", badge: data.tickets.filter((row) => row.state !== "resolved").length },
+    { id: "keys", label: "Keys" },
+    { id: "notes", label: "Notes & tasks", badge: data.tasks.filter((row) => row.doneAt === undefined).length },
+  ] satisfies { id: RecordTab; label: string; badge?: number }[];
   return (
-    <div className="flex flex-wrap gap-1 rounded-lg border border-border bg-card p-1" role="tablist" aria-label="Customer record sections">
-      {(
-        [
-          { id: "activity", label: "Activity" },
-          { id: "requests", label: "Requests" },
-          { id: "billing", label: "Billing" },
-          {
-            id: "support",
-            label: "Support",
-            badge: data.tickets.filter((row) => row.state !== "resolved").length,
-          },
-          { id: "keys", label: "Keys" },
-          {
-            id: "notes",
-            label: "Notes & tasks",
-            badge: data.tasks.filter((row) => row.doneAt === undefined).length,
-          },
-        ] satisfies { id: RecordTab; label: string; badge?: number }[]
-      ).map((item) => (
+    <div
+      className="flex flex-wrap gap-1 rounded-lg border border-border bg-card p-1"
+      role="tablist"
+      aria-label="Customer record sections"
+      onKeyDown={(event) => {
+        const { key } = event;
+        if (key !== "ArrowLeft" && key !== "ArrowRight" && key !== "Home" && key !== "End") return;
+        const current = tabs.findIndex((item) => item.id === tab);
+        const last = tabs.length - 1;
+        const next = key === "Home" ? 0 : key === "End" ? last : (current + (key === "ArrowRight" ? 1 : last)) % tabs.length;
+        const item = tabs[next];
+        if (!item) return;
+        event.preventDefault();
+        choose(item.id);
+        event.currentTarget.querySelector<HTMLButtonElement>("#crm-tab-" + item.id)?.focus();
+      }}
+    >
+      {tabs.map((item) => (
         <Button variant="ghost" size="auto"
           key={item.id}
           type="button"
           role="tab"
           id={"crm-tab-" + item.id}
           aria-selected={tab === item.id}
+          tabIndex={tab === item.id ? 0 : -1}
           aria-controls={"crm-panel-" + item.id}
           className={cn(
             "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm whitespace-nowrap transition-colors",

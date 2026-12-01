@@ -1,5 +1,6 @@
 // spec/app/gateway/index.md, "Story: Generate a private video with credits"
 import { useState, type ReactNode } from "react";
+import { Alert } from "@repo/ui";
 import { VideoStudio, type VideoStudioProps } from "./VideoStudio.tsx";
 import { useVideoWorkspace } from "./use-video.ts";
 import { videoMedia } from "./video-client.vibe";
@@ -11,10 +12,9 @@ type VideoPageProps = {
 };
 
 function videoPresentation(workspace: ReturnType<typeof useVideoWorkspace>) {
-  const { job, availability, busy, error } = workspace;
+  const { job, availability, busy } = workspace;
   if (busy === "start" || job?.stage === "pending") return { kind: "pending" } as const;
   if (job?.stage === "ready") return { kind: "ready", videoUrl: videoMedia(job.ref) } as const;
-  if (error) return { kind: "error", message: error } as const;
   if (job?.stage === "review") return { kind: "error", message: "This generation and its reserved credits are under review." } as const;
   if (job?.stage === "expired") return { kind: "error", message: "This video has expired." } as const;
   if (job?.stage === "failed") return { kind: "error", message: "The provider could not finish this video." } as const;
@@ -51,6 +51,7 @@ export function ConsumerVideo({ wallet, availableCredits, terms }: VideoPageProp
   return (
     <div ref={attach} className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-7">
       {terms}
+      {workspace.error && <Alert variant="destructive">{workspace.error}</Alert>}
       <VideoStudio {...props} />
       {job?.stage === "ready" && (
         <p className="mt-3 text-sm text-muted-foreground">

@@ -9,11 +9,11 @@ and back button speak for the same state the machine keeps.
 ### Pages and console sections
 
 Every page a visitor can be on. Chat and video have consumer pages. A console
-page is one of its sections. The
-admin section can name an admin area. `Journal` is the journal's index and
-`Post` one of its articles. `Model` carries the provider and the model id,
-`Post` and `Doc` carry their slugs, `Verify` may carry the receipt it was
-opened to inspect. `Contact` is the contact page.
+page is one of its sections. The admin section can name an admin area.
+`Journal` is the journal's index and `Post` one of its articles. `Model` carries
+the provider and the model ID. `Post` and `Doc` carry their slugs. `Verify` is
+the receipt inspector. Its pasted or uploaded receipt stays in the form.
+`Contact` is the contact page.
 
 ```quint
 type Section =
@@ -72,7 +72,7 @@ pure def back(n: Nav): Nav =
   if (n.back.length() > 0) { page: n.back.head(), back: n.back.tail() } else n
 ```
 
-### Opening a page leaves it showing
+### Opening a page puts the prior page first in the back history
 
 ```quint
 pure def stepOpensThePage(before: Nav, via: str, after: Nav): bool =

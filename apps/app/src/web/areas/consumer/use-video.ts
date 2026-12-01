@@ -51,20 +51,15 @@ export function useVideoWorkspace(wallet: string | undefined) {
     } catch (failure) {
       if (signal.aborted) return;
       if (failure instanceof VideoRequestError && failure.status === 404) {
-        if (linked) {
-          unresolved.current = undefined;
-          setError("This video is unavailable for this wallet.");
-          return;
-        }
-        if (unresolved.current === ref) {
-          unresolved.current = undefined;
-          setError("No video job is visible yet. You can retry this request.");
-        }
         const previous = wallet && lastVideoRef(wallet, "job");
-        if (previous && previous !== ref && !signal.aborted) void watch(previous, signal);
+        if (unresolved.current === ref) unresolved.current = undefined;
+        setJob((current) => current?.ref === ref ? undefined : current);
+        if (wallet && previous === ref) rememberVideoRef(wallet, "job", "");
+        setError(linked ? "This video is unavailable for this wallet." : "No video job is visible yet. You can retry this request.");
+        if (!linked && previous && previous !== ref && !signal.aborted) void watch(previous, signal);
         return;
       }
-      setError("Could not check the video status. Reopen this page to try again.");
+      setError("Could not check the video status. Reload this page to try again.");
     } finally {
       if (watcher.current === active) watcher.current = undefined;
     }

@@ -97,7 +97,8 @@ export function VideoStudio(props: VideoStudioProps) {
   if (!available) blocker = "Video generation is unavailable.";
   else if (pending) blocker = "Generation is in progress.";
   else if (!authenticated) blocker = "Sign in to generate.";
-
+  else if (!quoteReady) blocker = onQuote ? "Check the price before generating." : null;
+  else if (creditBalanceMicros === null) blocker = "Checking your credit balance…";
   else if (!fundsReady) blocker = "Add credits to generate.";
   else if (!consent) blocker = "Agree to the upper-bound price.";
   else if (!promptReady) blocker = "Describe the video.";
@@ -132,7 +133,7 @@ export function VideoStudio(props: VideoStudioProps) {
             <div className="flex gap-2 rounded-control bg-muted p-3 text-sm text-muted-foreground">
               <ShieldCheck className="mt-0.5 size-4 shrink-0 text-info" aria-hidden="true" />
               <p>
-                LongCat uses provider-backed private processing. Your clip is available for one hour.
+                LongCat uses provider-backed private processing. Download your clip before its link expires.
               </p>
             </div>
             <dl className="grid grid-cols-2 gap-3">
