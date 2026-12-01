@@ -74,7 +74,8 @@ pure def hasVideoAgeConfirmation(confirmation: VideoAgeConfirmation, wallet: str
 
 One machine owns one durable job reference. Its terms bind the reference,
 wallet, quoted ceiling in micro-dollars, and submission deadline. The phases
-carry opaque provider or artifact identifiers as needed. Prompts, access
+carry opaque provider or artifact identifiers as needed. The recorded deadline
+and the claim window give a pending job its original start time. Prompts, access
 credentials, download URLs, and video bytes are outside the job state.
 
 ```quint
@@ -91,6 +92,9 @@ type VideoPhase =
 type VideoJob = VideoNew | VideoStarted({ terms: VideoTerms, phase: VideoPhase })
 
 pure val initial: VideoJob = VideoNew
+
+pure def videoStartedAt(terms: VideoTerms, claimWindow: int): int =
+  if (terms.claimUntil >= claimWindow) terms.claimUntil - claimWindow else 0
 
 pure def videoForWallet(v: VideoJob, wallet: str): bool =
   match v { | VideoNew => false | VideoStarted(j) => j.terms.wallet == wallet }

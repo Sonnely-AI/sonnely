@@ -1,9 +1,10 @@
 // spec/app/gateway/index.md, "Story: Generate a private video with credits"
 import { Download } from "lucide-react";
 import { Alert, Button, Card, Spinner } from "@repo/ui";
+import { GenerationElapsed } from "./GenerationElapsed.tsx";
 
 export type VideoStudioProps =
-  | { kind: "pending" }
+  | { kind: "pending"; startedAt?: number; resumable?: boolean }
   | { kind: "ready"; videoUrl: string; reopenUrl: string }
   | { kind: "error"; message: string };
 
@@ -15,9 +16,13 @@ export function VideoStudio(state: VideoStudioProps) {
   switch (state.kind) {
     case "pending":
       return (
-        <Card className="flex-row items-center gap-2 px-2.5 py-2 text-sm text-muted-foreground">
-          <Spinner aria-hidden="true" />
-          <span>Generating video</span>
+        <Card className="gap-1 px-2.5 py-2 text-sm text-muted-foreground">
+          <div className="flex items-center gap-2">
+            <Spinner aria-hidden="true" />
+            <span>Generating video…</span>
+            {state.startedAt !== undefined && <GenerationElapsed startedAt={state.startedAt} />}
+          </div>
+          <p>{state.resumable ? "This can take several minutes. You can leave and come back while your video generates." : "Video generation can take several minutes."}</p>
         </Card>
       );
     case "ready":

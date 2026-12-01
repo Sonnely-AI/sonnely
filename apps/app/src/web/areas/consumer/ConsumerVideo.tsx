@@ -16,9 +16,9 @@ type VideoOptions = {
 const maxVideoPrompt = 2500;
 const videoControlClass = "min-h-11 md:min-h-9 pointer-coarse:min-h-11";
 
-function videoPresentation({ job, busy, age }: ReturnType<typeof useVideoWorkspace>): VideoStudioProps | undefined {
+function videoPresentation({ job, busy, age, submittingSince }: ReturnType<typeof useVideoWorkspace>): VideoStudioProps | undefined {
   if (age?.status !== "confirmed") return;
-  if (busy === "start" || job?.stage === "pending") return { kind: "pending" };
+  if (busy === "start" || job?.stage === "pending") return { kind: "pending", startedAt: job?.startedAt ?? submittingSince, resumable: job?.stage === "pending" && job.startedAt !== undefined };
   if (job?.stage === "ready") return {
     kind: "ready",
     videoUrl: videoMedia(job.ref),
@@ -154,5 +154,5 @@ export function useChatVideo({ wallet, balance, termsBlocked }: VideoOptions) {
       )}
     </>
   );
-  return { tool, result, attach, modelPicker };
+  return { tool, result, attach, modelPicker, latestVideo: job?.stage === "ready" ? job.ref : undefined };
 }

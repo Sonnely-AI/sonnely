@@ -4,6 +4,8 @@ import { createPortal } from "react-dom";
 import { ArrowRight, FileUp, History } from "lucide-react";
 import { useId, useRef, useState, type FormEvent, type Ref } from "react";
 import { Alert, Attachment, Button, Input, InputGroup, InputGroupTextarea, cn } from "@repo/ui";
+import { GenerationElapsed } from "../consumer/GenerationElapsed.tsx";
+import { generationStartedAt } from "../consumer/generation-clock.vibe";
 import { ModelSelector } from "../../ModelSelector.tsx";
 import { providerIds, providerNames, specializedRoutes } from "./playground-data.ts";
 import { PlaygroundResultContent } from "./playground-result-content.tsx";
@@ -274,6 +276,7 @@ function RequestForm({
 function ResultPane({
   endpoint,
   busy,
+  generationSince,
   result,
   selectedRun,
   partial,
@@ -283,6 +286,7 @@ function ResultPane({
 }: {
   endpoint: Workload;
   busy: boolean;
+  generationSince?: number;
   result?: Result;
   selectedRun?: Run;
   partial: string;
@@ -309,6 +313,7 @@ function ResultPane({
         <p className={result || (!busy && !notice) ? "sr-only" : "text-muted-foreground"} data-playground-result-status={result ? undefined : ""} role="status">
           {busy ? "Running request…" : result ? "Request completed." : notice}
         </p>
+        {busy && generationSince !== undefined && <GenerationElapsed startedAt={generationSince} />}
         {error && (
           <Alert variant="destructive" data-playground-request-error>
             {error}
@@ -356,6 +361,7 @@ export function PlaygroundInference({
   const [partial, setPartial] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [generationSince, setGenerationSince] = useState<number>();
   const [notice, setNotice] = useState("");
   const [fileName, setFileName] = useState("");
   const workload = workloadOptions[endpoint];
@@ -400,6 +406,7 @@ export function PlaygroundInference({
     const controller = new AbortController();
     pendingRef.current = controller;
     setBusy(true);
+    setGenerationSince(endpoint.startsWith("images/") ? generationStartedAt() : undefined);
     onRunningChange(true);
     setNotice("");
     setError("");
@@ -449,7 +456,7 @@ export function PlaygroundInference({
           onSubmit={(event) => void run(event)}
         />
       </section>
-      <ResultPane endpoint={endpoint} busy={busy} result={result} selectedRun={selectedRun} partial={partial} error={error} notice={notice} imageUrl={imageUrl} />
+      <ResultPane endpoint={endpoint} busy={busy} generationSince={generationSince} result={result} selectedRun={selectedRun} partial={partial} error={error} notice={notice} imageUrl={imageUrl} />
     </div>
   );
 }

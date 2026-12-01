@@ -1,5 +1,6 @@
 // spec/app/gateway/index.md, "Story: Generate a private video with credits"; spec/app/billing/ledger.md, "Story: Move credit"
 import { useCallback, useRef, useState } from "react";
+import { generationStartedAt } from "./generation-clock.vibe";
 import type { MediaModelPicker } from "./composer-tool.ts";
 import {
   confirmVideoAge,
@@ -34,6 +35,7 @@ export function useVideoWorkspace(wallet: string | undefined) {
   const [age, setAge] = useState<VideoAge | { status: "unavailable" }>();
   const [quote, setQuote] = useState<VideoQuote>();
   const [job, setJob] = useState<VideoJobView>();
+  const [submittingSince, setSubmittingSince] = useState<number>();
   const [busy, setBusy] = useState<VideoOperation>();
   const [error, setError] = useState<string>();
   const lifetime = useRef<AbortController | undefined>(undefined);
@@ -190,6 +192,7 @@ export function useVideoWorkspace(wallet: string | undefined) {
       operation.current || unresolved.current || (job && pending(job))) return false;
     operation.current = "start";
     setBusy("start");
+    setSubmittingSince(generationStartedAt());
     setError(undefined);
     const ref = lastVideoRef(wallet, "attempt") ?? newVideoRef();
     rememberVideoRef(wallet, "attempt", ref);
@@ -234,5 +237,5 @@ export function useVideoWorkspace(wallet: string | undefined) {
       setError(undefined);
     },
   };
-  return { attach, availability, modelPicker, age, confirmAge, quote, requestQuote, submit, job, busy, error };
+  return { attach, availability, modelPicker, age, confirmAge, quote, requestQuote, submit, job, busy, error, submittingSince };
 }

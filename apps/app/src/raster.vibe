@@ -1,0 +1,8 @@
+// spec/app/nav.md, "Story: Reopen my generated media"
+export function rasterFormat(value: string) {
+  const header = atob(value.slice(0, 16))
+  if (header.startsWith("\u0089PNG\r\n\u001a\n")) return { contentType: "image/png", extension: "png" } as const
+  if (header.startsWith("\u00ff\u00d8\u00ff")) return { contentType: "image/jpeg", extension: "jpg" } as const
+  if (header.startsWith("RIFF") && header.slice(8) === "WEBP") return { contentType: "image/webp", extension: "webp" } as const
+  return undefined
+}

@@ -10,6 +10,7 @@ import { markedUp } from "../../../gen/app__models.effect.vibe"
 import { recentAdministrator } from "../admin.vibe"
 import { authenticatedWallet } from "../session.vibe"
 import { validWallet } from "../session/signin.ts"
+import { keepGalleryVideo, sweepGallery } from "./gallery-store.vibe"
 import * as Age from "./video-age.vibe"
 import * as Provider from "./video-provider.vibe"
 
@@ -115,7 +116,7 @@ function projection(job: Extract<Video.VideoJob, { tag: "VideoStarted" }>) {
   switch (job.phase.tag) {
     case "VideoSubmitting":
     case "VideoQueued":
-      return { ref, stage: "pending" }
+      return { ref, stage: "pending", startedAt: Video.videoStartedAt(job.terms, claimMs) }
     case "VideoReady":
       return { ref, stage: "ready", charge: job.phase.charge }
     case "VideoReview":
@@ -124,6 +125,13 @@ function projection(job: Extract<Video.VideoJob, { tag: "VideoStarted" }>) {
       return { ref, stage: "failed" }
     case "VideoExpired":
       return { ref, stage: "expired", charge: job.phase.charge }
+  }
+}
+
+effect function storedVideo(key: string) {
+  provide Video.stored(key) {
+    const machine = try Video.Machine
+    return try machine.get()
   }
 }
 
@@ -191,7 +199,12 @@ effect function submit(locks: Set<string>, backend: Provider.VideoBackend | unde
   if (backend == undefined) return try unavailable()
   if (!(try Age.confirmedVideoAge(wallet))) return try ageRequired()
   const key = jobKey(wallet, parsed.ref)
-  if (locks.has(key)) return try reply({ ref: parsed.ref, stage: "pending" }, 202)
+  if (locks.has(key)) {
+    const state = try storedVideo(key)
+    return try reply(state.tag == "VideoStarted" && Video.videoForWallet(state, wallet)
+      ? projection(state)
+      : { ref: parsed.ref, stage: "pending" }, 202)
+  }
   locks.add(key)
   return try ensuring(effect {
     provide Video.stored(key) {
@@ -223,6 +236,7 @@ effect function submit(locks: Set<string>, backend: Provider.VideoBackend | unde
         try recordFailure(machine, claimed)
         return try reply({ error: "Insufficient compute credits." }, 402)
       }
+      keepGalleryVideo(wallet, parsed.ref, now, artifactExpiry(claimed.terms)) catch () => undefined
       const outcome = Provider.queueVideo(backend, model, parsed.prompt.trim(), quote.provider) catch () => undefined
       if (outcome == undefined || outcome.kind == "unknown") {
         const review = try machine.send({ type: "reviewVideo" })
@@ -428,6 +442,7 @@ effect function worker(work: VideoWork, backend: Provider.VideoBackend | undefin
   const store = try KeyValueStore.KeyValueStore
   while (true) {
     const keys = store.keys catch () => []
+    sweepGallery(keys) catch () => undefined
     try Effect.forEach(keys.filter(isJobKey), (key) => Effect.catchCause(progress(work, key, backend), () => Effect.void), {
       concurrency: 4,
       discard: true,
@@ -444,13 +459,10 @@ effect function status(work: VideoWork, backend: Provider.VideoBackend | undefin
   if (ref == undefined || !refPattern.test(ref)) return try notFound()
   const key = jobKey(wallet, ref)
   try progress(work, key, backend)
-  provide Video.stored(key) {
-    const machine = try Video.Machine
-    const state = try machine.get()
-    if (state.tag == "VideoNew" && work.locks.has(key)) return try reply({ ref, stage: "pending" }, 202)
-    if (state.tag != "VideoStarted" || !Video.videoForWallet(state, wallet)) return try notFound()
-    return try reply(projection(state))
-  }
+  const state = try storedVideo(key)
+  if (state.tag == "VideoNew" && work.locks.has(key)) return try reply({ ref, stage: "pending" }, 202)
+  if (state.tag != "VideoStarted" || !Video.videoForWallet(state, wallet)) return try notFound()
+  return try reply(projection(state))
 }
 
 function videoResponse(bytes: Uint8Array, range: string | undefined) {
@@ -469,31 +481,40 @@ function videoResponse(bytes: Uint8Array, range: string | undefined) {
   })
 }
 
+effect function ownedReadyVideo(wallet: string, ref: string, now: number) {
+  if (!refPattern.test(ref)) return undefined
+  const key = jobKey(wallet, ref)
+  provide Video.stored(key) {
+    const machine = try Video.Machine
+    const state = try machine.get()
+    if (state.tag != "VideoStarted" || !Video.videoForWallet(state, wallet) || state.phase.tag != "VideoReady" ||
+        now >= state.phase.expiresAt || state.phase.artifactId != artifactKey(key)) return undefined
+    const ledger = try Ledger.Machine
+    const current = try ledger.get()
+    const detail = ledgerRef(wallet, ref)
+    if (Ledger.heldOf(current, wallet, detail) != 0 || Ledger.entrySum(current, wallet, detail, "Charge") != state.phase.charge) return undefined
+    return state.phase
+  }
+}
+
+export effect function galleryVideoExpiry(wallet: string, ref: string, now: number) {
+  const ready = try ownedReadyVideo(wallet, ref, now)
+  return ready?.expiresAt
+}
+
 effect function media() {
   const wallet = try authenticatedWallet()
   if (wallet == "") return try reply({ error: "Sign in with a Solana wallet." }, 401)
   if (!(try Age.confirmedVideoAge(wallet))) return try ageRequired()
   const { ref } = try HttpRouter.params
-  if (ref == undefined || !refPattern.test(ref)) return try notFound()
-  const key = jobKey(wallet, ref)
-  provide Video.stored(key) {
-    const machine = try Video.Machine
-    const state = try machine.get()
-    const now = try Clock.currentTimeMillis
-    if (state.tag != "VideoStarted" || !Video.videoForWallet(state, wallet) || state.phase.tag != "VideoReady" ||
-        now >= state.phase.expiresAt || state.phase.artifactId != artifactKey(key)) return try notFound()
-    const ledger = try Ledger.Machine
-    const current = try ledger.get()
-    const detail = ledgerRef(wallet, ref)
-    if (Ledger.heldOf(current, wallet, detail) != 0 || Ledger.entrySum(current, wallet, detail, "Charge") != state.phase.charge) {
-      return try notFound()
-    }
-    const store = try KeyValueStore.KeyValueStore
-    const bytes = try store.getUint8Array(state.phase.artifactId)
-    if (!validMedia(bytes)) return try notFound()
-    const request = try HttpServerRequest.HttpServerRequest
-    return videoResponse(bytes, request.headers.range)
-  }
+  if (ref == undefined) return try notFound()
+  const ready = try ownedReadyVideo(wallet, ref, try Clock.currentTimeMillis)
+  if (ready == undefined) return try notFound()
+  const store = try KeyValueStore.KeyValueStore
+  const bytes = try store.getUint8Array(ready.artifactId)
+  if (!validMedia(bytes)) return try notFound()
+  const request = try HttpServerRequest.HttpServerRequest
+  return videoResponse(bytes, request.headers.range)
 }
 
 export const consumerVideoApi = Layer.unwrap(effect {
@@ -501,9 +522,7 @@ export const consumerVideoApi = Layer.unwrap(effect {
   const client = try HttpClient.HttpClient
   const backend = try Provider.videoBackend()
   const available = backend != undefined
-  const store = try KeyValueStore.KeyValueStore
-  const existing = store.keys catch () => []
-  if (backend != undefined || existing.some(isJobKey)) fork.scoped worker(work, backend)
+  fork.scoped worker(work, backend)
   return Layer.mergeAll(
     Age.ageRoutes,
     HttpRouter.add("GET", "/api/consumer/video", reply({ available, models: available ? Provider.videoModels() : [] })),

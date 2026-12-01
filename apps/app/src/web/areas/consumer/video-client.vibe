@@ -19,6 +19,7 @@ export type VideoQuote = z.infer<typeof quoteSchema>
 const jobSchema = z.object({
   ref: refSchema,
   stage: z.enum(["pending", "ready", "review", "failed", "expired"]),
+  startedAt: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
   charge: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
 })
 

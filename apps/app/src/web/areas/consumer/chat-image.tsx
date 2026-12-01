@@ -5,6 +5,8 @@ import { useRef, useState, type ReactNode } from "react";
 import { Alert, Bubble, BubbleContent, Button } from "@repo/ui";
 import { creditBalance } from "../console/bits.tsx";
 import { specializedRoutes } from "../console/playground-data.ts";
+import { GenerationElapsed } from "./GenerationElapsed.tsx";
+import { generationStartedAt } from "./generation-clock.vibe";
 import type { MediaComposerTool, MediaModelPicker } from "./composer-tool.ts";
 import { ChatImageFailed, generateChatImage, type GeneratedChatImage } from "./image-client.vibe";
 
@@ -18,7 +20,7 @@ type ImageResult = {
   wallet: string;
   prompt: string;
 } & (
-  | { kind: "pending" }
+  | { kind: "pending"; startedAt: number }
   | { kind: "generated"; image: GeneratedChatImage }
   | { kind: "failed"; message: string; requestId?: string }
   | { kind: "stopped" }
@@ -32,7 +34,7 @@ function ImageTurn({ turn }: { turn: ImageResult }) {
       <Bubble variant="secondary" className="justify-self-end">
         <BubbleContent asChild className="whitespace-pre-wrap"><p>{turn.prompt}</p></BubbleContent>
       </Bubble>
-      {turn.kind === "pending" && <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><ImageIcon className="size-4" aria-hidden="true" />Generating image…</p>}
+      {turn.kind === "pending" && <div className="flex items-center gap-2 text-sm text-muted-foreground"><ImageIcon className="size-4" aria-hidden="true" /><span role="status">Generating image…</span><GenerationElapsed startedAt={turn.startedAt} /></div>}
       {turn.kind === "stopped" && <p role="status" className="text-sm text-muted-foreground">Stopped waiting. Check Usage for the request’s status.</p>}
       {turn.kind === "failed" && (
         <Alert variant="destructive">
@@ -59,6 +61,7 @@ export function useChatImage({ wallet, balance, termsBlocked }: ImageViewer): {
   tool: MediaComposerTool;
   result: ReactNode;
   modelPicker: MediaModelPicker;
+  latestImage?: string | null;
 } {
   const [selected, setSelected] = useState<string>();
   const route = routes.find((entry) => entry.modelId === selected) ?? routes[0];
@@ -90,7 +93,7 @@ export function useChatImage({ wallet, balance, termsBlocked }: ImageViewer): {
     const { signal } = current.controller;
     requestRef.current = current;
     const item = { id: ++sequenceRef.current, wallet, prompt: input.trim() };
-    recordTurn({ ...item, kind: "pending" });
+    recordTurn({ ...item, kind: "pending", startedAt: generationStartedAt() });
     try {
       const image = await Effect.runPromise(generateChatImage({ prompt: item.prompt, model: route.modelId, maximumMicros: route.request, signal }), { signal });
       if (requestRef.current !== current) return false;
@@ -112,6 +115,7 @@ export function useChatImage({ wallet, balance, termsBlocked }: ImageViewer): {
   }
 
   return {
+    latestImage: turns.findLast((turn) => turn.kind === "generated")?.image.requestId,
     modelPicker: {
       choices: models,
       selected: route?.modelId,

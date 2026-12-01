@@ -254,7 +254,8 @@ pure val indexValues = Set(0, 1, 2)
 
 The clear is total: it answers the empty history the same as a full one, so
 a wallet can always converge to nothing kept, however often it is repeated.
-The chosen model survives — it is a preference, not history.
+The chosen model survives — it is a preference, not history. The same clear
+also removes saved gallery media and references.
 
 ```quint
 pure def clearAll(c: Chat): Chat = { threads: List(), active: "", model: c.model }
