@@ -25,7 +25,6 @@ interface CaptureVariant {
 
 const routes: readonly Route[] = [
   { name: "home", path: "/" },
-  { name: "pricing", path: "/pricing" },
   { name: "models", path: "/models" },
   { name: "model-detail", path: "/models/near-ai/black-forest-labs/FLUX.2-klein-4B" },
   { name: "status", path: "/status" },
@@ -425,7 +424,7 @@ async function interactions(): Promise<void> {
 
   {
     const { context, page, errors } = await openPage(browser, { width: 1440, height: 900 }, "dark");
-    await settle(page, "/pricing");
+    await settle(page, "/models#estimate");
     const tokenControls = page.locator('[data-pricing="estimate-inputs"]').getByRole("spinbutton");
     const invoice = page.getByRole("figure", { name: "Estimated charge" });
     await tokenControls.first().fill("20000");

@@ -68,7 +68,7 @@ async function eventually(check: () => void) {
 it("highlights the route just opened, not the one before", async () => {
   const { el, runtime } = renderApp();
   await act(async () => {
-    await navigate(runtime, { tag: "Pricing" });
+    await navigate(runtime, { tag: "Contact" });
     await navigate(runtime, { tag: "Models" });
   });
   const current = el.querySelector("nav[aria-label='Main navigation'] a[aria-current='page']");
@@ -76,16 +76,18 @@ it("highlights the route just opened, not the one before", async () => {
 });
 
 // spec/app/nav.md, "Story: Move around"
-it("opens a public route at entry", async () => {
+it("opens the Models pricing section from a retired pricing link", async () => {
   const { el } = renderApp("/pricing");
   await eventually(() => {
-    expect(el.querySelector("nav[aria-label='Main navigation'] a[aria-current='page']")?.getAttribute("href")).toBe("/pricing");
+    expect([location.pathname, location.hash]).toEqual(["/models", "#pricing"]);
+    expect(el.querySelector("nav[aria-label='Main navigation'] a[aria-current='page']")?.getAttribute("href")).toBe("/models");
+    expect(el.querySelector("#pricing #estimate")).not.toBeNull();
   });
 });
 
 it('cycles mobile themes and keeps the choice when navigating (spec/app/console/index.md, "Story: Choose how this device shows the console")', async () => {
   const previous = readTheme();
-  const { el, runtime } = renderApp("/pricing");
+  const { el, runtime } = renderApp("/contact");
   const themeCycle = () => el.querySelector<HTMLButtonElement>('header [data-chrome-part="mobile-theme-cycle"]');
   try {
     act(() => setTheme("system"));
@@ -107,7 +109,7 @@ it('cycles mobile themes and keeps the choice when navigating (spec/app/console/
 
 // spec/app/nav.md, "Story: Move around"
 it("keeps mobile site navigation operable through dismissal and route changes", async () => {
-  const { el } = renderApp("/pricing");
+  const { el } = renderApp("/contact");
   function trigger() {
     const control = el.querySelector<HTMLButtonElement>('[data-chrome-part="mobile-menu-control"]');
     if (!control) throw new Error("Expected the site menu control");
@@ -165,7 +167,7 @@ it("keeps mobile site navigation operable through dismissal and route changes", 
   openMenu();
   act(() => history.back());
   await eventually(() => {
-    expect(location.pathname).toBe("/pricing");
+    expect(location.pathname).toBe("/contact");
     expectClosed();
   });
 
@@ -304,7 +306,7 @@ it("keeps an invite URL until the browser stores its cookie", async () => {
 
 // spec/app/nav.md, "Story: Move around"
 it("uses browser history between public and console pages", async () => {
-  const { el, runtime } = renderApp("/pricing");
+  const { el, runtime } = renderApp("/contact");
   await act(async () => {
     await navigate(runtime, { tag: "Console", section: "Keys", area: "" });
   });
@@ -336,7 +338,7 @@ it("uses browser history between public and console pages", async () => {
     history.back();
   });
   await eventually(() => {
-    expect(el.querySelector("nav[aria-label='Main navigation'] a[aria-current='page']")?.getAttribute("href")).toBe("/pricing");
+    expect(el.querySelector("nav[aria-label='Main navigation'] a[aria-current='page']")?.getAttribute("href")).toBe("/contact");
   });
   act(() => {
     history.forward();
@@ -356,10 +358,10 @@ it("returns to the request and reading position with the browser Back button", a
   });
   scrollTo(0, 242);
   await act(async () => {
-    await navigate(runtime, { tag: "Pricing" });
+    await navigate(runtime, { tag: "Contact" });
   });
   await eventually(() => {
-    expect(el.querySelector("nav[aria-label='Main navigation'] a[aria-current='page']")?.getAttribute("href")).toBe("/pricing");
+    expect(el.querySelector("nav[aria-label='Main navigation'] a[aria-current='page']")?.getAttribute("href")).toBe("/contact");
   });
   expect(scrollY).toBe(0);
   act(() => history.back());
@@ -480,7 +482,7 @@ it("drops the hash when navigating without one", async () => {
   const { runtime } = renderApp();
   await act(async () => {
     await navigate(runtime, { tag: "Docs" }, "#browse-guides");
-    await navigate(runtime, { tag: "Pricing" });
+    await navigate(runtime, { tag: "Contact" });
   });
-  expect(location.pathname + location.hash).toBe("/pricing");
+  expect(location.pathname + location.hash).toBe("/contact");
 });

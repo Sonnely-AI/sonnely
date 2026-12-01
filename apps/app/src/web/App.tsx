@@ -115,8 +115,14 @@ function attachBrowserNavigation(root: HTMLDivElement, runtime: NavRuntime, path
   if (initialize) {
     const initialPath = path.includes("?") ? path : path + location.search;
     const redirect = redirectOf(initialPath);
-    if (redirect !== null) history.replaceState(history.state, "", redirect + location.hash);
-    void runtime.runPromiseExit(open(pageOf(redirect ?? initialPath)));
+    if (redirect === null) {
+      void runtime.runPromiseExit(open(pageOf(initialPath)));
+    } else {
+      const target = new URL(redirect, location.href);
+      if (!target.hash) target.hash = location.hash;
+      history.replaceState(history.state, "", target);
+      void runtime.runPromiseExit(open(pageOf(target.pathname + target.search)));
+    }
   }
   if (location.hash) reveal({ path: pathOf(pageOf(location.pathname + location.search)), hash: location.hash });
 

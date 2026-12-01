@@ -49,7 +49,6 @@ export function pathOf(page: Page): string {
     case "Home": return "/";
     case "ConsumerChat": return chatPath(page.mode);
     case "Models": return "/models";
-    case "Pricing": return "/pricing";
     case "Model": return `/models/${page.provider}/${page.model}`;
     case "Status": return "/status";
     case "Privacy": return "/privacy";
@@ -65,6 +64,7 @@ export function pathOf(page: Page): string {
 
 export function redirectOf(path: string): string | null {
   const { pathname, query } = routeParts(path);
+  if (pathname === "/pricing") return "/models#pricing";
   if (pathname !== "/video") return null;
   query.set("mode", "video");
   return `/chat?${query}`;
@@ -89,7 +89,6 @@ export function pageOf(path: string): Page {
     case "terms": return { tag: "Terms" };
     case "verify": return { tag: "Verify" };
     case "contact": return { tag: "Contact" };
-    case "pricing": return { tag: "Pricing" };
     case "docs": {
       if (!parts[1]) return { tag: "Docs" };
       const slug = decodeParts(parts.slice(1));

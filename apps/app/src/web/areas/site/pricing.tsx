@@ -1,29 +1,14 @@
 // spec/app/models.md, "Story: Filter the catalog"
-import { ArrowDown, ArrowRight, ArrowUpRight, Calculator, Fingerprint, KeyRound, Plus, ReceiptText, Terminal, Wallet } from "lucide-react";
+import { ArrowUpRight, Calculator, Fingerprint, KeyRound, Plus, Wallet } from "lucide-react";
 import { useId, useState } from "react";
-import { Button, Input, Label, Select, cn } from "@repo/ui";
+import { Input, Label, Select, cn } from "@repo/ui";
 import { creditBalance, formatRate, limits, modelDetailHref, providerNames, requestCharge, routeRates } from "./data.ts";
-import { canonicalGroups, chatModels, chatModelRoute, liveStatuses, useLiveAvailability } from "./catalog-data.ts";
-import { CatalogCards } from "./CatalogCards.tsx";
-import { eyebrow, gatewayTile, siteContainer, siteIntro, siteQuestion, siteQuestionAnswer, siteQuestionSummary, siteQuestions, siteReveal, siteSplit, terminal, terminalCaret, terminalChrome, terminalPath, textLink } from "./ui.ts";
-import { PreviewFigure, PreviewFacts, PreviewMetric, previewBody, splitPreviewBody } from "./preview.tsx";
+import { chatModels, chatModelRoute } from "./catalog-data.ts";
+import { siteQuestion, siteQuestionAnswer, siteQuestionSummary, siteQuestions, siteSplit, textLink } from "./ui.ts";
+import { PreviewFigure, PreviewFacts, PreviewMetric, splitPreviewBody } from "./preview.tsx";
 
-const pricingSection = "mt-[clamp(64px,8vw,112px)]";
-const pricingHeading = "mb-[clamp(24px,3.4vw,44px)] flex flex-wrap items-end justify-between gap-x-7.5 gap-y-3";
-const pricingHeadingText = "text-(length:--home-title) font-660 leading-[1.04] tracking-display-heading text-balance";
-const pricingField = "grid gap-1.75";
-const pricingLabel = "font-mono text-[11px] font-550 leading-3.5 tracking-wider text-muted-foreground";
-
-const tokenPriced = (group: (typeof canonicalGroups)[number]) =>
-  group.entries.some((entry) =>
-    entry.routes.some((route) =>
-      route.rates.some((rate) => rate.kind === "input" || rate.kind === "output"),
-    ),
-  );
-
-const pricedGroups = canonicalGroups
-  .filter((group) => !group.catalogOnly)
-  .sort((a, b) => Number(!tokenPriced(a)) - Number(!tokenPriced(b)));
+const pricingField = "grid min-w-0 gap-1.5";
+const pricingLabel = "text-sm font-medium text-muted-foreground";
 
 const estimateRoutes = chatModels.flatMap((entry) => {
   const route = chatModelRoute(entry);
@@ -56,169 +41,115 @@ function CostExample() {
       : requestCharge(rates, inputTokens, 0, outputTokens);
 
   return (
-    <section className={pricingSection} id="estimate" aria-labelledby="pricing-estimate-title">
-      <div className={cn(pricingHeading, siteReveal)} data-reveal="rise">
-        <div>
-          <h2 className={pricingHeadingText} id="pricing-estimate-title">Estimate a request.</h2>
-        </div>
-        <a href="#inference-rates" className={cn(textLink, "min-h-9 self-end text-ring")}>
-          Compare the full rate card <ArrowUpRight size={15} aria-hidden="true" />
-        </a>
-      </div>
-      <div className={cn(terminal, siteReveal)} data-term data-scan data-reveal="fade">
-        <div className={terminalChrome} data-term-chrome="">
-          <span className={terminalPath} data-term-path="">
-            <Terminal size={13} aria-hidden="true" /> ~/pricing/estimate
-            <span className={terminalCaret} data-term-caret="" aria-hidden="true" />
-          </span>
-          <span className="ms-auto text-muted-foreground" data-pricing="estimate-note">uncached text request · final token rates</span>
-        </div>
-        <div
-          className="grid grid-cols-[minmax(0,1.05fr)_minmax(290px,0.95fr)] gap-[clamp(18px,2.6vw,34px)] px-(--home-inset) py-[clamp(16px,2.2vw,26px)] [@media(width<=900px)]:grid-cols-1"
-          data-pricing="estimate-grid"
-        >
-          <div className="grid content-start gap-3.75" data-pricing="estimate-inputs">
-            <div className={pricingField}>
-              <Label className={pricingLabel} htmlFor={fieldId + "-model"}>model</Label>
-              <Select id={fieldId + "-model"} className="bg-background" value={routeValue} onChange={(event) => setRouteValue(event.target.value)}>
-                {estimateRoutes.map(({ value, label }) => (
-                  <option key={value} value={value}>{label}</option>
-                ))}
-              </Select>
-            </div>
-            <div className={pricingField}>
-              <Label className={pricingLabel} htmlFor={fieldId + "-input"}>input tokens</Label>
-              <Input
-                id={fieldId + "-input"}
-                className="bg-background font-mono tabular-nums"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={limits.bodyBytes}
-                step={1}
-                invalid={inputTokens === null}
-                value={input}
-                onChange={(event) => setInput(event.target.value)}
-              />
-            </div>
-            <div className={pricingField}>
-              <Label className={pricingLabel} htmlFor={fieldId + "-output"}>output tokens</Label>
-              <Input
-                id={fieldId + "-output"}
-                className="bg-background font-mono tabular-nums"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={limits.maxOutputTokens}
-                step={1}
-                invalid={outputTokens === null}
-                value={output}
-                onChange={(event) => setOutput(event.target.value)}
-              />
-            </div>
+    <section className="grid gap-4" id="estimate" aria-labelledby="pricing-estimate-title">
+      <h3 className="text-xl font-semibold tracking-tight sm:text-2xl" id="pricing-estimate-title">Estimate a request</h3>
+      <div
+        className="grid items-start gap-4 rounded-lg border border-border bg-card p-3 sm:p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]"
+        data-pricing="estimate-grid"
+      >
+        <div className="grid min-w-0 content-start gap-3.5" data-pricing="estimate-inputs">
+          <div className={pricingField}>
+            <Label className={pricingLabel} htmlFor={fieldId + "-model"}>Model</Label>
+            <Select id={fieldId + "-model"} className="bg-background" value={routeValue} onChange={(event) => setRouteValue(event.target.value)}>
+              {estimateRoutes.map(({ value, label }) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </Select>
           </div>
-          <PreviewFigure className="self-start" data-pricing="invoice" aria-label="Estimated charge"
-            icon={<Calculator className="text-ring" size={14} aria-hidden="true" />} title="estimated charge">
-            <div className={splitPreviewBody} data-preview-part="body">
-              <PreviewMetric
-                value={<output className="[font:inherit]" aria-live="polite">{estimate === null ? "Check token counts" : creditBalance(estimate)}</output>}
-                label={"per request · " + (route?.label ?? "uncached text")}
-              />
-              <PreviewFacts label="Rates per million tokens" rows={[
-                ["input / 1M tokens", formatRate(rates.Input ?? 0)],
-                ...(rates.Cached !== undefined && rates.Cached >= 0 ? [["cached input / 1M tokens", formatRate(rates.Cached)] as const] : []),
-                ["output / 1M tokens", formatRate(rates.Output ?? 0)],
-              ]} />
-              <small className="text-xs leading-normal text-muted-foreground" data-pricing="invoice-note">
-                Actual charges use reported usage and account for cached input.
-              </small>
-            </div>
-          </PreviewFigure>
+          <div className={pricingField}>
+            <Label className={pricingLabel} htmlFor={fieldId + "-input"}>Input tokens</Label>
+            <Input
+              id={fieldId + "-input"}
+              className="bg-background font-mono tabular-nums"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={limits.bodyBytes}
+              step={1}
+              invalid={inputTokens === null}
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+            />
+          </div>
+          <div className={pricingField}>
+            <Label className={pricingLabel} htmlFor={fieldId + "-output"}>Output tokens</Label>
+            <Input
+              id={fieldId + "-output"}
+              className="bg-background font-mono tabular-nums"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={limits.maxOutputTokens}
+              step={1}
+              invalid={outputTokens === null}
+              value={output}
+              onChange={(event) => setOutput(event.target.value)}
+            />
+          </div>
         </div>
+        <PreviewFigure className="self-start" data-pricing="invoice" aria-label="Estimated charge"
+          icon={<Calculator className="text-ring" size={14} aria-hidden="true" />} title="estimated charge" note="uncached text request">
+          <div className={splitPreviewBody} data-preview-part="body">
+            <PreviewMetric
+              value={<output className="[font:inherit]" aria-live="polite">{estimate === null ? "Check token counts" : creditBalance(estimate)}</output>}
+              label="per request"
+            />
+            <PreviewFacts label="Rates per million tokens" rows={[
+              ["input / 1M tokens", formatRate(rates.Input ?? 0)],
+              ...(rates.Cached !== undefined && rates.Cached >= 0 ? [["cached input / 1M tokens", formatRate(rates.Cached)] as const] : []),
+              ["output / 1M tokens", formatRate(rates.Output ?? 0)],
+            ]} />
+            <small className="text-xs leading-normal text-muted-foreground" data-pricing="invoice-note">
+              Actual charges use reported usage, including cached input.
+            </small>
+          </div>
+        </PreviewFigure>
       </div>
     </section>
   );
 }
 
+const billingEssentials = [
+  {
+    title: "Prepaid credits",
+    Icon: Wallet,
+    copy: "Where checkout is available, buy credits with USDC or SOL. Your credits post when the Solana transfer finalizes.",
+    href: "/console/billing",
+    link: "Billing console",
+  },
+  {
+    title: "Final rates",
+    Icon: Fingerprint,
+    copy: "Token endpoints charge per million tokens. File and media endpoints use their listed per-request rates.",
+    href: "#available-models",
+    link: "Compare model rates",
+  },
+  {
+    title: "Key budgets",
+    Icon: KeyRound,
+    copy: "Set daily and lifetime spending limits, choose an expiration, and revoke a key at any time.",
+    href: "/console/keys",
+    link: "Manage API keys",
+  },
+] as const;
+
 function PricingEssentials() {
-  const terms = [
-    {
-      title: "Prepaid credits",
-      Icon: Wallet,
-      stage: "fund",
-      copy: "When checkout is available in this deployment, choose a credit amount and pay with USDC or SOL. Credits post automatically when the Solana transfer finalizes.",
-      href: "/console/billing",
-      link: "Billing console",
-    },
-    {
-      title: "Final rates",
-      Icon: Fingerprint,
-      stage: "rates",
-      copy: "Token endpoints are priced per million tokens. File and media endpoints use the listed per-request rate.",
-      href: "#inference-rates",
-      link: "Inference rates",
-    },
-    {
-      title: "Key budgets",
-      Icon: KeyRound,
-      stage: "limits",
-      copy: "Set daily and lifetime spend limits, choose an expiration and revoke a key immediately.",
-      href: "/console/keys",
-      link: "Manage keys",
-    },
-  ] as const;
   return (
-    <section className={pricingSection} aria-labelledby="pricing-essentials-title">
-      <div className={cn(pricingHeading, siteReveal)} data-reveal="rise">
-        <div>
-          <p className={cn(eyebrow, "pb-2.5 text-muted-foreground")}>Terms of account</p>
-          <h2 className={pricingHeadingText} id="pricing-essentials-title">Before traffic starts.</h2>
-        </div>
-      </div>
-      <ul className="m-0 grid list-none grid-cols-3 gap-(--home-collection-gap) p-0 [@media(width<=900px)]:grid-cols-1" data-pricing="terms-grid" role="list">
-        {terms.map(({ title, Icon, stage, copy, href, link }, index) => (
-          <li className={cn(siteReveal, gatewayTile)} key={title} data-gateway-tile data-reveal="rise">
-            <div data-gateway-part="copy">
-              <span data-gateway-part="icon">
-                <Icon size={19} aria-hidden="true" />
-              </span>
-              <div>
-                <p data-gateway-part="stage" aria-hidden="true">
-                  {String(index + 1).padStart(2, "0")} · {stage}
-                </p>
-                <h3>{title}</h3>
-                <p>{copy}</p>
-              </div>
-            </div>
-            <a href={href} className={cn(textLink, "self-end")}>
+    <section className="grid gap-4" aria-labelledby="pricing-essentials-title">
+      <h3 className="text-xl font-semibold tracking-tight sm:text-2xl" id="pricing-essentials-title">Credits and budgets</h3>
+      <ul className="m-0 grid list-none gap-3 p-0 lg:grid-cols-3" data-pricing="terms-grid">
+        {billingEssentials.map(({ title, Icon, copy, href, link }) => (
+          <li className="grid min-w-0 gap-3 rounded-lg border border-border bg-card p-4" key={title}>
+            <h4 className="m-0 flex items-center gap-2 text-base font-semibold">
+              <Icon size={17} className="text-ring" aria-hidden="true" /> {title}
+            </h4>
+            <p className="text-sm text-muted-foreground">{copy}</p>
+            <a href={href} className={cn(textLink, "min-h-9 self-end justify-self-start")}>
               {link} <ArrowUpRight size={14} aria-hidden="true" />
             </a>
           </li>
         ))}
       </ul>
-    </section>
-  );
-}
-
-function InferenceRates() {
-  const live = useLiveAvailability();
-  return (
-    <section className={pricingSection} id="inference-rates" aria-labelledby="inference-rates-title">
-      <div className={cn(pricingHeading, siteReveal)} data-reveal="rise">
-        <div>
-          <h2 className={pricingHeadingText} id="inference-rates-title">Inference rates.</h2>
-          <p className="max-w-[62ch] pt-2.5 text-[0.9375rem] text-muted-foreground" data-pricing="rates-copy">
-            Every rate comes from the same catalog the gateway uses. Open a model to compare
-            provider routes and endpoint-specific fees.
-          </p>
-        </div>
-        <a href="/models" className={cn(textLink, "min-h-9 self-end text-ring")}>
-          Model catalog <ArrowUpRight size={15} aria-hidden="true" />
-        </a>
-      </div>
-      <div className={siteReveal} data-reveal="fade">
-        <CatalogCards groups={pricedGroups} filterSignature="pricing" statuses={liveStatuses(live)} />
-      </div>
     </section>
   );
 }
@@ -232,17 +163,16 @@ function PricingQuestions() {
     ["Do devnet payments create credits?", "Devnet payments verify the checkout path. Spendable credits require a verified mainnet payment."],
   ] as const;
   return (
-    <section className={cn(pricingSection, "mb-0", siteSplit)} data-site-split data-site-faq data-pricing="faq" aria-labelledby="pricing-questions-title">
-      <div className={cn(siteReveal, siteIntro)} data-site-intro data-reveal="rise">
-        <p className={eyebrow}>Notes on settlement</p>
-        <h2 className={pricingHeadingText} id="pricing-questions-title">Pricing questions.</h2>
-        <a className={textLink} href="/docs/billing">
+    <section className={siteSplit} data-site-split data-site-faq data-pricing="faq" aria-labelledby="pricing-questions-title">
+      <div className="grid gap-2.5">
+        <h3 className="text-xl font-semibold tracking-tight sm:text-2xl" id="pricing-questions-title">Billing questions</h3>
+        <a className={cn(textLink, "min-h-9 justify-self-start")} href="/docs/billing">
           Credits and checkout <ArrowUpRight size={16} aria-hidden="true" />
         </a>
       </div>
       <div className={siteQuestions} data-site-questions>
         {questions.map(([question, answer]) => (
-          <details className={cn(siteQuestion, siteReveal)} name="pricing-questions" key={question} data-reveal="fade">
+          <details className={siteQuestion} name="pricing-questions" key={question}>
             <summary className={siteQuestionSummary}>
               {question} <Plus className="shrink-0 text-ring in-open:rotate-45" size={17} aria-hidden="true" />
             </summary>
@@ -254,51 +184,13 @@ function PricingQuestions() {
   );
 }
 
-export function PricingPage() {
+export function PricingSection() {
   return (
-    <div className={cn(siteContainer, "pt-[clamp(30px,4.4vw,64px)] pb-[clamp(72px,8.5vw,118px)]")} data-pricing="page">
-      <header
-        className="grid grid-cols-[minmax(0,1fr)_minmax(300px,390px)] items-end gap-x-[clamp(24px,4.5vw,70px)] gap-y-6.5 [@media(width<=780px)]:grid-cols-1 [@media(width<=780px)]:items-start [@media(width<=780px)]:gap-6"
-        data-pricing="hero"
-      >
-        <div className="grid justify-items-start min-w-0" data-pricing="hero-copy">
-          <p className={cn(eyebrow, "pb-3.5 text-ring")}>Rate card · Sonnely</p>
-          <h1 className="max-w-[12ch] text-[clamp(46px,6.2vw,88px)] font-660 leading-[0.96] tracking-pricing-heading text-balance [@media(width<=780px)]:text-[clamp(40px,11.5vw,64px)]">
-            Pay for what you use<span className="text-ring">.</span>
-          </h1>
-          <p className="max-w-[44ch] pt-4 text-[clamp(15px,1.35vw,18px)] text-muted-foreground" data-pricing="hero-description">
-            Prepaid Solana credits, final inference rates and request charges that settle against
-            real usage.
-          </p>
-          <div className="mt-5.5 flex flex-wrap items-center gap-2.5">
-            <Button asChild size="touch" className="min-h-11.5">
-              <a href="#estimate">
-                Estimate a request <ArrowDown size={15} aria-hidden="true" />
-              </a>
-            </Button>
-            <Button asChild variant="outline" size="touch" className="min-h-11.5">
-              <a href="#inference-rates">
-                Browse rates <ArrowRight size={15} aria-hidden="true" />
-              </a>
-            </Button>
-          </div>
-        </div>
-        <PreviewFigure className="self-end [@media(width<=780px)]:w-full" data-pricing="hero-facts" aria-label="Pricing at a glance"
-          icon={<ReceiptText className="text-ring" size={14} aria-hidden="true" />} title="account summary">
-          <div className={previewBody} data-preview-part="body" data-preview-layout="facts">
-            <PreviewFacts rows={[
-              ["routable models", pricedGroups.length],
-              ["token rates", "per 1M tokens"],
-              ["billing", "USDC or SOL"],
-              ["settlement", "reported usage"],
-            ]} />
-          </div>
-        </PreviewFigure>
-      </header>
-      <PricingEssentials />
+    <section className="mt-16 grid gap-8 border-t border-border pt-8 sm:gap-10" id="pricing" aria-labelledby="model-pricing-title">
+      <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl" id="model-pricing-title">Pricing</h2>
       <CostExample />
-      <InferenceRates />
+      <PricingEssentials />
       <PricingQuestions />
-    </div>
+    </section>
   );
 }

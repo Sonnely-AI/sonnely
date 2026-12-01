@@ -5,7 +5,6 @@ import { apiBasePath, apiOrigin, endpointPaths, providerSlugs } from "./data.ts"
 export const headerLinks = [
   ["/chat", "Chat"],
   ["/models", "Models"],
-  ["/pricing", "Pricing"],
   ["/docs", "Docs"],
   ["/contact", "Contact"],
 ] as const;
@@ -143,7 +142,6 @@ const allFooterGroups = [
     links: [
       ["/chat", "Chat"],
       ["/models", "Model catalog"],
-      ["/pricing", "Pricing"],
       ["/console/chat", "Playground"],
     ],
   },

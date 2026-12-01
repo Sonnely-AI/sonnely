@@ -9,11 +9,13 @@ and back button speak for the same state the machine keeps.
 ### Pages and console sections
 
 Every page a visitor can open. Home links to Chat, Image, and Video in one
-consumer workspace. A console page is one of its sections, and Admin can name
+consumer workspace. Models contains the catalog and pricing for those models.
+A console page is one of its sections, and Admin can name
 an area. `Model` carries its provider and model ID and `Doc` carries its slug.
 `Verify` is the receipt inspector. Its pasted or uploaded receipt stays in
 the form. `Contact` is the contact page. Retired Inference and Journal URLs
-show the missing-page recovery screen.
+show the missing-page recovery screen. Old pricing links open the rates and
+request estimator on Models.
 
 ```quint
 type Section =
@@ -24,7 +26,7 @@ type ComposerMode = Text | Image | Video
 
 type Page =
   | Home | ConsumerChat({ mode: ComposerMode })
-  | Models | Pricing | Model({ provider: str, model: str })
+  | Models | Model({ provider: str, model: str })
   | Status | Privacy | Terms | Verify | Contact
   | Docs | Doc({ slug: str })
   | Console({ section: Section, area: str })
@@ -42,7 +44,7 @@ pure val initial: Nav = { page: Home, back: List() }
 ```quint
 pure val pageValues = Set(
   Home, ConsumerChat({ mode: Text }), ConsumerChat({ mode: Image }), ConsumerChat({ mode: Video }),
-  Models, Pricing, Status, Privacy, Terms, Verify, Contact,
+  Models, Status, Privacy, Terms, Verify, Contact,
   Docs,
   Model({ provider: "deepseek-ai", model: "DeepSeek-V4.1" }),
   Doc({ slug: "quickstart" }),

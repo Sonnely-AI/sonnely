@@ -28,6 +28,7 @@ import {
 import { catalogRuntime } from "./filter.ts";
 import { entryActions, pages } from "./content.ts";
 import { PlatformLinks } from "./products.tsx";
+import { PricingSection } from "./pricing.tsx";
 import type { CanonicalModel } from "./catalog-groups.ts";
 import {
   CatalogCards,
@@ -246,7 +247,7 @@ export function ModelCatalog() {
       </div>
       <aside className="mt-4 border-t border-border pt-3 font-mono text-xs text-muted-foreground">
         rates shown are the final sonnely rates ·{" "}
-        <a className="text-primary hover:underline" href="/pricing">how billing works</a>
+        <a className="text-primary hover:underline" href="#pricing">how billing works</a>
         {" · "}
         <a className="text-primary hover:underline" href={apiBasePath + "/provider-models"}>catalog json</a>
       </aside>
@@ -313,6 +314,11 @@ export function ModelsPage() {
               </a>
             </Button>
             <Button asChild size="lg" variant="outline">
+              <a href="#estimate">
+                Estimate a request <ArrowDown size={15} aria-hidden="true" />
+              </a>
+            </Button>
+            <Button asChild size="lg" variant="outline">
               <a href={entry.next}>
                 {entry.action} <ArrowRight size={15} aria-hidden="true" />
               </a>
@@ -359,6 +365,7 @@ export function ModelsPage() {
         </div>
         <ModelCatalog />
       </section>
+      <PricingSection />
       <ModelGuide />
       <PlatformLinks compact className="mt-14" />
     </div>

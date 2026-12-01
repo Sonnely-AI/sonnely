@@ -129,6 +129,8 @@ it('serves real deep links and uses the app recovery page for missing navigation
         "/observability",
         "/chat?mode=image",
         "/video?job=local-ref",
+        "/pricing",
+        "/models",
         "/unrecognized-page",
         "/console/admin/customers",
         "/assets/client.js",
@@ -145,7 +147,7 @@ it('serves real deep links and uses the app recovery page for missing navigation
     }).pipe(Effect.provide(server), Effect.provide(NodeServices.layer))));
     expect(responses).toEqual([
       [200, true], [404, true], [200, true], [404, true], [404, true], [404, true], [404, true], [404, true],
-      [200, true], [308, "/chat?job=local-ref&mode=video"], [404, true], [200, true], [200, false], [404, false], [404, false], [200, false], [404, false],
+      [200, true], [308, "/chat?job=local-ref&mode=video"], [308, "/models#pricing"], [200, true], [404, true], [200, true], [200, false], [404, false], [404, false], [200, false], [404, false],
     ]);
   } finally {
     rmSync(web, { recursive: true, force: true });

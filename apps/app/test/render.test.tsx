@@ -107,10 +107,11 @@ it("opens a guide through real docs navigation", async () => {
 it('quotes each provider when they share a model ID (spec/app/models.md, "A catalog entry is one provider model")', async () => {
   const { el, runtime } = await renderApp();
   await act(async () => {
-    await navigate(runtime, { tag: "Pricing" });
+    await navigate(runtime, { tag: "Models" }, "#estimate");
   });
+  expect(location.pathname + location.hash).toBe("/models#estimate");
   const select = el.querySelector("#estimate select");
-  if (!(select instanceof HTMLSelectElement)) throw new Error("Pricing route picker did not render");
+  if (!(select instanceof HTMLSelectElement)) throw new Error("The model catalog estimate picker did not render");
 
   for (const [label, charge] of [
     ["Qwen 3.8 27B · NEAR AI", "$0.001925"],

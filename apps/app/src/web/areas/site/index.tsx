@@ -3,7 +3,6 @@ import type { Page } from "../../../../gen/app__nav.ts";
 import { pathOf } from "../../routes.ts";
 import { ThemeSurface } from "./chrome.tsx";
 import { ModelsPage } from "./models.tsx";
-import { PricingPage } from "./pricing.tsx";
 import { ModelPage } from "./model.tsx";
 import { StatusPage } from "./status.tsx";
 import { NotFound } from "./notfound.tsx";
@@ -16,9 +15,6 @@ export function render(page: Page): React.ReactNode {
   switch (page.tag) {
     case "Models":
       body = <ModelsPage />;
-      break;
-    case "Pricing":
-      body = <PricingPage />;
       break;
     case "Model":
       body = <ModelPage provider={page.provider} model={page.model} />;
