@@ -37,7 +37,7 @@ export function ConsumerBalance({ state }: ConsumerBalanceProps) {
   if (state.kind === "signed-in") {
     const balance = creditBalance(state.balanceMicros);
     return (
-      <a className={actionClass} href={fundingHref} aria-label={`Credit balance ${balance}. Add credits`}>
+      <a className={actionClass} href={fundingHref} aria-label={`Credits ${balance}. Add credits`}>
         <Wallet size={16} aria-hidden="true" />
         <span>Credits</span>
         <strong className="font-570 tabular-nums text-foreground">{balance}</strong>
