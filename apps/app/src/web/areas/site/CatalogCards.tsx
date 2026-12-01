@@ -1,7 +1,7 @@
 // spec/app/models.md, "Story: Filter the catalog"; spec/app/console/catalog.md, "Story: Browse the catalog"
 import { CopyButton } from "../../../components/CopyButton.tsx";
 import { Button, cn, focusRing } from "@repo/ui";
-import { ArrowUpRight, ChevronDown, Terminal } from "lucide-react";
+import { ArrowUpRight, ChevronDown } from "lucide-react";
 import { useState } from "react";
 import type { CanonicalModel, CatalogIdentity } from "./catalog-groups.ts";
 
@@ -58,9 +58,11 @@ const statusTone = {
   muted: "text-muted-foreground",
 } as const;
 
+const actionTarget = "min-h-11 md:min-h-8 md:pointer-coarse:min-h-11";
 const actionLink = cn(
   focusRing,
-  "inline-flex min-h-7 items-center gap-1 rounded-sm font-mono text-xs font-medium whitespace-nowrap text-primary underline-offset-4 hover:underline",
+  actionTarget,
+  "inline-flex items-center gap-1 rounded-sm font-mono text-xs font-medium whitespace-nowrap text-primary underline-offset-4 hover:underline",
 );
 
 function StatusReadout({ status }: { status: CatalogStatus }) {
@@ -131,14 +133,14 @@ function Pagination({
 }) {
   if (pageCount < 2) return null;
   return (
-    <nav className="flex items-center gap-2 font-mono text-xs" aria-label={label}>
-      <Button type="button" variant="outline" size="sm" disabled={page === 1} onClick={() => choose(page - 1)}>
+    <nav className="flex flex-wrap items-center gap-1 font-mono text-xs" aria-label={label}>
+      <Button type="button" variant="outline" size="sm" className={cn(actionTarget, "px-2")} disabled={page === 1} onClick={() => choose(page - 1)}>
         ← prev
       </Button>
-      <span className="px-1 text-muted-foreground" data-catalog-page>
+      <span className="px-0.5 text-muted-foreground" data-catalog-page>
         page {page} / {pageCount}
       </span>
-      <Button type="button" variant="outline" size="sm" disabled={page === pageCount} onClick={() => choose(page + 1)}>
+      <Button type="button" variant="outline" size="sm" className={cn(actionTarget, "px-2")} disabled={page === pageCount} onClick={() => choose(page + 1)}>
         next →
       </Button>
     </nav>
@@ -154,8 +156,8 @@ function ProviderEntry({
 }) {
   const context = entry.context ? contextFormat.format(entry.context) + " tokens" : "context unpublished";
   return (
-    <section className="grid gap-3 rounded-md border border-border bg-card p-3" data-provider-entry>
-      <header className="flex flex-wrap items-start justify-between gap-3">
+    <section className="grid min-w-0 gap-2 rounded-md border border-border bg-card p-2.5" data-provider-entry>
+      <header className="flex min-w-0 flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h4 className="text-sm font-semibold text-foreground">{entry.providerName}</h4>
           <p className="mt-0.5 text-sm text-muted-foreground">
@@ -173,7 +175,7 @@ function ProviderEntry({
       {entry.routes.length ? (
         <ul className="grid list-none divide-y divide-border border-t border-border" role="list">
           {entry.routes.map((route) => (
-            <li className="grid gap-3 py-3 lg:grid-cols-5 lg:items-center" key={route.endpoint + "/" + route.modelId}>
+            <li className="grid gap-1.5 py-1.5 lg:grid-cols-5 lg:items-center" key={route.endpoint + "/" + route.modelId}>
               <div className="min-w-0 lg:col-span-2">
                 <a
                   className={actionLink}
@@ -185,26 +187,26 @@ function ProviderEntry({
                 <span className="mt-0.5 block text-sm text-muted-foreground">{route.endpointLabel}</span>
                 {route.modelId !== entry.upstreamId && <code className="mt-0.5 block overflow-hidden font-mono text-xs text-ellipsis whitespace-nowrap text-muted-foreground">{route.modelId}</code>}
               </div>
-              <ul className="flex list-none flex-wrap gap-x-4 gap-y-1 font-mono text-xs text-muted-foreground lg:col-span-2" role="list">
+              <ul className="flex list-none flex-wrap gap-x-3 gap-y-1 font-mono text-xs text-muted-foreground lg:col-span-2" role="list">
                 {route.rates.map((rate) => (
                   <li key={rate.kind}>
                     <strong className="font-medium text-foreground tabular-nums">{rate.text}</strong> {rate.label}
                   </li>
                 ))}
               </ul>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 lg:justify-end">
+              <div className="flex flex-wrap items-center gap-x-2 lg:justify-end">
                 {route.chatHref && (
                   <a href={route.chatHref} className={actionLink}>
                     open in chat <ArrowUpRight size={12} aria-hidden="true" />
                   </a>
                 )}
-                <CopyButton text="copy id" className="h-7 px-2 font-mono text-xs text-muted-foreground lowercase [&_svg]:size-3" value={route.modelId} label={`Copy ID for ${entry.name} on ${entry.providerName}`} />
+                <CopyButton text="copy id" className={cn(actionTarget, "px-2 font-mono text-xs text-muted-foreground lowercase [&_svg]:size-3")} value={route.modelId} label={`Copy ID for ${entry.name} on ${entry.providerName}`} />
               </div>
             </li>
           ))}
         </ul>
       ) : (
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-border pt-3">
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 border-t border-border pt-2">
           <strong className="font-mono text-xs uppercase tracking-wide text-muted-foreground">provider catalog only</strong>
           <span className="text-sm text-muted-foreground">{entry.workloadLabel}</span>
         </div>
@@ -235,54 +237,51 @@ function ModelCard({
   if (metrics.length < 3) metrics.push({ label: "providers", value: String(group.providers.length) });
   return (
     <article className="overflow-hidden rounded-lg border border-border bg-card text-card-foreground shadow-sm" data-canonical-model>
-      <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/30 px-4 py-2 font-mono text-xs text-muted-foreground">
-        <span className="inline-flex min-w-0 items-center gap-2">
-          <Terminal size={12} aria-hidden="true" />
-          <span className="overflow-hidden text-ellipsis whitespace-nowrap">{modelId}</span>
-        </span>
-        <StatusReadout status={status} />
-      </div>
-      <div className="grid gap-4 p-4 xl:grid-cols-5 xl:items-center xl:gap-5">
-        <div className="flex min-w-0 items-start gap-3 xl:col-span-2">
-          <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-md border border-border bg-muted font-mono text-sm font-medium text-primary">
+      <div className="grid min-w-0 gap-1.5 px-2.5 py-2 sm:px-3 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] xl:items-center xl:gap-3">
+        <div className="flex min-w-0 items-start gap-2">
+          <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-control border border-border bg-muted font-mono text-xs font-medium text-primary">
             {representative.mark || representative.name.match(/[a-z0-9]/i)?.[0]?.toLowerCase() || "·"}
           </span>
           <div className="min-w-0">
-            <h3 className="text-lg font-semibold tracking-tight">
-              <a className={cn(focusRing, "rounded-sm text-foreground underline-offset-4 hover:underline")} href={representative.detailHref}>{group.name}</a>
-            </h3>
-            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+              <h3 className="min-w-0 wrap-anywhere text-base font-semibold leading-tight tracking-tight">
+                <a className={cn(focusRing, "rounded-sm text-foreground underline-offset-4 hover:underline")} href={representative.detailHref}>{group.name}</a>
+              </h3>
+              <StatusReadout status={status} />
+            </div>
+            <code className="block truncate font-mono text-xs text-muted-foreground" title={modelId}>{modelId}</code>
+            <p className="text-xs text-muted-foreground">
               {providerText} · {representative.privacyLabel}
               {endpointLabels.length > 0 && <> · {endpointLabels.slice(0, 3).join(" · ")}{endpointLabels.length > 3 ? ` +${endpointLabels.length - 3}` : ""}</>}
             </p>
           </div>
         </div>
-        <dl className="grid grid-cols-3 divide-x divide-border overflow-hidden rounded-md border border-border bg-muted/30 xl:col-span-2">
+        <dl className="grid grid-cols-3 divide-x divide-border overflow-hidden rounded-md border border-border bg-muted/30">
           {metrics.map((metric) => (
-            <div className="grid min-w-0 gap-0.5 px-3 py-2" key={metric.label}>
+            <div className="grid min-w-0 gap-0.5 px-2 py-1" key={metric.label}>
               <dt className="font-mono text-xs text-muted-foreground">{metric.label}</dt>
               <dd className="overflow-hidden font-mono text-sm font-medium text-ellipsis whitespace-nowrap text-foreground tabular-nums">{metric.value}</dd>
             </div>
           ))}
         </dl>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 xl:justify-end">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 xl:justify-end">
           {chatRoute?.chatHref && (
             <a href={chatRoute.chatHref} className={actionLink}>
               open in chat <ArrowUpRight size={12} aria-hidden="true" />
             </a>
           )}
-          <CopyButton text="copy id" className="h-7 px-2 font-mono text-xs text-muted-foreground lowercase [&_svg]:size-3" value={modelId} label={`Copy ID for ${group.name}`} />
+          <CopyButton text="copy id" className={cn(actionTarget, "px-2 font-mono text-xs text-muted-foreground lowercase [&_svg]:size-3")} value={modelId} label={`Copy ID for ${group.name}`} />
         </div>
       </div>
       <details className="group border-t border-border">
-        <summary className={cn(focusRing, "flex min-h-11 cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-4 py-2 font-mono text-xs font-medium hover:bg-muted/50 [&::-webkit-details-marker]:hidden")}>
+        <summary className={cn(focusRing, actionTarget, "flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-2 gap-y-0.5 px-2.5 py-1 font-mono text-xs font-medium hover:bg-muted/50 sm:px-3 [&::-webkit-details-marker]:hidden")}>
           <span>compare provider routes</span>
           <span className="inline-flex items-center gap-1.5 text-muted-foreground">
             {group.entries.length} {group.entries.length === 1 ? "entry" : "entries"} · {routeText}
             <ChevronDown className="transition-transform group-open:rotate-180" size={13} aria-hidden="true" />
           </span>
         </summary>
-        <div className="grid gap-3 border-t border-border bg-muted/20 p-3 sm:p-4">
+        <div className="grid gap-2 border-t border-border bg-muted/20 p-2.5">
           {group.entries.map((entry) => (
             <ProviderEntry key={entry.key} entry={entry} status={entryStatus(entry, statuses)} />
           ))}
@@ -309,23 +308,26 @@ export function CatalogCards({
   const visible = groups.slice(start, start + pageSize);
   const choose = (next: number) => setPaging({ signature: filterSignature, page: next });
   return (
-    <div className="grid gap-4" id="model-rates">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="grid min-w-0 gap-2.5" id="model-rates">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <p className="font-mono text-xs text-muted-foreground" role="status">
-          {groups.length === 0
-            ? "no models match your filters"
-            : `${groups.length} ${groups.length === 1 ? "model" : "models"} · showing ${start + 1}–${start + visible.length}`}
+          {groups.length === 0 ? "no models match your filters" : (
+            <>
+              {groups.length} {groups.length === 1 ? "model" : "models"}
+              <span className="max-sm:sr-only"> · showing {start + 1}–{start + visible.length}</span>
+            </>
+          )}
         </p>
         <Pagination label="Catalog pages above results" page={page} pageCount={pageCount} choose={choose} />
       </div>
       {visible.length > 0 && (
-        <div className="grid gap-4">
+        <div className="grid min-w-0 gap-2">
           {visible.map((group) => (
             <ModelCard key={group.key} group={group} statuses={statuses} />
           ))}
         </div>
       )}
-      {visible.length > 0 && (
+      {pageCount > 1 && (
         <div className="flex justify-end">
           <Pagination label="Catalog pages below results" page={page} pageCount={pageCount} choose={choose} />
         </div>

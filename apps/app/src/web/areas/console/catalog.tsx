@@ -1,12 +1,11 @@
 // spec/app/console/catalog.md, "Story: Browse the catalog"
-import { Button, Select } from "@repo/ui";
 import { useState } from "react";
 import { Cpu } from "lucide-react";
-import { SearchField } from "../../search.tsx";
 import type { CatalogModel } from "../../../../gen/app__console__catalog.ts";
 import { catalog } from "../../../../gen/app__console__catalog.ts";
 import { WorkspaceHeading, formatRate } from "./bits.tsx";
 import { groupCatalog, type CanonicalModel } from "../site/catalog-groups.ts";
+import { CatalogControls } from "../site/CatalogControls.tsx";
 import {
   CatalogCards,
   type CatalogDisplayEntry,
@@ -194,77 +193,33 @@ export function CatalogSection() {
   const routableCount = canonicalGroups.filter((group) => !group.catalogOnly).length;
   const inventoryCount = canonicalGroups.length - routableCount;
   const filterSignature = [filter, sort, provider, workload, availability].join("|");
-  const activeSurface = "border-primary bg-primary text-primary-foreground";
-  const inactiveSurface = "border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground";
-
+  const filterSetters = { provider: setProvider, workload: setWorkload, sort: setSort };
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-3">
       <WorkspaceHeading icon={Cpu} title="Models" description="Browse the providers' models, their routes and their Sonnely rates." />
-      <div className="flex flex-wrap items-center gap-2" aria-label="Catalog inventory">
-        <Button variant="ghost" size="auto"
-          type="button"
-          aria-pressed={!inventory}
-          onClick={() => setAvailability("available")}
-          className={"min-h-10 rounded-full border px-4 text-sm font-medium transition-colors " + (inventory ? inactiveSurface : activeSurface)}
-        >
-          On Sonnely · {routableCount}
-        </Button>
-        <Button variant="ghost" size="auto"
-          type="button"
-          aria-pressed={inventory}
-          onClick={() => setAvailability("catalog")}
-          className={"min-h-10 rounded-full border px-4 text-sm font-medium transition-colors " + (inventory ? activeSurface : inactiveSurface)}
-        >
-          Provider inventory · {inventoryCount}
-        </Button>
-      </div>
-      <div className="grid grid-cols-2 gap-2 xl:grid-cols-[minmax(220px,1.4fr)_repeat(3,minmax(0,1fr))]">
-        <SearchField
-          className="col-span-2 self-end xl:col-span-1"
-          value={filter}
-          onChange={(event) => setFilter(event.target.value)}
-          placeholder="Find a model"
-          aria-label="Find a model"
-        />
-        <label className="grid gap-1 text-xs text-muted-foreground">
-          <span>Provider</span>
-          <Select className="px-2" value={provider} onChange={(event) => setProvider(event.target.value)}>
-            <option value="all">All providers</option>
-            {providerIds.map((id) => (
-              <option key={id} value={id}>
-                {providerNames[id]}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <label className="grid gap-1 text-xs text-muted-foreground">
-          <span>Workload</span>
-          <Select className="px-2" value={workload} onChange={(event) => setWorkload(event.target.value)}>
-            <option value="all">All workloads</option>
-            {Object.entries(workloadNames).map(([id, label]) => (
-              <option key={id} value={id}>
-                {label}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <label className="grid gap-1 text-xs text-muted-foreground">
-          <span>Sort models</span>
-          <Select className="px-2" value={sort} onChange={(event) => setSort(event.target.value)}>
-            <option value="default">Catalog order</option>
-            <option value="name">Model name</option>
-            <option value="input">Lowest input token rate</option>
-            <option value="output">Lowest output token rate</option>
-          </Select>
-        </label>
-      </div>
+      <CatalogControls
+        inventory={inventory}
+        routedCount={routableCount}
+        inventoryCount={inventoryCount}
+        chooseInventory={(next) => setAvailability(next ? "catalog" : "available")}
+        query={filter}
+        search={setFilter}
+        filters={[
+          { id: "provider", label: "Provider", value: provider, options: [["all", "All providers"], ...providerIds.map((id) => [id, providerNames[id]] as const)] },
+          { id: "workload", label: "Workload", value: workload, options: [["all", "All workloads"], ...Object.entries(workloadNames)] },
+          { id: "sort", label: "Sort models", value: sort, options: [
+            ["default", "Catalog order"], ["name", "Model name"], ["input", "Lowest input token rate"], ["output", "Lowest output token rate"],
+          ] },
+        ]}
+        onFilterChange={(id, value) => filterSetters[id](value)}
+      />
       <h2 className="sr-only">Model results</h2>
       <CatalogCards groups={displayed} filterSignature={filterSignature} />
-      <aside className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
+      <aside className="border-t border-border pt-2 text-xs text-muted-foreground">
         Rates shown are the final Sonnely rates.{" "}
-        <a href="/models#pricing" className="text-primary hover:underline">How billing works</a>
+        <a className="text-primary hover:underline" href="/models#pricing">How billing works</a>
         {" · "}
-        <a href="/api/console/catalog" className="text-primary hover:underline">Catalog JSON</a>
+        <a className="text-primary hover:underline" href="/api/console/catalog">Catalog JSON</a>
       </aside>
     </div>
   );
