@@ -357,8 +357,10 @@ The container healthcheck start period is longer than that handover window.
 
 ### Video
 
-The Video tool offers three Nureta Seahorse resolutions. It adds Sonnely's
-10% markup to the live five-second provider quote. The Chat composer asks
+The Video tool offers three Nureta Seahorse resolutions. Choose a clip
+length of 5, 8, 10, 12 or 15 seconds beside the model picker. The default is
+5 seconds. Sonnely adds its 10% markup to Nureta's live price for the selected
+model and length. The Chat composer asks
 the signed-in wallet to confirm that its user is at least 18. Sonnely
 keeps a dated wallet record of that declaration.
 
@@ -366,10 +368,11 @@ To enable generation, set `SONNELY_NURETA_API_KEY` and
 `SONNELY_NURETA_MEDIA_ORIGIN` in the deployment's secret manager. The
 media origin must match the exact HTTPS origin of Nureta's signed video
 downloads. Sign in with a funded wallet, accept the age statement and
-current terms, select a model, and accept its quote. Generate a neutral clip
-and compare the quote with the wallet charge and playback result. Use
-[Nureta's developer guide](https://nureta.ai/en/guide/nsfw-video-generation-api)
-for provider pricing and content rules.
+current terms, and choose a model and clip length. Select **Check price**,
+then accept the quote. Generate a neutral clip and compare the quote with
+the wallet charge and playback result.
+See [Nureta's video API pricing](https://developer.nureta.ai/docs/video#models-pricing)
+and [provider content rules](https://nureta.ai/en/guide/nsfw-video-generation-api).
 
 ## Layout
 
