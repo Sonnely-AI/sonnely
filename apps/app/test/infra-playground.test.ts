@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ConfigProvider, Layer, Scheduler } from "effect";
 import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import * as Session from "../gen/app__session.effect.vibe";
 import * as Admin from "../gen/app__admin.effect.vibe";
@@ -269,16 +269,25 @@ describe("playground inference honesty", () => {
 });
 
 const videoPath = "/api/consumer/video";
-const videoModel = "longcat-distilled-text-to-video";
+const videoModel = "seahorse-480p";
 const clip = new Uint8Array([0, 0, 0, 24, ...new TextEncoder().encode("ftypisom"), 0, 0, 2, 0, ...new TextEncoder().encode("isomiso2")]);
 const acceptedPrice = 198_000;
 const fundedBalance = 1_000_000;
 const videoPrompt = "A paper boat drifting across a sunlit stream";
-const videoPayload = z.object({
-  model: z.string(),
-  queue_id: z.string().optional(),
-  prompt: z.string().optional(),
-});
+const nuretaPrice = 0.18;
+const nuretaModelsUrl = "https://developer.nureta.ai/api/v3/models";
+const nuretaTasksUrl = "https://developer.nureta.ai/api/v3/contents/generations/tasks";
+const nuretaMediaOrigin = "https://media.nureta.test";
+const signedClipUrl = nuretaMediaOrigin + "/signed/clip?signature=test";
+const nuretaKey = "test-nureta-key";
+const nuretaAuthorization = "Bearer " + nuretaKey;
+const nuretaQuoteCall = { url: nuretaModelsUrl, method: "GET", authorization: null };
+const nuretaCreateCall = {
+  url: nuretaTasksUrl,
+  method: "POST",
+  authorization: nuretaAuthorization,
+  body: { model: videoModel, content: [{ type: "text", text: videoPrompt }], duration: 5, ratio: "16:9" },
+};
 const videoAvailability = z.strictObject({
   available: z.boolean(),
   models: z.array(z.strictObject({ id: z.string(), name: z.string() })),
@@ -388,41 +397,65 @@ it('charges one wallet for a generated image and honors its accepted price (spec
   });
 });
 
-function stubVideoProvider(ambiguousSubmission = false) {
-  const queueId = "b360bcd1-40a1-4607-8369-51a3d7c34d77";
-  const calls: { action: string; model: string; queueId?: string; prompt?: string }[] = [];
-  let ready = false;
+type VideoProviderCall = { url: string; method: string; authorization: string | null; body?: unknown };
+type VideoProviderResult =
+  | { status: "running" }
+  | { status: "failed" }
+  | { status: "succeeded"; videoUrl: string };
+
+function stubVideoProvider({ ambiguousSubmission = false, result = { status: "running" } }: {
+  ambiguousSubmission?: boolean;
+  result?: VideoProviderResult;
+} = {}) {
+  const id = "cgt-20261130-video-test";
+  const taskUrl = nuretaTasksUrl + "/" + id;
+  const usage = { price_usd: nuretaPrice };
+  const calls: VideoProviderCall[] = [];
   const fetch: typeof globalThis.fetch = async (input, init) => {
     const request = new Request(input, init);
-    const url = new URL(request.url);
-    expect([url.origin, request.method, request.headers.get("authorization")])
-      .toEqual(["https://api.venice.ai", "POST", "Bearer test-venice-key"]);
-    const action = url.pathname.replace("/api/v1/video/", "");
-    const payload = videoPayload.parse(await request.json());
+    const { url, method } = request;
+    const body: unknown = method === "POST" ? await request.json() : undefined;
     calls.push({
-      action,
-      model: payload.model,
-      ...(payload.queue_id === undefined ? {} : { queueId: payload.queue_id }),
-      ...(payload.prompt === undefined ? {} : { prompt: payload.prompt }),
+      url,
+      method,
+      authorization: request.headers.get("authorization"),
+      ...(body === undefined ? {} : { body }),
     });
-    switch (action) {
-      case "quote": return Response.json({ quote: 0.18 });
-      case "queue": return ambiguousSubmission
-        ? Response.json({ error: "Provider response lost" }, { status: 500 })
-        : Response.json({ model: videoModel, queue_id: queueId });
-      case "retrieve": return ready
-        ? new Response(clip, { headers: { "content-type": "video/mp4", "content-length": String(clip.length) } })
-        : Response.json({ status: "PROCESSING" });
-      case "complete": return Response.json({ success: true });
-      default: throw new Error("Unexpected video provider call: " + action);
+    if (url === nuretaModelsUrl && method === "GET") {
+      return Response.json({ models: [{ id: videoModel, prices: { "5": nuretaPrice } }] });
     }
+    if (url === nuretaTasksUrl && method === "POST") {
+      return ambiguousSubmission
+        ? Response.json({ error: "Provider response lost" }, { status: 500 })
+        : Response.json({ id, status: "queued", usage }, { status: 201 });
+    }
+    if (url === taskUrl && method === "GET") {
+      const task = { id, status: result.status, usage };
+      if (result.status === "failed") return Response.json({ ...task, usage: { ...usage, refunded: true } });
+      if (result.status === "succeeded") return Response.json({ ...task, content: { video_url: result.videoUrl } });
+      return Response.json(task);
+    }
+    if (url === signedClipUrl && method === "GET") {
+      return new Response(clip, { headers: { "content-type": "video/mp4", "content-length": String(clip.length) } });
+    }
+    if (url === taskUrl && method === "DELETE") return Response.json({});
+    throw new Error("Unexpected video provider request: " + method + " " + url);
   };
-  return { fetch, calls, queueId, deliver() { ready = true; } };
+  return { fetch, calls, taskUrl, deliver() { result = { status: "succeeded", videoUrl: signedClipUrl }; } };
 }
 
 describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private video with credits")', () => {
-  it("leaves video unavailable and credits untouched when no provider is configured", async () => {
-    vi.stubEnv("SONNELY_VENICE_API_KEY", "");
+  beforeEach(() => {
+    vi.stubEnv("SONNELY_NURETA_API_KEY", nuretaKey);
+    vi.stubEnv("SONNELY_NURETA_MEDIA_ORIGIN", nuretaMediaOrigin);
+  });
+
+  it.each([
+    { scenario: "no credentials", environment: "test", apiKey: "" },
+    { scenario: "production credentials", environment: "production", apiKey: nuretaKey },
+  ])("leaves video unavailable and credits untouched with $scenario", async ({ environment, apiKey }) => {
+    vi.stubEnv("NODE_ENV", environment);
+    vi.stubEnv("SONNELY_NURETA_API_KEY", apiKey);
     const provider = stubVideoProvider();
     const dir = prepareApp(seedPlaygroundCredit);
     const app = openApp(dir, provider.fetch);
@@ -445,8 +478,7 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
     });
   });
 
-  it("honors the chosen model’s price, resumes a job from an older ticket, and restricts its clip to the charged wallet", async () => {
-    vi.stubEnv("SONNELY_VENICE_API_KEY", "test-venice-key");
+  it("honors the chosen model’s price, resumes a persisted job, and restricts its clip to the charged wallet", async () => {
     const provider = stubVideoProvider();
     const dir = prepareApp(seedPlaygroundCredit);
     const ref = crypto.randomUUID();
@@ -471,10 +503,10 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
         upstream: provider.calls,
         ledger: readPlaygroundLedger(dir),
       }).toEqual({
-        availability: [200, { available: true, models: [{ id: videoModel, name: "LongCat Distilled" }] }],
+        availability: [200, { available: true, models: [{ id: videoModel, name: "Seahorse 480p" }] }],
         quotes: [[200, { maxCharge: acceptedPrice }], [200, { maxCharge: acceptedPrice, model: videoModel }]],
         rejected: [401, 400, 409, 402, 409, 400],
-        upstream: Array.from({ length: 4 }, () => ({ action: "quote", model: videoModel })),
+        upstream: Array.from({ length: 4 }, () => nuretaQuoteCall),
         ledger: { balance: fundedBalance, entries: [] },
       });
       const submitted = await videoRequest(first.handler, "/jobs", { body });
@@ -497,8 +529,6 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
       await first.dispose();
     }
 
-    const ticket = join(dir, encodeURIComponent(`consumer-video/job/${wallet}/${ref}/ticket`));
-    writeFileSync(ticket, JSON.stringify({ queueId: provider.queueId }));
     provider.deliver();
     const resumed = openApp(dir, provider.fetch);
     cleanups.push(() => resumed.dispose());
@@ -521,16 +551,21 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
         new Uint8Array(await media.arrayBuffer()),
       ],
       range: [range.status, range.headers.get("content-range"), await range.text()],
-      submissions: provider.calls.filter(({ action }) => action === "queue"),
-      cleanup: provider.calls.filter(({ action }) => action === "complete"),
+      pollAuthorizations: new Set(provider.calls.filter(({ url, method }) => url === provider.taskUrl && method === "GET")
+        .map(({ authorization }) => authorization)),
+      providerChanges: provider.calls.filter(({ url, method }) => method !== "GET" || url === signedClipUrl),
       ledger: readPlaygroundLedger(dir),
     }).toEqual({
       state: ready,
       walletDenials: [404, 404, 401],
       media: [200, "video/mp4", "private, no-store", clip],
       range: [206, "bytes 4-7/" + clip.length, "ftyp"],
-      submissions: [{ action: "queue", model: videoModel, prompt: videoPrompt }],
-      cleanup: [{ action: "complete", model: videoModel, queueId: provider.queueId }],
+      pollAuthorizations: new Set([nuretaAuthorization]),
+      providerChanges: [
+        nuretaCreateCall,
+        { url: signedClipUrl, method: "GET", authorization: null },
+        { url: provider.taskUrl, method: "DELETE", authorization: nuretaAuthorization },
+      ],
       ledger: {
         balance: fundedBalance - acceptedPrice,
         entries: [
@@ -542,10 +577,52 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
     });
   });
 
+  it.each([
+    {
+      scenario: "a confirmed refund",
+      result: { status: "failed" } satisfies VideoProviderResult,
+      stage: "failed",
+      balance: fundedBalance,
+      entries: [
+        { wallet, kind: "Reserve", amount: acceptedPrice },
+        { wallet, kind: "Release", amount: acceptedPrice },
+      ],
+    },
+    {
+      scenario: "a signed clip from a different origin",
+      result: { status: "succeeded", videoUrl: "https://media.nureta.test.other.test/signed/clip" } satisfies VideoProviderResult,
+      stage: "review",
+      balance: fundedBalance - acceptedPrice,
+      entries: [{ wallet, kind: "Reserve", amount: acceptedPrice }],
+    },
+  ])("preserves the wallet credit rules for $scenario", async ({ result, stage, balance, entries }) => {
+    const provider = stubVideoProvider({ result });
+    const dir = prepareApp(seedPlaygroundCredit);
+    const app = openApp(dir, provider.fetch);
+    cleanups.push(() => app.dispose());
+    const ref = crypto.randomUUID();
+    const path = "/jobs/" + ref;
+    const order = await videoRequest(app.handler, "/jobs", {
+      body: { ref, wallet, prompt: videoPrompt, maxCharge: acceptedPrice },
+    });
+    await expect.poll(async () => videoState.parse(await (await videoRequest(app.handler, path)).json())).toEqual({ ref, stage });
+    const media = await videoRequest(app.handler, path + "/media");
+    expect({
+      order: [order.status, videoState.parse(await order.json())],
+      media: media.status,
+      upstream: provider.calls.filter(({ method }) => method !== "DELETE"),
+      ledger: readPlaygroundLedger(dir),
+    }).toEqual({
+      order: [202, { ref, stage: "pending" }],
+      media: 404,
+      upstream: [nuretaQuoteCall, nuretaCreateCall, { url: provider.taskUrl, method: "GET", authorization: nuretaAuthorization }],
+      ledger: { balance, entries },
+    });
+  });
+
   // spec/app/billing/index.md, "Story: Record a held-credit decision"
   it("holds an uncertain submission and releases it once after an authorized review", async () => {
-    vi.stubEnv("SONNELY_VENICE_API_KEY", "test-venice-key");
-    const provider = stubVideoProvider(true);
+    const provider = stubVideoProvider({ ambiguousSubmission: true });
     const dir = prepareApp((dir) => {
       seedPlaygroundCredit(dir);
       writeFileSync(join(dir, "playground-admin"), JSON.stringify({
@@ -566,13 +643,13 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
       accepted: first.status,
       repeated: videoState.parse(await repeated.json()),
       media: media.status,
-      upstream: provider.calls.filter(({ action }) => action === "queue"),
+      upstream: provider.calls.filter(({ method }) => method === "POST"),
       ledger: readPlaygroundLedger(dir),
     }).toEqual({
       accepted: 202,
       repeated: review,
       media: 404,
-      upstream: [{ action: "queue", model: videoModel, prompt: videoPrompt }],
+      upstream: [nuretaCreateCall],
       ledger: { balance: fundedBalance - acceptedPrice, entries: [{ wallet, kind: "Reserve", amount: acceptedPrice }] },
     });
 
