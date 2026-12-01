@@ -1108,11 +1108,11 @@ function SignedChat({ login, notices, surface, draft }: { login: PrivateChatSess
  */
 export function ChatSection({ notices, surface = "developer" }: { notices?: ReactNode; surface?: ChatSurface }) {
   const { privateChat, revalidating } = useSession();
-  const [savedDraft, setDraft] = useState<{ login: string | undefined; text: string }>();
+  const [savedDraft, setSavedDraft] = useState<{ login: string | undefined; text: string }>();
   const login = privateChat?.key;
   const draft = surface === "consumer" ? {
     text: savedDraft && (savedDraft.login === undefined || savedDraft.login === login) ? savedDraft.text : "",
-    write: (text: string) => setDraft({ login, text }),
+    write: (text: string) => setSavedDraft({ login, text }),
   } : undefined;
   const chat = privateChat ? <SignedChat login={privateChat} notices={notices} surface={surface} draft={draft} />
     : <ChatPlayground notices={notices} surface={surface} draft={draft} />;

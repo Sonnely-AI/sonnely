@@ -17,11 +17,7 @@ const jobSchema = z.object({
 
 export type VideoJobView = z.infer<typeof jobSchema>
 
-export class VideoRequestError extends Error {
-  constructor(readonly status: number, message: string) {
-    super(message)
-  }
-}
+export error VideoRequestError { status: number, message: string }
 
 async function requestVideo<T>(path: string, schema: z.ZodType<T>, signal: AbortSignal, value?: unknown) {
   const response = await browserJson(videoApi + path, value === undefined
@@ -34,10 +30,10 @@ async function requestVideo<T>(path: string, schema: z.ZodType<T>, signal: Abort
       : response.status === 409 ? "Check the latest price and try again."
       : response.status === 429 ? "Try again in a moment."
       : "Video is temporarily unavailable."
-    throw new VideoRequestError(response.status, message)
+    throw new VideoRequestError({ status: response.status, message })
   }
   const parsed = schema.safeParse(response.value)
-  if (!parsed.success) throw new VideoRequestError(502, "Video returned an unexpected response.")
+  if (!parsed.success) throw new VideoRequestError({ status: 502, message: "Video returned an unexpected response." })
   return parsed.data
 }
 
@@ -50,7 +46,7 @@ export function videoQuote(signal: AbortSignal) {
 }
 
 async function videoWithReference(job: VideoJobView, ref: string) {
-  if (job.ref !== ref) throw new VideoRequestError(502, "Video returned an unexpected reference.")
+  if (job.ref !== ref) throw new VideoRequestError({ status: 502, message: "Video returned an unexpected reference." })
   return job
 }
 
