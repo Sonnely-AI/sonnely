@@ -119,14 +119,14 @@ const themeThumbPosition = {
   light: "[transform:translateX(200%)]",
 };
 
-function MobileThemeCycle({ theme, choose }: ThemeControlProps) {
+function ThemeIconCycle({ theme, choose, compact = false }: ThemeControlProps & { compact?: boolean }) {
   const Icon = themeIcon[theme];
   const next = nextTheme[theme];
   return (
     <Button
       size="icon"
       variant="outline"
-      className="ms-auto size-11 shrink-0 [@media(width>820px)]:hidden"
+      className={cn("size-11 shrink-0", !compact && "ms-auto [@media(width>820px)]:hidden")}
       data-chrome-part="mobile-theme-cycle"
       data-theme-pos={theme}
       aria-label={`Color theme: ${themeLabel[theme]}. Activate for ${themeLabel[next]}.`}
@@ -196,8 +196,9 @@ function ThemeCycle({ theme, choose }: ThemeControlProps) {
   );
 }
 
-export function ThemeSwitch({ choose = setTheme }: { choose?: (theme: Theme) => void }) {
+export function ThemeSwitch({ choose = setTheme, compact = false }: { choose?: (theme: Theme) => void; compact?: boolean }) {
   const theme = useTheme();
+  if (compact) return <ThemeIconCycle theme={theme} choose={choose} compact />;
   return (
     <>
       <ThemePicker theme={theme} choose={choose} />
@@ -303,7 +304,7 @@ function SiteNavigation({ current }: { current: string }) {
         }}
       >
         <Brand onClick={() => setMobileOpen(false)} />
-        <MobileThemeCycle theme={theme} choose={setTheme} />
+        <ThemeIconCycle theme={theme} choose={setTheme} />
         <Button variant="ghost" size="auto"
           ref={triggerRef}
           className={cn(

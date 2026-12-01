@@ -1,38 +1,48 @@
 // spec/app/console/chat.md, "Story: Converse with a model"
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ConfigProvider, Layer, Scheduler } from "effect";
-import { HttpRouter, HttpServer } from "effect/http";
+import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import * as Session from "../gen/app__session.effect.vibe";
 import * as Admin from "../gen/app__admin.effect.vibe";
 import * as Ledger from "../gen/app__billing__ledger.effect.vibe";
 import * as WorkspaceKeys from "../gen/app__keys.effect.vibe";
 import * as Reconciliation from "../gen/app__billing.effect.vibe";
 import * as Requests from "../gen/app__gateway__requests.effect.vibe";
+import * as Crm from "../gen/app__admin__crm.effect.vibe";
 import * as Referrals from "../gen/app__admin__referrals.effect.vibe";
 import * as Teams from "../gen/app__teams.effect.vibe";
 import * as Usage from "../gen/app__usage.effect.vibe";
 import { chatApi } from "../src/api/console/chat.vibe";
+import { consumerVideoApi } from "../src/api/consumer/video.vibe";
 import { fleetLive } from "../src/fleet.vibe";
 import { sessionDigest } from "../src/api/session/signin.ts";
 import { store } from "../src/serve.vibe";
 
 const wallet = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
 const token = "playground-session-token";
+const anotherWallet = "11111111111111111111111111111112";
+const anotherToken = "another-playground-session-token";
 const chatModel = "deepseek-ai/DeepSeek-V4.1-Flash-1017";
 const cleanups: Array<() => void | Promise<void>> = [];
 
-function makeApp(seed?: (dir: string) => void) {
+function prepareApp(seed?: (dir: string) => void) {
   const dir = mkdtempSync(join(process.cwd(), ".tmp-playground-"));
   cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
   writeFileSync(join(dir, "session"), JSON.stringify({
     challenges: [],
     logins: [
       { digest: sessionDigest(token), nonce: "nonce", wallet, createdAt: 1, expiresAt: Date.now() + 60_000, state: "LoginActive" },
+      { digest: sessionDigest(anotherToken), nonce: "second-nonce", wallet: anotherWallet, createdAt: Date.now(), expiresAt: Date.now() + 60_000, state: "LoginActive" },
     ],
   }));
   seed?.(dir);
+  return dir;
+}
+
+function openApp(dir: string, providerFetch: typeof fetch = globalThis.fetch) {
   const scheduler = Layer.succeed(Scheduler.Scheduler, new Scheduler.MixedScheduler("sync"));
   const state = Layer.provideMerge(
     Layer.mergeAll(
@@ -44,17 +54,22 @@ function makeApp(seed?: (dir: string) => void) {
       Reconciliation.stored("billing-provider-reconciliation"),
       Requests.stored("playground-requests"),
       Admin.stored("playground-admin"),
+      Crm.stored("playground-crm"),
       Referrals.stored("playground-referrals"),
       fleetLive,
     ),
-    store(dir),
+    Layer.merge(store(dir), Layer.succeed(FetchHttpClient.Fetch, providerFetch)),
   );
-  const appLayer = Layer.provideMerge(chatApi, state).pipe(
+  const appLayer = Layer.provideMerge(Layer.mergeAll(chatApi, consumerVideoApi), state).pipe(
     Layer.provide(HttpServer.layerServices),
     Layer.provideMerge(scheduler),
     Layer.provideMerge(ConfigProvider.layer(ConfigProvider.fromEnv())),
   );
-  const app = HttpRouter.toWebHandler(appLayer);
+  return HttpRouter.toWebHandler(appLayer);
+}
+
+function makeApp(seed?: (dir: string) => void) {
+  const app = openApp(prepareApp(seed));
   cleanups.push(() => app.dispose());
   return app.handler;
 }
@@ -91,6 +106,7 @@ function postChat(handler: (request: Request) => Promise<Response>, path: "reply
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   delete process.env.NEAR_AI_API_KEY;
   delete process.env.NODE_ENV;
 });
@@ -249,5 +265,287 @@ describe("playground inference honesty", () => {
         ],
       });
     }
+  });
+});
+
+const videoPath = "/api/consumer/video";
+const videoModel = "longcat-distilled-text-to-video";
+const clip = new Uint8Array([0, 0, 0, 24, ...new TextEncoder().encode("ftypisom"), 0, 0, 2, 0, ...new TextEncoder().encode("isomiso2")]);
+const acceptedPrice = 198_000;
+const fundedBalance = 1_000_000;
+const videoPrompt = "A paper boat drifting across a sunlit stream";
+const videoPayload = z.object({
+  model: z.string(),
+  queue_id: z.string().optional(),
+  prompt: z.string().optional(),
+});
+const videoAvailability = z.strictObject({ available: z.boolean() });
+const videoQuote = z.strictObject({ maxCharge: z.number() });
+const videoState = z.strictObject({
+  ref: z.string(),
+  stage: z.enum(["pending", "ready", "review", "failed", "expired"]),
+  charge: z.number().optional(),
+});
+
+type RequestOptions = { session?: string; body?: unknown; range?: string };
+
+function playgroundRequest(path: string, { session = token, body, range }: RequestOptions = {}) {
+  const headers = new Headers();
+  if (session) headers.set("cookie", "sonnely_session=" + session);
+  if (body !== undefined) headers.set("content-type", "application/json");
+  if (range !== undefined) headers.set("range", range);
+  return new Request("http://localhost" + path, {
+    method: body === undefined ? "GET" : "POST",
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+function videoRequest(handler: (request: Request) => Promise<Response>, path = "", options?: RequestOptions) {
+  return handler(playgroundRequest(videoPath + path, options));
+}
+
+function seedVideoCredit(dir: string) {
+  writeFileSync(join(dir, "playground-ledger"), JSON.stringify({
+    balance: fundedBalance,
+    entries: [{ wallet, kind: "Credit", detail: "seed", amount: fundedBalance }],
+  }));
+  writeFileSync(join(dir, "playground-crm"), JSON.stringify({
+    ...Crm.initial,
+    profiles: [wallet, anotherWallet].map((address) => ({
+      wallet: address,
+      name: "",
+      username: "",
+      joined: 1,
+      onboarding: "completed",
+      termsVersion: Crm.termsVersion,
+      termsAcceptedAt: 1,
+      inviter: "",
+      updatedAt: 1,
+    })),
+  }));
+}
+
+function readVideoLedger(dir: string) {
+  const ledger = Ledger.parseState(JSON.parse(readFileSync(join(dir, "playground-ledger"), "utf8")));
+  if (!ledger) throw new Error("Video journey could not read its credit ledger");
+  return {
+    balance: ledger.balance,
+    entries: ledger.entries.filter(({ kind }) => kind !== "Credit").map(({ wallet, kind, amount }) => ({ wallet, kind, amount })),
+  };
+}
+
+function stubVideoProvider(ambiguousSubmission = false) {
+  const queueId = "b360bcd1-40a1-4607-8369-51a3d7c34d77";
+  const calls: { action: string; model: string; queueId?: string; prompt?: string }[] = [];
+  let ready = false;
+  const fetch: typeof globalThis.fetch = async (input, init) => {
+    const request = new Request(input, init);
+    const url = new URL(request.url);
+    expect([url.origin, request.method, request.headers.get("authorization")])
+      .toEqual(["https://api.venice.ai", "POST", "Bearer test-venice-key"]);
+    const action = url.pathname.replace("/api/v1/video/", "");
+    const payload = videoPayload.parse(await request.json());
+    calls.push({
+      action,
+      model: payload.model,
+      ...(payload.queue_id === undefined ? {} : { queueId: payload.queue_id }),
+      ...(payload.prompt === undefined ? {} : { prompt: payload.prompt }),
+    });
+    switch (action) {
+      case "quote": return Response.json({ quote: 0.18 });
+      case "queue": return ambiguousSubmission
+        ? Response.json({ error: "Provider response lost" }, { status: 500 })
+        : Response.json({ model: videoModel, queue_id: queueId });
+      case "retrieve": return ready
+        ? new Response(clip, { headers: { "content-type": "video/mp4", "content-length": String(clip.length) } })
+        : Response.json({ status: "PROCESSING" });
+      case "complete": return Response.json({ success: true });
+      default: throw new Error("Unexpected video provider call: " + action);
+    }
+  };
+  return { fetch, calls, queueId, deliver() { ready = true; } };
+}
+
+describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private video with credits")', () => {
+  it("leaves video unavailable and credits untouched when no provider is configured", async () => {
+    vi.stubEnv("SONNELY_VENICE_API_KEY", "");
+    const provider = stubVideoProvider();
+    const dir = prepareApp(seedVideoCredit);
+    const app = openApp(dir, provider.fetch);
+    cleanups.push(() => app.dispose());
+    const availability = await videoRequest(app.handler);
+    const quote = await videoRequest(app.handler, "/quote", { body: {} });
+    const order = await videoRequest(app.handler, "/jobs", {
+      body: { ref: crypto.randomUUID(), wallet, prompt: videoPrompt, maxCharge: acceptedPrice },
+    });
+    expect({
+      availability: [availability.status, videoAvailability.parse(await availability.json())],
+      attempts: [quote.status, order.status],
+      upstream: provider.calls,
+      ledger: readVideoLedger(dir),
+    }).toEqual({
+      availability: [200, { available: false }],
+      attempts: [503, 503],
+      upstream: [],
+      ledger: { balance: fundedBalance, entries: [] },
+    });
+  });
+
+  it("honors the accepted price, resumes one paid job after restart, and restricts its clip to the charged wallet", async () => {
+    vi.stubEnv("SONNELY_VENICE_API_KEY", "test-venice-key");
+    const provider = stubVideoProvider();
+    const dir = prepareApp(seedVideoCredit);
+    const ref = crypto.randomUUID();
+    const path = "/jobs/" + ref;
+    const body = { ref, wallet, prompt: videoPrompt, maxCharge: acceptedPrice };
+    const first = openApp(dir, provider.fetch);
+    try {
+      const availability = await videoRequest(first.handler);
+      const unsigned = await videoRequest(first.handler, "/quote", { session: "", body: {} });
+      const quote = await videoRequest(first.handler, "/quote", { body: {} });
+      const switched = await videoRequest(first.handler, "/jobs", { session: anotherToken, body });
+      const insufficient = await videoRequest(first.handler, "/jobs", { session: anotherToken, body: { ...body, wallet: anotherWallet } });
+      const stale = await videoRequest(first.handler, "/jobs", { body: { ...body, maxCharge: acceptedPrice - 1 } });
+      expect({
+        availability: [availability.status, videoAvailability.parse(await availability.json())],
+        quote: [quote.status, videoQuote.parse(await quote.json())],
+        rejected: [unsigned.status, switched.status, insufficient.status, stale.status],
+        submissions: provider.calls.filter(({ action }) => action === "queue"),
+        ledger: readVideoLedger(dir),
+      }).toEqual({
+        availability: [200, { available: true }],
+        quote: [200, { maxCharge: acceptedPrice }],
+        rejected: [401, 409, 402, 409],
+        submissions: [],
+        ledger: { balance: fundedBalance, entries: [] },
+      });
+      const submitted = await videoRequest(first.handler, "/jobs", { body });
+      const status = await videoRequest(first.handler, path);
+      const media = await videoRequest(first.handler, path + "/media");
+      expect({
+        submission: submitted.status,
+        state: videoState.parse(await submitted.json()),
+        poll: videoState.parse(await status.json()),
+        media: media.status,
+        ledger: readVideoLedger(dir),
+      }).toEqual({
+        submission: 202,
+        state: { ref, stage: "pending" },
+        poll: { ref, stage: "pending" },
+        media: 404,
+        ledger: { balance: fundedBalance - acceptedPrice, entries: [{ wallet, kind: "Reserve", amount: acceptedPrice }] },
+      });
+    } finally {
+      await first.dispose();
+    }
+
+    provider.deliver();
+    const resumed = openApp(dir, provider.fetch);
+    cleanups.push(() => resumed.dispose());
+    const repeated = await videoRequest(resumed.handler, "/jobs", { body });
+    expect(videoState.parse(await repeated.json()).ref).toBe(ref);
+
+    const ready = { ref, stage: "ready", charge: acceptedPrice };
+    await expect.poll(async () => videoState.parse(await (await videoRequest(resumed.handler, path)).json())).toEqual(ready);
+    const again = await videoRequest(resumed.handler, path);
+    const otherState = await videoRequest(resumed.handler, path, { session: anotherToken });
+    const otherClip = await videoRequest(resumed.handler, path + "/media", { session: anotherToken });
+    const unsignedClip = await videoRequest(resumed.handler, path + "/media", { session: "" });
+    const media = await videoRequest(resumed.handler, path + "/media");
+    const range = await videoRequest(resumed.handler, path + "/media", { range: "bytes=4-7" });
+    expect({
+      state: videoState.parse(await again.json()),
+      walletDenials: [otherState.status, otherClip.status, unsignedClip.status],
+      media: [
+        media.status, media.headers.get("content-type"), media.headers.get("cache-control"),
+        new Uint8Array(await media.arrayBuffer()),
+      ],
+      range: [range.status, range.headers.get("content-range"), await range.text()],
+      submissions: provider.calls.filter(({ action }) => action === "queue"),
+      cleanup: provider.calls.filter(({ action }) => action === "complete"),
+      ledger: readVideoLedger(dir),
+    }).toEqual({
+      state: ready,
+      walletDenials: [404, 404, 401],
+      media: [200, "video/mp4", "private, no-store", clip],
+      range: [206, "bytes 4-7/" + clip.length, "ftyp"],
+      submissions: [{ action: "queue", model: videoModel, prompt: videoPrompt }],
+      cleanup: [{ action: "complete", model: videoModel, queueId: provider.queueId }],
+      ledger: {
+        balance: fundedBalance - acceptedPrice,
+        entries: [
+          { wallet, kind: "Reserve", amount: acceptedPrice },
+          { wallet, kind: "Release", amount: acceptedPrice },
+          { wallet, kind: "Charge", amount: acceptedPrice },
+        ],
+      },
+    });
+  });
+
+  // spec/app/billing/index.md, "Story: Record a held-credit decision"
+  it("holds an uncertain submission and releases it once after an authorized review", async () => {
+    vi.stubEnv("SONNELY_VENICE_API_KEY", "test-venice-key");
+    const provider = stubVideoProvider(true);
+    const dir = prepareApp((dir) => {
+      seedVideoCredit(dir);
+      writeFileSync(join(dir, "playground-admin"), JSON.stringify({
+        ...Admin.initial,
+        ops: { roster: [{ wallet: anotherWallet, role: "Admin" }] },
+      }));
+    });
+    const app = openApp(dir, provider.fetch);
+    cleanups.push(() => app.dispose());
+    const ref = crypto.randomUUID();
+    const body = { ref, wallet, prompt: videoPrompt, maxCharge: acceptedPrice };
+    const first = await videoRequest(app.handler, "/jobs", { body });
+    const review = { ref, stage: "review" };
+    await expect.poll(async () => videoState.parse(await (await videoRequest(app.handler, "/jobs/" + ref)).json())).toEqual(review);
+    const repeated = await videoRequest(app.handler, "/jobs", { body });
+    const media = await videoRequest(app.handler, "/jobs/" + ref + "/media");
+    expect({
+      accepted: first.status,
+      repeated: videoState.parse(await repeated.json()),
+      media: media.status,
+      upstream: provider.calls.filter(({ action }) => action === "queue"),
+      ledger: readVideoLedger(dir),
+    }).toEqual({
+      accepted: 202,
+      repeated: review,
+      media: 404,
+      upstream: [{ action: "queue", model: videoModel, prompt: videoPrompt }],
+      ledger: { balance: fundedBalance - acceptedPrice, entries: [{ wallet, kind: "Reserve", amount: acceptedPrice }] },
+    });
+
+    const providerEvidence = "The provider billing report contains no charge for this clip.";
+    const release = (session: string, evidence = providerEvidence) => app.handler(playgroundRequest(
+      "/api/admin/consumer-video/review",
+      { session, body: { wallet, ref, evidence } },
+    ));
+    const denied = await release(token);
+    const released = await release(anotherToken);
+    const duplicate = await release(anotherToken);
+    const conflict = await release(anotherToken, "This is a different decision.");
+    const ended = await videoRequest(app.handler, "/jobs/" + ref);
+    const audit = Reconciliation.parseState(JSON.parse(readFileSync(join(dir, "billing-provider-reconciliation"), "utf8")));
+    expect({
+      resolutions: [denied.status, released.status, duplicate.status, conflict.status],
+      ended: videoState.parse(await ended.json()),
+      ledger: readVideoLedger(dir),
+      audit: audit?.reviews.map(({ operator, evidence, held, charged }) => ({ operator, evidence, held, charged })),
+      applied: audit?.appliedReviews,
+    }).toEqual({
+      resolutions: [403, 200, 200, 409],
+      ended: { ref, stage: "failed" },
+      ledger: {
+        balance: fundedBalance,
+        entries: [
+          { wallet, kind: "Reserve", amount: acceptedPrice },
+          { wallet, kind: "Release", amount: acceptedPrice },
+        ],
+      },
+      audit: [{ operator: anotherWallet, evidence: providerEvidence, held: acceptedPrice, charged: 0 }],
+      applied: [audit?.reviews[0]?.reference],
+    });
   });
 });

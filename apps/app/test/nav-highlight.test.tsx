@@ -175,8 +175,40 @@ it("keeps mobile site navigation operable through dismissal and route changes", 
   act(() => el.querySelector<HTMLAnchorElement>('[data-chrome-part="site-header"] [data-chrome-part="brand"]')?.click());
   await eventually(() => {
     expect(location.pathname).toBe("/");
-    expectClosed();
+    expect(panel.isConnected).toBe(false);
   });
+});
+
+it('opens the consumer tools and returns from the developer workspace (spec/app/nav.md, "Story: Move around")', async () => {
+  const { el } = renderApp("/");
+  const linkTo = (path: string) => el.querySelector<HTMLAnchorElement>(`header a[href="${path}"]`);
+  const expectPage = (path: string) => {
+    expect(location.pathname).toBe(path);
+    if (path === "/") {
+      expect(linkTo("/chat")).not.toBeNull();
+      expect(linkTo("/video")).not.toBeNull();
+    } else {
+      expect(el.querySelector(`nav a[href="${path}"][aria-current="page"]`)).not.toBeNull();
+    }
+  };
+  async function follow(path: string) {
+    await eventually(() => expect(linkTo(path)).not.toBeNull());
+    act(() => linkTo(path)?.click());
+    await eventually(() => expectPage(path));
+  }
+  async function goBack(path: string) {
+    act(() => history.back());
+    await eventually(() => expectPage(path));
+  }
+
+  await follow("/chat");
+  await follow("/video");
+  await goBack("/chat");
+  await goBack("/");
+  await follow("/inference");
+  await follow("/console/chat");
+  await goBack("/inference");
+  await goBack("/");
 });
 
 // spec/app/nav.md, "Story: Move around"

@@ -2,7 +2,7 @@ import { cn, Button, Checkbox } from "@repo/ui";
 import { ArrowRight, FileCheck2 } from "lucide-react";
 import { useState } from "react";
 
-export const termsVersion = "2026-11-21";
+export { termsVersion } from "../../../../gen/app__admin__crm.ts";
 
 /**
  * @model spec/app/admin/crm.md

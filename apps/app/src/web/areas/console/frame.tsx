@@ -468,7 +468,7 @@ export function ConsoleFrame({ section, children }: { section: Section; children
   const operator = signedIn ? roster?.find((row) => row.wallet === signedIn) : undefined;
   const bootstrapOperator = Boolean(signedIn && admin.state && roster?.length === 0);
   const role: ConsoleProfile["role"] = operator ? operatorRoles[operator.role] : bootstrapOperator ? "admin" : "member";
-  const { crmProfile, saveCrmProfile, saveProfile, chooseTheme } = workspacePreferences({ wallet: signedIn, settings, crm });
+  const { crmProfile, saveCrmProfile, saveProfile, chooseTheme, acceptTerms } = workspacePreferences({ wallet: signedIn, settings, crm });
   const termsRequired = Boolean(signedIn) && crm.state !== undefined && crmProfile?.termsVersion !== termsVersion;
   const profile: ConsoleProfile | null = signedIn
     ? {
@@ -549,11 +549,6 @@ export function ConsoleFrame({ section, children }: { section: Section; children
   async function signOut() {
     return session.send({ type: "signOut" });
   }
-
-  const acceptTerms = useCallback(async () => {
-    if (crmProfile?.termsVersion === termsVersion) return true;
-    return saveCrmProfile({ termsVersion, termsAcceptedAt: Date.now() });
-  }, [crmProfile, saveCrmProfile]);
 
   async function finishOnboarding(funding: "fund" | "later") {
     return saveCrmProfile({ onboarding: funding });

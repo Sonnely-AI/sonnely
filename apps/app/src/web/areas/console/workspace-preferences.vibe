@@ -3,6 +3,7 @@ import type { Crm, CustomerProfile, Event as CrmEvent } from "../../../../gen/ap
 import type { Console, Event as ConsoleEvent } from "../../../../gen/app__console.ts"
 import type { Remote } from "../../remote.ts"
 import { setTheme, type Theme } from "../site/chrome.tsx"
+import { termsVersion } from "../../../../gen/app__admin__crm.effect.vibe"
 
 type Preferences = { wallet: string; settings: Remote<Console>; crm: Remote<Crm> }
 type ProfileChange = Partial<Pick<CustomerProfile, "name" | "username" | "onboarding" | "termsVersion" | "termsAcceptedAt">>
@@ -33,6 +34,11 @@ export function workspacePreferences({ wallet, settings, crm }: Preferences) {
   return {
     crmProfile,
     saveCrmProfile: (fields: ProfileChange) => runPromise(updateCustomer(fields)),
+    acceptTerms: () => runPromise(effect {
+      if (crmProfile?.termsVersion === termsVersion && crmProfile.termsAcceptedAt > 0) return true
+      const acceptedAt = try Clock.currentTimeMillis
+      return try updateCustomer({ termsVersion, termsAcceptedAt: acceptedAt })
+    }),
     saveProfile: (name: string, username: string) => runPromise(effect {
       const deviceChanged = name !== settings.state?.name || username !== settings.state?.username
       const event = { type: "saveProfile", name, username } satisfies ConsoleEvent

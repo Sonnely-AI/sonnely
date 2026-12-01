@@ -69,8 +69,11 @@ upserts the one row for its wallet. A terms acceptance is an audited fact
 and onboarding a one-way lifecycle — unknown, then `pending`, then `fund` or
 `later` — so the save is refused where it would erase a terms acceptance or
 move onboarding backwards; the writer carries the fields it does not change.
+The current terms acceptance version is `2026-11-21`.
 
 ```quint
+pure val termsVersion = "2026-11-21"
+
 type CustomerProfile = {
   wallet: str,
   name: str,

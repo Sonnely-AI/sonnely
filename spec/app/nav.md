@@ -8,7 +8,8 @@ and back button speak for the same state the machine keeps.
 
 ### Pages and console sections
 
-Every page a visitor can be on. A console page is one of its sections; the
+Every page a visitor can be on. Chat and video have consumer pages. A console
+page is one of its sections. The
 admin section can name an admin area. `Journal` is the journal's index and
 `Post` one of its articles. `Model` carries the provider and the model id,
 `Post` and `Doc` carry their slugs, `Verify` may carry the receipt it was
@@ -20,7 +21,7 @@ type Section =
   | Billing | Teams | Referrals | Support | Settings | Admin
 
 type Page =
-  | Home
+  | Home | ConsumerChat | ConsumerVideo
   | Inference
   | Models | Pricing | Model({ provider: str, model: str })
   | Status | Journal | Post({ slug: str }) | Privacy | Terms | Verify | Contact
@@ -39,7 +40,7 @@ pure val initial: Nav = { page: Home, back: List() }
 
 ```quint
 pure val pageValues = Set(
-  Home, Inference, Models, Pricing, Status, Journal, Privacy, Terms, Verify, Contact,
+  Home, ConsumerChat, ConsumerVideo, Inference, Models, Pricing, Status, Journal, Privacy, Terms, Verify, Contact,
   Docs,
   Model({ provider: "deepseek-ai", model: "DeepSeek-V4.1" }),
   Post({ slug: "hello-world" }), Doc({ slug: "quickstart" }),

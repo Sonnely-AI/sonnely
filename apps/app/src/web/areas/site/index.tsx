@@ -2,7 +2,6 @@
 import type { Page } from "../../../../gen/app__nav.ts";
 import { pathOf } from "../../routes.ts";
 import { ThemeSurface } from "./chrome.tsx";
-import { Home } from "./home.tsx";
 import { InferencePage } from "./products.tsx";
 import { ModelsPage } from "./models.tsx";
 import { PricingPage } from "./pricing.tsx";
@@ -18,9 +17,6 @@ import { ContactPage } from "./contact.tsx";
 export function render(page: Page): React.ReactNode {
   let body: React.ReactNode;
   switch (page.tag) {
-    case "Home":
-      body = <Home />;
-      break;
     case "Inference":
       body = <InferencePage />;
       break;

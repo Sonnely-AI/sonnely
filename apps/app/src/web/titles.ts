@@ -6,7 +6,7 @@ import { providerNames, providerOfSlug } from "./areas/site/data.ts";
 import { pages } from "./areas/site/content.ts";
 import { articles } from "./areas/site/journal.ts";
 
-const home = "Sonnely | Private AI on Solana";
+const home = "Sonnely | Private AI Chat and Video";
 const titled = (title: string) => `${title} | Sonnely`;
 
 const consoleTitles: Record<Section, string> = {
@@ -28,6 +28,10 @@ export function titleOf(page: Page): string {
   switch (page.tag) {
     case "Home":
       return home;
+    case "ConsumerChat":
+      return titled("Chat");
+    case "ConsumerVideo":
+      return titled("Video");
     case "Inference":
       return titled(pages.inference[0]);
     case "Models":

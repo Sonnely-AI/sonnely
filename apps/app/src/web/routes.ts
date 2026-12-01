@@ -33,6 +33,8 @@ function decodeParts(parts: readonly string[]): string[] | undefined {
 export function pathOf(page: Page): string {
   switch (page.tag) {
     case "Home": return "/";
+    case "ConsumerChat": return "/chat";
+    case "ConsumerVideo": return "/video";
     case "Inference": return "/inference";
     case "Models": return "/models";
     case "Pricing": return "/pricing";
@@ -62,6 +64,8 @@ export function pageOf(path: string): Page {
   if (clean === "/") return { tag: "Home" };
   const parts = clean.slice(1).split("/");
   switch (parts[0]) {
+    case "chat": return { tag: parts.length === 1 ? "ConsumerChat" : "Unknown" };
+    case "video": return { tag: parts.length === 1 ? "ConsumerVideo" : "Unknown" };
     case "inference": return { tag: "Inference" };
     case "observability": return { tag: "Inference" };
     case "models": {

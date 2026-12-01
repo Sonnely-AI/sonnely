@@ -13,10 +13,12 @@ import {
   Fingerprint,
   History,
   KeyRound,
+  MapPin,
   Pencil,
   Plus,
   RotateCcw,
   ShieldCheck,
+  Sparkles,
   Square,
   Trash2,
   Wallet,
@@ -111,7 +113,7 @@ function transcript(thread: Thread, format: "md" | "txt") {
   return [...head, ...body].join("\n");
 }
 
-const samples = [
+const developerSamples = [
   {
     icon: Fingerprint,
     title: "Private inference",
@@ -135,7 +137,31 @@ const samples = [
   },
 ];
 
-type Sample = (typeof samples)[number];
+type Sample = (typeof developerSamples)[number];
+
+const consumerSamples: Sample[] = [
+  {
+    icon: MapPin,
+    title: "Plan a day out",
+    prompt: "Plan a relaxed Saturday in a new city.",
+    reply: "Start with a neighborhood café, walk to a local market, and leave the afternoon open for a museum or a long lunch. Pick one thing to book, so the rest of the day can stay spontaneous.",
+  },
+  {
+    icon: Pencil,
+    title: "Write a friendly note",
+    prompt: "Help me thank a friend who checked in on me.",
+    reply: "Hey, thanks for checking in. It meant a lot to know you were thinking of me. I’d love to catch up soon.",
+  },
+  {
+    icon: Sparkles,
+    title: "Try a story idea",
+    prompt: "Give me an opening for a short mystery set on a train.",
+    reply: "At the last stop, everyone got off except a woman who insisted the train had one more station. When the conductor checked his watch, its hands were turning backward.",
+  },
+];
+
+type ChatSurface = "consumer" | "developer";
+type ChatDraft = { text: string; write: (text: string) => void };
 
 type ChatView = { state: Chat | undefined; send: (event: ChatEvent) => Promise<boolean> };
 
@@ -279,6 +305,7 @@ function HistorySidebar({
   onRemove,
   onSearch,
   search,
+  surface,
   threads,
 }: {
   activeId: string | undefined;
@@ -293,6 +320,7 @@ function HistorySidebar({
   onRemove: (id: string) => void;
   onSearch: (value: string) => void;
   search: string;
+  surface: ChatSurface;
   threads: Thread[];
 }) {
   return (
@@ -357,7 +385,9 @@ function HistorySidebar({
       ) : (
         <p className="mt-2 text-xs text-muted-foreground">
           {historyOn
-            ? "Your conversations appear here. History is kept server-side in this workspace."
+            ? surface === "consumer"
+              ? "Your conversations appear here. History is saved to your workspace."
+              : "Your conversations appear here. History is kept server-side in this workspace."
             : "Your conversations appear here. With chat history off they last only for this browser session."}
         </p>
       )}
@@ -369,9 +399,11 @@ function HistorySidebar({
           <CopyButton value={transcript(current, "txt")} label="Copy transcript" />
         </div>
       )}
-      <a data-chat-link className="mt-7 inline-flex items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline" href="/console/keys">
-        <KeyRound size={15} /> Set up API access
-      </a>
+      {surface === "developer" && (
+        <a data-chat-link className="mt-7 inline-flex items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline" href="/console/keys">
+          <KeyRound size={15} /> Set up API access
+        </a>
+      )}
     </aside>
   );
 }
@@ -409,6 +441,7 @@ function ChatToolbar({
   onNew,
   onRoute,
   provider,
+  surface,
 }: {
   busy: boolean;
   controls: { mount: HTMLDivElement | null; chat: boolean };
@@ -420,7 +453,35 @@ function ChatToolbar({
   onNew: () => void;
   onRoute: (model: string, provider: ProviderId, fallbacks: ProviderId[]) => void;
   provider: ProviderId;
+  surface: ChatSurface;
 }) {
+  const tools = (
+    <div data-chat-part="tools" className="ms-auto flex flex-wrap justify-end gap-1.5 [@media(width<=700px)]:ms-0 [@media(width<=700px)]:flex-nowrap">
+      <Button
+        variant="outline"
+        size="sm"
+        type="button"
+        onClick={onHistory}
+        ref={historyButtonRef}
+        aria-label="History"
+        className={toolsButtonClass}
+        aria-expanded={historyOpen}
+        aria-controls="playground-history"
+      >
+        <History size={16} aria-hidden="true" /> <span className="max-md:hidden">History</span>
+      </Button>
+      <Button variant="outline" size="sm" type="button" className={toolsButtonClass} aria-label="New chat" onClick={onNew} disabled={busy}>
+        <Plus size={16} aria-hidden="true" /> <span className="max-md:hidden">New chat</span>
+      </Button>
+    </div>
+  );
+  if (surface === "consumer") {
+    return (
+      <div data-chat-part="controls" className="mb-3 flex min-w-0 justify-end [&_button]:min-h-11">
+        {tools}
+      </div>
+    );
+  }
   if (!controls.chat || !controls.mount) return null;
   return createPortal(
     <div data-chat-part="controls" className="flex min-w-0 flex-1 flex-wrap items-center gap-2 [&_button]:min-h-11 [@media(width<=700px)]:grid [@media(width<=700px)]:grid-cols-[minmax(0,_1fr)_auto]">
@@ -432,24 +493,7 @@ function ChatToolbar({
         disabled={busy}
         onChange={onRoute}
       />
-      <div data-chat-part="tools" className="ms-auto flex flex-wrap justify-end gap-1.5 [@media(width<=700px)]:ms-0 [@media(width<=700px)]:flex-nowrap">
-        <Button
-          variant="outline"
-          size="sm"
-          type="button"
-          onClick={onHistory}
-          ref={historyButtonRef}
-          aria-label="History"
-          className={toolsButtonClass}
-          aria-expanded={historyOpen}
-          aria-controls="playground-history"
-        >
-          <History size={16} aria-hidden="true" /> <span className="max-md:hidden">History</span>
-        </Button>
-        <Button variant="outline" size="sm" type="button" className={toolsButtonClass} aria-label="New chat" onClick={onNew} disabled={busy}>
-          <Plus size={16} aria-hidden="true" /> <span className="max-md:hidden">New chat</span>
-        </Button>
-      </div>
+      {tools}
     </div>,
     controls.mount,
   );
@@ -468,6 +512,7 @@ function MessageFooter({
   providerName,
   ready,
   stopped,
+  surface,
 }: {
   activeSample: boolean;
   busy: boolean;
@@ -481,17 +526,18 @@ function MessageFooter({
   providerName: string;
   ready: boolean;
   stopped: boolean;
+  surface: ChatSurface;
 }) {
   if (activeSample) return message.role === "Assistant" ? <CopyButton value={message.content} label="Copy response" /> : null;
   return (
     <div data-chat-part="message-footer" className={cn("mt-2.5 flex items-center justify-between gap-2.5", "[[data-console-playground]_[data-console-part='console']_&]:flex [[data-console-playground]_[data-console-part='console']_&]:items-center [[data-console-playground]_[data-console-part='console']_&]:justify-between [[data-console-playground]_[data-console-part='console']_&]:gap-2.5 [[data-console-playground]_[data-console-part='console']_&]:mt-2.5")}>
       <span data-chat-part="message-stamp" className="text-muted-foreground text-[0.72rem] empty:hidden">
-        {stopped && isLast ? "Stopped · " : ""}
-        {providerName}
+        {stopped && isLast ? "Stopped" : ""}
+        {surface === "developer" ? (stopped && isLast ? " · " : "") + providerName : ""}
       </span>
       <span data-chat-part="message-actions" className={cn("ms-auto flex items-center gap-1", "[[data-console-playground]_&]:flex [[data-console-playground]_&]:items-center [[data-console-playground]_&]:gap-1 [[data-console-playground]_&]:[margin-inline-start:auto]")}>
         {message.role === "Assistant" && !(busy && isLast) && <CopyButton value={message.content} label="Copy response" />}
-        {message.role === "Assistant" && lastReceipt && lastReceipt.thread === currentId && isLast && (
+        {surface === "developer" && message.role === "Assistant" && lastReceipt && lastReceipt.thread === currentId && isLast && (
           <>
             <Button variant="outline" size="sm" type="button" onClick={() => downloadReceipt(lastReceipt.envelope)}>
               <Download size={14} aria-hidden="true" /> Download receipt
@@ -542,9 +588,7 @@ function attachTranscript(viewport: HTMLDivElement | null) {
   };
 }
 
-function ChatTranscript({ hasMessages, children }: { hasMessages: boolean; children: ReactNode }) {
-  const { chat, notices: playgroundNotices } = usePlaygroundControls();
-  const notices = chat ? playgroundNotices : null;
+function ChatTranscript({ hasMessages, notices, children }: { hasMessages: boolean; notices: ReactNode; children: ReactNode }) {
   return (
     <div
       ref={hasMessages ? attachTranscript : undefined}
@@ -575,6 +619,7 @@ function MessageList({
   providerName,
   ready,
   stopped,
+  surface,
 }: {
   activeSample: Sample | null;
   busy: boolean;
@@ -587,6 +632,7 @@ function MessageList({
   providerName: string;
   ready: boolean;
   stopped: boolean;
+  surface: ChatSurface;
 }) {
   return (
     <div data-chat-part="messages" className="grid gap-3 py-3">
@@ -594,7 +640,7 @@ function MessageList({
       {keyedMessages(messages).map(({ key, message }, index) => (
         <article data-chat-part="message" className={cn(conversationMessageClass, message.role === "User" ? "min-w-[min(250px,_100%)] justify-self-end bg-secondary" : "justify-self-start bg-card")} data-chat-role={message.role.toLowerCase()} key={key}>
           <div className="mb-[7px] font-mono text-[11px] leading-[1.3333] text-muted-foreground">
-            {message.role === "User" ? "You" : activeSample ? "Sonnely sample" : nameOf(message.model || fallbackModel)}
+            {message.role === "User" ? "You" : activeSample ? "Sonnely sample" : surface === "consumer" ? "Assistant" : nameOf(message.model || fallbackModel)}
           </div>
           {message.role === "Assistant" ? (
             <div className={markdownClass} data-chat-part="markdown">
@@ -618,12 +664,13 @@ function MessageList({
             providerName={providerName}
             ready={ready}
             stopped={stopped}
+            surface={surface}
           />
         </article>
       ))}
       {busy && (
         <p data-chat-part="stream-state" className="flex items-center gap-2 text-muted-foreground text-[.8125rem]" aria-hidden="true">
-          <span className="size-2 rounded-full bg-ring" /> {messages.at(-1)?.role === "Assistant" ? "Streaming response…" : "Waiting for model…"}
+          <span className="size-2 rounded-full bg-ring" /> {messages.at(-1)?.role === "Assistant" ? "Streaming response…" : surface === "consumer" ? "Waiting…" : "Waiting for model…"}
         </p>
       )}
     </div>
@@ -721,14 +768,14 @@ function ComposerPanel({
   );
 }
 
-function EmptyPrompts({ onSelect }: { onSelect: (index: number) => void }) {
+function EmptyPrompts({ options, onSelect }: { options: readonly Sample[]; onSelect: (index: number) => void }) {
   return (
     <section data-chat-part="starters" className="mt-5.5 grid gap-[9px]" aria-labelledby="playground-starters-title">
       <h2 id="playground-starters-title" className={cn(welcomeHeadingClass, "text-muted-foreground")}>
         Try a sample
       </h2>
       <div data-chat-part="prompts" className="grid w-full grid-cols-3 gap-2 [@media(width<=700px)]:grid-cols-1">
-        {samples.map(({ prompt, title, icon: Icon }, index) => (
+        {options.map(({ prompt, title, icon: Icon }, index) => (
           <Button
             type="button"
             variant="outline"
@@ -764,20 +811,34 @@ function WorkloadShortcuts({ select }: { select: (endpoint: "audio/transcription
   );
 }
 
-function ChatPrivacyNote({ historyOn, signedIn }: { historyOn: boolean; signedIn: boolean }) {
+function ChatWelcome({ consumer, onSample, ready, select }: { consumer: boolean; onSample: (index: number) => void; ready: boolean; select: (endpoint: "audio/transcriptions" | "convert/file" | "redact") => void }) {
+  return (
+    <div data-chat-part="welcome" className="[margin:clamp(1rem,_9vh,_5rem)_0_1.25rem] [@media(width<=700px)]:mt-4">
+      {consumer ? <h1 className={welcomeHeadingClass}>What’s on your mind?</h1> : <h2 className={welcomeHeadingClass}>What are you working on?</h2>}
+      {ready ? (!consumer && <WorkloadShortcuts select={select} />) : <EmptyPrompts options={consumer ? consumerSamples : developerSamples} onSelect={onSample} />}
+    </div>
+  );
+}
+
+function ChatPrivacyNote({ historyOn, signedIn, surface }: { historyOn: boolean; signedIn: boolean; surface: ChatSurface }) {
   return (
     <p data-chat-part="note" className="flex flex-wrap items-center justify-center gap-1.5 text-center text-xs text-muted-foreground [&[data-chat-part]]:mt-[13px]">
       <BadgeCheck size={15} className="flex-none" />
       {!signedIn
-        ? "Connect a wallet to run live inference."
+        ? surface === "consumer"
+          ? "Connect a wallet to start a private chat."
+          : "Connect a wallet to run live inference."
         : historyOn
-          ? "History is kept server-side in this workspace. Turn it off or clear it in Settings."
+          ? surface === "consumer"
+            ? "Chat history is saved to your workspace. Turn it off or clear it in Settings."
+            : "History is kept server-side in this workspace. Turn it off or clear it in Settings."
           : "Chat history is off: this conversation lives in this browser session only and is never written to the server."}
     </p>
   );
 }
 
-function ChatPlayground({ local }: { local?: LocalChat }) {
+function ChatPlayground({ local, notices, surface, draft }: { local?: LocalChat; notices?: ReactNode; surface: ChatSurface; draft: ChatDraft | undefined }) {
+  const consumer = surface === "consumer";
   const settings = useRemote("console");
   const remote = useRemote("console__chat", local?.login.digest);
   const historyOn = settings.state?.history ?? true;
@@ -786,7 +847,9 @@ function ChatPlayground({ local }: { local?: LocalChat }) {
   const signedIn = local !== undefined;
   const state = chat.state;
   const [selection, setSelection] = useState(readSelection);
-  const [text, setText] = useState("");
+  const [localText, setLocalText] = useState("");
+  const text = draft?.text ?? localText;
+  const setText = draft?.write ?? setLocalText;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [editIndex, setEditIndex] = useState<number | null>(null);
@@ -801,7 +864,7 @@ function ChatPlayground({ local }: { local?: LocalChat }) {
   const historyButtonRef = useRef<HTMLButtonElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const handoffSentRef = useRef(false);
-  const activeSample = sample === null ? null : samples[sample];
+  const activeSample = sample === null ? null : (consumer ? consumerSamples : developerSamples)[sample];
   const current = state?.threads.find((thread) => thread.id === state.active);
   const storedMessages = current?.messages ?? [];
   const liveMessages =
@@ -957,6 +1020,7 @@ function ChatPlayground({ local }: { local?: LocalChat }) {
         onRemove={(id) => void chat.send({ type: "remove", id })}
         onSearch={setSearch}
         search={search}
+        surface={surface}
         threads={threads}
       />
       <section data-chat-part="main" className={mainClass}>
@@ -975,8 +1039,9 @@ function ChatPlayground({ local }: { local?: LocalChat }) {
             setError("");
           }}
           provider={selection.provider}
+          surface={surface}
         />
-        <ChatTranscript key={activeSample ? `sample:${sample}` : `thread:${current?.id ?? ""}`} hasMessages={messages.length > 0}>
+        <ChatTranscript key={activeSample ? `sample:${sample}` : `thread:${current?.id ?? ""}`} hasMessages={messages.length > 0} notices={consumer ? notices : controls.chat ? controls.notices : null}>
           {messages.length ? (
             <MessageList
               activeSample={activeSample}
@@ -990,20 +1055,16 @@ function ChatPlayground({ local }: { local?: LocalChat }) {
               providerName={providerNames[selection.provider]}
               ready={ready}
               stopped={stoppedThread === current?.id}
+              surface={surface}
             />
           ) : (
-            <div data-chat-part="welcome" className="[margin:clamp(1rem,_9vh,_5rem)_0_1.25rem] [@media(width<=700px)]:mt-4">
-              <h2 className={welcomeHeadingClass}>What are you working on?</h2>
-              {ready ? <WorkloadShortcuts select={controls.select} /> : (
-                <EmptyPrompts onSelect={(index) => {
-                  setSample(index);
-                  setError("");
-                  setEditIndex(null);
-                }} />
-              )}
-            </div>
+            <ChatWelcome consumer={consumer} ready={ready} select={controls.select} onSample={(index) => {
+              setSample(index);
+              setError("");
+              setEditIndex(null);
+            }} />
           )}
-          <ChatPrivacyNote historyOn={historyOn} signedIn={signedIn} />
+          <ChatPrivacyNote historyOn={historyOn} signedIn={signedIn} surface={surface} />
           {error && <Alert variant="destructive">{error}</Alert>}
         </ChatTranscript>
         <div role="status" className="sr-only">{announcement}</div>
@@ -1019,7 +1080,7 @@ function ChatPlayground({ local }: { local?: LocalChat }) {
           routeReady={routeReady}
           text={text}
         >
-          {ready && (
+          {ready && !consumer && (
             <Label data-chat-part="receipt-opt-in" className="me-auto flex min-h-8 w-fit items-center gap-2 text-[0.8rem] font-normal text-muted-foreground">
               <Checkbox
                 checked={selection.receipt}
@@ -1035,22 +1096,39 @@ function ChatPlayground({ local }: { local?: LocalChat }) {
   );
 }
 
-function SignedChat({ login }: { login: PrivateChatSession }) {
+function SignedChat({ login, notices, surface, draft }: { login: PrivateChatSession; notices?: ReactNode; surface: ChatSurface; draft: ChatDraft | undefined }) {
   const { state, send } = useMachine(login.runtime);
   const view: ChatView = { state, send: async (event) => Exit.isSuccess(await send(event)) };
-  return <ChatPlayground local={{ login, view }} />;
+  return <ChatPlayground local={{ login, view }} notices={notices} surface={surface} draft={draft} />;
 }
 
 /**
  * @model spec/app/console/chat.md
  * @design packages/design-system/design.md#layout-and-effects
  */
-export function ChatSection({ notices }: { notices?: ReactNode }) {
+export function ChatSection({ notices, surface = "developer" }: { notices?: ReactNode; surface?: ChatSurface }) {
   const { privateChat, revalidating } = useSession();
+  const [savedDraft, setDraft] = useState<{ login: string | undefined; text: string }>();
+  const login = privateChat?.key;
+  const draft = surface === "consumer" ? {
+    text: savedDraft && (savedDraft.login === undefined || savedDraft.login === login) ? savedDraft.text : "",
+    write: (text: string) => setDraft({ login, text }),
+  } : undefined;
+  const chat = privateChat ? <SignedChat login={privateChat} notices={notices} surface={surface} draft={draft} />
+    : <ChatPlayground notices={notices} surface={surface} draft={draft} />;
+  if (surface === "consumer") {
+    return (
+      <div className={cn(consolePlaygroundClass, "flex min-h-0 min-w-0 flex-1 flex-col")} data-console-playground="" hidden={revalidating}>
+        <div key={privateChat?.key} data-playground-chat="" className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {chat}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className={consolePlaygroundClass} data-console-playground="" hidden={revalidating}>
       <Playground key={privateChat?.key} signedIn={privateChat !== undefined} notices={notices}>
-        {privateChat ? <SignedChat login={privateChat} /> : <ChatPlayground />}
+        {chat}
       </Playground>
     </div>
   );

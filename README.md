@@ -1,11 +1,10 @@
 # Sonnely
 
-Confidential AI inference on Solana. Sonnely is an open-source gateway for
-confidential model inference: stream completions through an OpenAI-compatible
-API, set spending limits on API keys, and see token usage and exact charges in
-a workspace. A visitor signs in with a Solana wallet; finalized USDC and SOL
-payments fund credits through Solana Pay, and inference is paid from the
-credit balance.
+Sonnely offers private AI chat and video creation alongside an open-source
+inference gateway. Open `/chat` or `/video` to use the consumer tools. The
+developer workspace at `/console/chat` keeps the API playground, key
+management, limits, and request logs. Sign in with a Solana wallet. Finalized
+USDC and SOL payments fund the same prepaid USD balance for both surfaces.
 
 Built with [Vibestack](https://github.com/lalalune/vibestack) — thank you to
 its authors. Every application rule lives as a story in `spec/` with a Quint
@@ -15,7 +14,7 @@ them is VibeLang on Effect 4. `pnpm check` simulates every machine, replays
 the generated code against the model, proves every obligation with Dafny,
 drives the HTTP shell against the spec, and explores the page with Bombadil.
 
-![Sonnely homepage with the confidential inference request trace](.github/screenshots/sonnely-home.webp)
+![Sonnely consumer homepage with Chat, Video, and Developers](.github/screenshots/sonnely-home.webp)
 
 ## Getting started
 
@@ -29,10 +28,11 @@ pnpm build
 PORT=3010 node apps/app/dist/src/main.js
 ```
 
-Open [the local app](http://localhost:3010), visit `/models` and `/docs`, and
-check the API with `curl -fsS http://localhost:3010/api/health`. Open
-`/console/chat`, connect a Solana Wallet Standard wallet, and sign the one-time login
-message. In the console you can change workspace preferences, create a test
+Open [the local app](http://localhost:3010) and choose Chat or Video. The
+Developers link leads to the inference overview, API docs and workspace.
+Connect a Solana Wallet Standard wallet and sign the one-time login message.
+Check the API with `curl -fsS http://localhost:3010/api/health`. In the developer
+workspace at `/console/chat`, open the account menu to switch wallets or sign out. In the console you can change workspace preferences, create a test
 API key, inspect usage and sign out. Use a disposable wallet and local state
 for this walkthrough. Live inference needs an enabled provider and a funded
 account. On-chain funding needs a configured treasury and Solana RPC for the
@@ -80,6 +80,27 @@ applied once. After `pnpm build`, run them with the account security journeys.
 ```sh
 pnpm -C apps/app exec vitest run test/admin-api.test.ts test/row-security.test.ts
 ```
+
+### Consumer video
+
+A funded, signed-in wallet can check the current maximum price before
+ordering a five-second, landscape 720p clip. The quote uses the same USD
+balance as chat. The gateway checks the live quote again before reserving
+credits, and the video page shows the job status, private playback, and
+download when the result is ready. A finished clip is available for one hour.
+
+Video availability requires the server-side `SONNELY_VENICE_API_KEY` for the
+[LongCat Distilled private provider route](https://venice.ai/models/longcat-distilled).
+The provider describes private processing as zero retention. Sonnely
+temporarily keeps the result for the signed-in wallet, and provider-side
+results can exist until retrieval and cleanup.
+[Venice privacy details](https://docs.venice.ai/overview/privacy)
+
+Before enabling live paid traffic, confirm downstream commercial use, the
+provider's content conditions and retention agreement, and the operational
+workflow for ambiguous provider submissions. Local tests exercise the real
+Sonnely HTTP and ledger flow against a simulated provider.
+[Venice terms](https://venice.ai/legal/tos)
 
 ## Verification
 
