@@ -234,7 +234,7 @@ for existing per-wallet checkpoints and cross-tab writer exclusion. The
 stock persistence layer covers key-value storage and has no IndexedDB or
 Web Locks adapter at the pinned version.
 
-Consumer Chat and the developer Playground share the [chat workspace](apps/app/src/web/areas/console/chat.tsx).
+Consumer Chat and the developer Playground share the [chat workspace](apps/app/src/web/areas/console/ChatSection.tsx).
 Its message, scroll, prompt, and model controls follow the [Radix shadcn AI Elements patterns](https://ui.shadcn.com/docs/ai-elements/radix/chat)
 using the existing [UI package](packages/ui). The [chat model](spec/app/console/chat.md)
 owns messages and history. The [VibeLang request shell](apps/app/src/web/areas/console/playground-stream.vibe)

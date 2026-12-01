@@ -8,7 +8,7 @@ import { docAt, searchDocs } from "../../../docs.ts";
 import { ModelSelector } from "../../ModelSelector.tsx";
 import { useRemote } from "../../remote.ts";
 import { useSession } from "../../session.ts";
-import { ChatSection } from "../console/chat.tsx";
+import { ChatSection } from "../console/ChatSection.tsx";
 import { TermsAcceptance, termsVersion } from "../console/terms-acceptance.tsx";
 import { workspacePreferences } from "../console/workspace-preferences.vibe";
 import { useChatImage } from "./chat-image.tsx";

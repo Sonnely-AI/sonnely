@@ -1170,14 +1170,17 @@ function SignedChat({ login, ...props }: ChatPlaygroundProps & { login: PrivateC
   return <ChatPlayground local={{ login, view }} {...props} />;
 }
 
+export type ChatSectionProps = { notices?: ReactNode; composer?: ChatComposer | null; surface?: ChatSurface };
+
 /**
  * @model spec/app/console/chat.md
  * @design packages/design-system/design.md#layout-and-effects
  */
-export function ChatSection({ notices, composer, surface = "developer" }: { notices?: ReactNode; composer?: ChatComposer; surface?: ChatSurface }) {
+export function ChatSection({ notices, composer, surface = "developer" }: ChatSectionProps) {
   const { privateChat, revalidating } = useSession();
-  const chat = privateChat ? <SignedChat login={privateChat} notices={notices} surface={surface} composer={composer} />
-    : <ChatPlayground notices={notices} surface={surface} composer={composer} />;
+  const workspace = { notices, surface, composer: composer ?? undefined };
+  const chat = privateChat ? <SignedChat login={privateChat} {...workspace} />
+    : <ChatPlayground {...workspace} />;
   if (surface === "consumer") {
     return (
       <div className={cn(consolePlaygroundClass, "flex min-h-0 min-w-0 flex-1 flex-col")} data-console-playground="" hidden={revalidating}>
