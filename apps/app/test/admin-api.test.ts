@@ -143,7 +143,7 @@ describe("admin API", () => {
         ...staticProviders,
         { name: "Nureta", credit: { tag: "ProviderAvailable", amounts: [{ unit: "USD", micros: 0 }] } },
         { name: "Venice", credit: { tag: "ProviderAvailable", amounts: [
-          { unit: "USD", micros: 0 }, { unit: "DIEM", micros: 2_500_000 }, { unit: "Earned credits", micros: 4_000_000 },
+          { unit: "DIEM", micros: 2_500_000 }, { unit: "Earned credits", micros: 4_000_000 },
         ] } },
       ] },
       network: [

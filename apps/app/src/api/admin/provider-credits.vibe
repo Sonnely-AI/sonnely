@@ -36,7 +36,7 @@ function veniceBalance(value: unknown) {
   const account = Option.getOrUndefined(decodeVenice(value))
   if (account == undefined) return []
   const balance = account.balances
-  return amounts([["USD", balance.usd ?? 0], ["DIEM", balance.diem], ["Bundled credits", balance.bundledCredits], ["Earned credits", balance.earnedCredits]])
+  return amounts([["USD", balance.usd], ["DIEM", balance.diem], ["Bundled credits", balance.bundledCredits], ["Earned credits", balance.earnedCredits]])
 }
 
 type ProviderSource = {
