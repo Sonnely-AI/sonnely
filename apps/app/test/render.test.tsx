@@ -104,6 +104,32 @@ it("opens a guide through real docs navigation", async () => {
   expect(el.querySelector("nav[aria-label='Documentation'] a[aria-current='page']")?.getAttribute("href")).toBe("/docs/quickstart");
 });
 
+it('filters models through the only search field (spec/app/models.md, "Story: Filter the catalog")', async () => {
+  const { el, runtime } = await renderApp();
+  await act(async () => {
+    await navigate(runtime, { tag: "Models" });
+  });
+  const fields = el.querySelectorAll<HTMLInputElement>('input[type="search"][aria-label="Find a model"]');
+  expect(fields).toHaveLength(1);
+  const [search] = fields;
+  const matches = () => el.querySelector('#model-rates [role="status"]')?.textContent;
+  const searchFor = async (value: string) => {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(search, value);
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+      await Promise.resolve();
+    });
+  };
+  try {
+    await searchFor("FLUX.2-klein-4B");
+    await expect.poll(matches).toMatch(/^1 model /);
+    await searchFor("record-absent-from-sonnely");
+    await expect.poll(matches).toBe("no models match your filters");
+  } finally {
+    await searchFor("");
+  }
+});
+
 it('quotes each provider when they share a model ID (spec/app/models.md, "A catalog entry is one provider model")', async () => {
   const { el, runtime } = await renderApp();
   await act(async () => {

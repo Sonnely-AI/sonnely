@@ -31,7 +31,7 @@ export const siteShell = [
   "[:where(&)_:is(h1,h2,h3,p,dl,dd,pre)]:m-0 [:where(&)_:is(h1,h2,h3)]:leading-[1.12] [:where(&)_:is(h1,h2,h3)]:font-570 [:where(&)_:is(h1,h2,h3)]:tracking-section-heading [:where(&)_p]:leading-[1.55]",
   "[:where(&)_svg]:shrink-0 [:where(&)_svg]:align-middle [:where(&)_:is(code,pre)]:font-mono [:where(&)_img]:max-w-full",
   "[:where(&)_:focus-visible]:[outline:2px_solid_var(--shell-focus-color,var(--ring))] [:where(&)_:focus-visible]:[outline-offset:4px] [&_:where(#content_[id])]:[scroll-margin-block-start:var(--site-anchor-offset)]",
-  "[:where(&)_form_label:not([data-search-field])]:grid [:where(&)_form_label:not([data-search-field])]:gap-1.5 [:where(&)_form_label:not([data-search-field])]:min-w-0 [:where(&)_form_label:not([data-search-field])]:text-[13px]",
+  "[:where(&)_form_label]:grid [:where(&)_form_label]:gap-1.5 [:where(&)_form_label]:min-w-0 [:where(&)_form_label]:text-[13px]",
 ].join(" ");
 
 export const siteSkipLink = "fixed left-[15px] top-[15px] z-100 rounded-control bg-primary px-5 py-3 text-primary-foreground -translate-y-[200%] focus:translate-y-0";

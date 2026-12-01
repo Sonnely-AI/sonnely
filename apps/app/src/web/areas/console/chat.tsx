@@ -365,7 +365,8 @@ function HistorySidebar({
         </div>
       </div>
       <SearchField
-        className="mt-4 mb-2.5 [&_input]:mt-4 [&_input]:mb-2.5 [&_input]:text-[13px]"
+        className="mt-4 mb-2.5"
+        inputClassName="text-[13px]"
         aria-label="Search conversations"
         placeholder="Search conversations"
         value={search}

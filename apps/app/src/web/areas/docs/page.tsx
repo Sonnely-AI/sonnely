@@ -327,7 +327,7 @@ function SearchDocs() {
     >
       <SearchField
         ref={inputRef}
-        className="min-h-[34px] bg-popover pe-8 text-[13px]"
+        inputClassName="min-h-[34px] bg-popover pe-8 text-[13px]"
         id="docs-search-input"
         value={query}
         onChange={(event) => {
