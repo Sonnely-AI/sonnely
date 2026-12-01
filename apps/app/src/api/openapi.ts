@@ -77,7 +77,7 @@ const chatMessage = {
       type: "object",
       properties: {
         role: { type: "string", const: "assistant" },
-        content: { ...messageText, nullable: true },
+        content: { ...messageText, type: ["string", "null"] },
         tool_calls: { type: "array", items: toolCall, minItems: 1, maxItems: 16 },
       },
       required: ["role"],
@@ -113,7 +113,7 @@ const functionTool = {
         name: { type: "string", pattern: "^[A-Za-z0-9_-]{1,64}$" },
         description: { type: "string", maxLength: 2048 },
         parameters: { type: "object" },
-        strict: { type: "boolean", nullable: true },
+        strict: { type: ["boolean", "null"] },
       },
       required: ["name"],
       additionalProperties: false,
@@ -137,7 +137,7 @@ const responseFormat = {
             name: { type: "string", pattern: "^[A-Za-z0-9_-]{1,64}$" },
             description: { type: "string", maxLength: 2048 },
             schema: { type: "object" },
-            strict: { type: "boolean", nullable: true },
+            strict: { type: ["boolean", "null"] },
           },
           required: ["name", "schema"],
           additionalProperties: false,
@@ -223,13 +223,13 @@ const chatCompletion = {
             type: "object",
             properties: {
               role: { type: "string", const: "assistant" },
-              content: { type: "string", nullable: true },
-              reasoning_content: { type: "string", nullable: true },
+              content: { type: ["string", "null"] },
+              reasoning_content: { type: ["string", "null"] },
               tool_calls: { type: "array", items: toolCall },
             },
             required: ["role"],
           },
-          finish_reason: { type: "string", nullable: true },
+          finish_reason: { type: ["string", "null"] },
         },
         required: ["index", "message", "finish_reason"],
       },
@@ -259,16 +259,16 @@ const chatCompletionChunk = {
             type: "object",
             properties: {
               role: { type: "string", const: "assistant" },
-              content: { type: "string", nullable: true },
-              reasoning_content: { type: "string", nullable: true },
+              content: { type: ["string", "null"] },
+              reasoning_content: { type: ["string", "null"] },
             },
           },
-          finish_reason: { type: "string", nullable: true },
+          finish_reason: { type: ["string", "null"] },
         },
         required: ["index", "delta"],
       },
     },
-    usage: { ...usage, nullable: true },
+    usage: { ...usage, type: ["object", "null"] },
     sonnely_receipt: receipt,
   },
   required: ["id", "object", "created", "model", "choices"],
@@ -374,6 +374,11 @@ const providerModels = {
   required: ["providers", "catalog", "specialized", "realtime_model"],
 };
 
+const keyBudget = {
+  cap_microusd: { ...microUsd, type: ["integer", "null"], description: "null means unlimited." },
+  used_microusd: microUsd,
+  remaining_microusd: { ...microUsd, type: ["integer", "null"], description: "null means unlimited." },
+};
 const keyStatus = {
   type: "object",
   properties: {
@@ -384,8 +389,20 @@ const keyStatus = {
         status: { type: "string", enum: ["Active", "Revoked"] },
         spendLimit: { ...microUsd, description: "Lifetime spend cap in micro-USD, or -1 when unlimited." },
         spent: { ...microUsd, description: "Lifetime spend in micro-USD." },
+        name: { type: "string", description: "The key's display name." },
+        expires_at_ms: { type: ["integer", "null"], description: "Expiration in Unix milliseconds, or null when the key has no expiry." },
+        daily: {
+          type: "object",
+          properties: { ...keyBudget, resets_at: { type: "string", format: "date-time", description: "The next midnight UTC." } },
+          required: ["cap_microusd", "used_microusd", "remaining_microusd", "resets_at"],
+        },
+        lifetime: {
+          type: "object",
+          properties: keyBudget,
+          required: ["cap_microusd", "used_microusd", "remaining_microusd"],
+        },
       },
-      required: ["prefix", "status", "spendLimit", "spent"],
+      required: ["prefix", "status", "spendLimit", "spent", "name", "expires_at_ms", "daily", "lifetime"],
     },
   },
   required: ["data"],
@@ -572,6 +589,7 @@ const rerankInput = {
     model: { type: "string", description: "Qwen/Qwen3-Reranker-0.6B." },
     query: { type: "string", minLength: 1, maxLength: 4096 },
     documents: { type: "array", items: { type: "string", minLength: 1, maxLength: 8192 }, minItems: 1, maxItems: 16 },
+    top_n: { type: "integer", minimum: 1, maximum: 16, description: "Return up to this many ranked results." },
     ...costField,
   },
   required: ["model", "query", "documents"],
@@ -581,8 +599,11 @@ const rerankInput = {
 const responsesInput = {
   type: "object",
   properties: {
-    model: { type: "string", description: "A Tinfoil-routed text model ID." },
+    model: { type: "string", description: "A public model ID with a Responses route. See GET /api/sonnely/v1/provider-models." },
     input: { type: "string", minLength: 1, maxLength: 32_000 },
+    instructions: { type: "string", maxLength: 32_000 },
+    store: { type: "boolean", const: false },
+    stream: { type: "boolean", const: false },
     max_output_tokens: { type: "integer", minimum: 1, maximum: 4096 },
     ...costField,
   },
@@ -665,7 +686,7 @@ export const openApiDocument = {
     title: "Sonnely Inference API",
     version: "0.1.6",
     description:
-      "Confidential inference over OpenAI-compatible endpoints. Requests authenticate with a Sonnely API key as a bearer token and settle against workspace credits in micro-USD. Every served response carries an X-Sonnely-Request-Id header; inference responses also carry X-Sonnely-Provider. Errors use the OpenAI error shape.",
+      "Confidential inference over OpenAI-compatible endpoints. Use a Sonnely API key as the bearer token for authenticated requests. Inference settles against workspace credits in micro-USD. Successful metered HTTP inference responses include X-Sonnely-Request-Id and X-Sonnely-Provider. Errors use the OpenAI error shape.",
   },
   servers: [{ url: "https://sonnely.com" }],
   components: {

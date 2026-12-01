@@ -430,17 +430,27 @@ it('charges one wallet, honors its accepted price, and reopens its image (spec/a
   expect(entries.map(({ kind, ref, startedAt, expiresAt }) => [kind, ref, startedAt > 0, expiresAt > startedAt])).toEqual([["image", requestId, true, true]]);
   const imagePath = galleryPath + "/images/" + [image.ref, image.startedAt, image.expiresAt, image.format].join("/");
   const imageResponse = await app.handler(playgroundRequest(imagePath));
+  const previewPath = galleryPath + "/preview/" + image.ref;
+  const preview = await app.handler(playgroundRequest(previewPath));
   expect({
     owner: [imageResponse.status, imageResponse.headers.get("content-type"), imageResponse.headers.get("cache-control"),
       Buffer.from(await imageResponse.arrayBuffer()).toString("base64")],
+    preview: [preview.status, preview.headers.get("cache-control"), await preview.json()],
     anotherWallet: await gallery(app.handler, anotherToken),
     denied: await Promise.all([
       app.handler(playgroundRequest(galleryPath, { session: "" })),
       app.handler(playgroundRequest(imagePath, { session: "" })),
       app.handler(playgroundRequest(imagePath, { session: anotherToken })),
       app.handler(playgroundRequest(imagePath.replace(String(image.expiresAt), String(image.expiresAt + 1)))),
+      app.handler(playgroundRequest(previewPath, { session: "" })),
+      app.handler(playgroundRequest(previewPath, { session: anotherToken })),
     ]).then((responses) => responses.map(({ status }) => status)),
-  }).toEqual({ owner: [200, "image/png", "private, no-store", png], anotherWallet: [], denied: [401, 401, 404, 404] });
+  }).toEqual({
+    owner: [200, "image/png", "private, no-store", png],
+    preview: [200, "private, no-store", { details: { prompt, model } }],
+    anotherWallet: [],
+    denied: [401, 401, 404, 404, 401, 404],
+  });
 
   const setHistory = async (enabled: boolean) => {
     const changed = await app.handler(playgroundRequest("/api/machines/console", { body: { type: "setHistory", on: enabled } }));
@@ -448,11 +458,27 @@ it('charges one wallet, honors its accepted price, and reopens its image (spec/a
   };
   await setHistory(false);
   const privateRequest = await app.handler(playgroundRequest(path, { body, idempotencyKey: "image-without-history" }));
-  expect([privateRequest.status, await gallery(app.handler), (await app.handler(playgroundRequest(imagePath))).status]).toEqual([200, [], 404]);
+  expect([privateRequest.status, await gallery(app.handler), (await app.handler(playgroundRequest(previewPath))).status]).toEqual([200, [], 404]);
   await setHistory(true);
   expect(await gallery(app.handler)).toEqual(entries);
+
+  const now = Date.now();
+  const older = "image-from-before-previews";
+  const expired = "image-that-already-expired";
+  for (const [ref, expiresAt] of [[older, now + 60_000], [expired, now - 1]] as const) {
+    const key = ["consumer-gallery/image", wallet, ref, now - 120_000, expiresAt, "png"].join("/");
+    writeFileSync(join(dir, encodeURIComponent(key)), Buffer.from(png, "base64"));
+  }
+  const previousPreview = await app.handler(playgroundRequest(galleryPath + "/preview/" + older));
+  const expiredPreview = await app.handler(playgroundRequest(galleryPath + "/preview/" + expired));
+  expect([previousPreview.status, await previousPreview.json(), expiredPreview.status]).toEqual([200, { details: null }, 404]);
+
   expect((await clearHistory(app.handler)).status).toBe(200);
-  expect([await gallery(app.handler), (await app.handler(playgroundRequest(imagePath))).status]).toEqual([[], 404]);
+  expect([
+    await gallery(app.handler),
+    (await app.handler(playgroundRequest(imagePath))).status,
+    (await app.handler(playgroundRequest(previewPath))).status,
+  ]).toEqual([[], 404, 404]);
 });
 
 async function confirmVideoAge(handler: (request: Request) => Promise<Response>, session = token) {
@@ -559,6 +585,7 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
     const path = "/jobs/" + ref;
     const { id: model } = selectedVideoModel;
     const { charge, price, seconds } = selectedClip;
+    const previewPath = galleryPath + "/preview/" + ref;
     const body = { ref, wallet, prompt: videoPrompt, maxCharge: charge, model, seconds };
     const unlisted = directSeedanceModel.id;
     const first = openApp(dir, provider.fetch);
@@ -643,12 +670,14 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
         state: started,
         poll: videoState.parse(await status.json()),
         media: media.status,
+        preview: (await first.handler(playgroundRequest(previewPath))).status,
         ledger: readPlaygroundLedger(dir),
       }).toEqual({
         submission: 202,
         state: { ref, stage: "pending", startedAt },
         poll: { ref, stage: "pending", startedAt: started.startedAt },
         media: 404,
+        preview: 404,
         ledger: { balance: fundedBalance - charge, entries: [{ wallet, kind: "Reserve", amount: charge }] },
       });
     } finally {
@@ -675,9 +704,18 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
     expect(galleryEntries.map(({ kind, ref, startedAt, expiresAt }) => [kind, ref, startedAt, expiresAt > startedAt])).toEqual([
       ["video", ref, firstPending?.startedAt, true],
     ]);
-    expect(await gallery(resumed.handler, anotherToken)).toEqual([]);
+    const preview = await resumed.handler(playgroundRequest(previewPath));
+    expect({
+      owner: [preview.status, await preview.json()],
+      anotherWallet: [await gallery(resumed.handler, anotherToken),
+        (await resumed.handler(playgroundRequest(previewPath, { session: anotherToken }))).status],
+    }).toEqual({ owner: [200, { details: { prompt: videoPrompt, model, seconds } }], anotherWallet: [[], 404] });
     expect((await clearHistory(resumed.handler)).status).toBe(200);
-    expect([await gallery(resumed.handler), (await videoRequest(resumed.handler, path + "/media")).status]).toEqual([[], 200]);
+    expect([
+      await gallery(resumed.handler),
+      (await resumed.handler(playgroundRequest(previewPath))).status,
+      (await videoRequest(resumed.handler, path + "/media")).status,
+    ]).toEqual([[], 404, 200]);
     expect({
       state: videoState.parse(await again.json()),
       walletDenials: [otherState.status, otherClip.status, unsignedClip.status],

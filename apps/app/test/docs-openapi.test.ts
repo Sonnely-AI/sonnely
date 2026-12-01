@@ -1,6 +1,7 @@
 import { Layer, Scheduler } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { docsApi } from "../src/api/docs.vibe";
 
 function makeDocsApi() {
@@ -16,19 +17,62 @@ describe("GET /api/openapi", () => {
   // spec/app/docs/index.md, "Every endpoint the reference lists is documented"
   it("serves the OpenAPI 3.1 document as JSON", async () => {
     const app = makeDocsApi();
-    const response = await app.handler(new Request("http://localhost/api/openapi"));
-    expect(response.status).toBe(200);
-    expect(response.headers.get("content-type")).toContain("application/json");
-    const document = (await response.json()) as {
-      openapi: string;
-      paths: Record<string, unknown>;
-      components: { schemas: Record<string, unknown> };
-    };
-    expect(document.openapi).toBe("3.1.0");
-    expect(Object.keys(document.paths)).toContain("/api/sonnely/v1/chat/completions");
-    expect(Object.keys(document.paths)).toContain("/api/sonnely/v1/models");
-    expect(Object.keys(document.paths)).toContain("/api/sonnely/batch");
-    expect(document.components.schemas).toHaveProperty("ChatCompletionRequest");
-    await app.dispose();
+    try {
+      const response = await app.handler(new Request("http://localhost/api/openapi"));
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toContain("application/json");
+      const document = z.object({
+        openapi: z.string(),
+        paths: z.record(z.string(), z.unknown()),
+        components: z.object({ schemas: z.record(z.string(), z.unknown()) }),
+      }).parse(await response.json());
+      expect(document.openapi).toBe("3.1.0");
+      expect(Object.keys(document.paths)).toEqual(expect.arrayContaining([
+        "/api/sonnely/v1/chat/completions", "/api/sonnely/v1/models", "/api/sonnely/batch",
+      ]));
+      expect(document.paths).toMatchObject({
+        "/api/sonnely/v1/rerank": {
+          post: { requestBody: { content: { "application/json": { schema: {
+            properties: { top_n: { type: "integer", minimum: 1, maximum: 16 } },
+          } } } } },
+        },
+        "/api/sonnely/v1/responses": {
+          post: { requestBody: { content: { "application/json": { schema: {
+            properties: {
+              instructions: { type: "string", maxLength: 32_000 },
+              store: { type: "boolean", const: false },
+              stream: { type: "boolean", const: false },
+            },
+          } } } } },
+        },
+      });
+      expect(document.components.schemas).toHaveProperty("ChatCompletionRequest");
+      const message = z.object({
+        oneOf: z.array(z.object({
+          properties: z.object({ role: z.object({ const: z.string() }), content: z.unknown().optional() }),
+        })),
+      }).parse(document.components.schemas.ChatMessage);
+      const assistant = message.oneOf.find(({ properties }) => properties.role.const === "assistant");
+      expect(assistant?.properties.content).toMatchObject({ type: ["string", "null"] });
+      expect(document.components.schemas.ChatCompletionChunk).toMatchObject({
+        properties: { usage: { type: ["object", "null"] } },
+      });
+      expect(document.components.schemas.KeyStatus).toMatchObject({
+        properties: {
+          data: {
+            properties: {
+              name: { type: "string" },
+              expires_at_ms: { type: ["integer", "null"] },
+              daily: { properties: { resets_at: { type: "string", format: "date-time" } } },
+              lifetime: { properties: { remaining_microusd: { type: ["integer", "null"] } } },
+            },
+          },
+        },
+      });
+      expect(document.components.schemas.KeyStatus).toHaveProperty("properties.data.required",
+        expect.arrayContaining(["name", "expires_at_ms", "daily", "lifetime"]));
+    } finally {
+      await app.dispose();
+    }
   });
 });

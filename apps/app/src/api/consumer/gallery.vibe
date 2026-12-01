@@ -1,7 +1,7 @@
 // spec/app/nav.md, "Story: Reopen my generated media"
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import { authenticatedWallet } from "../session.vibe"
-import { galleryHistoryOn, galleryKeys, galleryLimit, readGalleryImage, type GalleryImage, type GalleryVideoMarker } from "./gallery-store.vibe"
+import { galleryHistoryOn, galleryKeys, galleryLimit, readGalleryDetails, readGalleryImage, type GalleryImage, type GalleryVideoMarker } from "./gallery-store.vibe"
 import { confirmedVideoAge } from "./video-age.vibe"
 import { galleryVideoExpiry } from "./video.vibe"
 
@@ -29,6 +29,23 @@ effect function list() {
   return try HttpServerResponse.json({ entries }, { headers })
 }
 
+effect function preview() {
+  const wallet = try authenticatedWallet()
+  if (wallet == "") return HttpServerResponse.empty({ status: 401, headers })
+  const { ref } = try HttpRouter.params
+  if (!ref || !(try galleryHistoryOn(wallet))) return HttpServerResponse.empty({ status: 404, headers })
+  const store = try KeyValueStore.KeyValueStore
+  const now = try Clock.currentTimeMillis
+  const selected = (try galleryKeys(wallet, try store.keys, now)).find(({ entry }) => entry.ref == ref)
+  if (selected == undefined) return HttpServerResponse.empty({ status: 404, headers })
+  if (selected.entry.kind == "video" &&
+      (!(try confirmedVideoAge(wallet)) || (try galleryVideoExpiry(wallet, ref, now)) == undefined)) {
+    return HttpServerResponse.empty({ status: 404, headers })
+  }
+  const details = try readGalleryDetails(selected.key)
+  return try HttpServerResponse.json({ details }, { headers })
+}
+
 effect function image() {
   const wallet = try authenticatedWallet()
   if (wallet == "") return HttpServerResponse.empty({ status: 401, headers })
@@ -41,5 +58,6 @@ effect function image() {
 
 export const consumerGalleryApi = Layer.mergeAll(
   HttpRouter.add("GET", galleryPath, list()),
+  HttpRouter.add("GET", `${galleryPath}/preview/:ref`, preview()),
   HttpRouter.add("GET", `${galleryPath}/images/:ref/:started/:expires/:format`, image()),
 )

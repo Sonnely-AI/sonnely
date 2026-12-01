@@ -1106,13 +1106,13 @@
       ],
       "Domain / The catalog lists every guide in sidebar order": [
         "5f4c949f216c",
-        "40833f76c0bd",
+        "fbfc5de35120",
         "b2644373e008"
       ],
       "Domain / The docs a slug names are found in the catalog": [
         "aa5491904f24",
         "6414ed7141e9",
-        "22bf28ff9276"
+        "ec9a62944578"
       ],
       "## Story: Read the documentation": [
         "857732ca033e"
@@ -1120,27 +1120,27 @@
       "Story: Read the documentation / Every guide is listed once": [
         "1deed32c5101",
         "07cdc09c1c1a",
-        "f6be3d050f69"
+        "c62026ad5aee"
       ],
       "Story: Read the documentation / The sidebar leads with the overview": [
         "cf68d9a5bde6",
         "b774c2bf3a71",
-        "f6be3d050f69"
+        "c62026ad5aee"
       ],
       "Story: Read the documentation / Every guide sits in a named section": [
         "0baaf63e6497",
         "068e26040bf6",
-        "f6be3d050f69"
+        "c62026ad5aee"
       ],
       "Story: Read the documentation / Each section lists its guides": [
         "da640dd0906a",
         "2164593c4d2c",
-        "f6be3d050f69"
+        "c62026ad5aee"
       ],
       "Story: Read the documentation / A guide is found by its slug": [
         "e3b0c44298fc",
         "1fc12c476627",
-        "f6be3d050f69"
+        "c62026ad5aee"
       ],
       "## Story: Move between guides": [
         "7e59cb118b33"
@@ -1148,17 +1148,17 @@
       "Story: Move between guides / Previous and next follow the catalog order": [
         "dd17af011d87",
         "70aa77234e30",
-        "f6be3d050f69"
+        "c62026ad5aee"
       ],
       "Story: Move between guides / The ends of the catalog have no neighbour": [
         "e3b0c44298fc",
         "9f64180365d3",
-        "22bf28ff9276"
+        "ec9a62944578"
       ],
       "Story: Move between guides / A guide's neighbours are guides": [
         "e3b0c44298fc",
         "db17aa7f1252",
-        "f6be3d050f69"
+        "c62026ad5aee"
       ],
       "## Story: Serve the documentation as markdown": [
         "ecd86e492de8"
@@ -1166,17 +1166,17 @@
       "Story: Serve the documentation as markdown / The catalog holds the guides the product ships": [
         "8533fbbc85bc",
         "76873d6b2826",
-        "22bf28ff9276"
+        "ec9a62944578"
       ],
       "Story: Serve the documentation as markdown / Every doc a feed serves is readable": [
         "9b5bc8b27cbd",
         "75575e7bfa1c",
-        "f6be3d050f69"
+        "c62026ad5aee"
       ],
       "Story: Serve the documentation as markdown / Every endpoint the reference lists is documented": [
         "9315137d3e66",
         "da9dc41d0c1b",
-        "f6be3d050f69"
+        "c62026ad5aee"
       ]
     },
     "spec/app/gateway/batch.md": {
@@ -1625,14 +1625,14 @@
         "bac526c07162"
       ],
       "## Story: Reopen my generated media": [
-        "d55d7bf7c777"
+        "32e451e7ca46"
       ],
       "Story: Reopen my generated media / Gallery retention follows the workspace history choice": [
-        "352ccc7394a2",
+        "1e4f4c8b2a48",
         "4ac51ff7b45b"
       ],
       "Story: Reopen my generated media / Only the active wallet can reopen unexpired gallery media": [
-        "0c83734c8541",
+        "30eeedcaa43e",
         "356e8f5ad73c"
       ]
     },

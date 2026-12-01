@@ -13,6 +13,7 @@ import { nav } from "../src/web/nav.vibe";
 
 class StubEventSource {
   static CLOSED = 2;
+  static readonly streams = new Map<string, StubEventSource>();
   readonly url: string;
   readyState = 0;
   onopen: (() => void) | null = null;
@@ -20,9 +21,12 @@ class StubEventSource {
   onerror: (() => void) | null = null;
   constructor(url: string) {
     this.url = url;
+    StubEventSource.streams.set(new URL(url, location.origin).pathname, this);
   }
   close() {
     this.readyState = StubEventSource.CLOSED;
+    const path = new URL(this.url, location.origin).pathname;
+    if (StubEventSource.streams.get(path) === this) StubEventSource.streams.delete(path);
   }
 }
 
@@ -229,13 +233,72 @@ it('opens the consumer tools and returns from the developer workspace (spec/app/
   expect(input.value).toBe("Draft carried between tools");
   await goBack("/chat?mode=image");
   await follow("/chat");
-  await exerciseHistory();
+  const sessionPath = "/api/session/stream";
+  const model = "deepseek-ai/DeepSeek-V4.1-Flash-1017";
+  const prompt = "A saved conversation";
+  const answer = "This answer was already saved.";
+  const saved = {
+    active: "",
+    model,
+    threads: [{ id: "saved-chat", model, messages: [
+      { role: "User", content: prompt, model },
+      { role: "Assistant", content: answer, model },
+    ] }],
+  };
+  const sendSnapshot = (path: string, state: unknown) => {
+    const stream = StubEventSource.streams.get(path);
+    if (!stream?.onmessage) throw new Error("Expected an active stream for " + path);
+    act(() => stream.onmessage?.({ data: JSON.stringify(state) }));
+  };
+  const wallet = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
+  await eventually(() => expect(StubEventSource.streams.get(sessionPath)?.onmessage).toBeTypeOf("function"));
+  sendSnapshot(sessionPath, {
+    tag: "SignedIn",
+    wallet,
+    sessions: [{ digest: "sidebar-fixture", createdAt: 1, expiresAt: Number.MAX_SAFE_INTEGER, state: "LoginActive", current: true }],
+  });
+  const opened: unknown[] = [];
+  const originalFetch = globalThis.fetch;
+  const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (resource, options) => {
+    const request = new Request(resource, options);
+    if (new URL(request.url).pathname === "/api/machines/console__chat" && request.method === "POST") {
+      opened.push(await request.json());
+      return Response.json({ ok: true, state: { ...saved, active: "saved-chat" } });
+    }
+    return originalFetch(resource, options);
+  });
+  try {
+    const machinesPath = "/api/machines/stream";
+    await eventually(() => expect(StubEventSource.streams.get(machinesPath)?.onmessage).toBeTypeOf("function"));
+    sendSnapshot(machinesPath, { machine: "console__chat", state: saved });
+    const sidebar = el.querySelector<HTMLElement>('[aria-label="Chats and gallery"]');
+    const [chatsTab, galleryTab] = sidebar?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [];
+    if (!sidebar || !chatsTab || !galleryTab) throw new Error("Expected the Chat workspace sidebar");
+    expect(chatsTab.getAttribute("aria-selected")).toBe("true");
+    const savedThread = () => sidebar.querySelector<HTMLButtonElement>(`button[aria-label="${prompt}"]`);
+    await eventually(() => expect(savedThread()).not.toBeNull());
+    act(() => savedThread()?.click());
+    await eventually(() => expect(el.textContent).toContain(answer));
+    expect(opened).toEqual([{ type: "open", id: "saved-chat" }]);
+    act(() => {
+      chatsTab.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    });
+    expect([galleryTab.getAttribute("aria-selected"), document.activeElement]).toEqual(["true", galleryTab]);
+    act(() => sidebar.querySelector<HTMLButtonElement>('[aria-label="Collapse sidebar"]')?.click());
+    expect(sidebar.querySelector('[role="tablist"]')).toBeNull();
+    act(() => sidebar.querySelector<HTMLButtonElement>('[aria-label="Expand sidebar"]')?.click());
+    expect(sidebar.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe("Gallery");
+  } finally {
+    fetchMock.mockRestore();
+    sendSnapshot(sessionPath, { tag: "SignedOut" });
+  }
   const searchTool = Array.from(el.querySelectorAll<HTMLButtonElement>("button[aria-pressed]")).find(button => button.textContent.includes("Search docs"));
-  if (!searchTool) throw new Error("Expected the docs lookup tool");
+  const searchInput = el.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]');
+  if (!searchTool || !searchInput) throw new Error("Expected the docs lookup tool");
   act(() => {
     searchTool.click();
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(input, "billing");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(searchInput, "billing");
+    searchInput.dispatchEvent(new Event("input", { bubbles: true }));
   });
   act(() => {
     el.querySelector<HTMLButtonElement>('button[type="submit"][aria-label="Search docs"]')?.click();

@@ -24,7 +24,7 @@ import {
 } from "./data.ts";
 import { modelApiExample } from "./content.ts";
 import { cleanModelName, groupCatalog } from "./catalog-groups.ts";
-import { availabilityStatus, useLiveAvailability, type LiveAvailability } from "./catalog-data.ts";
+import { availabilityStatus, liveChatRoute, routeServed, useLiveAvailability, type LiveAvailability } from "./catalog-data.ts";
 import { siteContainer } from "./ui.ts";
 
 const canonicalGroups = groupCatalog(catalog);
@@ -53,7 +53,6 @@ type Availability = {
   readonly label: string;
   readonly tone: "ok" | "warn" | "info" | "muted";
   readonly body: string;
-  readonly runnable: boolean;
 };
 
 function availabilityFor(entry: CatalogEntry, live: LiveAvailability): Availability {
@@ -62,7 +61,6 @@ function availabilityFor(entry: CatalogEntry, live: LiveAvailability): Availabil
       label: "Provider catalog only",
       tone: "muted",
       body: `${providerNames[entry.provider]} publishes this entry, but Sonnely does not route requests to it. Compare the nearest routable alternatives below before choosing a model.`,
-      runnable: false,
     };
   }
   if (!live.loaded) {
@@ -70,22 +68,19 @@ function availabilityFor(entry: CatalogEntry, live: LiveAvailability): Availabil
       label: "Checking availability",
       tone: "info",
       body: "Sonnely is reading the live gateway configuration. Examples below are reference examples until availability is confirmed.",
-      runnable: false,
     };
   }
   if (availabilityStatus(entry, live).tone === "ok") {
     return {
       label: "Available on Sonnely",
       tone: "ok",
-      body: "The live gateway lists a configured route for this entry. Examples below can be run with a funded Sonnely API key.",
-      runnable: true,
+      body: "The live gateway lists a configured route for this entry. Available endpoints can be tried with a funded Sonnely API key.",
     };
   }
   return {
     label: "Unavailable",
     tone: "warn",
     body: "The live gateway has no configured route for this entry in this deployment. Examples below are reference examples, not currently runnable requests.",
-    runnable: false,
   };
 }
 
@@ -113,23 +108,27 @@ function primaryRoute(entry: CatalogEntry) {
   return entry.routes.find((route) => route.endpoint === "ChatCompletions") ?? entry.routes[0];
 }
 
+function capabilityStatus(available: boolean | undefined) {
+  return available === undefined ? "Unconfirmed" : available ? "Available" : "Unavailable";
+}
+
 function EndpointCard({
   entry,
   route,
   open,
-  runnable,
+  live,
 }: {
   entry: CatalogEntry;
   route: Route;
   open: boolean;
-  runnable: boolean;
+  live: LiveAvailability;
 }) {
   const { endpoint, modelId } = route;
   const endpointName = workloadNames[endpoint];
   const path = endpointPaths[endpoint];
   const id = path.replaceAll("/", "-");
-  const deepseek =
-    modelId === "deepseek-ai/DeepSeek-V4.1-Flash-1017" && entry.provider !== "NearAI";
+  const runnable = routeServed(route, entry.provider, live);
+  const capabilities = liveChatRoute(modelId, entry.provider, live)?.capabilities;
   const example = modelApiExample(route, entry.provider);
   const rates = routeRateList(route);
   const leadRates = rates.filter((rate) => rate.key !== "Cached").slice(0, 2);
@@ -169,7 +168,12 @@ function EndpointCard({
             </dl>
             {endpoint === "ChatCompletions" && (
               <ul className="flex list-none flex-wrap gap-1" aria-label="Chat capabilities" role="list">
-                {["Streaming", "Completion receipts", ...(deepseek ? ["Function calling"] : []), ...(deepseek && entry.provider === "Tinfoil" ? ["Structured outputs"] : [])].map((capability) => (
+                {[
+                  "Streaming",
+                  "Completion receipts",
+                  `Function calling · ${capabilityStatus(live.loaded && !runnable ? false : capabilities?.tools)}`,
+                  `Structured outputs · ${capabilityStatus(live.loaded && !runnable ? false : capabilities?.structured_outputs)}`,
+                ].map((capability) => (
                   <li className="rounded-md border border-border px-2 py-1 text-xs text-muted-foreground" key={capability}>{capability}</li>
                 ))}
               </ul>
@@ -401,7 +405,7 @@ export function ModelPage({ provider, model }: { provider: string; model: string
           </div>
           <div className="grid gap-3">
             {entry.routes.map((route, index) => (
-              <EndpointCard key={route.endpoint} entry={entry} route={route} open={index === 0} runnable={availability.runnable} />
+              <EndpointCard key={route.endpoint} entry={entry} route={route} open={index === 0} live={live} />
             ))}
           </div>
         </section>

@@ -127,8 +127,9 @@ pure def lawComposerLinkReopensMode(mode: ComposerMode): bool =
 
 ## Story: Reopen my generated media
 
-> As a signed-in creator, I want a collapsible gallery on the left of Chat so
-> that I can reopen or download the images and videos my wallet generated.
+> As a signed-in creator, I want one collapsible sidebar with Chats and
+> Gallery tabs so I can reopen a conversation or preview and download the
+> images and videos my wallet generated.
 
 ### Gallery retention follows the workspace history choice
 
@@ -136,8 +137,10 @@ The gallery keeps up to twelve recent images for one hour and links to
 ready, unexpired video jobs. A generation started with history off is never
 added. Turning history off also hides saved media until the choice is
 turned back on. Clearing chat history removes the gallery's references and
-saved images without changing video delivery, validity, or billing. The
-gallery stores no prompts or provider URLs.
+saved images and generation details without changing video delivery,
+validity, or billing. New retained items keep their prompt and model for
+the preview, plus the chosen length for video. Older items can open without
+those details. The gallery never stores provider URLs.
 
 ```quint
 pure def keepsGalleryMedia(historyAtStart: bool, historyNow: bool, startedAt: int, clearedAt: int): bool =
@@ -146,9 +149,12 @@ pure def keepsGalleryMedia(historyAtStart: bool, historyNow: bool, startedAt: in
 
 ### Only the active wallet can reopen unexpired gallery media
 
-The server binds the list and each media response to the authenticated
-wallet. Videos also keep their existing age confirmation and settlement
-checks. A small screen opens the same gallery in a dismissible drawer.
+The server binds the list, preview details, and media responses to the
+authenticated wallet. Details are read only for the selected entry and
+share its history and expiry rules. The preview displays the original
+generation time. Videos also keep their existing age confirmation and
+settlement checks. On a small screen, both sidebar tabs share a dismissible
+drawer.
 
 ```quint
 pure def galleryMediaVisible(owner: str, wallet: str, now: int, expiresAt: int): bool =

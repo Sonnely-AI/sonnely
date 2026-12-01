@@ -845,7 +845,7 @@ pure val bodies: List[List[str]] = List(
         "",
         "| Endpoint | Model ID | Required fields after `model` |",
         "| --- | --- | --- |",
-        "| `POST /embeddings` | `Qwen/Qwen3-Embedding-0.6B` or `nomic-embed-text` | `input` as one string or an array of up to 16 strings |",
+        "| `POST /embeddings` | `Qwen/Qwen3-Embedding-0.6B` or `nomic-embed-text` | `input` as one string or an array of up to 32 strings |",
         "| `POST /rerank` | `Qwen/Qwen3-Reranker-0.6B` | `query` and `documents` as an array of up to 16 strings |",
         "| `POST /images/generations` | `black-forest-labs/FLUX.2-klein-4B` | `prompt` as a string |",
         "| `POST /images/edits` | `black-forest-labs/FLUX.2-klein-4B` | Multipart `image` and `prompt` |",
@@ -1067,7 +1067,6 @@ pure val bodies: List[List[str]] = List(
         "- [Open Usage](/console/usage)",
         "- [Open Request logs](/console/logs)",
         "- [Review a stream interruption](/docs/streaming#handle-interruptions)",
-        "- [Explore inference](/inference#traces)",
         "",
         "",
         "@end"

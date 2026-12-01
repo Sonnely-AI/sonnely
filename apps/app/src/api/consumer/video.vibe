@@ -247,8 +247,9 @@ effect function submit(locks: Set<string>, backend: Provider.VideoBackend | unde
         try recordFailure(machine, claimed)
         return try reply({ error: "Insufficient compute credits." }, 402)
       }
-      keepGalleryVideo(wallet, parsed.ref, now, artifactExpiry(claimed.terms)) catch () => undefined
-      const outcome = Provider.queueVideo(backend, selection, parsed.prompt.trim(), quote.provider) catch () => undefined
+      const prompt = parsed.prompt.trim()
+      keepGalleryVideo(wallet, parsed.ref, now, artifactExpiry(claimed.terms), { prompt, model: model.id, seconds }) catch () => undefined
+      const outcome = Provider.queueVideo(backend, selection, prompt, quote.provider) catch () => undefined
       if (outcome == undefined || outcome.kind == "unknown") {
         const review = try machine.send({ type: "reviewVideo" })
         return review.tag == "VideoStarted" ? try reply(projection(review), 202) : try unavailable()
