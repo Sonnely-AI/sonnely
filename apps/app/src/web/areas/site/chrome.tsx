@@ -119,20 +119,20 @@ const themeThumbPosition = {
   light: "[transform:translateX(200%)]",
 };
 
-function ThemeIconCycle({ theme, choose, compact = false }: ThemeControlProps & { compact?: boolean }) {
+function MenuThemeCycle({ theme, choose }: ThemeControlProps) {
   const Icon = themeIcon[theme];
   const next = nextTheme[theme];
   return (
     <Button
-      size="icon"
+      size="touch"
       variant="outline"
-      className={cn("size-11 shrink-0", !compact && "ms-auto [@media(width>820px)]:hidden")}
+      className="w-full justify-between rounded-control px-2.5 text-sm"
       data-chrome-part="mobile-theme-cycle"
       data-theme-pos={theme}
       aria-label={`Color theme: ${themeLabel[theme]}. Activate for ${themeLabel[next]}.`}
       onClick={() => choose(next)}
     >
-      <Icon size={20} aria-hidden="true" />
+      Color theme <Icon size={18} aria-hidden="true" />
     </Button>
   );
 }
@@ -196,9 +196,8 @@ function ThemeCycle({ theme, choose }: ThemeControlProps) {
   );
 }
 
-export function ThemeSwitch({ choose = setTheme, compact = false }: { choose?: (theme: Theme) => void; compact?: boolean }) {
+export function ThemeSwitch({ choose = setTheme }: { choose?: (theme: Theme) => void }) {
   const theme = useTheme();
-  if (compact) return <ThemeIconCycle theme={theme} choose={choose} compact />;
   return (
     <>
       <ThemePicker theme={theme} choose={choose} />
@@ -226,7 +225,7 @@ export function Brand({ href = "/", onClick }: { href?: string; onClick?: () => 
         siteWordmark,
         "[@media(width<=620px)]:[[data-console-part='compact-brand']_&]:w-17.5",
         "[[data-chrome-part='site-nav']_&]:w-22 [@media(width<=620px)]:[[data-chrome-part='site-nav']_&]:w-18.5",
-        "[@media(width<=440px)]:[:is([data-chrome-part='site-nav'],[data-console-part='console-bar']):has([data-header-balance])_&]:hidden",
+        "[@media(width<=440px)]:[[data-console-part='console-bar']:has([data-header-balance])_&]:hidden",
       )} data-chrome-part="brand-wordmark" aria-hidden="true" />
     </a>
   );
@@ -248,13 +247,6 @@ function SiteNavigation({ current }: { current: string }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const navigationId = useId();
-  const consoleAction = (
-    <Button asChild size="touch" className="rounded-full px-3 [@media(width<=1120px)]:w-full" data-chrome-action="accent">
-      <a href="/console/chat" onClick={() => setMobileOpen(false)}>
-        Open console <ArrowUpRight size={15} aria-hidden="true" />
-      </a>
-    </Button>
-  );
 
   function dismissMobile() {
     setMobileOpen(false);
@@ -298,13 +290,10 @@ function SiteNavigation({ current }: { current: string }) {
         }}
       >
         <Brand onClick={() => setMobileOpen(false)} />
-        <div className="ms-auto shrink-0 [@media(width>1120px)]:hidden">
-          <ThemeIconCycle theme={theme} choose={setTheme} compact />
-        </div>
         <Button variant="ghost" size="auto"
           ref={triggerRef}
           className={cn(
-            "hidden [@media(width<=1120px)]:grid place-items-center size-11 flex-none p-0 border rounded-md text-foreground shadow-menu-control [&:active]:bg-accent",
+            "ms-auto hidden [@media(width<=1120px)]:grid place-items-center size-11 flex-none p-0 border rounded-md text-foreground shadow-menu-control [&:active]:bg-accent",
             mobileOpen
               ? "border-menu-active-edge [background:linear-gradient(160deg,_var(--accent),_var(--card)_85%)] text-ring"
               : "border-border [background:linear-gradient(160deg,_var(--secondary),_var(--card)_70%)]",
@@ -331,36 +320,45 @@ function SiteNavigation({ current }: { current: string }) {
             )} />
           </span>
         </Button>
-        <nav className={cn(
-          "z-1 flex grow items-center gap-0.5 text-sm font-520",
-          "[@media(width<=1120px)]:absolute [@media(width<=1120px)]:[inset:calc(100%_+_7px)_0_auto] [@media(width<=1120px)]:gap-0.5 [@media(width<=1120px)]:min-w-0 [@media(width<=1120px)]:[max-height:calc(100dvh_-_var(--site-header-height)_-_16px_-_env(safe-area-inset-bottom))] [@media(width<=1120px)]:overflow-auto [@media(width<=1120px)]:overscroll-contain [@media(width<=1120px)]:p-2 [@media(width<=1120px)]:border [@media(width<=1120px)]:border-border [@media(width<=1120px)]:rounded-lg [@media(width<=1120px)]:bg-popover [@media(width<=1120px)]:shadow-mobile-navigation",
-          mobileOpen ? "[@media(width<=1120px)]:grid" : "[@media(width<=1120px)]:hidden",
-        )} id={navigationId} aria-label="Main navigation" data-mobile-open={mobileOpen || undefined}>
-          {headerLinks.map(([href, label]) => (
-            <a
-              key={href}
-              href={href}
-              className={cn(
-                "inline-flex min-h-9 items-center rounded-control px-2.5 hover:bg-accent hover:text-foreground",
-                "aria-[current=page]:bg-accent aria-[current=page]:text-foreground",
-                "[@media(width<=1120px)]:flex [@media(width<=1120px)]:min-h-11 [@media(width<=1120px)]:[padding:6px_11px] [@media(width<=1120px)]:rounded-control [@media(width<=1120px)]:text-[0.94rem]",
-              )}
-              aria-current={current === href || current.startsWith(href + "/") ? "page" : undefined}
-              onClick={() => setMobileOpen(false)}
-            >
-              {label}
-            </a>
-          ))}
-          <div className="[@media(width>1120px)]:ms-auto [@media(width>1120px)]:ps-3 [@media(width<=1120px)]:mt-1 [@media(width<=1120px)]:border-t [@media(width<=1120px)]:border-border [@media(width<=1120px)]:pt-2">
-            {consoleAction}
-          </div>
-        </nav>
         <div className={cn(
-          "relative z-1 flex min-w-0 items-center gap-1.5 [&_[data-header-account]]:gap-1.5 [&_[data-header-balance]>svg]:hidden",
-          "[@media(width>1120px)]:[&_[data-header-balance]]:flex-row [@media(width>1120px)]:[&_[data-header-balance]]:gap-1.5 [@media(width>1120px)]:[&_[data-header-balance]]:px-2.5 [@media(width>1120px)]:[&_[data-header-balance]>span]:text-sm",
-        )} data-chrome-part="site-actions">
-          <div className="[@media(width<=1120px)]:hidden [&_[data-chrome-part=theme-switch]]:h-10 [&_[data-chrome-part=theme-switch]]:w-22"><ThemeCycle theme={theme} choose={setTheme} /></div>
-          <HeaderAccount />
+          "flex min-w-0 flex-1 items-center gap-2",
+          "[@media(width<=1120px)]:absolute [@media(width<=1120px)]:[inset:calc(100%_+_7px)_0_auto] [@media(width<=1120px)]:items-stretch [@media(width<=1120px)]:[max-height:calc(100dvh_-_var(--site-header-height)_-_16px_-_env(safe-area-inset-bottom))] [@media(width<=1120px)]:overflow-auto [@media(width<=1120px)]:overscroll-contain [@media(width<=1120px)]:scroll-p-2 [@media(width<=1120px)]:p-2 [@media(width<=1120px)]:border [@media(width<=1120px)]:border-border [@media(width<=1120px)]:rounded-lg [@media(width<=1120px)]:bg-popover [@media(width<=1120px)]:shadow-mobile-navigation",
+          mobileOpen ? "[@media(width<=1120px)]:grid" : "[@media(width<=1120px)]:hidden",
+        )} id={navigationId} data-mobile-open={mobileOpen || undefined}>
+          <nav className="flex items-center gap-0.5 text-sm font-520 [@media(width<=1120px)]:grid [@media(width<=1120px)]:items-stretch" aria-label="Main navigation">
+            {headerLinks.map(([href, label]) => (
+              <a
+                key={href}
+                href={href}
+                className={cn(
+                  "inline-flex min-h-9 items-center rounded-control px-2.5 hover:bg-accent hover:text-foreground",
+                  "aria-[current=page]:bg-accent aria-[current=page]:text-foreground",
+                  "[@media(width<=1120px)]:min-h-11",
+                )}
+                aria-current={current === href || current.startsWith(href + "/") ? "page" : undefined}
+                onClick={() => setMobileOpen(false)}
+              >
+                {label}
+              </a>
+            ))}
+          </nav>
+          <div className={cn(
+            "ms-auto flex items-center gap-1.5 [&_[data-header-account]]:gap-1.5",
+            "[&_[data-header-balance]]:flex-row [&_[data-header-balance]]:gap-1.5 [&_[data-header-balance]]:px-2.5 [&_[data-header-balance]>span]:text-sm [&_[data-header-balance]>svg]:hidden",
+            "[@media(width<=1120px)]:ms-0 [@media(width<=1120px)]:grid [@media(width<=1120px)]:border-t [@media(width<=1120px)]:border-border [@media(width<=1120px)]:pt-2 [@media(width<=1120px)]:[&_[data-header-account]]:grid [@media(width<=1120px)]:[&_[data-header-balance]]:justify-between",
+            "[@media(width<=1120px)]:[&_[data-header-account]_[data-wallet-button]]:w-full [@media(width<=1120px)]:[&_[data-header-account]_[data-wallet-button]]:justify-start [@media(width<=1120px)]:[&_[data-header-account]_[data-wallet-button]]:rounded-control [@media(width<=1120px)]:[&_[data-header-account]_[data-wallet-button]]:px-2.5",
+            "[@media(width<=1120px)]:[&_[data-header-account]_[data-wallet-button]>[data-wallet-button-label]]:inline [@media(width<=1120px)]:[&_[data-header-account]_[data-wallet-button]>[data-wallet-button-chevron]]:block [@media(width<=1120px)]:[&_[data-header-account]_[data-wallet-button]>[data-wallet-button-chevron]]:ms-auto",
+            "[@media(width<=1120px)]:[&_[data-wallet-pop]]:static [@media(width<=1120px)]:[&_[data-wallet-pop]]:mt-1 [@media(width<=1120px)]:[&_[data-wallet-pop]]:w-full",
+          )} data-chrome-part="site-actions">
+            <div className="[@media(width<=1120px)]:hidden [&_[data-chrome-part=theme-switch]]:h-10 [&_[data-chrome-part=theme-switch]]:w-22"><ThemeCycle theme={theme} choose={setTheme} /></div>
+            <div className="[@media(width>1120px)]:hidden"><MenuThemeCycle theme={theme} choose={setTheme} /></div>
+            <HeaderAccount />
+          </div>
+          <Button asChild size="touch" className="rounded-full px-3 [@media(width<=1120px)]:w-full" data-chrome-action="accent">
+            <a href="/console/chat" onClick={() => setMobileOpen(false)}>
+              Open console <ArrowUpRight size={15} aria-hidden="true" />
+            </a>
+          </Button>
         </div>
       </div>
     </>
