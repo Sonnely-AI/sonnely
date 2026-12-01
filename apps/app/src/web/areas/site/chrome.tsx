@@ -12,6 +12,7 @@ import { footerGroups, headerLinks } from "./content.ts";
 import "./appearance.ts";
 import { AmbientVisualizer, MotionSwitch } from "./motion.tsx";
 import { ProductIcon } from "./icons.tsx";
+import { HeaderAccount } from "./HeaderBalance.tsx";
 import { chromeGlass, siteBrandIcon, siteContainer, siteShell, siteSkipLink, siteWordmark, workspaceScene } from "./ui.ts";
 
 export const themeKey = "sonnely.theme";
@@ -229,23 +230,24 @@ export function Brand({ href = "/", onClick }: { href?: string; onClick?: () => 
         siteWordmark,
         "[@media(width<=620px)]:[[data-console-part='compact-brand']_&]:w-17.5",
         "[@media(width<=620px)]:[[data-chrome-part='site-header']_&]:w-18.5",
+        "[@media(width<=440px)]:[:is([data-chrome-part='site-nav'],[data-console-part='console-bar']):has([data-header-balance])_&]:hidden",
       )} data-chrome-part="brand-wordmark" aria-hidden="true" />
     </a>
   );
 }
 
-export function SiteHeader({ current, account }: { current: string; account?: ReactNode }) {
+export function SiteHeader({ current }: { current: string }) {
   return (
     <header className={cn(
       "sticky top-0 z-8 shrink-0 [padding-block:12px] pointer-events-none",
       "[@media(width<=820px)]:[padding-block:calc(8px_+_env(safe-area-inset-top))_8px] [@media(width<=820px)]:[padding-inline:env(safe-area-inset-left)_env(safe-area-inset-right)]",
     )} data-chrome-part="site-header" aria-label="Sonnely">
-      <SiteNavigation key={current} current={current} account={account} />
+      <SiteNavigation key={current} current={current} />
     </header>
   );
 }
 
-function SiteNavigation({ current, account }: { current: string; account?: ReactNode }) {
+function SiteNavigation({ current }: { current: string }) {
   const theme = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -253,7 +255,7 @@ function SiteNavigation({ current, account }: { current: string; account?: React
   const consoleAction = (
     <Button asChild size="touch" className={cn(
       "rounded-full",
-      "[@media(820px<width<=930px)]:[padding-inline:12px] [@media(width<=820px)]:w-full",
+      "[@media(width<=1280px)]:[padding-inline:12px] [@media(width<=1120px)]:w-full",
     )} data-chrome-action="accent">
       <a href="/console/chat" onClick={() => setMobileOpen(false)}>
         Open console <ArrowUpRight size={15} aria-hidden="true" />
@@ -271,7 +273,7 @@ function SiteNavigation({ current, account }: { current: string; account?: React
       {mobileOpen && (
         <Button variant="ghost" size="auto"
           className={cn(
-            "pointer-events-auto fixed p-0 [@media(width>820px)]:hidden",
+            "pointer-events-auto fixed p-0 [@media(width>1120px)]:hidden",
             "inset-0 z-0 border-0 bg-transparent",
           )}
           type="button"
@@ -287,8 +289,9 @@ function SiteNavigation({ current, account }: { current: string; account?: React
           `${siteContainer} relative z-1`,
           "flex items-center justify-between gap-6 min-h-16 [padding:9px_12px_9px_20px] rounded-panel pointer-events-auto",
           chromeGlass,
-          "[@media(820px<width<=930px)]:gap-3 [@media(820px<width<=930px)]:[padding-inline:12px]",
-          "[@media(width<=820px)]:min-h-14 [@media(width<=820px)]:[padding:5px_8px_5px_12px] [@media(width<=820px)]:gap-2 [@media(width<=820px)]:rounded-xl",
+          "[@media(width<=1280px)]:gap-3 [@media(width<=1280px)]:[padding-inline:12px]",
+          "[@media(width<=1120px)]:min-h-14 [@media(width<=1120px)]:[padding:5px_8px_5px_12px] [@media(width<=1120px)]:gap-2 [@media(width<=1120px)]:rounded-xl",
+          "[@media(width<=440px)]:gap-1",
           current === "/" && "shadow-edge-highlight [@media(width<=720px)]:[background:--alpha(var(--popover)_/_94%)]",
         )}
         data-chrome-part="site-nav"
@@ -304,11 +307,13 @@ function SiteNavigation({ current, account }: { current: string; account?: React
         }}
       >
         <Brand onClick={() => setMobileOpen(false)} />
-        <ThemeIconCycle theme={theme} choose={setTheme} />
+        <div className="ms-auto shrink-0 [@media(width>1120px)]:hidden">
+          <ThemeIconCycle theme={theme} choose={setTheme} compact />
+        </div>
         <Button variant="ghost" size="auto"
           ref={triggerRef}
           className={cn(
-            "hidden [@media(width<=820px)]:grid place-items-center size-11 flex-none p-0 border rounded-md text-foreground shadow-menu-control [&:active]:bg-accent",
+            "hidden [@media(width<=1120px)]:grid place-items-center size-11 flex-none p-0 border rounded-md text-foreground shadow-menu-control [&:active]:bg-accent",
             mobileOpen
               ? "border-menu-active-edge [background:linear-gradient(160deg,_var(--accent),_var(--card)_85%)] text-ring"
               : "border-border [background:linear-gradient(160deg,_var(--secondary),_var(--card)_70%)]",
@@ -336,9 +341,9 @@ function SiteNavigation({ current, account }: { current: string; account?: React
           </span>
         </Button>
         <nav className={cn(
-          "z-1 flex items-center gap-6.5 text-[14px] font-520 [@media(820px<width<=930px)]:gap-3",
-          "[@media(width<=820px)]:absolute [@media(width<=820px)]:[inset:calc(100%_+_7px)_0_auto] [@media(width<=820px)]:gap-0.5 [@media(width<=820px)]:min-w-0 [@media(width<=820px)]:[max-height:calc(100dvh_-_var(--site-mobile-header-height)_-_16px_-_env(safe-area-inset-bottom))] [@media(width<=820px)]:overflow-auto [@media(width<=820px)]:overscroll-contain [@media(width<=820px)]:p-2 [@media(width<=820px)]:border [@media(width<=820px)]:border-border [@media(width<=820px)]:rounded-lg [@media(width<=820px)]:bg-popover [@media(width<=820px)]:shadow-mobile-navigation",
-          mobileOpen ? "[@media(width<=820px)]:grid" : "[@media(width<=820px)]:hidden",
+          "z-1 flex items-center gap-6.5 text-[14px] font-520 [@media(width<=1280px)]:gap-3",
+          "[@media(width<=1120px)]:absolute [@media(width<=1120px)]:[inset:calc(100%_+_7px)_0_auto] [@media(width<=1120px)]:gap-0.5 [@media(width<=1120px)]:min-w-0 [@media(width<=1120px)]:[max-height:calc(100dvh_-_var(--site-mobile-header-height)_-_16px_-_env(safe-area-inset-bottom))] [@media(width<=1120px)]:overflow-auto [@media(width<=1120px)]:overscroll-contain [@media(width<=1120px)]:p-2 [@media(width<=1120px)]:border [@media(width<=1120px)]:border-border [@media(width<=1120px)]:rounded-lg [@media(width<=1120px)]:bg-popover [@media(width<=1120px)]:shadow-mobile-navigation",
+          mobileOpen ? "[@media(width<=1120px)]:grid" : "[@media(width<=1120px)]:hidden",
         )} id={navigationId} aria-label="Main navigation" data-mobile-open={mobileOpen || undefined}>
           {headerLinks.map(([href, label]) => (
             <a
@@ -347,7 +352,7 @@ function SiteNavigation({ current, account }: { current: string; account?: React
               className={cn(
                 "inline-flex items-center min-h-8 [&:hover]:underline [&:hover]:underline-offset-4",
                 "aria-[current=page]:bg-accent aria-[current=page]:text-foreground",
-                "[@media(width<=820px)]:flex [@media(width<=820px)]:min-h-11 [@media(width<=820px)]:[padding:6px_11px] [@media(width<=820px)]:rounded-control [@media(width<=820px)]:text-[0.94rem]",
+                "[@media(width<=1120px)]:flex [@media(width<=1120px)]:min-h-11 [@media(width<=1120px)]:[padding:6px_11px] [@media(width<=1120px)]:rounded-control [@media(width<=1120px)]:text-[0.94rem]",
               )}
               aria-current={current === href || current.startsWith(href + "/") ? "page" : undefined}
               onClick={() => setMobileOpen(false)}
@@ -355,16 +360,13 @@ function SiteNavigation({ current, account }: { current: string; account?: React
               {label}
             </a>
           ))}
-          <div className={cn(
-            "hidden",
-            "[@media(width<=820px)]:block [@media(width<=820px)]:mt-1 [@media(width<=820px)]:pt-2 [@media(width<=820px)]:[border-top:1px_solid_var(--border)]",
-          )} data-chrome-part="nav-mobile-console">
+          <div className="[@media(width<=1120px)]:mt-1 [@media(width<=1120px)]:border-t [@media(width<=1120px)]:border-border [@media(width<=1120px)]:pt-2">
             {consoleAction}
           </div>
         </nav>
-        <div className={cn("relative z-1 flex shrink-0 items-center gap-2", !account && "[@media(width<=820px)]:hidden")} data-chrome-part="site-actions">
-          <ThemeCycle theme={theme} choose={setTheme} />
-          {account ?? consoleAction}
+        <div className="relative z-1 flex min-w-0 items-center gap-2" data-chrome-part="site-actions">
+          <div className="[@media(width<=1120px)]:hidden"><ThemeCycle theme={theme} choose={setTheme} /></div>
+          <HeaderAccount />
         </div>
       </div>
     </>
@@ -524,11 +526,10 @@ function ConversationFooter() {
   );
 }
 
-export function ThemeSurface({ current, children, conversation = false, account }: {
+export function ThemeSurface({ current, children, conversation = false }: {
   current: string;
   children: ReactNode;
   conversation?: boolean;
-  account?: ReactNode;
 }) {
   const theme = useTheme();
   const motion = useAmbientMotion();
@@ -543,7 +544,7 @@ export function ThemeSurface({ current, children, conversation = false, account 
         Skip to content
       </a>
       <div className={cn(workspaceScene, "[&[data-chrome-part]]:[mask-image:radial-gradient(ellipse_94%_78%_at_77%_10%,var(--art-black)_16%,transparent_90%)]")} data-chrome-part="workspace-scene" aria-hidden="true" />
-      <SiteHeader current={current} account={account} />
+      <SiteHeader current={current} />
       <main id="content" tabIndex={-1} className={conversation ? "flex min-h-0 min-w-0 flex-1 flex-col [&_[data-console-playground]]:bg-transparent" : undefined}>
         {children}
       </main>

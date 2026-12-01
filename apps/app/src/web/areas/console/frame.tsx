@@ -11,17 +11,17 @@ import {
   Wallet,
 } from "lucide-react";
 import type { Section } from "../../../../gen/app__nav.ts";
-import { balanceOf, type Ledger } from "../../../../gen/app__billing__ledger.ts";
 import { useRemote } from "../../remote.ts";
 import { useSession, type WorkspaceSession } from "../../session.ts";
 import { Brand, ThemeSwitch, useAmbientMotion, useTheme, type Theme } from "../site/chrome.tsx";
 import { siteShell, siteSkipLink, workspaceScene } from "../site/ui.ts";
 import { AmbientVisualizer } from "../site/motion.tsx";
-import { creditBalance, shorten } from "./bits.tsx";
+import { HeaderAccount } from "../site/HeaderBalance.tsx";
+import { shorten } from "./bits.tsx";
 import { CommandMenu, consolePageIcons, type ConsolePage } from "./command-menu.tsx";
 import { Onboarding } from "./onboarding.tsx";
 import { TermsAcceptance, termsVersion } from "./terms-acceptance.tsx";
-import { useBillingCluster, WalletControl } from "./wallet.tsx";
+import { useBillingCluster } from "./wallet.tsx";
 import { workspacePreferences } from "./workspace-preferences.vibe";
 import { browserJson } from "../../browser-transport.vibe";
 
@@ -56,12 +56,6 @@ const railLinkClass = [
 
 const railFooterLinkClass = "flex items-center gap-2.5 min-h-10 rounded-control px-[11px] py-2 text-[14px] text-muted-foreground hover:bg-secondary hover:text-foreground";
 
-const balanceClass = [
-  "grid gap-1 bg-card border border-border rounded-sm mt-3 p-3 hover:bg-secondary hover:text-foreground",
-  "[@media(width>720px)]:hidden",
-  "[@media(width<=930px)]:grid",
-].join(" ");
-
 const workspaceHeaderClass = cn(([
   "sticky top-3 z-6 h-[63px] flex items-center justify-between gap-2 [padding:0_15px_0_20px] rounded-xl border border-border",
   "[@media(width<=365px)]:gap-[5px] [@media(width<=365px)]:[padding-inline:7px]",
@@ -90,11 +84,6 @@ const compactBrandClass = cn(([
   "[@media(width<=720px)]:[&_[data-chrome-part='brand-icon']]:grid [@media(width<=720px)]:[&_[data-chrome-part='brand-icon']]:w-[29px] [@media(width<=720px)]:[&_[data-chrome-part='brand-icon']]:h-[29px]",
   "[@media(width<=720px)]:[&_[data-chrome-part='brand']]:gap-1.5 [@media(width<=720px)]:[&_[data-chrome-part='brand']]:text-[17px]",
 ].join(" ")));
-
-const consoleCreditClass = [
-  "inline-flex items-center gap-2 min-h-9.5 px-2.5 border border-border rounded-control text-muted-foreground bg-card hover:bg-secondary",
-  "[@media(width<=930px)]:hidden",
-].join(" ");
 
 const commandToggleClass = [
   "[@media(width<=720px)]:grid [@media(width<=720px)]:place-items-center [@media(width<=720px)]:w-11",
@@ -186,10 +175,6 @@ const groups: { label: string; items: (ConsolePage & { section: Section })[] }[]
 
 const all = groups.flatMap((group) => group.items);
 
-function walletBalance(ledger: Ledger | undefined, wallet: string) {
-  return ledger ? balanceOf(ledger, wallet) : 0;
-}
-
 const referralCookie = "sonnely_referral";
 
 function readReferralCookie() {
@@ -231,7 +216,6 @@ export interface ConsoleProfile {
   wallet: string;
   name: string;
   username: string;
-  balance: number;
   referral: string;
   role: "member" | "admin" | "support" | "finance";
 }
@@ -316,26 +300,16 @@ function ConsoleRail({
         <a className={railFooterLinkClass} href="/contact" onClick={dismissNavigation}>
           <CircleHelp size={17} /> Contact us <ArrowUpRight className="ml-auto" size={13} />
         </a>
-        <a className={balanceClass} data-console-part="balance" href="/console/billing" onClick={dismissNavigation}>
-          <span className="text-muted-foreground text-[12px]">Credit balance</span>
-          <b className="font-mono text-[18px] font-520">{profile ? creditBalance(profile.balance) : "—"}</b>
-        </a>
       </div>
     </aside>
   );
 }
 
 function ConsoleHeader({
-  selected, profile, chooseTheme, signedIn, cluster, checkingAccount, signIn, signOut, navOpen, toggleNavigation, showPalette,
+  selected, chooseTheme, navOpen, toggleNavigation, showPalette,
 }: {
   selected: ConsoleDestination;
-  profile: ConsoleProfile | null;
   chooseTheme: ChooseTheme;
-  signedIn: string;
-  cluster: ReturnType<typeof useBillingCluster>;
-  checkingAccount: boolean;
-  signIn: (wallet: string) => Promise<boolean>;
-  signOut: () => Promise<boolean>;
   navOpen: boolean;
   toggleNavigation: (trigger: HTMLButtonElement) => void;
   showPalette: () => void;
@@ -353,15 +327,8 @@ function ConsoleHeader({
           <PageIcon className="flex-none text-ring [@media(width<=600px)]:hidden" size={15} aria-hidden="true" /> {selected.title}
         </strong>
       </div>
-      <div className="flex items-center gap-2.5 text-[13px] [@media(width<=720px)]:gap-[5px]" data-console-part="bar-controls">
+      <div className="flex min-w-0 items-center gap-2.5 text-[13px] [@media(width<=720px)]:gap-1" data-console-part="bar-controls">
         <div className="contents" inert={navOpen}>
-          {profile && (
-            <a href="/console/billing" data-console-part="console-credit" className={consoleCreditClass}>
-              <Wallet size={16} aria-hidden="true" />
-              <span>Credits</span>
-              <strong className="text-foreground tabular-nums">{creditBalance(profile.balance)}</strong>
-            </a>
-          )}
           <Button className={commandToggleClass}
             type="button"
             variant="outline"
@@ -378,7 +345,7 @@ function ConsoleHeader({
           <span className="inline-flex [@media(width<=820px)]:hidden" data-console-part="console-theme">
             <ThemeSwitch choose={(next) => void chooseTheme(next)} />
           </span>
-          <WalletControl wallet={signedIn || undefined} cluster={cluster} checkingAccount={checkingAccount} onSignIn={signIn} onSignOut={signOut} />
+          <HeaderAccount />
         </div>
         <Button variant="ghost" size="auto"
           type="button"
@@ -450,7 +417,6 @@ function useInviteCapture(signedIn: string) {
 export function ConsoleFrame({ section, children }: { section: Section; children: ReactNode }) {
   const session = useSession();
   const settings = useRemote("console");
-  const ledger = useRemote("billing-ledger");
   const referrals = useRemote("admin-referrals");
   const admin = useRemote("admin");
   const crm = useRemote("admin-crm");
@@ -476,13 +442,11 @@ export function ConsoleFrame({ section, children }: { section: Section; children
         wallet: signedIn,
         name: settings.state?.name ?? "",
         username: settings.state?.username ?? "",
-        balance: walletBalance(ledger.state, signedIn),
         referral,
         role,
       }
     : null;
   const serviceEnabled = session.state !== undefined;
-  const checkingAccount = session.state === undefined && !session.error;
   const cluster = useBillingCluster();
 
   const attachConsole = useCallback((root: HTMLDivElement | null) => {
@@ -601,13 +565,7 @@ export function ConsoleFrame({ section, children }: { section: Section; children
       <div className={cn(cn("min-w-0", "[@media(width>720px)]:border [@media(width>720px)]:border-border [@media(width>720px)]:rounded-lg"), "[&:has([data-console-playground]:not([hidden])_[data-playground-chat])]:flex [&:has([data-console-playground]:not([hidden])_[data-playground-chat])]:flex-col [&:has([data-console-playground]:not([hidden])_[data-playground-chat])]:[min-block-size:0] [&:has([data-console-playground]:not([hidden])_[data-playground-chat])]:[flex:1]")} ref={attachStage} data-console-part="console-stage">
         <ConsoleHeader
           selected={selected}
-          profile={profile}
           chooseTheme={chooseTheme}
-          signedIn={signedIn}
-          cluster={cluster}
-          checkingAccount={checkingAccount}
-          signIn={signIn}
-          signOut={signOut}
           navOpen={navOpen}
           toggleNavigation={toggleNavigation}
           showPalette={() => setPalette(true)}

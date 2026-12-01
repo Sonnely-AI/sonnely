@@ -2,14 +2,27 @@
 import { FetchHttpClient, HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/http"
 
 const api = "https://api.venice.ai/api/v1/video/"
-const model = "longcat-distilled-text-to-video"
-const configuration = { model, duration: "5s", resolution: "720p", aspect_ratio: "16:9" }
+const defaultVideoModel = {
+  id: "longcat-distilled-text-to-video",
+  name: "LongCat Distilled",
+  options: { duration: "5s", resolution: "720p", aspect_ratio: "16:9" },
+}
+const models = [defaultVideoModel]
+export type VideoModel = (typeof models)[number]
+
+export function videoModels() {
+  return models.map(({ id, name }) => ({ id, name }))
+}
+
+export function resolveVideoModel(id: string | undefined) {
+  return id == undefined ? defaultVideoModel : models.find((model) => model.id == id)
+}
 const maxVideoBytes = 16 * 1024 * 1024
 const metadataBytes = 16 * 1024
 const queueIdPattern = /^[A-Za-z0-9_-]{1,128}$/
 export const promptCharacterLimit = 2_500
 
-export type VideoTicket = { queueId: string; downloadUrl?: string }
+export type VideoTicket = { queueId: string; model?: string; downloadUrl?: string }
 
 type QueueOutcome = { kind: "queued"; ticket: VideoTicket } | { kind: "rejected" } | { kind: "unknown" }
 type RetrieveOutcome = { kind: "ready"; bytes: Uint8Array } | { kind: "pending" } | { kind: "unknown" }
@@ -67,13 +80,13 @@ effect function payload(response: HttpClientResponse.HttpClientResponse) {
   return try Effect.try(() => JSON.parse(new TextDecoder().decode(bytes)))
 }
 
-export effect function quoteVideo(key: string) {
+export effect function quoteVideo(key: string, model: VideoModel) {
   provide FetchHttpClient.RequestInit = { cache: "no-store", redirect: "error" }, HttpClient.TracerPropagationEnabled = false {
     return try timeout(scoped(effect {
       const client = HttpClient.withScope(try HttpClient.HttpClient)
       const request = try HttpClientRequest.bodyJson(HttpClientRequest.post(api + "quote", {
         headers: { authorization: "Bearer " + key },
-      }), configuration)
+      }), { ...model.options, model: model.id })
       const response = try client.execute(request)
       if (response.status != 200) throw new InvalidProviderResponse()
       const body = Option.getOrUndefined(readQuote(try payload(response)))
@@ -83,21 +96,21 @@ export effect function quoteVideo(key: string) {
   }
 }
 
-export effect function queueVideo(key: string, prompt: string): QueueOutcome!unknown!HttpClient.HttpClient {
+export effect function queueVideo(key: string, model: VideoModel, prompt: string): QueueOutcome!unknown!HttpClient.HttpClient {
   provide FetchHttpClient.RequestInit = { cache: "no-store", redirect: "error" }, HttpClient.TracerPropagationEnabled = false {
     return try timeout(scoped(effect {
       const client = HttpClient.withScope(try HttpClient.HttpClient)
       const request = try HttpClientRequest.bodyJson(HttpClientRequest.post(api + "queue", {
         headers: { authorization: "Bearer " + key },
-      }), { ...configuration, prompt })
+      }), { ...model.options, model: model.id, prompt })
       const response = try client.execute(request)
       if ([400, 401, 402, 403, 404, 413, 429].includes(response.status)) return { kind: "rejected" } as const
       if (response.status != 200) return { kind: "unknown" } as const
       const body = Option.getOrUndefined(readQueue(try payload(response)))
-      if (body == undefined || body.model != model || !queueIdPattern.test(body.queue_id)) return { kind: "unknown" } as const
+      if (body == undefined || body.model != model.id || !queueIdPattern.test(body.queue_id)) return { kind: "unknown" } as const
       const downloadUrl = body.download_url == undefined ? undefined : shareUrl(body.download_url)
       if (body.download_url != undefined && downloadUrl == undefined) return { kind: "unknown" } as const
-      return { kind: "queued", ticket: { queueId: body.queue_id, ...(downloadUrl == undefined ? {} : { downloadUrl }) } } as const
+      return { kind: "queued", ticket: { queueId: body.queue_id, model: model.id, ...(downloadUrl == undefined ? {} : { downloadUrl }) } } as const
     }), "20 seconds")
   }
 }
@@ -107,13 +120,14 @@ function isVideo(response: HttpClientResponse.HttpClientResponse) {
 }
 
 export effect function retrieveVideo(key: string, ticket: VideoTicket): RetrieveOutcome!unknown!HttpClient.HttpClient {
-  if (!queueIdPattern.test(ticket.queueId)) return { kind: "unknown" }
+  const model = resolveVideoModel(ticket.model)
+  if (!model || !queueIdPattern.test(ticket.queueId)) return { kind: "unknown" }
   provide FetchHttpClient.RequestInit = { cache: "no-store", redirect: "error" }, HttpClient.TracerPropagationEnabled = false {
     return try timeout(scoped(effect {
       const client = HttpClient.withScope(try HttpClient.HttpClient)
       const request = try HttpClientRequest.bodyJson(HttpClientRequest.post(api + "retrieve", {
         headers: { authorization: "Bearer " + key },
-      }), { model, queue_id: ticket.queueId, delete_media_on_completion: false })
+      }), { model: model.id, queue_id: ticket.queueId, delete_media_on_completion: false })
       const response = try client.execute(request)
       if (isVideo(response)) return { kind: "ready", bytes: try boundedBody(response, maxVideoBytes) } as const
       if (response.status != 200 || !response.headers["content-type"]?.startsWith("application/json")) return { kind: "unknown" } as const
@@ -129,7 +143,8 @@ export effect function retrieveVideo(key: string, ticket: VideoTicket): Retrieve
 }
 
 export effect function completeVideo(key: string, ticket: VideoTicket) {
-  if (!queueIdPattern.test(ticket.queueId)) throw new InvalidProviderResponse()
+  const model = resolveVideoModel(ticket.model)
+  if (!model || !queueIdPattern.test(ticket.queueId)) throw new InvalidProviderResponse()
   provide FetchHttpClient.RequestInit = { cache: "no-store", redirect: "error" }, HttpClient.TracerPropagationEnabled = false {
     try timeout(scoped(effect {
       const client = HttpClient.withScope(try HttpClient.HttpClient)
@@ -137,7 +152,7 @@ export effect function completeVideo(key: string, ticket: VideoTicket) {
       if (url != undefined) client.del(url) catch () => undefined
       const request = try HttpClientRequest.bodyJson(HttpClientRequest.post(api + "complete", {
         headers: { authorization: "Bearer " + key },
-      }), { model, queue_id: ticket.queueId })
+      }), { model: model.id, queue_id: ticket.queueId })
       const result = try client.execute(request)
       if (result.status != 200 && result.status != 404) throw new InvalidProviderResponse()
     }), "12 seconds")

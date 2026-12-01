@@ -7,8 +7,12 @@ import { waitUnlessAborted } from "../../schedule.vibe"
 const videoApi = "/api/consumer/video"
 const price = z.number().int().positive().max(Number.MAX_SAFE_INTEGER)
 const refSchema = z.uuid()
-const capabilitySchema = z.object({ available: z.boolean() })
-const quoteSchema = z.object({ maxCharge: price })
+const modelId = z.string().min(1)
+const modelSchema = z.object({ id: modelId, name: z.string().min(1) })
+const capabilitySchema = z.object({ available: z.boolean(), models: z.array(modelSchema) })
+const quoteSchema = z.object({ maxCharge: price, model: modelId })
+export type VideoModel = z.infer<typeof modelSchema>
+export type VideoQuote = z.infer<typeof quoteSchema>
 const jobSchema = z.object({
   ref: refSchema,
   stage: z.enum(["pending", "ready", "review", "failed", "expired"]),
@@ -41,8 +45,10 @@ export function videoCapability(signal: AbortSignal) {
   return requestVideo("", capabilitySchema, signal)
 }
 
-export function videoQuote(signal: AbortSignal) {
-  return requestVideo("/quote", quoteSchema, signal, {})
+export async function videoQuote(model: string, signal: AbortSignal) {
+  const quote = await requestVideo("/quote", quoteSchema, signal, { model })
+  if (quote.model !== model) throw new VideoRequestError({ status: 502, message: "Video returned a price for a different model." })
+  return quote
 }
 
 async function videoWithReference(job: VideoJobView, ref: string) {
@@ -50,8 +56,10 @@ async function videoWithReference(job: VideoJobView, ref: string) {
   return job
 }
 
-export async function startVideo(ref: string, prompt: string, maxCharge: number, wallet: string, signal: AbortSignal) {
-  return videoWithReference(await requestVideo("/jobs", jobSchema, signal, { ref, prompt, maxCharge, wallet }), ref)
+type VideoStart = { ref: string; prompt: string; quote: VideoQuote; wallet: string; signal: AbortSignal }
+
+export async function startVideo({ ref, prompt, quote, wallet, signal }: VideoStart) {
+  return videoWithReference(await requestVideo("/jobs", jobSchema, signal, { ref, prompt, ...quote, wallet }), ref)
 }
 
 async function readVideo(ref: string, signal: AbortSignal) {

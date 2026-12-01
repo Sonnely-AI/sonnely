@@ -27,7 +27,12 @@ type VideoWork = {
   lastPoll: Map<string, number>
 }
 
+schema VideoQuote {
+  model?: string
+}
+
 schema VideoOrder {
+  model?: string
   wallet: string
   ref: string
   prompt: string
@@ -42,6 +47,7 @@ schema VideoReview {
 
 schema ProviderTicket {
   queueId: string
+  model?: string
   downloadUrl?: string
 }
 
@@ -106,8 +112,8 @@ effect function acceptedTerms(wallet: string) {
   return profiles.some((profile) => profile.wallet == wallet && profile.termsVersion == Crm.termsVersion && profile.termsAcceptedAt > 0)
 }
 
-effect function livePrice(key: string) {
-  const price = Provider.quoteVideo(key) catch () => undefined
+effect function livePrice(key: string, model: Provider.VideoModel) {
+  const price = Provider.quoteVideo(key, model) catch () => undefined
   if (price == undefined || price <= 0 || price > 10_000_000 || !Number.isSafeInteger(price)) return undefined
   return markedUp(price)
 }
@@ -134,9 +140,16 @@ effect function quote(key: string) {
   if (wallet == "") return try reply({ error: "Sign in with a Solana wallet." }, 401)
   if (!(try mayOrder(wallet))) return try reply({ error: "Video generation is disabled for this account." }, 403)
   if (key == "") return try unavailable()
-  const price = try livePrice(key)
+  const request = try HttpServerRequest.HttpServerRequest
+  const input = request.headers["content-type"]?.startsWith("application/json") && request.headers["content-length"] != "0"
+    ? HttpServerRequest.schemaBodyJson(VideoQuote) catch () => undefined
+    : {}
+  if (input == undefined) return try reply({ error: "Choose an available video model." }, 400)
+  const model = Provider.resolveVideoModel(input.model)
+  if (model == undefined) return try reply({ error: "Choose an available video model." }, 400)
+  const price = try livePrice(key, model)
   if (price == undefined) return try unavailable()
-  return try reply({ maxCharge: price })
+  return try reply(input.model == undefined ? { maxCharge: price } : { maxCharge: price, model: model.id })
 }
 
 effect function recordFailure(machine: Video.Machine.Shape, job: Extract<Video.VideoJob, { tag: "VideoStarted" }>) {
@@ -192,7 +205,9 @@ effect function submit(locks: Set<string>, credential: string) {
       if (!(try mayOrder(wallet))) return try reply({ error: "Video generation is disabled for this account." }, 403)
       if (credential == "") return try unavailable()
       if (!(try acceptedTerms(wallet))) return try reply({ error: "Accept the current terms before generating a video." }, 403)
-      const price = try livePrice(credential)
+      const model = Provider.resolveVideoModel(parsed.model)
+      if (model == undefined) return try reply({ error: "Choose an available video model." }, 400)
+      const price = try livePrice(credential, model)
       if (price == undefined) return try unavailable()
       if (price > parsed.maxCharge) return try reply({ error: "The price changed. Review the new quote." }, 409)
       if ((try authenticatedWallet()) != wallet) return try reply({ error: "Your wallet session changed. Review the quote again." }, 409)
@@ -211,7 +226,7 @@ effect function submit(locks: Set<string>, credential: string) {
         try recordFailure(machine, claimed)
         return try reply({ error: "Insufficient compute credits." }, 402)
       }
-      const outcome = Provider.queueVideo(credential, parsed.prompt.trim()) catch () => undefined
+      const outcome = Provider.queueVideo(credential, model, parsed.prompt.trim()) catch () => undefined
       if (outcome == undefined || outcome.kind == "unknown") {
         const review = try machine.send({ type: "reviewVideo" })
         return review.tag == "VideoStarted" ? try reply(projection(review), 202) : try unavailable()
@@ -466,8 +481,8 @@ export const consumerVideoApi = Layer.unwrap(effect {
   const existing = store.keys catch () => []
   if (credential != "" || existing.some(isJobKey)) fork.scoped worker(work, credential)
   return Layer.mergeAll(
-    HttpRouter.add("GET", "/api/consumer/video", reply({ available: credential != "" })),
-    HttpRouter.add("POST", "/api/consumer/video/quote", provideService(quote(credential), HttpClient.HttpClient, client)),
+    HttpRouter.add("GET", "/api/consumer/video", reply({ available: credential != "", models: credential == "" ? [] : Provider.videoModels() })),
+    HttpRouter.add("POST", "/api/consumer/video/quote", provideService(provideService(quote(credential), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(4)), HttpClient.HttpClient, client)),
     HttpRouter.add("POST", jobPath, provideService(provideService(submit(work.locks, credential), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(24)), HttpClient.HttpClient, client)),
     HttpRouter.add("GET", "/api/consumer/video/jobs/:ref", provideService(status(work, credential), HttpClient.HttpClient, client)),
     HttpRouter.add("GET", "/api/consumer/video/jobs/:ref/media", media()),

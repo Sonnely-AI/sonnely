@@ -1,5 +1,6 @@
 // spec/app/gateway/index.md, "Story: Generate a private video with credits"; spec/app/billing/ledger.md, "Story: Move credit"
 import { useCallback, useRef, useState } from "react";
+import type { MediaModelPicker } from "./composer-tool.ts";
 import {
   lastVideoRef,
   linkedVideoRef,
@@ -11,6 +12,8 @@ import {
   VideoRequestError,
   watchVideo,
   type VideoJobView,
+  type VideoModel,
+  type VideoQuote,
 } from "./video-client.vibe";
 
 type Availability = "checking" | "available" | "unavailable";
@@ -20,8 +23,11 @@ function pending(job: VideoJobView) {
 }
 
 export function useVideoWorkspace(wallet: string | undefined) {
-  const [availability, setAvailability] = useState<Availability>("checking");
-  const [quote, setQuote] = useState<number>();
+  const [models, setModels] = useState<VideoModel[]>();
+  const [selected, setSelected] = useState<string>();
+  const model = models?.find(({ id }) => id === selected) ?? models?.[0];
+  const availability: Availability = models === undefined ? "checking" : model ? "available" : "unavailable";
+  const [quote, setQuote] = useState<VideoQuote>();
   const [job, setJob] = useState<VideoJobView>();
   const [busy, setBusy] = useState<"quote" | "start">();
   const [error, setError] = useState<string>();
@@ -68,7 +74,8 @@ export function useVideoWorkspace(wallet: string | undefined) {
     const controller = new AbortController();
     const { signal } = controller;
     lifetime.current = controller;
-    setAvailability("checking");
+    setModels(undefined);
+    setSelected(undefined);
     setQuote(undefined);
     setJob(undefined);
     setError(undefined);
@@ -82,24 +89,23 @@ export function useVideoWorkspace(wallet: string | undefined) {
       unresolved.current = ref;
       void watch(ref, signal, undefined, linked !== undefined);
     }
-    void videoCapability(signal).then(({ available }) => {
-      if (signal.aborted) return;
-      setAvailability(available ? "available" : "unavailable");
+    void videoCapability(signal).then(({ available, models: offered }) => {
+      if (!signal.aborted) setModels(available ? offered : []);
     }).catch(() => {
-      if (!signal.aborted) setAvailability("unavailable");
+      if (!signal.aborted) setModels([]);
     });
     return () => controller.abort();
   }, [wallet, watch]);
 
   async function requestQuote() {
     const signal = lifetime.current?.signal;
-    if (!signal || signal.aborted || !wallet || availability !== "available" || operation.current || unresolved.current) return;
+    if (!signal || signal.aborted || !wallet || !model || operation.current || unresolved.current) return;
     operation.current = "quote";
     setBusy("quote");
     setError(undefined);
     try {
-      const next = await videoQuote(signal);
-      if (!signal.aborted) setQuote(next.maxCharge);
+      const next = await videoQuote(model.id, signal);
+      if (!signal.aborted) setQuote(next);
     } catch (failure) {
       if (!signal.aborted) setError(failure instanceof VideoRequestError ? failure.message : "Could not check the video price.");
     } finally {
@@ -113,15 +119,15 @@ export function useVideoWorkspace(wallet: string | undefined) {
   async function submit(prompt: string) {
     const signal = lifetime.current?.signal;
     const text = prompt.trim();
-    if (!signal || signal.aborted || !wallet || quote === undefined || text === "" ||
-      availability !== "available" || operation.current || unresolved.current || (job && pending(job))) return false;
+    if (!signal || signal.aborted || !wallet || !quote || quote.model !== model?.id || text === "" ||
+      operation.current || unresolved.current || (job && pending(job))) return false;
     operation.current = "start";
     setBusy("start");
     setError(undefined);
     const ref = lastVideoRef(wallet, "attempt") ?? newVideoRef();
     rememberVideoRef(wallet, "attempt", ref);
     try {
-      const started = await startVideo(ref, text, quote, wallet, signal);
+      const started = await startVideo({ ref, prompt: text, quote, wallet, signal });
       if (signal.aborted) return false;
       setQuote(undefined);
       rememberVideoRef(wallet, "job", ref);
@@ -148,5 +154,17 @@ export function useVideoWorkspace(wallet: string | undefined) {
     }
   }
 
-  return { attach, availability, quote, requestQuote, submit, job, busy, error };
+  const modelPicker: MediaModelPicker = {
+    choices: models ?? [],
+    selected: model?.id,
+    disabled: busy !== undefined || job?.stage === "pending",
+    emptyLabel: availability === "checking" ? "Checking video models…" : "No video models available",
+    pick: (id) => {
+      if (operation.current || id === model?.id || !models?.some((choice) => choice.id === id)) return;
+      setSelected(id);
+      setQuote(undefined);
+      setError(undefined);
+    },
+  };
+  return { attach, availability, modelPicker, quote, requestQuote, submit, job, busy, error };
 }

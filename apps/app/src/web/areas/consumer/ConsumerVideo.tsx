@@ -5,7 +5,7 @@ import { creditBalance as formatCreditBalance } from "../console/bits.tsx";
 import type { MediaComposerTool } from "./composer-tool.ts";
 import { VideoStudio, type VideoStudioProps } from "./VideoStudio.tsx";
 import { useVideoWorkspace } from "./use-video.ts";
-import { videoMedia } from "./video-client.vibe";
+import { videoMedia, type VideoQuote } from "./video-client.vibe";
 
 type VideoOptions = {
   wallet: string | undefined;
@@ -56,8 +56,8 @@ function VideoControls({ wallet, balance, termsBlocked, workspace, consent, onQu
     </Button>
   );
   if (balance === undefined) return <p role="status" className="text-sm text-muted-foreground">Checking your credit balance…</p>;
-  const price = formatCreditBalance(quote);
-  if (balance < quote) return (
+  const price = formatCreditBalance(quote.maxCharge);
+  if (balance < quote.maxCharge) return (
     <p role="status" className="text-sm text-muted-foreground">
       Maximum {price}. <a ref={focusQuoteChoice} href="/console/billing" className="underline underline-offset-4">Add credits</a> to generate.
     </p>
@@ -72,16 +72,16 @@ function VideoControls({ wallet, balance, termsBlocked, workspace, consent, onQu
 
 export function useChatVideo({ wallet, balance, termsBlocked }: VideoOptions) {
   const workspace = useVideoWorkspace(wallet);
-  const { attach, availability, busy, error, job, quote, requestQuote, submit } = workspace;
-  const [consentedPrice, setConsentedPrice] = useState<number>();
+  const { attach, availability, busy, error, job, modelPicker, quote, requestQuote, submit } = workspace;
+  const [consentedQuote, setConsentedQuote] = useState<VideoQuote>();
   const [submittedPrompt, setSubmittedPrompt] = useState("");
-  const consent = quote !== undefined && consentedPrice === quote;
+  const consent = quote !== undefined && consentedQuote === quote;
   const presentation = videoPresentation(workspace);
 
   function canSubmit(prompt: string) {
     const text = prompt.trim();
     return Boolean(wallet) && !termsBlocked && availability === "available" && busy === undefined &&
-      job?.stage !== "pending" && quote !== undefined && balance !== undefined && balance >= quote &&
+      job?.stage !== "pending" && quote !== undefined && balance !== undefined && balance >= quote.maxCharge &&
       consent && text.length > 0 && text.length <= maxVideoPrompt;
   }
 
@@ -91,7 +91,7 @@ export function useChatVideo({ wallet, balance, termsBlocked }: VideoOptions) {
     canSubmit,
     submit: async (prompt) => {
       if (!canSubmit(prompt)) return false;
-      setConsentedPrice(undefined);
+      setConsentedQuote(undefined);
       setSubmittedPrompt(prompt.trim());
       return submit(prompt);
     },
@@ -103,10 +103,10 @@ export function useChatVideo({ wallet, balance, termsBlocked }: VideoOptions) {
         workspace={workspace}
         consent={consent}
         onQuote={() => {
-          setConsentedPrice(undefined);
+          setConsentedQuote(undefined);
           void requestQuote();
         }}
-        onConsentChange={(accepted) => setConsentedPrice(accepted ? quote : undefined)}
+        onConsentChange={(accepted) => setConsentedQuote(accepted ? quote : undefined)}
       />
     ),
   };
@@ -126,5 +126,5 @@ export function useChatVideo({ wallet, balance, termsBlocked }: VideoOptions) {
       )}
     </>
   );
-  return { tool, result, attach };
+  return { tool, result, attach, modelPicker };
 }

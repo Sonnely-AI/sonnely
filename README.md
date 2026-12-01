@@ -85,18 +85,24 @@ pnpm -C apps/app exec vitest run test/admin-api.test.ts test/row-security.test.t
 ### Consumer composer
 
 Chat streams text with Stop, edit, retry, and conversation history controls.
-Choose Search docs to get links and excerpts from Sonnely’s documentation in
-place of an inference request. Image generation shows the model’s fixed price
-and uses the same wallet and gateway ledger as the developer playground.
-Recent images stay in the current browser session and can be downloaded.
+The developer Playground at `/console/chat` uses the same compact composer
+and keeps its endpoint picker, provider controls, and verification receipts.
+The site header shows the signed-in wallet’s credit balance, with a link to
+billing.
+
+Choose Search docs to get links and excerpts from Sonnely’s documentation.
+The model selector follows the current mode. Image generation shows the
+selected model’s price and uses the same wallet and ledger as the developer
+Playground. Recent images stay in the current browser session and can be
+downloaded.
 
 Image and Video have shareable mode links at `/chat?mode=image` and
 `/chat?mode=video`. The input keeps its draft when switching tools. Video
-checks provider availability, shows an upper-bound quote, asks for consent,
-and displays generation and private playback in the conversation. For a real
-provider, the model backend and its credentials must be configured on the
-server. The local integration tests use a simulated provider and exercise
-quote, reservation, settlement, and download through the actual HTTP shell.
+quotes the selected model, asks for consent, and displays generation and
+private playback in the conversation. A video model becomes selectable when
+its provider is configured on the server. The local integration tests use a
+simulated provider and exercise quote, reservation, settlement, and download
+through the actual HTTP shell.
 
 The composer follows Microsoft’s guidance on visible capabilities and
 recoverable errors, the W3C pattern for accessible chat updates, and the AI

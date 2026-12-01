@@ -279,8 +279,11 @@ const videoPayload = z.object({
   queue_id: z.string().optional(),
   prompt: z.string().optional(),
 });
-const videoAvailability = z.strictObject({ available: z.boolean() });
-const videoQuote = z.strictObject({ maxCharge: z.number() });
+const videoAvailability = z.strictObject({
+  available: z.boolean(),
+  models: z.array(z.strictObject({ id: z.string(), name: z.string() })),
+});
+const videoQuote = z.strictObject({ maxCharge: z.number(), model: z.string().optional() });
 const videoState = z.strictObject({
   ref: z.string(),
   stage: z.enum(["pending", "ready", "review", "failed", "expired"]),
@@ -435,39 +438,43 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
       upstream: provider.calls,
       ledger: readPlaygroundLedger(dir),
     }).toEqual({
-      availability: [200, { available: false }],
+      availability: [200, { available: false, models: [] }],
       attempts: [503, 503],
       upstream: [],
       ledger: { balance: fundedBalance, entries: [] },
     });
   });
 
-  it("honors the accepted price, resumes one paid job after restart, and restricts its clip to the charged wallet", async () => {
+  it("honors the chosen model’s price, resumes a job from an older ticket, and restricts its clip to the charged wallet", async () => {
     vi.stubEnv("SONNELY_VENICE_API_KEY", "test-venice-key");
     const provider = stubVideoProvider();
     const dir = prepareApp(seedPlaygroundCredit);
     const ref = crypto.randomUUID();
     const path = "/jobs/" + ref;
-    const body = { ref, wallet, prompt: videoPrompt, maxCharge: acceptedPrice };
+    const body = { ref, wallet, prompt: videoPrompt, maxCharge: acceptedPrice, model: videoModel };
+    const unlisted = "unlisted-video-model";
     const first = openApp(dir, provider.fetch);
     try {
       const availability = await videoRequest(first.handler);
       const unsigned = await videoRequest(first.handler, "/quote", { session: "", body: {} });
-      const quote = await videoRequest(first.handler, "/quote", { body: {} });
+      const legacyQuote = await videoRequest(first.handler, "/quote", { body: {} });
+      const quote = await videoRequest(first.handler, "/quote", { body: { model: videoModel } });
+      const unlistedQuote = await videoRequest(first.handler, "/quote", { body: { model: unlisted } });
       const switched = await videoRequest(first.handler, "/jobs", { session: anotherToken, body });
       const insufficient = await videoRequest(first.handler, "/jobs", { session: anotherToken, body: { ...body, wallet: anotherWallet } });
       const stale = await videoRequest(first.handler, "/jobs", { body: { ...body, maxCharge: acceptedPrice - 1 } });
+      const unlistedOrder = await videoRequest(first.handler, "/jobs", { body: { ...body, model: unlisted } });
       expect({
         availability: [availability.status, videoAvailability.parse(await availability.json())],
-        quote: [quote.status, videoQuote.parse(await quote.json())],
-        rejected: [unsigned.status, switched.status, insufficient.status, stale.status],
-        submissions: provider.calls.filter(({ action }) => action === "queue"),
+        quotes: [[legacyQuote.status, videoQuote.parse(await legacyQuote.json())], [quote.status, videoQuote.parse(await quote.json())]],
+        rejected: [unsigned.status, unlistedQuote.status, switched.status, insufficient.status, stale.status, unlistedOrder.status],
+        upstream: provider.calls,
         ledger: readPlaygroundLedger(dir),
       }).toEqual({
-        availability: [200, { available: true }],
-        quote: [200, { maxCharge: acceptedPrice }],
-        rejected: [401, 409, 402, 409],
-        submissions: [],
+        availability: [200, { available: true, models: [{ id: videoModel, name: "LongCat Distilled" }] }],
+        quotes: [[200, { maxCharge: acceptedPrice }], [200, { maxCharge: acceptedPrice, model: videoModel }]],
+        rejected: [401, 400, 409, 402, 409, 400],
+        upstream: Array.from({ length: 4 }, () => ({ action: "quote", model: videoModel })),
         ledger: { balance: fundedBalance, entries: [] },
       });
       const submitted = await videoRequest(first.handler, "/jobs", { body });
@@ -490,6 +497,8 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
       await first.dispose();
     }
 
+    const ticket = join(dir, encodeURIComponent(`consumer-video/job/${wallet}/${ref}/ticket`));
+    writeFileSync(ticket, JSON.stringify({ queueId: provider.queueId }));
     provider.deliver();
     const resumed = openApp(dir, provider.fetch);
     cleanups.push(() => resumed.dispose());

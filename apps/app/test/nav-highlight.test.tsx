@@ -209,6 +209,7 @@ it('opens the consumer tools and returns from the developer workspace (spec/app/
   }
 
   await follow("/chat?mode=image");
+  await eventually(() => expect(el.querySelector<HTMLSelectElement>('select[aria-label="Image model"]')?.value).toBeTruthy());
   const input = el.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]');
   if (!input) throw new Error("Expected one message input");
   act(() => {
@@ -216,6 +217,7 @@ it('opens the consumer tools and returns from the developer workspace (spec/app/
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await follow("/chat?mode=video");
+  expect(el.querySelector('select[aria-label="Video model"]')).not.toBeNull();
   expect(el.querySelector('textarea[aria-label="Message"]')).toBe(input);
   expect(input.value).toBe("Draft carried between tools");
   await goBack("/chat?mode=image");
@@ -233,6 +235,30 @@ it('opens the consumer tools and returns from the developer workspace (spec/app/
   });
   await eventually(() => expect(el.querySelector('[aria-label="Documentation search results"] a[href="/docs/billing"]')).not.toBeNull());
   await follow("/docs");
+  await follow("/console/chat");
+  const developerComposer = () => el.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]');
+  await eventually(() => expect(developerComposer()).not.toBeNull());
+  const developerDraft = developerComposer();
+  const endpoint = el.querySelector<HTMLSelectElement>("[data-playground-endpoint-picker] select");
+  if (!developerDraft || !endpoint) throw new Error("Expected the Playground input and endpoint controls");
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(developerDraft, "An unfinished developer prompt");
+    developerDraft.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const selectEndpoint = (value: string) => act(() => {
+    endpoint.value = value;
+    endpoint.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  selectEndpoint("images/generations");
+  const modelSelect = () => el.querySelector<HTMLSelectElement>('select[name="model"]');
+  await eventually(() => expect(modelSelect()?.value).toBeTruthy());
+  expect(developerDraft.closest("[data-playground-mode]")?.hasAttribute("hidden")).toBe(true);
+  selectEndpoint("chat");
+  await eventually(() => expect(developerDraft.closest("[data-playground-mode]")?.hasAttribute("hidden")).toBe(false));
+  expect(developerComposer()).toBe(developerDraft);
+  expect(developerDraft.value).toBe("An unfinished developer prompt");
+  await exerciseHistory();
+  await goBack("/docs");
   await goBack("/chat");
   await goBack("/chat?mode=image");
   await goBack("/");

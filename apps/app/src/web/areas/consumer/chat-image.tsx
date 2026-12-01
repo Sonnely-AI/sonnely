@@ -5,10 +5,11 @@ import { useRef, useState, type ReactNode } from "react";
 import { Alert, Button } from "@repo/ui";
 import { creditBalance } from "../console/bits.tsx";
 import { specializedRoutes } from "../console/playground-data.ts";
-import type { MediaComposerTool } from "./composer-tool.ts";
+import type { MediaComposerTool, MediaModelPicker } from "./composer-tool.ts";
 import { ChatImageFailed, generateChatImage, type GeneratedChatImage } from "./image-client.vibe";
 
-const route = specializedRoutes("images/generations").find((entry) => entry.privacyRoute === "private-tee" && entry.request > 0);
+const routes = specializedRoutes("images/generations").filter((entry) => entry.privacyRoute === "private-tee" && entry.request > 0);
+const models = routes.map(({ modelId, name }) => ({ id: modelId, name }));
 const maxPromptLength = 4096;
 const maxImageTurns = 4;
 
@@ -52,7 +53,13 @@ function ImageTurn({ turn }: { turn: ImageResult }) {
   );
 }
 
-export function useChatImage({ wallet, balance, termsBlocked }: ImageViewer): { tool: MediaComposerTool; result: ReactNode } {
+export function useChatImage({ wallet, balance, termsBlocked }: ImageViewer): {
+  tool: MediaComposerTool;
+  result: ReactNode;
+  modelPicker: MediaModelPicker;
+} {
+  const [selected, setSelected] = useState<string>();
+  const route = routes.find((entry) => entry.modelId === selected) ?? routes[0];
   const [results, setResults] = useState<ImageResult[]>([]);
   const requestRef = useRef<{ wallet: string; controller: AbortController }>(undefined);
   const sequenceRef = useRef(0);
@@ -103,6 +110,13 @@ export function useChatImage({ wallet, balance, termsBlocked }: ImageViewer): { 
   }
 
   return {
+    modelPicker: {
+      choices: models,
+      selected: route?.modelId,
+      disabled: busy,
+      emptyLabel: "No image models available",
+      pick: setSelected,
+    },
     tool: {
       actionLabel: "Generate image",
       maxLength: maxPromptLength,
@@ -110,7 +124,7 @@ export function useChatImage({ wallet, balance, termsBlocked }: ImageViewer): { 
       submit,
       controls: (
         <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-          {route && <span>{route.name} · {creditBalance(route.request)} per image</span>}
+          {route && <span>{creditBalance(route.request)} per image</span>}
           {blocker && <span role="status">{blocker}</span>}
         </div>
       ),
