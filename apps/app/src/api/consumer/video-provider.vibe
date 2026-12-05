@@ -1,5 +1,7 @@
 // spec/app/gateway/index.md, "Story: Generate a private video with credits"; spec/app/gateway/index.md, "A video quote and submission use the selected clip length"
 import { FetchHttpClient, HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/http"
+import type { VideoProviderTaskEvidence } from "../../../gen/app__gateway.effect.vibe"
+import { sha256 } from "../gateway/providers.ts"
 
 const api = "https://developer.nureta.ai/api/v3"
 const tasks = api + "/contents/generations/tasks"
@@ -44,9 +46,18 @@ schema ResultMedia {
 
 schema TaskView {
   id: string
+  model: string
   status: string
+  duration: number
+  created_at: number
+  prompt: string
   usage: Usage
   content?: ResultMedia
+}
+
+schema TaskList {
+  items: TaskView[]
+  total: number
 }
 
 type QueueOutcome = { kind: "queued"; ticket: VideoTicket; review: boolean } | { kind: "rejected" } | { kind: "unknown" }
@@ -54,6 +65,7 @@ type RetrieveOutcome = { kind: "ready"; bytes: Uint8Array } | { kind: "pending" 
 
 const readCatalog = Schema.decodeUnknownOption(Catalog)
 const readTask = Schema.decodeUnknownOption(TaskView)
+const readTaskList = Schema.decodeUnknownOption(TaskList)
 const readTicket = Schema.decodeUnknownOption(VideoTicket)
 const requestOptions: RequestInit = { cache: "no-store", redirect: "error", credentials: "omit" }
 
@@ -155,6 +167,46 @@ export effect function queueVideo(backend: VideoBackend, { model, seconds }: Vid
         review: micros(task.usage.price_usd) != quotedMicros,
       } as const
     }), "20 seconds")
+  }
+}
+
+export effect function listVideoTasks(backend: VideoBackend, stopBefore: number): VideoProviderTaskEvidence[]!unknown!HttpClient.HttpClient {
+  provide FetchHttpClient.RequestInit = requestOptions, HttpClient.TracerDisabledWhen = () => true {
+    return try timeout(scoped(effect {
+      const client = HttpClient.withScope(try HttpClient.HttpClient)
+      const evidence: VideoProviderTaskEvidence[] = []
+      let offset = 0
+      let total = 1
+      let oldest = Number.POSITIVE_INFINITY
+      while (offset < total && offset < 500 && oldest >= stopBefore) {
+        const response = try client.get(tasks + "?limit=100&offset=" + offset, { headers: authorization(backend) })
+        if (response.status != 200) throw new InvalidProviderResponse()
+        const page = Option.getOrUndefined(readTaskList(try payload(response)))
+        if (page == undefined || !Number.isSafeInteger(page.total) || page.total < 0) throw new InvalidProviderResponse()
+        if (page.items.length == 0) break
+        let pageOldest = Number.POSITIVE_INFINITY
+        for (const task of page.items) {
+          const createdAt = task.created_at * 1000
+          pageOldest = Math.min(pageOldest, createdAt)
+          const priceMicros = micros(task.usage.price_usd)
+          if (taskIdPattern.test(task.id) && Number.isSafeInteger(task.duration) && task.duration > 0 &&
+              Number.isSafeInteger(createdAt) && priceMicros != undefined) {
+            evidence.push({
+              upstreamId: task.id,
+              model: task.model,
+              seconds: task.duration,
+              promptHash: try Effect.try(() => sha256(task.prompt)),
+              priceMicros,
+              createdAt,
+            })
+          }
+        }
+        oldest = pageOldest
+        offset += page.items.length
+        total = page.total
+      }
+      return evidence
+    }), "30 seconds")
   }
 }
 

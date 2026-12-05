@@ -10,6 +10,7 @@ import { markedUp } from "../../../gen/app__models.effect.vibe"
 import { recentAdministrator } from "../admin.vibe"
 import { authenticatedWallet } from "../session.vibe"
 import { validWallet } from "../session/signin.ts"
+import { sha256 } from "../gateway/providers.ts"
 import { keepGalleryVideo, sweepGallery } from "./gallery-store.vibe"
 import * as Age from "./video-age.vibe"
 import * as Provider from "./video-provider.vibe"
@@ -18,9 +19,8 @@ const jobPath = "/api/consumer/video/jobs"
 const jobPrefix = "consumer-video/job/"
 const noStore = { "cache-control": "private, no-store" }
 const refPattern = /^[A-Za-z0-9_-]{16,80}$/
-const claimMs = 60_000
-const pollMs = 30 * 60_000
-const artifactMs = 60 * 60_000
+const claimMs = Video.videoClaimWindowMs
+const pollMs = Video.videoPollWindowMs
 const maxArtifactBytes = 16 * 1024 * 1024
 const pollIntervalMs = 5_000
 
@@ -49,6 +49,15 @@ schema VideoReview {
   evidence: string
 }
 
+schema VideoSubmission {
+  provider: "nureta"
+  model: string
+  seconds: number
+  promptHash: string
+  quotedMicros: number
+  submittedAt: number
+}
+
 function jobKey(wallet: string, ref: string) {
   return jobPrefix + wallet + "/" + ref
 }
@@ -61,13 +70,28 @@ function ticketKey(key: string) {
   return key + "/ticket"
 }
 
+function submissionKey(key: string) {
+  return key + "/submission"
+}
+
 function validMedia(bytes: Uint8Array | undefined): bytes is Uint8Array {
   return bytes != undefined && bytes.length >= 12 && bytes.length <= maxArtifactBytes &&
     String.fromCharCode(...bytes.subarray(4, 8)) == "ftyp"
 }
 
 function artifactExpiry(terms: Video.VideoTerms) {
-  return terms.claimUntil + pollMs + artifactMs
+  return Video.videoArtifactExpiry(terms)
+}
+
+const readSubmission = Schema.decodeUnknownOption(VideoSubmission)
+
+function decodeVideoSubmission(raw: unknown) {
+  const submission = Option.getOrUndefined(readSubmission(raw))
+  return submission != undefined && submission.model != "" && Number.isSafeInteger(submission.seconds) &&
+    /^[a-f0-9]{64}$/.test(submission.promptHash) && Number.isSafeInteger(submission.quotedMicros) && submission.quotedMicros > 0 &&
+    Number.isSafeInteger(submission.submittedAt) && submission.submittedAt > 0
+    ? { model: submission.model, seconds: submission.seconds, promptHash: submission.promptHash, quotedMicros: submission.quotedMicros, submittedAt: submission.submittedAt }
+    : undefined
 }
 
 function ledgerRef(wallet: string, ref: string) {
@@ -249,6 +273,12 @@ effect function submit(locks: Set<string>, backend: Provider.VideoBackend | unde
       }
       const prompt = parsed.prompt.trim()
       keepGalleryVideo(wallet, parsed.ref, now, artifactExpiry(claimed.terms), { prompt, model: model.id, seconds }) catch () => undefined
+      const store = try KeyValueStore.KeyValueStore
+      const promptHash = try Effect.try(() => sha256(prompt))
+      const submittedAt = try Clock.currentTimeMillis
+      try store.set(submissionKey(key), JSON.stringify({
+        provider: "nureta", model: model.id, seconds, promptHash, quotedMicros: quote.provider, submittedAt,
+      }))
       const outcome = Provider.queueVideo(backend, selection, prompt, quote.provider) catch () => undefined
       if (outcome == undefined || outcome.kind == "unknown") {
         const review = try machine.send({ type: "reviewVideo" })
@@ -256,14 +286,15 @@ effect function submit(locks: Set<string>, backend: Provider.VideoBackend | unde
       }
       if (outcome.kind == "rejected") {
         try recordFailure(machine, claimed)
+        store.remove(submissionKey(key)) catch () => undefined
         const failed = try machine.get()
         return failed.tag == "VideoStarted" ? try reply(projection(failed)) : try unavailable()
       }
-      const store = try KeyValueStore.KeyValueStore
       try store.set(ticketKey(key), JSON.stringify(outcome.ticket))
       const queuedAt = try Clock.currentTimeMillis
       const queued = try machine.send({ type: "queueVideo", upstreamId: outcome.ticket.taskId, pollUntil: queuedAt + pollMs })
       const state = outcome.review ? try machine.send({ type: "reviewVideo" }) : queued
+      if (state.tag == "VideoStarted") store.remove(submissionKey(key)) catch () => undefined
       return state.tag == "VideoStarted" ? try reply(projection(state), 202) : try unavailable()
     }
   }, sync(() => { locks.delete(key) }))
@@ -275,6 +306,42 @@ effect function storedTicket(key: string) {
   if (raw == undefined) return undefined
   const parsed = Effect.try(() => JSON.parse(raw)) catch () => undefined
   return Provider.decodeVideoTicket(parsed)
+}
+
+effect function storedSubmission(key: string) {
+  const store = try KeyValueStore.KeyValueStore
+  const raw = try store.get(submissionKey(key))
+  if (raw == undefined) return undefined
+  const parsed = Effect.try(() => JSON.parse(raw)) catch () => undefined
+  return decodeVideoSubmission(parsed)
+}
+
+effect function recoverWithTicket(machine: Video.Machine.Shape, key: string, ticket: { provider: "nureta"; taskId: string; quotedMicros: number }, now: number) {
+  const adopted = machine.send({ type: "recoverVideo", upstreamId: ticket.taskId, pollUntil: now + pollMs }) catch () => undefined
+  if (adopted == undefined || adopted.tag != "VideoStarted" || adopted.phase.tag != "VideoQueued") return false
+  const store = try KeyValueStore.KeyValueStore
+  store.remove(submissionKey(key)) catch () => undefined
+  return true
+}
+
+effect function adoptOrphanedSubmission(machine: Video.Machine.Shape, key: string, job: Extract<Video.VideoJob, { tag: "VideoStarted" }>, backend: Provider.VideoBackend | undefined, now: number) {
+  if (backend == undefined || now >= artifactExpiry(job.terms)) return false
+  const ticket = try storedTicket(key)
+  if (ticket != undefined) return try recoverWithTicket(machine, key, ticket, now)
+  const submission = try storedSubmission(key)
+  if (submission == undefined) return false
+  const ledger = try Ledger.Machine
+  const reference = ledgerRef(job.terms.wallet, job.terms.ref)
+  const money = try ledger.get()
+  if (Ledger.entrySum(money, job.terms.wallet, reference, "Charge") != 0 || Ledger.heldOf(money, job.terms.wallet, reference) != job.terms.maxCharge) return false
+  const evidence = Provider.listVideoTasks(backend, submission.submittedAt - Video.videoRecoveryWindowMs) catch () => undefined
+  if (evidence == undefined) return false
+  const recovery = Video.videoOrphanRecovery(submission, evidence)
+  if (recovery.tag != "VideoOrphanFound") return false
+  const store = try KeyValueStore.KeyValueStore
+  const recovered = { provider: "nureta" as const, taskId: recovery.upstreamId, quotedMicros: submission.quotedMicros }
+  try store.set(ticketKey(key), JSON.stringify(recovered))
+  return try recoverWithTicket(machine, key, recovered, now)
 }
 
 // spec/app/billing/index.md, "Story: Record a held-credit decision"
@@ -378,7 +445,12 @@ effect function advance(lastPoll: Map<string, number>, key: string, backend: Pro
       const ticket = try storedTicket(key)
       if (ticket != undefined) {
         try machine.send({ type: "queueVideo", upstreamId: ticket.taskId, pollUntil: now + pollMs })
+        store.remove(submissionKey(key)) catch () => undefined
         return
+      }
+      if (now - (lastPoll.get(key) ?? -pollIntervalMs) >= pollIntervalMs) {
+        lastPoll.set(key, now)
+        if (try adoptOrphanedSubmission(machine, key, state, backend, now)) return
       }
       const ledger = try Ledger.Machine
       if (Ledger.heldOf(try ledger.get(), state.terms.wallet, ledgerRef(state.terms.wallet, state.terms.ref)) == 0) {
@@ -392,6 +464,7 @@ effect function advance(lastPoll: Map<string, number>, key: string, backend: Pro
       if (phase.tag == "VideoFailed") try applyRecordedRelease(machine, state)
       try finishProviderCleanup(lastPoll, key, backend, now)
       try store.remove(artifactKey(key))
+      store.remove(submissionKey(key)) catch () => undefined
       return
     }
     if (phase.tag == "VideoReady") {
@@ -409,6 +482,10 @@ effect function advance(lastPoll: Map<string, number>, key: string, backend: Pro
       try store.remove(artifact)
       if (phase.tag == "VideoQueued") try machine.send({ type: "reviewVideo" })
       return
+    }
+    if (phase.tag == "VideoReview" && phase.upstreamId == "" && now - (lastPoll.get(key) ?? -pollIntervalMs) >= pollIntervalMs) {
+      lastPoll.set(key, now)
+      if (try adoptOrphanedSubmission(machine, key, state, backend, now)) return
     }
     if (validMedia(try store.getUint8Array(artifact))) {
       try recordDelivery(machine, state, artifact)
@@ -444,6 +521,22 @@ function isJobKey(key: string) {
   return key.startsWith(jobPrefix) && key.slice(jobPrefix.length).split("/").length == 2
 }
 
+function artifactOwnerKey(key: string) {
+  if (!key.startsWith(jobPrefix) || !key.endsWith("/mp4")) return undefined
+  const owner = key.slice(0, -"/mp4".length)
+  return isJobKey(owner) ? owner : undefined
+}
+
+effect function sweepArtifacts(work: VideoWork, keys: readonly string[], now: number) {
+  const store = try KeyValueStore.KeyValueStore
+  for (const artifact of keys) {
+    const owner = artifactOwnerKey(artifact)
+    if (owner == undefined || work.locks.has(owner)) continue
+    const state = try storedVideo(owner)
+    if (!Video.videoArtifactRetained(state, artifact, now)) try store.remove(artifact)
+  }
+}
+
 effect function progress({ locks, lastPoll }: VideoWork, key: string, backend: Provider.VideoBackend | undefined) {
   if (locks.has(key)) return
   locks.add(key)
@@ -455,6 +548,7 @@ effect function worker(work: VideoWork, backend: Provider.VideoBackend | undefin
   while (true) {
     const keys = store.keys catch () => []
     sweepGallery(keys) catch () => undefined
+    sweepArtifacts(work, keys, try Clock.currentTimeMillis) catch () => undefined
     try Effect.forEach(keys.filter(isJobKey), (key) => Effect.catchCause(progress(work, key, backend), () => Effect.void), {
       concurrency: 4,
       discard: true,
