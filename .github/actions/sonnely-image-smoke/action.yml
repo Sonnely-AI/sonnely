@@ -1,0 +1,97 @@
+name: Smoke-test the Sonnely image
+description: Boot the image and verify volume ownership, health, readiness, assets, and the machine stream
+inputs:
+  image:
+    required: true
+  pull:
+    required: false
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        IMAGE_INPUT: ${{ inputs.image }}
+        PULL_IMAGE: ${{ inputs.pull }}
+      run: |
+        set -euo pipefail
+        image="${IMAGE_INPUT,,}"
+        cleanup() {
+          if (( $? != 0 )); then docker logs sonnely-smoke-app || true; fi
+          docker rm --force sonnely-smoke-app >/dev/null 2>&1 || true
+          docker network rm sonnely-smoke >/dev/null 2>&1 || true
+          docker volume rm sonnely-smoke-data >/dev/null 2>&1 || true
+        }
+        trap cleanup EXIT
+        if [ "$PULL_IMAGE" = "true" ]; then
+          docker pull "$image"
+        fi
+        docker network create --internal sonnely-smoke
+        docker volume create sonnely-smoke-data
+        docker run --rm --network none --entrypoint sh \
+          --volume sonnely-smoke-data:/app/dist/data "$image" \
+          -c 'printf volume-smoke > /app/dist/data/.ownership-smoke && chown -R 0:0 /app/dist/data'
+        docker run --detach --name sonnely-smoke-app --network sonnely-smoke \
+          --volume sonnely-smoke-data:/app/dist/data \
+          --env SONNELY_ADMIN_WALLETS=11111111111111111111111111111111 \
+          --env SOLANA_BILLING_CLUSTER=mainnet \
+          --env SOLANA_TREASURY=11111111111111111111111111111111 \
+          --env SOLANA_RPC_URL=http://127.0.0.1:1 \
+          --env SONNELY_PUBLIC_INFERENCE=true \
+          --env NEAR_AI_API_KEY=ci-placeholder \
+          "$image"
+        deadline=$((SECONDS + 90))
+        while true; do
+          case "$(docker inspect --format '{{.State.Status}} {{.State.Health.Status}}' sonnely-smoke-app)" in
+            'running healthy') break ;;
+            'running starting') (( SECONDS < deadline )) || exit 1; sleep 1 ;;
+            *) exit 1 ;;
+          esac
+        done
+        docker exec --user node -i sonnely-smoke-app node --input-type=module <<'NODE'
+        import assert from 'node:assert/strict'
+        import { readFile } from 'node:fs/promises'
+
+        const processStatus = await readFile('/proc/1/status', 'utf8')
+        assert.equal(Number(processStatus.match(/^Uid:\s+(\d+)/m)?.[1]), process.getuid())
+        assert.equal(await readFile('/app/dist/data/.ownership-smoke', 'utf8'), 'volume-smoke')
+
+        async function get(path) {
+          const response = await fetch(new URL(path, 'http://127.0.0.1:3010'), {
+            signal: AbortSignal.timeout(5000),
+          })
+          assert.equal(response.status, 200, path)
+          return response
+        }
+
+        const health = await get('/api/health')
+        assert.deepEqual(await health.json(), { ok: true, service: 'sonnely' })
+
+        const ready = await get('/api/ready')
+        assert.equal((await ready.json()).ok, true)
+
+        const page = await get('/console/chat')
+        assert.match(page.headers.get('content-type') ?? '', /^text\/html/)
+        const script = (await page.text()).match(/<script\b[^>]*\bsrc="(\/assets\/[^"\s]+\.js)"/)
+        assert.ok(script, 'The console entry point includes its built JavaScript')
+        const asset = await get(script[1])
+        assert.match(asset.headers.get('content-type') ?? '', /javascript/)
+        await asset.body.cancel()
+
+        const stream = await get('/api/machines/stream')
+        assert.match(stream.headers.get('content-type') ?? '', /^text\/event-stream/)
+        const reader = stream.body.getReader()
+        const decoder = new TextDecoder()
+        let buffer = ''
+        let frame
+        while (!frame) {
+          const { value, done } = await reader.read()
+          assert.equal(done, false, 'The machine stream supplies an initial state')
+          buffer += decoder.decode(value, { stream: true })
+          frame = buffer.match(/^data: (.+)\n\n/m)
+        }
+        await reader.cancel()
+        const message = JSON.parse(frame[1])
+        assert.equal(message.machine, 'site')
+        assert.ok(message.state)
+        NODE

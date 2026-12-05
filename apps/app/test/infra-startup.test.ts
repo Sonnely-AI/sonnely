@@ -1,11 +1,13 @@
 // spec/app/admin/operators.md, "Story: Grant and revoke access"; spec/app/billing/deposits.md, "Story: Open a payment intent"
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { ConfigProvider, Effect, Exit, Layer } from "effect";
 import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { listening, serve, validateStartup } from "../src/serve.vibe";
 
 const operator = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
@@ -152,4 +154,84 @@ it('serves real deep links and uses the app recovery page for missing navigation
   } finally {
     rmSync(web, { recursive: true, force: true });
   }
+});
+
+const railwayExpectationsSchema = z.object({
+  project: z.string().min(1),
+  service: z.object({
+    name: z.string().min(1),
+    port: z.number().int().positive(),
+    healthcheckPath: z.string().regex(/^\//),
+    healthcheckTimeoutSeconds: z.number().positive(),
+    drainingSeconds: z.number().positive(),
+  }),
+  persistence: z.object({
+    volumeMountPath: z.string().regex(/^\//),
+    database: z.object({
+      type: z.literal("postgresql"),
+      urlVariable: z.string().min(1),
+      writerLockTimeoutSeconds: z.number().positive(),
+    }),
+  }),
+  release: z.object({
+    dockerfile: z.string().min(1),
+    entrypoint: z.string().min(1),
+    containerHealthcheckStartPeriodSeconds: z.number().positive(),
+    gracefulShutdownSeconds: z.number().positive(),
+  }),
+});
+
+function numericLiteral(source: string, pattern: RegExp) {
+  const match = source.match(pattern);
+  return match ? Number(match[1].replaceAll("_", "")) : Number.NaN;
+}
+
+it('keeps the Railway service, persistence and healthcheck contract aligned with the release artifacts (spec/app/site/index.md, "Story: Check the service status"; spec/app/usage.md, "Story: Meter a request")', () => {
+  const root = fileURLToPath(new URL("../../..", import.meta.url));
+  const expectations = railwayExpectationsSchema.parse(JSON.parse(readFileSync(join(root, "deploy/railway/expectations.json"), "utf8")));
+  const dockerfile = readFileSync(join(root, expectations.release.dockerfile), "utf8");
+  const entrypoint = readFileSync(join(root, expectations.release.entrypoint), "utf8");
+  const compose = readFileSync(join(root, "deploy/phala/docker-compose.yml"), "utf8");
+  const server = readFileSync(join(root, "apps/app/src/serve.vibe"), "utf8");
+  const postgresStore = readFileSync(join(root, "apps/app/src/postgres-store.vibe"), "utf8");
+  const health = readFileSync(join(root, "apps/app/src/api/health.vibe"), "utf8");
+  const mount = expectations.persistence.volumeMountPath;
+  const databaseVariable = expectations.persistence.database.urlVariable;
+  const containerStartPeriodSeconds = numericLiteral(dockerfile, /--start-period=(\d+)s/);
+  const writerLockTimeoutSeconds = numericLiteral(postgresStore, /advisoryLockWaitMilliseconds = ([\d_]+)/) / 1000;
+  const gracefulShutdownSeconds = numericLiteral(server, /drainUnderRailwaySigtermWindow = "(\d+) seconds"/);
+
+  expect({
+    port: numericLiteral(dockerfile, /PORT=(\d+)/),
+    dockerfileHealthchecksServicePath: dockerfile.includes(expectations.service.healthcheckPath),
+    routerServesHealthcheck: health.includes(`"/api/health", health()`),
+    containerStartPeriodSeconds,
+    writerLockTimeoutSeconds,
+    gracefulShutdownSeconds,
+    healthcheckTimeoutCoversWriterLock: expectations.service.healthcheckTimeoutSeconds > writerLockTimeoutSeconds,
+    containerStartPeriodCoversWriterLock: containerStartPeriodSeconds > writerLockTimeoutSeconds,
+    drainingCoversGracefulShutdown: expectations.service.drainingSeconds > gracefulShutdownSeconds,
+    postgresStoreImplementsExpectedDatabase: postgresStore.includes("pg_advisory_lock"),
+    entrypointUsesVolumeMount: entrypoint.includes(`data_dir=${mount}`),
+    entrypointDropsPrivileges: entrypoint.includes("setpriv") && entrypoint.includes("node_uid") && entrypoint.includes("node_gid"),
+    composeMountsVolume: compose.includes(`- data:${mount}`),
+    composeForwardsDatabase: compose.includes(`${databaseVariable}:`) && compose.includes(`${databaseVariable}:-`),
+    releaseFilesMatch: dockerfile.includes(expectations.release.entrypoint) && dockerfile.includes('ENTRYPOINT ["/usr/local/bin/railway-entrypoint"]'),
+  }).toEqual({
+    port: expectations.service.port,
+    dockerfileHealthchecksServicePath: true,
+    routerServesHealthcheck: true,
+    containerStartPeriodSeconds: expectations.release.containerHealthcheckStartPeriodSeconds,
+    writerLockTimeoutSeconds: expectations.persistence.database.writerLockTimeoutSeconds,
+    gracefulShutdownSeconds: expectations.release.gracefulShutdownSeconds,
+    healthcheckTimeoutCoversWriterLock: true,
+    containerStartPeriodCoversWriterLock: true,
+    drainingCoversGracefulShutdown: true,
+    postgresStoreImplementsExpectedDatabase: true,
+    entrypointUsesVolumeMount: true,
+    entrypointDropsPrivileges: true,
+    composeMountsVolume: true,
+    composeForwardsDatabase: true,
+    releaseFilesMatch: true,
+  });
 });
