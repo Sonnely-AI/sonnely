@@ -1,4 +1,5 @@
 // spec/app/console/chat.md, "Story: Converse with a model"
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ConfigProvider, Layer, Scheduler } from "effect";
@@ -311,11 +312,12 @@ const videoState = z.strictObject({
   startedAt: z.number().optional(),
 });
 
-type RequestOptions = { session?: string; body?: unknown; range?: string; idempotencyKey?: string; chatDigest?: string };
+type RequestOptions = { session?: string; body?: unknown; range?: string; idempotencyKey?: string; chatDigest?: string; bearer?: string };
 
-function playgroundRequest(path: string, { session = token, body, range, idempotencyKey, chatDigest }: RequestOptions = {}) {
+function playgroundRequest(path: string, { session = token, body, range, idempotencyKey, chatDigest, bearer }: RequestOptions = {}) {
   const headers = new Headers();
   if (session) headers.set("cookie", "sonnely_session=" + session);
+  if (bearer !== undefined) headers.set("authorization", "Bearer " + bearer);
   if (body !== undefined) headers.set("content-type", "application/json");
   if (range !== undefined) headers.set("range", range);
   if (idempotencyKey !== undefined) headers.set("idempotency-key", idempotencyKey);
@@ -861,4 +863,134 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
       applied: [audit?.reviews[0]?.reference],
     });
   });
+});
+
+
+const publicVideoPath = "/api/sonnely/v1/videos/generations";
+const publicVideoToken = "playground-public-video-key";
+
+function seedPublicVideoKey(dir: string, balance = fundedBalance) {
+  seedPlaygroundCredit(dir);
+  if (balance !== fundedBalance) {
+    writeFileSync(join(dir, "playground-ledger"), JSON.stringify({
+      balance,
+      entries: [{ wallet, kind: "Credit", detail: "seed", amount: balance }],
+    }));
+  }
+  writeFileSync(join(dir, "playground-keys"), JSON.stringify({
+    keys: [{
+      id: "public-video-key",
+      label: "Public video key",
+      prefix: "sonnely_live_video",
+      hash: createHash("sha256").update(publicVideoToken).digest("hex"),
+      wallet,
+      project: "",
+      scopes: ["inference"],
+      cap: 0,
+      dailyCap: 0,
+      expiresAt: 0,
+      status: "Active",
+      createdAt: 1,
+      lastUsedAt: 0,
+      spent: 0,
+      dayKey: "",
+      daySpent: 0,
+    }],
+    refundRefs: [],
+  }));
+}
+
+function publicVideoRequest(handler: (request: Request) => Promise<Response>, path = "", options: RequestOptions = {}) {
+  return handler(playgroundRequest(publicVideoPath + path, { session: "", bearer: publicVideoToken, ...options }));
+}
+
+describe('bearer video generation (spec/app/gateway/index.md, "Story: Generate a private video with credits")', () => {
+  beforeEach(() => {
+    vi.stubEnv("SONNELY_NURETA_API_KEY", nuretaKey);
+    vi.stubEnv("SONNELY_NURETA_MEDIA_ORIGIN", nuretaMediaOrigin);
+  });
+
+  it("uses the inference key scope, price ceiling, credit hold, and public error envelope", async () => {
+    const provider = stubVideoProvider();
+    const dir = prepareApp((dir) => seedPublicVideoKey(dir, acceptedPrice - 1));
+    const app = openApp(dir, provider.fetch);
+    cleanups.push(() => app.dispose());
+    await confirmVideoAge(app.handler);
+    const quote = await publicVideoRequest(app.handler, "/quote", { body: {} });
+    const anonymous = await publicVideoRequest(app.handler, "", { bearer: undefined, body: { prompt: videoPrompt, max_cost_microusd: acceptedPrice }, idempotencyKey: "public-video-auth" });
+    const missingIdempotency = await publicVideoRequest(app.handler, "", { body: { prompt: videoPrompt, max_cost_microusd: acceptedPrice } });
+    const invalidModel = await publicVideoRequest(app.handler, "", { body: { model: directSeedanceModel.id, prompt: videoPrompt, max_cost_microusd: acceptedPrice }, idempotencyKey: "public-video-model" });
+    const invalidSeconds = await publicVideoRequest(app.handler, "", { body: { seconds: 6, prompt: videoPrompt, max_cost_microusd: acceptedPrice }, idempotencyKey: "public-video-seconds" });
+    const insufficient = await publicVideoRequest(app.handler, "", { body: { prompt: videoPrompt, max_cost_microusd: acceptedPrice }, idempotencyKey: "public-video-credit" });
+    const staleCeiling = await publicVideoRequest(app.handler, "", { body: { prompt: videoPrompt, max_cost_microusd: acceptedPrice - 1 }, idempotencyKey: "public-video-ceiling" });
+    expect({
+      quote: [quote.status, await quote.json()],
+      failures: await Promise.all([anonymous, missingIdempotency, invalidModel, invalidSeconds, insufficient, staleCeiling].map(async (response): Promise<[number, unknown]> => [response.status, await response.json() as unknown])),
+      upstreamCreates: provider.calls.filter(({ method }) => method === "POST"),
+      ledger: readPlaygroundLedger(dir),
+    }).toEqual({
+      quote: [200, { object: "video.generation.quote", model: defaultVideoModel.id, seconds: 5, max_cost_microusd: acceptedPrice }],
+      failures: [
+        [401, { error: { message: "A valid bearer key is required.", type: "invalid_request_error", param: null, code: null } }],
+        [400, { error: { message: "Provide a valid Idempotency-Key header.", type: "invalid_request_error", param: "Idempotency-Key", code: "idempotency_key_required" } }],
+        [400, { error: { message: "Choose an available video model.", type: "invalid_request_error", param: "model", code: "invalid_model" } }],
+        [400, { error: { message: "Choose a supported clip length.", type: "invalid_request_error", param: "seconds", code: "invalid_seconds" } }],
+        [402, { error: { message: "Insufficient compute credits.", type: "insufficient_quota", param: null, code: null } }],
+        [409, { error: { message: "The current price exceeds max_cost_microusd.", type: "invalid_request_error", param: "max_cost_microusd", code: "max_cost_exceeded" } }],
+      ],
+      upstreamCreates: [],
+      ledger: { balance: acceptedPrice - 1, entries: [] },
+    });
+  });
+
+  it("creates an idempotent asynchronous job, settles verified delivery, and serves ranged media", async () => {
+    const provider = stubVideoProvider();
+    const dir = prepareApp(seedPublicVideoKey);
+    const app = openApp(dir, provider.fetch);
+    cleanups.push(() => app.dispose());
+    await confirmVideoAge(app.handler);
+    const body = { model: selectedVideoModel.id, seconds: selectedClip.seconds, prompt: videoPrompt, max_cost_microusd: selectedClip.charge };
+    const submitted = await publicVideoRequest(app.handler, "", { body, idempotencyKey: "public-video-journey" });
+    const created = await submitted.json() as { id: string; status: string; poll_url: string };
+    const replay = await publicVideoRequest(app.handler, "", { body, idempotencyKey: "public-video-journey" });
+    const replayed = await replay.json() as { id: string; status: string };
+    expect([submitted.status, created.status, replay.status, replayed.id, replayed.status]).toEqual([202, "pending", 202, created.id, "pending"]);
+    const pending = await publicVideoRequest(app.handler, "/" + created.id);
+    expect([pending.status, (await pending.json() as { status: string }).status]).toEqual([200, "pending"]);
+    provider.deliver();
+    let readyBody: { status: string; media_url?: string; charge_microusd?: number } | undefined;
+    await expect.poll(async () => {
+      const response = await publicVideoRequest(app.handler, "/" + created.id);
+      readyBody = await response.json() as typeof readyBody;
+      return readyBody?.status;
+    }, { timeout: 7_000, interval: 100 }).toBe("ready");
+    expect(readyBody?.charge_microusd).toBe(selectedClip.charge);
+    const media = await publicVideoRequest(app.handler, "/" + created.id + "/media");
+    const range = await publicVideoRequest(app.handler, "/" + created.id + "/media", { range: "bytes=4-7" });
+    const usage = Usage.parseState(JSON.parse(readFileSync(join(dir, "playground-usage"), "utf8")));
+    const keys = WorkspaceKeys.parseState(JSON.parse(readFileSync(join(dir, "playground-keys"), "utf8")));
+    const row = usage?.rows.find(({ id }) => id === created.id);
+    expect({
+      media: [media.status, media.headers.get("content-type"), new Uint8Array(await media.arrayBuffer())],
+      range: [range.status, range.headers.get("content-range"), await range.text()],
+      usage: row && { provider: row.provider, status: row.status, cost: row.cost, model: row.model },
+      keySpent: keys?.keys[0]?.spent,
+      ledger: readPlaygroundLedger(dir),
+      create: provider.calls.find(({ method }) => method === "POST")?.body,
+    }).toEqual({
+      media: [200, "video/mp4", clip],
+      range: [206, "bytes 4-7/" + clip.length, "ftyp"],
+      usage: { provider: "Nureta", status: "Complete", cost: selectedClip.charge, model: selectedVideoModel.id },
+      keySpent: selectedClip.charge,
+      ledger: {
+        balance: fundedBalance - selectedClip.charge,
+        entries: [
+          { wallet, kind: "Reserve", amount: selectedClip.charge },
+          { wallet, kind: "Release", amount: selectedClip.charge },
+          { wallet, kind: "Charge", amount: selectedClip.charge },
+        ],
+      },
+      create: { ...nuretaCreateCall.body, model: selectedVideoModel.id, duration: selectedClip.seconds },
+    });
+  }, 10_000);
 });

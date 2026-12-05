@@ -9,7 +9,6 @@ import * as Keys from "../../../../gen/app__keys.ts";
 import type * as Support from "../../../../gen/app__support.ts";
 import * as Usage from "../../../../gen/app__usage.ts";
 import type { AdminOverviewData } from "./overview.tsx";
-import type { ProviderId } from "../console/playground-data.ts";
 import { parseSupportState } from "../../../support-model.ts";
 
 const pageSize = 25;
@@ -116,7 +115,7 @@ const ticketStates = { Open: "open", InProgress: "in_progress", Resolved: "resol
 const lowerTicketState = (state: Support.TicketState) => ticketStates[state];
 const upperTicketState = (state: string) => (state === "in_progress" ? "InProgress" : state === "resolved" ? "Resolved" : "Open");
 const lowerStatus = (status: string) => status.toLowerCase();
-const providerIdByUsage: Record<Usage.Row["provider"], ProviderId> = { NearAI: "near-ai", Phala: "phala", Tinfoil: "tinfoil" };
+const providerIdByUsage: Record<Usage.Row["provider"], string> = { NearAI: "near-ai", Phala: "phala", Tinfoil: "tinfoil", Nureta: "nureta" };
 
 function ticketRow(ticket: Support.Ticket, account?: string) {
   return {

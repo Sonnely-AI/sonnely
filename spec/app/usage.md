@@ -18,7 +18,7 @@ Cost is micro-USD.
 ```quint
 type Status = Pending | Complete | Failed | Unreported
 
-type Provider = NearAI | Phala | Tinfoil
+type Provider = NearAI | Phala | Tinfoil | Nureta
 
 type Row = {
   id: str,
@@ -65,7 +65,7 @@ pure val outputValues = Set(0, 50, 300)
 pure val cachedValues = Set(-1, 0, 100)
 pure val costValues = Set(0, 1, 120000)
 pure val providerMsValues = Set(-1, 0, 500, 2500)
-pure val providerValues = Set(NearAI, Phala, Tinfoil)
+pure val providerValues = Set(NearAI, Phala, Tinfoil, Nureta)
 pure val statusValues = Set(Pending, Complete, Failed, Unreported)
 pure val sinceValues = Set(0, 86400000)
 pure val rowsValues = Set(List()).union(Set(List(

@@ -93,6 +93,7 @@ pure def endpointName(value: Models::Endpoint): str =
   | ConvertFile => "convert/file"
   | Redact => "redact"
   | Realtime => "realtime"
+  | VideoGenerations => "videos/generations"
   }
 
 pure def price(rates: List[Models::Rate], unit: Models::RateUnit): int = {

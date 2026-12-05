@@ -10,8 +10,11 @@ machine records the authorization snapshot, what was served, and how it ended.
 ### The endpoints and the model registry
 
 The [model catalog](../models.md) owns the endpoint/model pairs; batch uses
-the chat route. This machine preserves the endpoint tags in its stored
-requests and refuses any pair outside the catalog.
+the chat route. Video generation is the deliberate exception: its model ids
+are fixed by the asynchronous video contract and its price is the live
+provider quote plus markup, not a static token-catalog rate. This machine
+preserves the endpoint tags in its stored requests and refuses any other
+pair outside the catalog.
 
 ```quint
 import models as Models from "../models"
@@ -20,7 +23,7 @@ import gateway as GatewayContract from "./index"
 type Endpoint =
   | ChatCompletions | BatchChatCompletions | Embeddings | Rerank | ResponsesApi | Redact | Systemone
   | ImageGenerations | ImageEdits | AudioSpeech | AudioTranscriptions
-  | AudioTranslations | ConvertFile | Realtime
+  | AudioTranslations | ConvertFile | Realtime | VideoGenerations
 
 pure def catalogEndpoint(endpoint: Endpoint): Models::Endpoint =
   match endpoint {
@@ -38,10 +41,12 @@ pure def catalogEndpoint(endpoint: Endpoint): Models::Endpoint =
   | AudioTranslations => Models::AudioTranslations
   | ConvertFile => Models::ConvertFile
   | Realtime => Models::Realtime
+  | VideoGenerations => Models::VideoGenerations
   }
 
 pure def registered(endpoint: Endpoint, model: str): bool =
-  Models::catalogRegisters(catalogEndpoint(endpoint), model)
+  if (endpoint == VideoGenerations) GatewayContract::videoGenerationModel(model)
+  else Models::catalogRegisters(catalogEndpoint(endpoint), model)
 ```
 
 ### A served request

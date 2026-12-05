@@ -71,6 +71,7 @@ export const endpointPaths: Record<Endpoint, string> = {
   ConvertFile: "convert/file",
   Redact: "redact",
   Realtime: "realtime",
+  VideoGenerations: "videos/generations",
 };
 
 export const workloadNames: Record<Endpoint, string> = {
@@ -87,6 +88,7 @@ export const workloadNames: Record<Endpoint, string> = {
   AudioSpeech: "Speech synthesis",
   ConvertFile: "Document conversion",
   Redact: "Redaction",
+  VideoGenerations: "Video generation",
 };
 
 const tinfoilDocsEndpoints: Endpoint[] = [

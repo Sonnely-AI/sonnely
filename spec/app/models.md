@@ -25,7 +25,7 @@ type Endpoint =
   | ChatCompletions | Responses | Embeddings | Rerank | Systemone
   | ImagesGenerations | ImagesEdits
   | AudioTranscriptions | AudioTranslations | AudioSpeech
-  | ConvertFile | Redact | Realtime
+  | ConvertFile | Redact | Realtime | VideoGenerations
 ```
 
 ### Rates are upstream micro-dollars

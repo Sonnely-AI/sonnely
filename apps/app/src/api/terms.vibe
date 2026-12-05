@@ -1,0 +1,11 @@
+import * as Crm from "../../gen/app__admin__crm.effect.vibe"
+
+export const termsRequiredMessage = "Accept the current terms before adding credits or running inference."
+
+// spec/app/admin/crm.md, "Customer profiles are keyed by wallet"
+export effect function termsAccepted(wallet: string) {
+  if (wallet == "") return false
+  const crm = try Crm.Machine
+  const { profiles } = try crm.get()
+  return profiles.some((profile) => profile.wallet == wallet && profile.termsVersion == Crm.termsVersion && profile.termsAcceptedAt > 0)
+}
