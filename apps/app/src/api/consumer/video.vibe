@@ -143,6 +143,7 @@ export type VideoReviewRow = {
   videoRef: string
   created: number
   cost: number
+  providerRequest?: string
   status: "pending"
   kind: "video"
 }
@@ -154,12 +155,14 @@ export effect function videosNeedingReview() {
   for (const key of keys.filter(isJobKey)) {
     const state = storedVideo(key) catch () => undefined
     if (state == undefined || state.tag != "VideoStarted" || state.phase.tag != "VideoReview") continue
+    const ticket = storedTicket(key) catch () => undefined
     rows.push({
       id: ledgerRef(state.terms.wallet, state.terms.ref),
       wallet: state.terms.wallet,
       videoRef: state.terms.ref,
       created: Video.videoStartedAt(state.terms, claimMs),
       cost: state.terms.maxCharge,
+      ...(ticket == undefined ? {} : { providerRequest: ticket.taskId }),
       status: "pending",
       kind: "video",
     })

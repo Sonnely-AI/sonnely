@@ -307,6 +307,20 @@ const videoState = z.strictObject({
   startedAt: z.number().optional(),
 });
 
+const heldCreditQueue = z.object({
+  held: z.array(z.object({
+    id: z.string(), wallet: z.string(), model: z.string().optional(), created: z.number(), cost: z.number(),
+    status: z.enum(["pending", "unreported"]), providerRequest: z.string().optional(),
+    kind: z.enum(["usage", "video"]), videoRef: z.string().optional(),
+  })),
+});
+
+async function heldRows(handler: (request: Request) => Promise<Response>) {
+  const response = await handler(playgroundRequest("/api/admin/held-credit", { session: anotherToken }));
+  expect(response.status).toBe(200);
+  return heldCreditQueue.parse(await response.json()).held.map(({ created: _created, ...row }) => row);
+}
+
 type RequestOptions = { session?: string; body?: unknown; range?: string; idempotencyKey?: string; chatDigest?: string };
 
 function playgroundRequest(path: string, { session = token, body, range, idempotencyKey, chatDigest }: RequestOptions = {}) {
@@ -361,6 +375,14 @@ function seedPlaygroundCredit(dir: string) {
       inviter: "",
       updatedAt: 1,
     })),
+  }));
+}
+
+function seedPlaygroundCreditAndAdmin(dir: string) {
+  seedPlaygroundCredit(dir);
+  writeFileSync(join(dir, "playground-admin"), JSON.stringify({
+    ...Admin.initial,
+    ops: { roster: [{ wallet: anotherWallet, role: "Admin" }] },
   }));
 }
 
@@ -766,7 +788,7 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
     },
   ])("preserves the wallet credit rules for $scenario", async ({ result, stage, balance, entries }) => {
     const provider = stubVideoProvider({ result });
-    const dir = prepareApp(seedPlaygroundCredit);
+    const dir = prepareApp(seedPlaygroundCreditAndAdmin);
     const app = openApp(dir, provider.fetch);
     cleanups.push(() => app.dispose());
     await confirmVideoAge(app.handler);
@@ -790,18 +812,17 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
       upstream: [nuretaQuoteCall, nuretaCreateCall, { url: provider.taskUrl, method: "GET", authorization: nuretaAuthorization }],
       ledger: { balance, entries },
     });
+    if (stage === "review") {
+      expect(await heldRows(app.handler)).toEqual([
+        { id: "consumer-video:" + wallet + ":" + ref, wallet, cost: acceptedPrice, providerRequest: "cgt-20261130-video-test", status: "pending", kind: "video", videoRef: ref },
+      ]);
+    }
   });
 
   // spec/app/billing/index.md, "Story: Record a held-credit decision"
   it("holds an uncertain submission and releases it once after an authorized review", async () => {
     const provider = stubVideoProvider({ ambiguousSubmission: true });
-    const dir = prepareApp((dir) => {
-      seedPlaygroundCredit(dir);
-      writeFileSync(join(dir, "playground-admin"), JSON.stringify({
-        ...Admin.initial,
-        ops: { roster: [{ wallet: anotherWallet, role: "Admin" }] },
-      }));
-    });
+    const dir = prepareApp(seedPlaygroundCreditAndAdmin);
     const app = openApp(dir, provider.fetch);
     cleanups.push(() => app.dispose());
     await confirmVideoAge(app.handler);
@@ -826,20 +847,9 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
       ledger: { balance: fundedBalance - acceptedPrice, entries: [{ wallet, kind: "Reserve", amount: acceptedPrice }] },
     });
 
-    const queueResponse = await app.handler(playgroundRequest("/api/admin/held-credit", { session: anotherToken }));
-    const queue = z.object({
-      held: z.array(z.object({
-        id: z.string(), wallet: z.string(), model: z.string().optional(), created: z.number(), cost: z.number(),
-        status: z.enum(["pending", "unreported"]), kind: z.enum(["usage", "video"]), videoRef: z.string().optional(),
-      })),
-    }).parse(await queueResponse.json());
-    expect({
-      status: queueResponse.status,
-      held: queue.held.map(({ created: _created, ...row }) => row),
-    }).toEqual({
-      status: 200,
-      held: [{ id: "consumer-video:" + wallet + ":" + ref, wallet, cost: acceptedPrice, status: "pending", kind: "video", videoRef: ref }],
-    });
+    expect(await heldRows(app.handler)).toEqual([
+      { id: "consumer-video:" + wallet + ":" + ref, wallet, cost: acceptedPrice, status: "pending", kind: "video", videoRef: ref },
+    ]);
 
     const providerEvidence = "The provider billing report contains no charge for this clip.";
     const release = (session: string, evidence = providerEvidence) => app.handler(playgroundRequest(
@@ -851,8 +861,7 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
     const duplicate = await release(anotherToken);
     const conflict = await release(anotherToken, "This is a different decision.");
     const ended = await videoRequest(app.handler, "/jobs/" + ref);
-    const releasedQueueResponse = await app.handler(playgroundRequest("/api/admin/held-credit", { session: anotherToken }));
-    const releasedQueue = z.object({ held: z.array(z.unknown()) }).parse(await releasedQueueResponse.json());
+    const releasedHeld = await heldRows(app.handler);
     const audit = Reconciliation.parseState(JSON.parse(readFileSync(join(dir, "billing-provider-reconciliation"), "utf8")));
     expect({
       resolutions: [denied.status, released.status, duplicate.status, conflict.status],
@@ -860,7 +869,7 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
       ledger: readPlaygroundLedger(dir),
       audit: audit?.reviews.map(({ operator, evidence, held, charged }) => ({ operator, evidence, held, charged })),
       applied: audit?.appliedReviews,
-      releasedHeld: releasedQueue.held,
+      releasedHeld,
     }).toEqual({
       resolutions: [403, 200, 200, 409],
       ended: { ref, stage: "failed" },

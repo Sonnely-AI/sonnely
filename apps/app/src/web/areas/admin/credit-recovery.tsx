@@ -141,7 +141,7 @@ export function CreditRecovery({
           </p>
           {row.providerRequest && (
             <p className={captionClass}>
-              NEAR request <code className="break-all" title={row.providerRequest}>{row.providerRequest}</code>{" "}
+              Provider request <code className="break-all" title={row.providerRequest}>{row.providerRequest}</code>{" "}
               <CopyButton variant="ghost" value={row.providerRequest} label="Copy provider request ID" />
             </p>
           )}
