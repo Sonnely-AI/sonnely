@@ -80,7 +80,7 @@ export function CreditRecovery({
           aria-labelledby="credit-recovery-heading"
           tabIndex={0}
         >
-          <Table>
+          <Table className="[&_:where(th,td)]:whitespace-normal [&_:where(th,td)]:[overflow-wrap:anywhere]">
             <thead>
               <tr>
                 <th>Wallet</th>
