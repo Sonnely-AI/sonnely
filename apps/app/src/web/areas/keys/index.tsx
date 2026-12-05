@@ -8,7 +8,7 @@ import type { Key } from "../../../../gen/app__keys.ts";
 import { reconnectMachine, useRemote } from "../../remote.ts";
 import { ConsoleFrame } from "../console/frame.tsx";
 import { useSession } from "../../session.ts";
-import { WorkspaceHeading, creditBalance, date, day, parseCreditAmount } from "../console/bits.tsx";
+import { KeyScopeFields, WorkspaceHeading, creditBalance, date, day, parseCreditAmount } from "../console/bits.tsx";
 
 const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-";
 const panelClass = "rounded-lg border border-border bg-card p-4";
@@ -45,6 +45,7 @@ function formFields(form: HTMLFormElement) {
   const name = fields.get("name");
   return {
     name: typeof name === "string" ? name.trim() : "",
+    scopes: fields.getAll("scopes").filter((value): value is string => typeof value === "string"),
     cap: capField(fields.get("cap")),
     dailyCap: capField(fields.get("daily")),
     expiresAt: typeof expires === "string" && expires ? Date.parse(expires + "T23:59:59Z") : 0,
@@ -189,6 +190,10 @@ function KeysConsole() {
       setFailure("Caps start at $0.01 and may use at most six decimal places.");
       return;
     }
+    if (values.scopes.length === 0) {
+      setFailure("Choose at least one endpoint scope.");
+      return;
+    }
     setBusy(true);
     setFailure("");
     setKey("");
@@ -202,7 +207,7 @@ function KeysConsole() {
         prefix: full.slice(0, 20),
         hash,
         project: "",
-        scopes: ["inference"],
+        scopes: values.scopes,
         cap: values.cap,
         dailyCap: values.dailyCap,
         expiresAt: values.expiresAt,
@@ -336,6 +341,7 @@ function KeysConsole() {
             </div>
             <CapFields now={now} />
           </div>
+          <KeyScopeFields />
           <div className={actionRowClass}>
             <Button type="submit" loading={busy}>Create key</Button>
             <Button type="button" variant="ghost" onClick={() => { setOpen(false); createButtonRef.current?.focus(); }} disabled={busy}>Cancel</Button>
