@@ -15,6 +15,8 @@ const operator = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
 const outsider = "DjVE6JNiYq52M37YLBjLvDSMaVG9eRQFRkPRCPwdJnn";
 const operatorToken = "site-operator-session";
 const outsiderToken = "site-outsider-session";
+const member = "4vMsoUT2BWatFweudnQM1xedRLKEJgM8v4z2o2o9c2d";
+const memberToken = "site-member-session";
 const cleanups: Array<() => void | Promise<void>> = [];
 
 function writeState(dir: string) {
@@ -23,10 +25,11 @@ function writeState(dir: string) {
     logins: [
       { digest: sessionDigest(operatorToken), nonce: "nonce", wallet: operator, createdAt: 1, expiresAt: Date.now() + 60_000, state: "LoginActive" },
       { digest: sessionDigest(outsiderToken), nonce: "nonce", wallet: outsider, createdAt: 1, expiresAt: Date.now() + 60_000, state: "LoginActive" },
+      { digest: sessionDigest(memberToken), nonce: "nonce", wallet: member, createdAt: 1, expiresAt: Date.now() + 60_000, state: "LoginActive" },
     ],
   }));
   writeFileSync(join(dir, "admin"), JSON.stringify({
-    ops: { roster: [{ wallet: operator, role: "Admin" }] },
+    ops: { roster: [{ wallet: operator, role: "Admin" }, { wallet: member, role: "Member" }] },
     records: [],
     audit: [],
   }));
@@ -181,6 +184,7 @@ describe("site incident history", () => {
     expect((await handler(new Request("http://localhost/api/machines/site-incidents"))).status).toBe(200);
     expect((await handler(incidentPost("/api/admin/incidents/open", { id: "incident-a", title: "Provider routing degraded", text: "Investigating elevated inference errors." }))).status).toBe(401);
     expect((await handler(incidentPost("/api/admin/incidents/open", { id: "incident-a", title: "Provider routing degraded", text: "Investigating elevated inference errors." }, outsiderToken))).status).toBe(403);
+    expect((await handler(incidentPost("/api/admin/incidents/open", { id: "incident-a", title: "Provider routing degraded", text: "Investigating elevated inference errors." }, memberToken))).status).toBe(403);
   });
 
   // spec/app/site/incidents.md, "An incident opens once with a title and first update"

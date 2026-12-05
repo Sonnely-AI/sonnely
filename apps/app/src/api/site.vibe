@@ -107,7 +107,8 @@ effect function incidentOperator(admin: Admin.Machine.Shape) {
   const wallet = try authenticatedWallet()
   if (wallet == "") return { wallet: "", status: 401, error: "sign in required" }
   const registry = try admin.get()
-  if (!registry.ops.roster.some((operator) => operator.wallet == wallet)) {
+  const role = registry.ops.roster.find((operator) => operator.wallet == wallet)?.role ?? "Member"
+  if (role == "Member") {
     return { wallet: "", status: 403, error: "operator access required" }
   }
   return { wallet, status: 200, error: "" }
