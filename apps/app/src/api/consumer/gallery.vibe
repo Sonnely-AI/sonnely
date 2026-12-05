@@ -4,13 +4,14 @@ import { authenticatedWallet } from "../session.vibe"
 import { galleryHistoryOn, galleryKeys, galleryLimit, readGalleryDetails, readGalleryImage, type GalleryImage, type GalleryVideoMarker } from "./gallery-store.vibe"
 import { confirmedVideoAge } from "./video-age.vibe"
 import { galleryVideoExpiry } from "./video.vibe"
+import { apiErrorResponse } from "../errors.vibe"
 
 const galleryPath = "/api/consumer/gallery"
 const headers = { "cache-control": "private, no-store", "x-content-type-options": "nosniff" }
 
 effect function list() {
   const wallet = try authenticatedWallet()
-  if (wallet == "") return HttpServerResponse.empty({ status: 401, headers })
+  if (wallet == "") return try apiErrorResponse("Sign in with a Solana wallet.", 401, headers)
   if (!(try galleryHistoryOn(wallet))) return try HttpServerResponse.json({ entries: [] }, { headers })
   const ageConfirmed = try confirmedVideoAge(wallet)
   const store = try KeyValueStore.KeyValueStore
@@ -31,7 +32,7 @@ effect function list() {
 
 effect function preview() {
   const wallet = try authenticatedWallet()
-  if (wallet == "") return HttpServerResponse.empty({ status: 401, headers })
+  if (wallet == "") return try apiErrorResponse("Sign in with a Solana wallet.", 401, headers)
   const { ref } = try HttpRouter.params
   if (!ref || !(try galleryHistoryOn(wallet))) return HttpServerResponse.empty({ status: 404, headers })
   const store = try KeyValueStore.KeyValueStore
@@ -48,7 +49,7 @@ effect function preview() {
 
 effect function image() {
   const wallet = try authenticatedWallet()
-  if (wallet == "") return HttpServerResponse.empty({ status: 401, headers })
+  if (wallet == "") return try apiErrorResponse("Sign in with a Solana wallet.", 401, headers)
   const { ref, started, expires, format } = try HttpRouter.params
   if (!ref || !started || !expires || !format) return HttpServerResponse.empty({ status: 404, headers })
   const media = try readGalleryImage(wallet, ref, started, expires, format)

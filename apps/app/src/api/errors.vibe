@@ -1,0 +1,40 @@
+export interface ApiError {
+  message: string
+  type: string
+  param: string | null
+  code: string | null
+}
+
+export interface ApiErrorBody {
+  error: ApiError
+}
+
+export interface ApiRefusal {
+  error: ApiErrorBody
+  status: number
+}
+
+const noStore = { "cache-control": "no-store" }
+
+export function apiErrorType(status: number): string {
+  if (status == 402) return "insufficient_quota"
+  if (status == 410) return "gone"
+  if (status >= 500) return "server_error"
+  return "invalid_request_error"
+}
+
+export function apiErrorBody(message: string, status: number, type: string = apiErrorType(status)): ApiErrorBody {
+  return { error: { message, type, param: null, code: null } }
+}
+
+export function apiRefusal(message: string, status: number, type: string = apiErrorType(status)): ApiRefusal {
+  return { error: apiErrorBody(message, status, type), status }
+}
+
+export effect function apiErrorResponse(message: string, status: number, headers: Record<string, string> = noStore, type: string = apiErrorType(status)) {
+  return try HttpServerResponse.json(apiErrorBody(message, status, type), { status, headers })
+}
+
+export effect function apiRefusalResponse(refused: ApiRefusal, headers: Record<string, string> = noStore) {
+  return try HttpServerResponse.json(refused.error, { status: refused.status, headers })
+}

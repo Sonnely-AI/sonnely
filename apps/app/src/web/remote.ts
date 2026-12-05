@@ -15,6 +15,7 @@ import { parseState as parseTeams } from "../../gen/app__teams.ts";
 import { parseState as parseUsage } from "../../gen/app__usage.ts";
 import { parseSupportState } from "../support-model.ts";
 import { browserJson, subscribeEvents } from "./browser-transport.vibe";
+import { apiErrorMessageSchema } from "./api-error.ts";
 import { scheduleAfter } from "./schedule.vibe";
 
 export interface Remote<T> {
@@ -81,7 +82,7 @@ const frameSchema = z.object({
 
 const postAnswerSchema = z.looseObject({
   ok: z.boolean(),
-  error: z.string().optional(),
+  error: apiErrorMessageSchema.optional(),
   state: z.unknown().optional(),
 });
 

@@ -7,6 +7,7 @@ import type { WalletChallenge, WorkspaceSession } from "../session-view.vibe"
 import * as signin from "./session/signin.ts"
 import { getPublicKeyFromAddress, verifySignature } from "@solana/kit"
 import { verifySignIn } from "@solana/wallet-standard-util"
+import { apiErrorResponse } from "./errors.vibe"
 
 module node {
   import { randomBytes } from "node:crypto"
@@ -146,17 +147,17 @@ effect function getSessionStream() {
 effect function postChallenge() {
   const request = try HttpServerRequest.HttpServerRequest
   const where = site(request)
-  if (!sameSite(request, where.uri)) return try reply({ ok: false, error: "The sign-in origin does not match this site." }, 403)
-  if (!request.headers["content-type"]?.startsWith("application/json")) return try reply({ error: "send application/json" }, 415)
+  if (!sameSite(request, where.uri)) return try apiErrorResponse("The sign-in origin does not match this site.", 403)
+  if (!request.headers["content-type"]?.startsWith("application/json")) return try apiErrorResponse("send application/json", 415)
   const raw = request.json catch () => undefined
   const input = raw as { wallet?: unknown } | undefined
   const wallet = typeof input?.wallet == "string" ? input.wallet : ""
-  if (!signin.validWallet(wallet)) return try reply({ ok: false, error: "A Solana wallet is required." }, 400)
+  if (!signin.validWallet(wallet)) return try apiErrorResponse("A Solana wallet is required.", 400)
   const now = try Clock.currentTimeMillis
   const nonce = try Effect.try({ try: newNonce, catch: () => new VerifyUnavailable() })
   const sessions = try Session.Machine
   const issued = sessions.send({ type: "issue", nonce, wallet, domain: where.domain, uri: where.uri, issuedAt: now, expiresAt: now + challengeMs }) catch (e) => e
-  if (issued instanceof Session.Rejected) return try reply({ ok: false, error: "This challenge could not be issued." }, 409)
+  if (issued instanceof Session.Rejected) return try apiErrorResponse("This challenge could not be issued.", 409)
   const messageInput: WalletChallenge["input"] = {
     address: wallet,
     domain: where.domain,
@@ -187,18 +188,18 @@ effect function resolveReferral(code: string, wallet: string, joined: number) {
 effect function postReferral() {
   const request = try HttpServerRequest.HttpServerRequest
   const where = site(request)
-  if (!sameSite(request, where.uri)) return try reply({ ok: false, error: "The referral origin does not match this site." }, 403)
-  if (!request.headers["content-type"]?.startsWith("application/json")) return try reply({ error: "send application/json" }, 415)
+  if (!sameSite(request, where.uri)) return try apiErrorResponse("The referral origin does not match this site.", 403)
+  if (!request.headers["content-type"]?.startsWith("application/json")) return try apiErrorResponse("send application/json", 415)
   const raw = request.json catch () => undefined
   const parsed = Schema.decodeUnknownOption(ReferralClaim)(raw)
-  if (Option.isNone(parsed)) return try reply({ ok: false, error: "Send a valid invite code." }, 400)
+  if (Option.isNone(parsed)) return try apiErrorResponse("Send a valid invite code.", 400)
   const pending = request.cookies[referralCookie]
   const code = parsed.value.code ?? pending ?? ""
   const wallet = try authenticatedWallet()
   const response = HttpServerResponse.empty({ status: 204, headers: noStore })
   if (wallet == "" || code == "") return response
   const now = try Clock.currentTimeMillis
-  if (!(try resolveReferral(code, wallet, now))) return try reply({ ok: false, error: "Referral attribution is temporarily unavailable." }, 503)
+  if (!(try resolveReferral(code, wallet, now))) return try apiErrorResponse("Referral attribution is temporarily unavailable.", 503)
   return pending == undefined || pending == code
     ? HttpServerResponse.expireCookieUnsafe(response, referralCookie, cookieOptions(where.secure))
     : response
@@ -207,12 +208,12 @@ effect function postReferral() {
 effect function postVerify() {
   const request = try HttpServerRequest.HttpServerRequest
   const where = site(request)
-  if (!sameSite(request, where.uri)) return try reply({ ok: false, error: "The sign-in origin does not match this site." }, 403)
-  if (!request.headers["content-type"]?.startsWith("application/json")) return try reply({ error: "send application/json" }, 415)
+  if (!sameSite(request, where.uri)) return try apiErrorResponse("The sign-in origin does not match this site.", 403)
+  if (!request.headers["content-type"]?.startsWith("application/json")) return try apiErrorResponse("send application/json", 415)
   const raw = request.json catch () => undefined
   const input = raw as { wallet?: unknown; signature?: unknown; signedMessage?: unknown; signedMessageFormat?: unknown } | undefined
   const wallet = typeof input?.wallet == "string" ? input.wallet : ""
-  if (!signin.validWallet(wallet)) return try reply({ ok: false, error: "A Solana wallet is required." }, 400)
+  if (!signin.validWallet(wallet)) return try apiErrorResponse("A Solana wallet is required.", 400)
   const sessions = try Session.Machine
   const now = try Clock.currentTimeMillis
   const current = try sessions.get()
@@ -226,7 +227,7 @@ effect function postVerify() {
     challenge == undefined || challenge.state != "ChallengeOpen" || challenge.expiresAt <= now ||
     challenge.wallet != wallet || challenge.domain != where.domain || challenge.uri != where.uri
   ) {
-    return try reply({ ok: false, error: "Start a new sign-in challenge." }, 401)
+    return try apiErrorResponse("Start a new sign-in challenge.", 401)
   }
   const messageInput = {
     address: wallet,
@@ -239,11 +240,11 @@ effect function postVerify() {
     expirationTime: new Date(challenge.expiresAt).toISOString(),
   }
   const verified = try verifyWalletSignIn(messageInput, input?.signature, input?.signedMessage, input?.signedMessageFormat)
-  if (!verified) return try reply({ ok: false, error: "Wallet signature could not be verified." }, 401)
+  if (!verified) return try apiErrorResponse("Wallet signature could not be verified.", 401)
   const token = try Effect.try({ try: newSessionToken, catch: () => new VerifyUnavailable() })
   const digest = signin.sessionDigest(token)
   const established = sessions.send({ type: "establish", nonce: challenge.nonce, digest, wallet: challenge.wallet, now, expiresAt: now + sessionMs }) catch (e) => e
-  if (established instanceof Session.Rejected) return try reply({ ok: false, error: "Start a new sign-in challenge." }, 401)
+  if (established instanceof Session.Rejected) return try apiErrorResponse("Start a new sign-in challenge.", 401)
   // spec/app/admin/crm.md, "Customer profiles are keyed by wallet"
   const crm = try Crm.Machine
   const profiles = (try crm.get()).profiles
@@ -265,7 +266,7 @@ effect function postVerify() {
 effect function postSignOut() {
   const request = try HttpServerRequest.HttpServerRequest
   const where = site(request)
-  if (!sameSite(request, where.uri)) return try reply({ ok: false, error: "The sign-out origin does not match this site." }, 403)
+  if (!sameSite(request, where.uri)) return try apiErrorResponse("The sign-out origin does not match this site.", 403)
   const sessions = try Session.Machine
   const digest = tokenDigest(request.cookies["sonnely_session"])
   if (digest != "") {

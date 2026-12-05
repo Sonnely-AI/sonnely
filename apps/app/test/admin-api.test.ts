@@ -112,6 +112,9 @@ describe("admin API", () => {
     const authorized = () => handler(new Request(path, { headers: { cookie: "sonnely_session=" + token } }));
     const unsigned = await handler(new Request(path));
     const signedIn = await authorized();
+    expect(await unsigned.json()).toEqual({
+      error: { message: "sign in required", type: "invalid_request_error", param: null, code: null },
+    });
     expect([unsigned.status, signedIn.status, calls.length]).toEqual([401, 403, 0]);
 
     await grantOperator(handler);

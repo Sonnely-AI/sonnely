@@ -3,6 +3,7 @@ import * as Usage from "../../gen/app__usage.effect.vibe"
 import { sessionBoundSse } from "../machines.vibe"
 import { authenticatedSession, authenticatedWallet } from "./session.vibe"
 import { memberProjectsFor } from "./teams.vibe"
+import { apiErrorResponse } from "./errors.vibe"
 
 const noStore = { "cache-control": "no-store" }
 
@@ -16,14 +17,14 @@ effect function projectState(state: Usage.Usage, wallet: string) {
 
 effect function getState(usage: Usage.Machine.Shape) {
   const wallet = try authenticatedWallet()
-  if (wallet == "") return try reply({ error: "sign in required" }, 401)
+  if (wallet == "") return try apiErrorResponse("sign in required", 401)
   return try reply(try projectState(try usage.get(), wallet))
 }
 
 effect function getStream(usage: Usage.Machine.Shape) {
   const session = try authenticatedSession()
   const wallet = session.wallet
-  if (wallet == "") return try reply({ error: "sign in required" }, 401)
+  if (wallet == "") return try apiErrorResponse("sign in required", 401)
   const states = Stream.mapEffect(usage.changes, (state) => projectState(state, wallet))
   return try sessionBoundSse(states, wallet, session.digest)
 }
@@ -36,7 +37,7 @@ function exportDays(raw: unknown) {
 
 effect function exportDownload(usage: Usage.Machine.Shape, days: number) {
   const wallet = try authenticatedWallet()
-  if (wallet == "") return try reply({ error: "sign in required" }, 401)
+  if (wallet == "") return try apiErrorResponse("sign in required", 401)
   const now = try Clock.currentTimeMillis
   const since = now - days * 86_400_000
   const rows = (try projectState(try usage.get(), wallet)).rows.filter((row) => row.status == "Complete" && row.time >= since).slice(-100)

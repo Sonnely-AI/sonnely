@@ -806,7 +806,12 @@ describe("row-level access", () => {
     const duplicateKey = await postMachine(handler, "workspace-keys", keyEvent({ id: "key-a", prefix: "sonnely_live_key-a", hash: "hash-a" }), tokenB);
     const duplicateTeam = await postMachine(handler, "teams", { type: "createTeam", id: "team-a", name: "copycat", actor: walletB, now: 31 }, tokenB);
     const malformedKey = await postMachine(handler, "workspace-keys", { type: "create", id: "x" }, tokenB);
-    const bodies = await Promise.all([duplicateOpen, duplicateKey, duplicateTeam, malformedKey].map(async (r) => JSON.stringify(await r.json())));
+    const malformedBody = await malformedKey.json() as unknown;
+    const bodies = await Promise.all([duplicateOpen, duplicateKey, duplicateTeam].map(async (r) => JSON.stringify(await r.json())));
+    bodies.push(JSON.stringify(malformedBody));
+    expect(malformedBody).toEqual({
+      error: { message: "NotAnEvent", type: "invalid_request_error", param: null, code: null },
+    });
     expect({
       statuses: [duplicateOpen.status, duplicateKey.status, duplicateTeam.status, malformedKey.status],
       leak: bodies.some((body) => body.includes(walletA) || body.includes("internal note") || body.includes("team-a") || body.includes("hash-a") || body.includes('"state"')),
