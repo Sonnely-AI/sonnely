@@ -21,6 +21,21 @@ const positionSchema = z.object({
   creditLiabilityMicros: z.number(),
 });
 
+const reconciliationSchema = z.object({
+  reconciled: z.number(), customerMicros: z.number(), providerNano: z.number(), pending: z.number(), canReconcile: z.boolean(),
+  rows: z.array(z.object({
+    reference: z.string(), inferenceId: z.string(), wallet: z.string(), model: z.string(), time: z.number(),
+    customerMicros: z.number(), providerNano: z.number().nullable(), status: z.enum(["pending", "reconciled"]),
+  })),
+});
+const videoReviewSchema = z.object({
+  rows: z.array(z.object({
+    wallet: z.string(), ref: z.string(), upstream: z.string(), stage: z.string(), maxCharge: z.number(),
+    held: z.number(), charged: z.number().nullable(), evidence: z.string().nullable(), operator: z.string().nullable(), recordedAt: z.number().nullable(),
+  })),
+});
+type Reconciliation = z.infer<typeof reconciliationSchema> & { videos: z.infer<typeof videoReviewSchema>["rows"] };
+
 const payoutStatusSchema = z.union([
   z.object({ tag: z.literal("Prepared") }),
   z.object({ tag: z.literal("Executed"), signature: z.string(), executedAt: z.number() }),
@@ -63,6 +78,88 @@ const commandAnswerSchema = z.object({
 const errorSchema = z.object({ error: z.string().optional() });
 
 type PrepareAnswer = z.infer<typeof commandAnswerSchema>;
+async function loadReconciliation(): Promise<Reconciliation> {
+  const [response, videos] = await Promise.all([browserJson("/api/admin/provider-costs"), browserJson("/api/admin/consumer-video/reviews")]);
+  if (!response.ok) {
+    throw new Error(errorSchema.safeParse(response.value).data?.error ?? "Provider reconciliation could not be loaded.");
+  }
+  return { ...reconciliationSchema.parse(response.value), videos: videos.ok ? videoReviewSchema.parse(videos.value).rows : [] };
+}
+
+function nanoUsd(value: number) {
+  return "$" + (value / 1_000_000_000).toFixed(6);
+}
+
+function ProviderReconciliationPanel() {
+  const [revision, setRevision] = useState(0);
+  const result = useAdminRead(loadReconciliation, undefined, revision);
+  const current = result?.revision === revision ? result : undefined;
+  const report = current?.data;
+  return (
+    <section className={adminPanelClass}>
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div>
+          <h2>Provider reconciliation</h2>
+          <p className="text-sm text-muted-foreground">NEAR statement rows joined to completed customer inference.</p>
+        </div>
+        <Button variant="outline" size="sm" type="button" onClick={() => setRevision((value) => value + 1)}>Refresh</Button>
+      </div>
+      {current?.error ? <p className={adminErrorClass} role="alert">{current.error}</p> : !report ? <p role="status">Loading reconciliation…</p> : (
+        <>
+          <dl className={adminMetricGridClass}>
+            <Metric label="Reconciled">{report.reconciled.toLocaleString()}</Metric>
+            <Metric label="Pending">{report.pending.toLocaleString()}</Metric>
+            <Metric label="Customer charges">{creditBalance(report.customerMicros)}</Metric>
+            <Metric label="Provider cost">{nanoUsd(report.providerNano)}</Metric>
+          </dl>
+          {report.rows.length === 0 ? <EmptyState title="No completed provider rows" hint="Rows appear after an inference completes and its provider request is bound." /> : (
+            <div className="w-full overflow-x-auto">
+              <Table aria-label="Provider reconciliation rows">
+                <thead><tr><th>Request</th><th>Customer</th><th>Model</th><th>Provider request</th><th className="text-right">Customer</th><th className="text-right">Provider</th><th>Status</th></tr></thead>
+                <tbody>
+                  {report.rows.map((row) => (
+                    <tr key={row.reference}>
+                      <th scope="row">{shorten(row.reference)}</th>
+                      <td>{shorten(row.wallet)}</td>
+                      <td>{row.model}</td>
+                      <td>{shorten(row.inferenceId)}</td>
+                      <td className="text-right tabular-nums">{creditBalance(row.customerMicros)}</td>
+                      <td className="text-right tabular-nums">{row.providerNano == null ? "—" : nanoUsd(row.providerNano)}</td>
+                      <td><Pill tone={row.status === "reconciled" ? "ok" : "warn"}>{row.status}</Pill></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
+            </div>
+          )}
+          <h3>Video review rows</h3>
+          {report.videos.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No video is waiting for review or has a recorded release decision.</p>
+          ) : (
+            <div className="w-full overflow-x-auto">
+              <Table aria-label="Video review rows">
+                <thead><tr><th>Video</th><th>Customer</th><th>Provider request</th><th>Stage</th><th className="text-right">Held</th><th>Decision</th></tr></thead>
+                <tbody>
+                  {report.videos.map((row) => (
+                    <tr key={row.ref}>
+                      <th scope="row">{shorten(row.ref)}</th>
+                      <td>{shorten(row.wallet)}</td>
+                      <td>{row.upstream ? shorten(row.upstream) : "—"}</td>
+                      <td><Pill tone={row.stage === "review" ? "warn" : row.stage === "failed" ? "ok" : "muted"}>{row.stage}</Pill></td>
+                      <td className="text-right tabular-nums">{creditBalance(row.held)}</td>
+                      <td>{row.evidence == null ? "Pending" : "Released by " + shorten(row.operator ?? "") + " · " + row.evidence}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
 
 async function loadSnapshot(): Promise<Snapshot> {
   const response = await browserJson("/api/admin/payouts");
@@ -326,7 +423,7 @@ export function AdminPayouts() {
   const { state: session } = useSession();
   const result = useAdminRead(loadSnapshot, undefined, revision);
   const current = result?.revision === revision ? result : undefined;
-  if (current?.data) return <PayoutDeskLoaded first={current.data} />;
+  if (current?.data) return <><PayoutDeskLoaded first={current.data} /><ProviderReconciliationPanel /></>;
   return (
     <section className={adminPanelClass}>
       <h2>Margin position</h2>

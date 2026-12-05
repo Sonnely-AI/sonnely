@@ -861,4 +861,49 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
       applied: [audit?.reviews[0]?.reference],
     });
   });
+
+  // spec/app/billing/index.md, "Story: Record a held-credit decision"
+  it("keeps the provider request visible after releasing a reviewed video", async () => {
+    const provider = stubVideoProvider({
+      result: { status: "succeeded", videoUrl: "https://media.nureta.test.other.test/signed/clip" },
+    });
+    const dir = prepareApp((dir) => {
+      seedPlaygroundCredit(dir);
+      writeFileSync(join(dir, "playground-admin"), JSON.stringify({
+        ...Admin.initial,
+        ops: { roster: [{ wallet: anotherWallet, role: "Admin" }] },
+      }));
+    });
+    const app = openApp(dir, provider.fetch);
+    cleanups.push(() => app.dispose());
+    await confirmVideoAge(app.handler);
+    const ref = crypto.randomUUID();
+    await videoRequest(app.handler, "/jobs", {
+      body: { ref, wallet, prompt: videoPrompt, maxCharge: acceptedPrice },
+    });
+    await expect.poll(async () => videoState.parse(await (await videoRequest(app.handler, "/jobs/" + ref)).json())).toEqual({ ref, stage: "review" });
+    const evidence = "The provider billing report contains no charge for this clip.";
+    const release = await app.handler(playgroundRequest(
+      "/api/admin/consumer-video/review",
+      { session: anotherToken, body: { wallet, ref, evidence } },
+    ));
+    const response = await app.handler(playgroundRequest("/api/admin/consumer-video/reviews", { session: anotherToken }));
+    const rows = z.object({
+      rows: z.array(z.object({
+        ref: z.string(),
+        upstream: z.string(),
+        stage: z.string(),
+        evidence: z.string().nullable(),
+      })),
+    }).parse(await response.json()).rows;
+    expect({
+      release: release.status,
+      response: response.status,
+      row: rows.find((row) => row.ref === ref),
+    }).toEqual({
+      release: 200,
+      response: 200,
+      row: { ref, upstream: "cgt-20261130-video-test", stage: "failed", evidence },
+    });
+  });
 });

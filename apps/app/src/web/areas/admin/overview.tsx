@@ -208,7 +208,7 @@ function metricRows(data: AdminOverviewData) {
 function ModelTable({ rows, labelledBy }: { rows: ReturnType<typeof metricRows>["active"]; labelledBy: string }) {
   return (
     <div className="w-full overflow-x-auto focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(width<=600px)]:[&_td]:px-[7px] [@media(width<=600px)]:[&_th]:px-[7px] [@media(width<=600px)]:[&_th:first-child]:sticky [@media(width<=600px)]:[&_th:first-child]:left-0 [@media(width<=600px)]:[&_th:first-child]:bg-card [@media(width<=600px)]:[&_th[scope=row]]:min-w-28 [@media(width<=600px)]:[&_th[scope=row]]:whitespace-normal [@media(width<=600px)]:[&_th[scope=row]]:[overflow-wrap:anywhere]" role="region" aria-labelledby={labelledBy} tabIndex={0}>
-      <Table>
+      <Table className="[&_th[scope=row]]:max-w-40 [&_th[scope=row]]:whitespace-normal [&_th[scope=row]]:[overflow-wrap:anywhere]">
         <thead>
           <tr>
             <th>Model</th>
@@ -328,10 +328,10 @@ function OverviewQueues({ data, busy, act }: { data: AdminOverviewData; busy: bo
 
   return (
     <div className={adminGridClass}>
-      <FollowUpsDue />
-      <div id="admin-recovery">
+      <div id="admin-recovery" className="min-w-0 [@media(width>850px)]:col-span-2">
         <CreditRecovery data={data.creditRecovery} busy={busy} onResolve={reviewCredit} />
       </div>
+      <FollowUpsDue />
       <section className={adminPanelClass}>
         <h2 id="admin-payouts">Profit payouts</h2>
         <p className="text-sm text-muted-foreground">
@@ -539,7 +539,7 @@ function TreasuryPanel({ data, busy, act }: { data: AdminOverviewData; busy: boo
 
 function InferencePanel({ inference }: { inference: ReturnType<typeof metricRows> }) {
   return (
-    <section className={adminPanelClass}>
+    <section className={cn(adminPanelClass, "[@media(width>850px)]:col-span-2")}>
       <h2 id="admin-inference-by-model">Inference by model</h2>
       {inference.active.length ? (
         <ModelTable rows={inference.active} labelledBy="admin-inference-by-model" />

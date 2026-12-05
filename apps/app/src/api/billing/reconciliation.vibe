@@ -39,8 +39,27 @@ effect function report() {
     customerMicros += customer
     providerNano += cost.nanoUsd
   }
-  const pending = Reconciliation.pendingProviderRequests(state).filter(binding => complete.has(binding.reference)).length
-  return try reply({ reconciled, customerMicros, providerNano, pending, canReconcile: role == "admin" })
+  const pendingBindings = Reconciliation.pendingProviderRequests(state).filter(binding => complete.has(binding.reference))
+  const usageRows = new Map((try usage.get()).rows.map(row => [row.id, row] as const))
+  const costs = new Map(state.costs.map(cost => [cost.inferenceId, cost] as const))
+  const rows = []
+  for (const binding of state.bindings) {
+    const request = usageRows.get(binding.reference)
+    if (request == undefined || request.status != "Complete") continue
+    const cost = costs.get(binding.inferenceId)
+    rows.push({
+      reference: binding.reference,
+      inferenceId: binding.inferenceId,
+      wallet: request.wallet,
+      model: request.model,
+      time: request.time,
+      customerMicros: request.cost,
+      providerNano: cost == undefined ? null : cost.nanoUsd,
+      status: cost == undefined ? "pending" : "reconciled",
+    })
+  }
+  rows.sort((left, right) => (left.status == right.status ? right.time - left.time : left.status == "pending" ? -1 : 1))
+  return try reply({ reconciled, customerMicros, providerNano, pending: pendingBindings.length, canReconcile: role == "admin", rows: rows })
 }
 
 effect function reconcile() {

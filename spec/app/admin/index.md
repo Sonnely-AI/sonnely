@@ -49,7 +49,12 @@ views aggregate; `support` reads `support` and holds the tickets the support
 inbox lists; `teams` reads `teams` and holds the workspaces an account belongs
 to; `deposits` reads `billing-deposits` and holds the payment intents an
 account's funding history comes from; `crm` reads `admin-crm` and holds the
-profiles, timeline and adjustments the customer view is told through. The
+profiles, timeline and adjustments the customer view is told through;
+`referrals` reads `admin-referrals` and holds the invite codes and signups the
+customer referral view counts; `payouts` reads `billing-payouts` and holds the
+prepared payout records the finance view lists; `reconciliation` reads
+`billing-provider-reconciliation` and holds the provider bindings, costs and
+held-credit decisions finance reconciles. The
 join is the shell's operator-only read over the store itself: the per-wallet
 projections the machine endpoints answer with are for the wallet asking, so
 an admin view built from them would show the operator's own rows as if they
@@ -67,7 +72,10 @@ pure val joinedKeys: List[JoinedKey] = List(
   { projection: "support", storage: "support" },
   { projection: "teams", storage: "teams" },
   { projection: "deposits", storage: "billing-deposits" },
-  { projection: "crm", storage: "admin-crm" })
+  { projection: "crm", storage: "admin-crm" },
+  { projection: "referrals", storage: "admin-referrals" },
+  { projection: "payouts", storage: "billing-payouts" },
+  { projection: "reconciliation", storage: "billing-provider-reconciliation" })
 ```
 
 ## Story: Read provider credit balances
@@ -120,7 +128,8 @@ revoke with an audit entry.
 ### Only an operator can grant access
 
 The rule is the directory's own: an empty directory appoints its first
-operator from whoever asks, then only a listed operator may grant.
+operator from whoever asks, that first operator is an administrator, then only
+a listed operator may grant, and no grant may demote the last administrator.
 
 ```quint
 pure def canGrant(a: Registry, by: str, wallet: str, role: O::Role): bool =
@@ -132,7 +141,10 @@ pure def grant(a: Registry, by: str, wallet: str, role: O::Role, at: int): Regis
     audit: a.audit.concat(List({ at: at, actor: by, act: "operators.grant", target: wallet, summary: "Operator access granted" })) }
 ```
 
-### The last operator cannot be revoked
+### The last administrator cannot lose access
+
+The rule is the directory's own: a revoke never removes the only operator or
+the last administrator, because either outcome would strand recovery.
 
 ```quint
 pure def canRevoke(a: Registry, by: str, wallet: str): bool =

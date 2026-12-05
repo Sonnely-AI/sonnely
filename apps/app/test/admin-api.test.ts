@@ -189,6 +189,49 @@ describe("admin API", () => {
     }
   });
 
+  // spec/app/admin/operators.md, "Only an operator can grant access"
+  it("requires the bootstrap operator to be an administrator", async () => {
+    const { handler } = makeAdminApi();
+    const narrow = await post(handler, "/api/machines/admin", { type: "grant", wallet: operator, role: "Support", at: 1 });
+    const empty = await handler(new Request("http://localhost/api/machines/admin", { headers: { cookie: "sonnely_session=" + token } }));
+    await grantOperator(handler);
+    const granted = await handler(new Request("http://localhost/api/machines/admin", { headers: { cookie: "sonnely_session=" + token } }));
+    expect({
+      narrowStatus: narrow.status,
+      emptyResponse: (await empty.json()) as { error: string },
+      roster: (await granted.json() as Admin.Registry).ops.roster,
+    }).toEqual({
+      narrowStatus: 409,
+      emptyResponse: { error: "administrator access required" },
+      roster: [{ wallet: operator, role: "Admin" }],
+    });
+  });
+
+  // spec/app/admin/operators.md, "The last administrator cannot lose access"
+  it("keeps an administrator while support or finance operators remain", async () => {
+    const { handler, dir } = makeAdminApi();
+    const support = account;
+    const secondAdmin = "8vMsoUT2BWatFweudnQM1xedRLKEJgM8v4z2o2o9c2f";
+    await grantOperator(handler);
+    const addSupport = await post(handler, "/api/machines/admin", { type: "grant", wallet: support, role: "Support", at: 2 });
+    const demoteLast = await post(handler, "/api/machines/admin", { type: "grant", wallet: operator, role: "Support", at: 3 });
+    const revokeLast = await post(handler, "/api/machines/admin", { type: "revoke", wallet: operator, at: 4 });
+    const addSecond = await post(handler, "/api/machines/admin", { type: "grant", wallet: secondAdmin, role: "Admin", at: 5 });
+    const demoteFirst = await post(handler, "/api/machines/admin", { type: "grant", wallet: operator, role: "Support", at: 6 });
+    const registry = JSON.parse(readFileSync(join(dir, "admin"), "utf8")) as Admin.Registry;
+    expect({
+      statuses: [addSupport.status, demoteLast.status, revokeLast.status, addSecond.status, demoteFirst.status],
+      roster: registry.ops.roster,
+    }).toEqual({
+      statuses: [200, 409, 409, 200, 200],
+      roster: [
+        { wallet: operator, role: "Support" },
+        { wallet: support, role: "Support" },
+        { wallet: secondAdmin, role: "Admin" },
+      ],
+    });
+  });
+
   // spec/app/admin/index.md, "What the admin reads elsewhere"
   it("joins the keys and billing states the machines persist", async () => {
     const { handler, dir } = makeAdminApi();

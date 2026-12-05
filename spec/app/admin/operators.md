@@ -50,13 +50,19 @@ pure def roleOf(d: Directory, wallet: str): str =
 
 ### Only an operator can grant access
 
-An empty directory appoints its first operator from whoever asks, so the
-admin surface can always be opened; once the directory holds someone, only a
-listed operator may grant.
+An empty directory appoints its first operator from whoever asks, and that
+first operator is an administrator, so the admin surface can always be opened
+and recovery cannot strand it inside a narrower workspace; once the directory
+holds someone, only a listed operator may grant.
 
 ```quint
+pure def anotherAdmin(d: Directory, wallet: str): bool =
+  d.roster.some(o => o.wallet != wallet and o.role == Admin)
+
 pure def canGrant(d: Directory, by: str, wallet: str, role: Role): bool =
-  by != "" and wallet != "" and (d.roster.length() == 0 or isOperator(d, by))
+  by != "" and wallet != "" and
+  ((d.roster.length() == 0 and role == Admin) or (d.roster.length() > 0 and isOperator(d, by))) and
+  (role == Admin or roleOf(d, wallet) != "admin" or anotherAdmin(d, wallet))
 
 pure def grant(d: Directory, by: str, wallet: str, role: Role): Directory =
   if (isOperator(d, wallet))
@@ -65,14 +71,16 @@ pure def grant(d: Directory, by: str, wallet: str, role: Role): Directory =
     { roster: d.roster.concat(List({ wallet: wallet, role: role })) }
 ```
 
-### The last operator cannot be revoked
+### The last administrator cannot lose access
 
-Revoking removes a listed wallet, but never the only operator left: with the
-roster down to one, no one could grant access again.
+Revoking removes a listed wallet, but never the only operator left or the last
+administrator: with no operator, or no administrator, no one could recover the
+workspace's access.
 
 ```quint
 pure def canRevoke(d: Directory, by: str, wallet: str): bool =
-  by != "" and isOperator(d, by) and isOperator(d, wallet) and d.roster.length() > 1
+  by != "" and isOperator(d, by) and isOperator(d, wallet) and d.roster.length() > 1 and
+  (roleOf(d, wallet) != "admin" or anotherAdmin(d, wallet))
 
 pure def revoke(d: Directory, by: str, wallet: str): Directory =
   { roster: d.roster.select(o => o.wallet != wallet) }

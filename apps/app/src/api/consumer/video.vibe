@@ -8,6 +8,7 @@ import * as Operations from "../../../gen/app__billing.effect.vibe"
 import * as Video from "../../../gen/app__gateway.effect.vibe"
 import { markedUp } from "../../../gen/app__models.effect.vibe"
 import { recentAdministrator } from "../admin.vibe"
+import { financeWorkspaceReader } from "../operator-policy.vibe"
 import { authenticatedWallet } from "../session.vibe"
 import { validWallet } from "../session/signin.ts"
 import { keepGalleryVideo, sweepGallery } from "./gallery-store.vibe"
@@ -346,6 +347,51 @@ effect function releaseReviewedVideo(work: VideoWork) {
   }, sync(() => { work.locks.delete(key) }))
 }
 
+
+// spec/app/gateway/index.md, "An uncertain submission or delivery goes to review"
+effect function reviewRows() {
+  const wallet = try authenticatedWallet()
+  if (wallet == "") return try reply({ error: "Sign in with a Solana wallet." }, 401)
+  const admin = try Admin.Machine
+  if (!financeWorkspaceReader(try admin.get(), wallet)) return try reply({ error: "Finance or administrator access required." }, 403)
+  const store = try KeyValueStore.KeyValueStore
+  const operations = try Operations.Machine
+  const audit = try operations.get()
+  const rows = []
+  for (const key of (try store.keys).filter((item) => item.startsWith(jobPrefix) && item.split("/").length == 4)) {
+    const parts = key.slice(jobPrefix.length).split("/")
+    const owner = parts[0]
+    const ref = parts[1]
+    const raw = store.get(key) catch () => undefined
+    if (raw == undefined) continue
+    const decoded = Effect.try({ try: () => JSON.parse(raw) as unknown, catch: () => new Video.NotAState({ input: raw }) }) catch () => undefined
+    if (decoded == undefined) continue
+    const state = Video.decodeState(decoded) catch () => undefined
+    if (state == undefined || state.tag != "VideoStarted") continue
+    const reference = ledgerRef(owner, ref)
+    const decision = audit.reviews.find((review) => review.reference == reference)
+    if (state.phase.tag != "VideoReview" && decision == undefined) continue
+    const ledger = try Ledger.Machine
+    const money = try ledger.get()
+    const knownUpstream = Video.videoUpstreamId(state.phase)
+    const ticket = knownUpstream == "" ? try storedTicket(key) : undefined
+    rows.push({
+      wallet: owner,
+      ref,
+      upstream: knownUpstream != "" ? knownUpstream : ticket?.taskId ?? "",
+      stage: state.phase.tag == "VideoReview" ? "review" : state.phase.tag == "VideoFailed" ? "failed" : state.phase.tag == "VideoReady" ? "ready" : "other",
+      maxCharge: state.terms.maxCharge,
+      held: Ledger.heldOf(money, owner, reference),
+      charged: decision == undefined ? null : decision.charged,
+      evidence: decision == undefined ? null : decision.evidence,
+      operator: decision == undefined ? null : decision.operator,
+      recordedAt: decision == undefined ? null : decision.recordedAt,
+    })
+  }
+  rows.sort((left, right) => (right.recordedAt ?? 0) - (left.recordedAt ?? 0))
+  return try reply({ rows })
+}
+
 effect function deleteProviderTask(key: string, backend: Provider.VideoBackend | undefined) {
   if (backend == undefined) return false
   const store = try KeyValueStore.KeyValueStore
@@ -546,6 +592,7 @@ export const consumerVideoApi = Layer.unwrap(effect {
     HttpRouter.add("POST", jobPath, provideService(provideService(submit(work.locks, backend), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(24)), HttpClient.HttpClient, client)),
     HttpRouter.add("GET", "/api/consumer/video/jobs/:ref", provideService(status(work, backend), HttpClient.HttpClient, client)),
     HttpRouter.add("GET", "/api/consumer/video/jobs/:ref/media", media()),
+    HttpRouter.add("GET", "/api/admin/consumer-video/reviews", reviewRows()),
     HttpRouter.add("POST", "/api/admin/consumer-video/review", provideService(releaseReviewedVideo(work), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(4))),
   )
 }).pipe(Layer.provide(FetchHttpClient.layer))
