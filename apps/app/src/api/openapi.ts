@@ -680,6 +680,68 @@ const multipartOperation = (summary: string, properties: Record<string, unknown>
 
 const fileField = { type: "string", format: "binary", description: "Up to 2 MB." };
 
+const videoModel = { type: "string", enum: ["seahorse-480p", "seahorse-720p", "seahorse-1080p"], description: "The video generation model. Defaults to seahorse-480p." };
+const videoSeconds = { type: "integer", enum: [5, 8, 10, 12, 15], description: "Clip duration in seconds. Defaults to 5." };
+const videoQuoteInput = {
+  type: "object",
+  properties: { model: videoModel, seconds: videoSeconds },
+  additionalProperties: false,
+};
+const videoGenerationInput = {
+  type: "object",
+  properties: {
+    model: videoModel,
+    seconds: videoSeconds,
+    prompt: { type: "string", minLength: 1, maxLength: 2000 },
+    max_cost_microusd: { ...microUsd, minimum: 1, description: "Required ceiling for the current marked-up generation quote." },
+  },
+  required: ["prompt", "max_cost_microusd"],
+  additionalProperties: false,
+};
+const videoGeneration = {
+  type: "object",
+  properties: {
+    object: { type: "string", const: "video.generation" },
+    id: { type: "string" },
+    status: { type: "string", enum: ["pending", "review", "ready", "failed", "expired"] },
+    model: videoModel,
+    seconds: videoSeconds,
+    created_at: { type: "integer", description: "Creation time in Unix milliseconds." },
+    max_cost_microusd: microUsd,
+    charge_microusd: microUsd,
+    poll_url: { type: "string" },
+    media_url: { type: "string" },
+    expires_at: { type: "integer", description: "Media expiry in Unix milliseconds." },
+  },
+  required: ["object", "id", "status", "created_at", "max_cost_microusd", "poll_url"],
+};
+const videoQuote = {
+  type: "object",
+  properties: {
+    object: { type: "string", const: "video.generation.quote" },
+    model: videoModel,
+    seconds: videoSeconds,
+    max_cost_microusd: microUsd,
+  },
+  required: ["object", "model", "seconds", "max_cost_microusd"],
+};
+const videoIdParameter = {
+  name: "id",
+  in: "path",
+  required: true,
+  schema: { type: "string", pattern: "^vid_[a-f0-9]{32}$" },
+};
+const videoErrors = {
+  "400": errorResponse("The prompt, model, duration, price ceiling, or Idempotency-Key failed validation."),
+  "401": errorResponse("The bearer key is missing, revoked or expired."),
+  "402": errorResponse("The key, project or balance budget would be exceeded."),
+  "403": errorResponse("Current terms or wallet age confirmation is required."),
+  "404": errorResponse("The generation does not belong to this workspace or no longer exists."),
+  "409": errorResponse("The current price exceeds max_cost_microusd, or the Idempotency-Key names a different generation."),
+  "415": errorResponse("Send application/json."),
+  "503": errorResponse("Video generation is unavailable."),
+} as const;
+
 export const openApiDocument = {
   openapi: "3.1.0",
   info: {
@@ -704,6 +766,9 @@ export const openApiDocument = {
       ModelList: modelList,
       ProviderModels: providerModels,
       KeyStatus: keyStatus,
+      VideoGenerationInput: videoGenerationInput,
+      VideoGeneration: videoGeneration,
+      VideoQuote: videoQuote,
       BatchState: batchState,
     },
   },
@@ -784,6 +849,53 @@ export const openApiDocument = {
           "403": errorResponse("The realtime origin does not match this site."),
           "426": errorResponse("Use a WebSocket upgrade for realtime audio."),
           "502": errorResponse("The realtime provider is unavailable. Nothing was served, so nothing was charged."),
+        },
+      },
+    },
+    "/api/sonnely/v1/videos/generations/quote": {
+      post: {
+        summary: "Quote the current marked-up price for an asynchronous video generation.",
+        security: specializedSecurity,
+        requestBody: jsonRequest(videoQuoteInput),
+        responses: { "200": jsonSuccess(videoQuote), ...videoErrors },
+      },
+    },
+    "/api/sonnely/v1/videos/generations": {
+      post: {
+        summary: "Create an asynchronous video generation.",
+        description: "The accepted price is reserved immediately. The response is the machine job projection, not a completed video. Poll poll_url until ready, failed, review or expired. Idempotency-Key is required and repeats return the same generation projection.",
+        security: specializedSecurity,
+        parameters: [{ ...idempotencyParameter, required: true, description: "Required. A value unique to this generation; repeating it with the same canonical generation returns the same job." }],
+        requestBody: jsonRequest({ $ref: "#/components/schemas/VideoGenerationInput" }),
+        responses: {
+          "202": { description: "The generation was accepted or already exists.", content: jsonContent({ $ref: "#/components/schemas/VideoGeneration" }) },
+          ...videoErrors,
+        },
+      },
+    },
+    "/api/sonnely/v1/videos/generations/{id}": {
+      get: {
+        summary: "Read the current asynchronous video generation state.",
+        security: specializedSecurity,
+        parameters: [videoIdParameter],
+        responses: {
+          "200": { description: "The generation projection.", content: jsonContent({ $ref: "#/components/schemas/VideoGeneration" }) },
+          "401": errorResponse("The bearer key is missing, revoked or expired."),
+          "404": errorResponse("The generation does not belong to this workspace or no longer exists."),
+        },
+      },
+    },
+    "/api/sonnely/v1/videos/generations/{id}/media": {
+      get: {
+        summary: "Download a ready video artifact with HTTP range support.",
+        security: specializedSecurity,
+        parameters: [videoIdParameter],
+        responses: {
+          "200": { description: "The complete MP4 artifact.", content: { "video/mp4": { schema: { type: "string", format: "binary" } } } },
+          "206": { description: "The requested byte range of the MP4 artifact.", content: { "video/mp4": { schema: { type: "string", format: "binary" } } } },
+          "401": errorResponse("The bearer key is missing, revoked or expired."),
+          "404": errorResponse("The generation is not ready, does not belong to this workspace, or its media expired."),
+          "416": errorResponse("The requested byte range is unavailable."),
         },
       },
     },

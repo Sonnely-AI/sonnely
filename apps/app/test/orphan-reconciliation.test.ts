@@ -161,4 +161,60 @@ describe("orphan reconciliation", () => {
     const result = await Effect.runPromise(Effect.provide(program, makeLayer(dir)) as Effect.Effect<{ held: number; balance: number }, never, never>);
     expect(result).toEqual({ held: 100, balance: 4900 });
   });
+
+  // spec/app/gateway/index.md, "A video quote and submission use the selected clip length"
+  it("leaves a stale asynchronous video reservation to the video lifecycle", async () => {
+    const dir = mkdtempSync(join(process.cwd(), ".tmp-orphan-"));
+    cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
+    const old = Date.now() - 20 * 60 * 1000;
+    writeFileSync(join(dir, "billing-ledger"), JSON.stringify({
+      balance: 4900,
+      entries: [
+        { wallet, kind: "Credit", detail: "deposit", amount: 5000 },
+        { wallet, kind: "Reserve", detail: "ref-video", amount: 100 },
+      ],
+    }));
+    writeFileSync(join(dir, "usage"), JSON.stringify({
+      rows: [{ id: "ref-video", time: old, keyName: "Video", keyId: "", project: "", wallet, model: "seahorse-480p", provider: "Nureta", input: 0, output: 0, cached: -1, cost: 100, providerMs: -1, status: "Pending" }],
+    }));
+    const program = Effect.gen(function* () {
+      const swept = yield* sweepOrphanedReservations();
+      const ledger = yield* Ledger.Machine;
+      const state = yield* ledger.get();
+      const usage = yield* Usage.Machine;
+      const row = (yield* usage.get()).rows[0];
+      return { swept, held: heldOf(state, wallet, "ref-video"), status: row?.status, cost: row?.cost };
+    });
+    const result = await Effect.runPromise(Effect.provide(program, makeLayer(dir)) as Effect.Effect<{ swept: { orphans: number; released: number }; held: number; status: string | undefined; cost: number | undefined }, never, never>);
+    expect(result).toEqual({ swept: { orphans: 0, released: 0 }, held: 100, status: "Pending", cost: 100 });
+  });
+
+
+  // spec/app/billing/ledger.md, "Settlement releases the reservation and records its final charge"
+  it("reconciles a charged video whose usage update was interrupted", async () => {
+    const dir = mkdtempSync(join(process.cwd(), ".tmp-orphan-"));
+    cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
+    const old = Date.now() - 20 * 60 * 1000;
+    writeFileSync(join(dir, "billing-ledger"), JSON.stringify({
+      balance: 4960,
+      entries: [
+        { wallet, kind: "Credit", detail: "deposit", amount: 5000 },
+        { wallet, kind: "Reserve", detail: "ref-video-charged", amount: 100 },
+        { wallet, kind: "Release", detail: "ref-video-charged", amount: 100 },
+        { wallet, kind: "Charge", detail: "ref-video-charged", amount: 40 },
+      ],
+    }));
+    writeFileSync(join(dir, "usage"), JSON.stringify({
+      rows: [{ id: "ref-video-charged", time: old, keyName: "Video", keyId: "", project: "", wallet, model: "seahorse-480p", provider: "Nureta", input: 0, output: 0, cached: -1, cost: 100, providerMs: -1, status: "Pending" }],
+    }));
+    const program = Effect.gen(function* () {
+      const swept = yield* sweepOrphanedReservations();
+      const usage = yield* Usage.Machine;
+      const row = (yield* usage.get()).rows[0];
+      return { swept, row: row ? { status: row.status, cost: row.cost } : undefined };
+    });
+    const result = await Effect.runPromise(Effect.provide(program, makeLayer(dir)) as Effect.Effect<{ swept: { orphans: number; released: number }; row: { status: string; cost: number } | undefined }, never, never>);
+    expect(result).toEqual({ swept: { orphans: 1, released: 1 }, row: { status: "Complete", cost: 40 } });
+  });
+
 });

@@ -3,8 +3,9 @@
 The OpenAI-compatible inference API and its metering. The public surface
 lives under `/api/sonnely/v1`: chat completions (JSON and streamed SSE),
 embeddings, rerank, responses, redact, systemone, image generations and
-edits, audio speech, transcriptions and translations, file conversion, the
-model catalog, provider inventory and the authenticated key's status. A
+edits, audio speech, transcriptions and translations, file conversion,
+asynchronous video generation, the model catalog, provider inventory and the
+authenticated key's status. A
 resumable batch sends its rows through `/api/sonnely/batch/chat`, and the
 retired `/api/v1` answers `410`.
 
@@ -76,7 +77,11 @@ A single clip can be 5, 8, 10, 12 or 15 seconds long. An omitted length
 means 5 seconds. A quote uses the provider's exact price for the selected
 model and length. Changing either requires a new quote and agreement.
 Submission uses the agreed selection for both its live price check and the
-provider request.
+provider request. The bearer API exposes the same selection and asynchronous
+job truth to workspace inference keys; it does not present generation as a
+synchronous completion. Its reserved usage is not an orphaned synchronous
+request while the asynchronous job is still submitting, queued, or under
+review; terminal provider evidence or held-credit review resolves it.
 
 ```quint
 pure val defaultVideoClipLength: int = 5
@@ -84,6 +89,10 @@ pure val videoClipLengths: List[int] = List(defaultVideoClipLength, 8, 10, 12, 1
 
 pure def videoClipLengthAllowed(seconds: int): bool =
   videoClipLengths.select((offered) => offered == seconds).length() > 0
+
+pure val videoGenerationModels: Set[str] = Set("seahorse-480p", "seahorse-720p", "seahorse-1080p")
+
+pure def videoGenerationModel(model: str): bool = videoGenerationModels.contains(model)
 ```
 
 ### A video job begins empty and keeps only submission and delivery metadata
