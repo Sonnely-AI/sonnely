@@ -24,10 +24,13 @@ export const billingOperations = Layer.effect(Operations.Machine, effect {
     const found = try store.get(operationKey)
     if (found == undefined) return Operations.initial
     const decoded = try Effect.try({ try: () => JSON.parse(found) as unknown, catch: () => new Operations.NotAState({ input: found }) })
-    const migrated = typeof decoded == "object" && decoded != null && !Array.isArray(decoded) &&
-      !("reviews" in decoded) && !("appliedReviews" in decoded)
-        ? { ...decoded, reviews: [], appliedReviews: [] }
-        : decoded
+    const stored = typeof decoded == "object" && decoded != null && !Array.isArray(decoded) ? decoded as Record<string, unknown> : undefined
+    const migrated = stored == undefined ? decoded : {
+      ...stored,
+      reviews: "reviews" in stored ? stored.reviews : [],
+      appliedReviews: "appliedReviews" in stored ? stored.appliedReviews : [],
+      metering: "metering" in stored ? stored.metering : [],
+    }
     return try Operations.decodeState(migrated)
   }
   return try Operations.machineOver(load, next => orDie(store.set(operationKey, JSON.stringify(next))))

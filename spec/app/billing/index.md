@@ -26,9 +26,33 @@ upstream evidence are excluded, including staged requests.
 ```quint
 type ProviderBinding = { reference: str, inferenceId: str }
 type ProviderCost = { inferenceId: str, nanoUsd: int }
-type ProviderReconciliation = { bindings: List[ProviderBinding], costs: List[ProviderCost], reviews: List[HeldReview], appliedReviews: Set[str] }
+type MeteringStep = MeteringLedgerReserved | MeteringUsageRecorded | MeteringRequestOpened | MeteringProjectHeld | MeteringKeyHeld | MeteringProviderSubmitted | MeteringClosed
 
-pure val initial: ProviderReconciliation = { bindings: List(), costs: List(), reviews: List(), appliedReviews: Set() }
+type MeteringReservation = {
+  reference: str,
+  wallet: str,
+  keyId: str,
+  keyName: str,
+  project: str,
+  endpoint: str,
+  model: str,
+  provider: str,
+  stream: bool,
+  reserve: int,
+  day: str,
+  createdAt: int,
+  ledgerReserved: bool,
+  usageRecorded: bool,
+  requestOpened: bool,
+  projectHeld: bool,
+  keyHeld: bool,
+  providerSubmitted: bool,
+  closed: bool,
+}
+
+type ProviderReconciliation = { bindings: List[ProviderBinding], costs: List[ProviderCost], reviews: List[HeldReview], appliedReviews: Set[str], metering: List[MeteringReservation] }
+
+pure val initial: ProviderReconciliation = { bindings: List(), costs: List(), reviews: List(), appliedReviews: Set(), metering: List() }
 pure val referenceValues = Set("", "request-a", "request-b")
 pure val inferenceIdValues = Set("", "provider-a", "provider-b")
 pure val nanoUsdValues = Set(0, 1250, 3640)
@@ -142,4 +166,82 @@ pure def sometimesHeldReviewIsApplied(s: ProviderReconciliation): bool = s.appli
 
 pure val eval_witness_sometimesHeldReviewIsApplied =
   (("recordHeldReview", "request-a", "customer", "operator", "Reviewed provider evidence", 900000, 5, 0, 5, 5), ("completeHeldReview", "request-a"))
+```
+
+## Story: Recover metered inference after a crash
+
+> As an operator, I want the first durable fact of a metered request to be
+> enough to reconstruct its local state, so a restart never leaves an
+> invisible ledger reservation.
+
+### The reconciliation machine owns recovery facts
+
+The ledger owns money, usage owns customer-visible rows, requests own their
+lifecycle, and key and project machines own budget counters. The provider
+reconciliation machine owns only the recovery facts needed to put those
+machines back into one terminal state. It records the request before money
+moves; each later marker is written after the machine it names accepts the
+step. A missing marker means that step is uncertain and recovery either
+derives the machine's own state directly or leaves the evidenced request for
+operator review.
+
+```quint
+pure val keyIdValues = Set("", "key-a")
+pure val keyNameValues = Set("Console", "CI key")
+pure val projectValues = Set("", "project-a")
+pure val endpointValues = Set("Chat", "Embedding")
+pure val modelValues = Set("z-ai/glm-5.3-flash", "openai/gpt-5.2")
+pure val providerValues = Set("NearAI", "Phala", "Tinfoil")
+pure val reserveValues = Set(1, 10)
+pure val dayValues = Set("2026-01-01")
+pure val createdAtValues = Set(0, 900000)
+pure val markerValues = Set(MeteringLedgerReserved, MeteringUsageRecorded, MeteringRequestOpened, MeteringProjectHeld, MeteringKeyHeld, MeteringProviderSubmitted, MeteringClosed)
+
+pure def canRecordMetering(s: ProviderReconciliation, reference: str, wallet: str, keyId: str, keyName: str, project: str, endpoint: str, model: str, provider: str, stream: bool, reserve: int, day: str, createdAt: int): bool =
+  reference != "" and wallet != "" and keyName != "" and endpoint != "" and model != "" and provider != "" and
+  reserve > 0 and day != "" and createdAt >= 0 and s.metering.every(row => row.reference != reference)
+
+pure def recordMetering(s: ProviderReconciliation, reference: str, wallet: str, keyId: str, keyName: str, project: str, endpoint: str, model: str, provider: str, stream: bool, reserve: int, day: str, createdAt: int): ProviderReconciliation =
+  { ...s, metering: s.metering.append({
+      reference: reference, wallet: wallet, keyId: keyId, keyName: keyName, project: project,
+      endpoint: endpoint, model: model, provider: provider, stream: stream, reserve: reserve, day: day, createdAt: createdAt,
+      ledgerReserved: false, usageRecorded: false, requestOpened: false, projectHeld: false, keyHeld: false,
+      providerSubmitted: false, closed: false }) }
+```
+
+### Recovery markers are monotonic and close once
+
+A marker only moves false to true. Closing is terminal. The shell starts
+recovery from ledger reserve entries and these facts, not from customer usage
+rows, so a crash before row creation is still visible exactly once.
+
+```quint
+pure def meteringMarked(row: MeteringReservation, marker: MeteringStep): MeteringReservation =
+  if (marker == MeteringLedgerReserved) { ...row, ledgerReserved: true }
+  else if (marker == MeteringUsageRecorded) { ...row, usageRecorded: true }
+  else if (marker == MeteringRequestOpened) { ...row, requestOpened: true }
+  else if (marker == MeteringProjectHeld) { ...row, projectHeld: true }
+  else if (marker == MeteringKeyHeld) { ...row, keyHeld: true }
+  else if (marker == MeteringProviderSubmitted) { ...row, providerSubmitted: true }
+  else { ...row, closed: true }
+
+pure def canMarkMetering(s: ProviderReconciliation, reference: str, marker: MeteringStep): bool =
+  reference != "" and s.metering.some(row => row.reference == reference and not(row.closed))
+
+pure def markMetering(s: ProviderReconciliation, reference: str, marker: MeteringStep): ProviderReconciliation =
+  { ...s, metering: s.metering.listMap(row => if (row.reference == reference) meteringMarked(row, marker) else row) }
+
+pure def sometimesMeteringIsOpen(s: ProviderReconciliation): bool =
+  s.metering.some(row => not(row.closed))
+
+pure def sometimesMeteringIsClosed(s: ProviderReconciliation): bool =
+  s.metering.some(row => row.closed)
+
+pure val eval_witness_sometimesMeteringIsOpen =
+  (("recordMetering", "request-a", "customer", "key-a", "Console", "project-a", "Chat", "z-ai/glm-5.3-flash", "NearAI", true, 10, "2026-01-01", 900000),
+   ("markMetering", "request-a", MeteringLedgerReserved))
+
+pure val eval_witness_sometimesMeteringIsClosed =
+  (("recordMetering", "request-a", "customer", "key-a", "Console", "project-a", "Chat", "z-ai/glm-5.3-flash", "NearAI", true, 10, "2026-01-01", 900000),
+   ("markMetering", "request-a", MeteringClosed))
 ```

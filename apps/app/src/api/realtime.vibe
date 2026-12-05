@@ -5,7 +5,7 @@ import * as Session from "../../gen/app__session.effect.vibe"
 import * as Socket from "effect/socket/Socket"
 import { sessionBoundFrames } from "../machines.vibe"
 import { authenticatedSession } from "./session.vibe"
-import { bearerKey, failMeter, newRef, openMeter, servedKey, settleMeter } from "./gateway.vibe"
+import { bearerKey, failMeter, markMeteringProviderSubmitted, newRef, openMeter, servedKey, settleMeter } from "./gateway.vibe"
 import type { MeterOpen } from "./gateway.vibe"
 import { providerConfiguration } from "./gateway/provider-config.vibe"
 import { openRealtimeUpstream } from "./gateway/provider-io.vibe"
@@ -350,6 +350,7 @@ export effect function realtime() {
   }
   const meter = opened.meter
   const providerAt = try Clock.currentTimeMillis
+  try markMeteringProviderSubmitted(ref)
   const upstreamWebSocket = openRealtimeUpstream(selection) catch () => undefined
   if (upstreamWebSocket == undefined) {
     try failMeter(meter, false)
