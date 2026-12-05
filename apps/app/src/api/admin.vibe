@@ -216,7 +216,6 @@ effect function postOperatorEvent<State>(admin: Admin.Machine.Shape, m: ScopedMa
   if (wallet == "") return try HttpServerResponse.json({ ok: false, error: "sign in required" }, { status: 401, headers: noStore })
   const raw = request.json catch () => undefined
   const input = typeof raw == "object" && raw != null && "type" in raw ? raw : undefined
-  const registry = try admin.get()
   let event: unknown = input
   if (input?.type == "signup") return try HttpServerResponse.json({ ok: false, error: "Claim invites through your session." }, { status: 403, headers: noStore })
   if (input?.type == "issueCode") {
