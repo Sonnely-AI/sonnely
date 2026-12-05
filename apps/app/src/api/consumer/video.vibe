@@ -114,9 +114,9 @@ effect function publicMetadata(ref: string) {
   return validPublicMetadata(parsed) ? parsed : undefined
 }
 
-effect function publicMeter(ref: string) {
+effect function publicMeter(ref: string, wallet: string) {
   const usage = try Usage.Machine
-  const row = (try usage.get()).rows.find((value) => value.id == ref && value.provider == "Nureta")
+  const row = (try usage.get()).rows.find((value) => value.id == ref && value.provider == "Nureta" && value.wallet == wallet)
   if (row == undefined) return undefined
   const keys = try Keys.Machine
   const key = (try keys.get()).keys.find((value) => value.id == row.keyId)
@@ -136,7 +136,7 @@ effect function publicMeter(ref: string) {
 }
 
 effect function videoLedgerDetail(wallet: string, ref: string) {
-  return (try publicMeter(ref)) == undefined ? ledgerRef(wallet, ref) : ref
+  return (try publicMeter(ref, wallet)) == undefined ? ledgerRef(wallet, ref) : ref
 }
 
 effect function publicError(message: string, status: number, type: string = "invalid_request_error", param: string | null = null, code: string | null = null) {
@@ -239,7 +239,7 @@ effect function quote(backend: Provider.VideoBackend | undefined) {
 
 effect function recordFailure(machine: Video.Machine.Shape, job: Extract<Video.VideoJob, { tag: "VideoStarted" }>) {
   const { ref, wallet } = job.terms
-  const meter = try publicMeter(ref)
+  const meter = try publicMeter(ref, wallet)
   if (meter != undefined) {
     const usage = try Usage.Machine
     const row = (try usage.get()).rows.find((value) => value.id == ref)
@@ -265,7 +265,7 @@ effect function recordDelivery(machine: Video.Machine.Shape, job: Extract<Video.
   const now = try Clock.currentTimeMillis
   const expiresAt = artifactExpiry(job.terms)
   if (now >= expiresAt) return
-  const meter = try publicMeter(ref)
+  const meter = try publicMeter(ref, wallet)
   if (meter != undefined) {
     const settled = try settleMeter(meter, 0, 0, -1, maxCharge, now - meter.startedAt, "Nureta")
     if ("refused" in settled) {
@@ -373,7 +373,7 @@ effect function storedTicket(key: string) {
 
 // spec/app/billing/index.md, "Story: Record a held-credit decision"
 effect function applyRecordedRelease(machine: Video.Machine.Shape, job: Extract<Video.VideoJob, { tag: "VideoStarted" }>) {
-  const meter = try publicMeter(job.terms.ref)
+  const meter = try publicMeter(job.terms.ref, job.terms.wallet)
   const reference = meter == undefined ? ledgerRef(job.terms.wallet, job.terms.ref) : job.terms.ref
   const operations = try Operations.Machine
   const audit = try operations.get()
