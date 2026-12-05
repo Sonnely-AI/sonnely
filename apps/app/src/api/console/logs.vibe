@@ -13,22 +13,6 @@ function logProvider(provider: Row["provider"]): string {
   return "near-ai"
 }
 
-function logEndpoint(endpoint: Requests.Endpoint | undefined): string {
-  if (endpoint == "ChatCompletions") return "chat/completions"
-  if (endpoint == "ResponsesApi") return "responses"
-  if (endpoint == "Embeddings") return "embeddings"
-  if (endpoint == "Rerank") return "rerank"
-  if (endpoint == "Redact") return "redact"
-  if (endpoint == "Systemone") return "systemone"
-  if (endpoint == "ImageGenerations") return "images/generations"
-  if (endpoint == "ImageEdits") return "images/edits"
-  if (endpoint == "AudioSpeech") return "audio/speech"
-  if (endpoint == "AudioTranscriptions") return "audio/transcriptions"
-  if (endpoint == "AudioTranslations") return "audio/translations"
-  if (endpoint == "ConvertFile") return "convert/file"
-  return ""
-}
-
 const dayMs = 86_400_000
 
 function entryOf(row: Row, endpoint: Requests.Endpoint | undefined, now: number): LogEntry {
@@ -36,7 +20,7 @@ function entryOf(row: Row, endpoint: Requests.Endpoint | undefined, now: number)
     id: row.id,
     model: row.model,
     provider: logProvider(row.provider),
-    endpoint: logEndpoint(endpoint),
+    endpoint: endpoint == undefined ? "" : Requests.endpointPath(endpoint),
     keyName: row.keyName,
     status: row.status,
     input: row.input,
