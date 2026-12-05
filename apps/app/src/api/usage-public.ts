@@ -2,18 +2,22 @@ import type { Entry } from "../../gen/app__billing__ledger.ts";
 import type { Key } from "../../gen/app__keys.ts";
 import type { Row, Status } from "../../gen/app__usage.ts";
 
-const statuses = new Set(["complete", "failed", "pending", "unreported"]);
+const statusByName: Record<string, Status> = { complete: "Complete", failed: "Failed", pending: "Pending", unreported: "Unreported" };
+const statuses = new Set(Object.keys(statusByName));
+const cursorStatuses = new Set<Status>(["Complete", "Failed", "Pending", "Unreported"]);
 const maxLimit = 500;
 
 export type UsageQuery = {
   startMs: number;
   endMs: number;
   limit: number;
-  cursor: { time: number; id: string; startMs: number; endMs: number } | undefined;
+  cursor: UsageCursor | undefined;
   keyId: string;
   project: string;
   status: Status | undefined;
 };
+
+export type UsageCursor = { time: number; id: string; startMs: number; endMs: number; keyId: string; project: string; status: Status | undefined };
 
 export type QueryResult = { ok: true; query: UsageQuery } | { ok: false; message: string };
 
@@ -29,19 +33,20 @@ function textParam(params: URLSearchParams, name: string) {
   return params.get(name)?.trim() ?? "";
 }
 
-function decodeCursor(raw: string) {
+function decodeCursor(raw: string): UsageCursor | undefined {
   try {
-    const parsed = JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) as { time?: unknown; id?: unknown };
+    const parsed = JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) as Partial<UsageCursor>;
     if (typeof parsed.time !== "number" || !Number.isSafeInteger(parsed.time) || typeof parsed.id !== "string") return undefined;
-    const withWindow = parsed as { startMs?: unknown; endMs?: unknown };
-    if (typeof withWindow.startMs !== "number" || !Number.isSafeInteger(withWindow.startMs) || typeof withWindow.endMs !== "number" || !Number.isSafeInteger(withWindow.endMs)) return undefined;
-    return { time: parsed.time, id: parsed.id, startMs: withWindow.startMs, endMs: withWindow.endMs };
+    if (typeof parsed.startMs !== "number" || !Number.isSafeInteger(parsed.startMs) || typeof parsed.endMs !== "number" || !Number.isSafeInteger(parsed.endMs)) return undefined;
+    if (typeof parsed.keyId !== "string" || typeof parsed.project !== "string") return undefined;
+    if (parsed.status !== undefined && !cursorStatuses.has(parsed.status)) return undefined;
+    return { time: parsed.time, id: parsed.id, startMs: parsed.startMs, endMs: parsed.endMs, keyId: parsed.keyId, project: parsed.project, status: parsed.status };
   } catch {
     return undefined;
   }
 }
 
-export function encodeCursor(cursor: { time: number; id: string; startMs: number; endMs: number }) {
+export function encodeCursor(cursor: UsageCursor) {
   return Buffer.from(JSON.stringify(cursor), "utf8").toString("base64url");
 }
 
@@ -53,13 +58,21 @@ export function parseUsageQuery(params: URLSearchParams, now: number, exportRows
   const rawCursor = textParam(params, "cursor");
   const cursor = rawCursor === "" || exportRows ? undefined : decodeCursor(rawCursor);
   if (rawCursor !== "" && cursor === undefined && !exportRows) return { ok: false, message: "cursor is invalid." };
+  const rawStatus = textParam(params, "status").toLowerCase();
+  if (rawStatus !== "" && !statuses.has(rawStatus)) return { ok: false, message: "status must be complete, failed, pending, or unreported." };
+  const keyParam = textParam(params, "key_id");
+  const projectParam = textParam(params, "project");
+  const statusParam = rawStatus === "" ? undefined : statusByName[rawStatus];
+  if (cursor !== undefined) {
+    const conflictingWindow = (startValue !== undefined && startValue !== cursor.startMs) || (endValue !== undefined && endValue !== cursor.endMs);
+    const conflictingFilters = (params.has("key_id") && keyParam !== cursor.keyId) || (params.has("project") && projectParam !== cursor.project) || (params.has("status") && statusParam !== cursor.status);
+    if (conflictingWindow || conflictingFilters) return { ok: false, message: "cursor does not match the requested window or filters." };
+  }
   const endMs = cursor?.endMs ?? endValue ?? now;
   const startMs = cursor?.startMs ?? startValue ?? endMs - 30 * 86_400_000;
   const limit = limitValue ?? 100;
   if (startMs >= endMs) return { ok: false, message: "start_ms must be before end_ms." };
   if (!exportRows && (limit < 1 || limit > maxLimit)) return { ok: false, message: "limit must be between 1 and 500." };
-  const rawStatus = textParam(params, "status").toLowerCase();
-  if (rawStatus !== "" && !statuses.has(rawStatus)) return { ok: false, message: "status must be complete, failed, pending, or unreported." };
   return {
     ok: true,
     query: {
@@ -67,9 +80,9 @@ export function parseUsageQuery(params: URLSearchParams, now: number, exportRows
       endMs,
       limit: exportRows ? 0 : limit,
       cursor,
-      keyId: textParam(params, "key_id"),
-      project: textParam(params, "project"),
-      status: rawStatus === "" ? undefined : (rawStatus.charAt(0).toUpperCase() + rawStatus.slice(1)) as Status,
+      keyId: cursor?.keyId ?? keyParam,
+      project: cursor?.project ?? projectParam,
+      status: cursor?.status ?? statusParam,
     },
   };
 }
@@ -165,7 +178,7 @@ export function usagePage(rows: readonly Row[], ledgerEntries: readonly Entry[],
   const lookup = settlementLookup(ledgerEntries);
   const pageRows = matching.filter((row) => afterCursor(row, query.cursor)).slice(0, query.limit);
   const last = pageRows.at(-1);
-  const nextCursor = last !== undefined && matching.some((row) => afterCursor(row, { time: last.time, id: last.id })) ? encodeCursor({ time: last.time, id: last.id, startMs: query.startMs, endMs: query.endMs }) : null;
+  const nextCursor = last !== undefined && matching.some((row) => afterCursor(row, { time: last.time, id: last.id })) ? encodeCursor({ time: last.time, id: last.id, startMs: query.startMs, endMs: query.endMs, keyId: query.keyId, project: query.project, status: query.status }) : null;
   return {
     object: "list",
     data: pageRows.map((row) => serializedRow(row, lookup)),

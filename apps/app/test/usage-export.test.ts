@@ -179,13 +179,16 @@ describe("public usage API", () => {
     const query = "start_ms=" + windowStart + "&end_ms=" + (now + 60_000) + "&key_id=key-usage&limit=100";
     const firstResponse = await handler(new Request("http://localhost/api/sonnely/v1/usage?" + query, { headers: bearer(usageToken) }));
     const first = await firstResponse.json() as { data: { id: string; wallet?: string }[]; has_more: boolean; next_cursor: string; totals: { requests: number; held_microusd: number; spend_microusd: number } };
-    const secondResponse = await handler(new Request("http://localhost/api/sonnely/v1/usage?" + query + "&cursor=" + encodeURIComponent(first.next_cursor), { headers: bearer(usageToken) }));
+    const secondResponse = await handler(new Request("http://localhost/api/sonnely/v1/usage?limit=100&cursor=" + encodeURIComponent(first.next_cursor), { headers: bearer(usageToken) }));
     const second = await secondResponse.json() as { data: { id: string }[]; has_more: boolean; next_cursor: string | null };
+    const conflictingWindow = await handler(new Request("http://localhost/api/sonnely/v1/usage?end_ms=1&cursor=" + encodeURIComponent(first.next_cursor), { headers: bearer(usageToken) }));
+    const conflictingFilter = await handler(new Request("http://localhost/api/sonnely/v1/usage?key_id=key-other&cursor=" + encodeURIComponent(first.next_cursor), { headers: bearer(usageToken) }));
     expect({
       firstStatus: firstResponse.status,
       firstCount: first.data.length,
       secondStatus: secondResponse.status,
       secondCount: second.data.length,
+      conflictStatuses: [conflictingWindow.status, conflictingFilter.status],
       hasMore: [first.has_more, second.has_more],
       nextCursor: second.next_cursor,
       totals: first.totals,
@@ -195,6 +198,7 @@ describe("public usage API", () => {
       firstCount: 100,
       secondStatus: 200,
       secondCount: 2,
+      conflictStatuses: [400, 400],
       hasMore: [true, false],
       nextCursor: null,
       totals: { requests: 102, input_tokens: 1010, cached_input_tokens: 0, output_tokens: 505, spend_microusd: 10100, held_microusd: 100 },
