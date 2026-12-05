@@ -482,4 +482,24 @@ describe("gateway inference", () => {
     expect([parsed.ok, (sliced.results as unknown[]).length, "usage" in sliced]).toEqual([true, 1, true]);
   });
 
+  // spec/app/docs/index.md, "Every endpoint the reference lists is documented"
+  it("enforces the documented redaction input limit", () => {
+    const atLimit = parseSpecialized("redact", { text: "💩".repeat(32_000) });
+    const overLimit = parseSpecialized("redact", { text: "x".repeat(32_001) });
+    expect([atLimit.ok, overLimit.ok]).toEqual([true, false]);
+  });
+
+  // spec/app/docs/index.md, "Every endpoint the reference lists is documented"
+  it("accepts provider-valid image sizes and rejects sizes the provider cannot serve exactly", () => {
+    const body = { model: "black-forest-labs/FLUX.2-klein-4B", prompt: "a harbor" };
+    expect([
+      parseSpecialized("images/generations", { ...body, size: "512x512" }).ok,
+      parseSpecialized("images/generations", { ...body, size: "768x1152" }).ok,
+      parseSpecialized("images/generations", { ...body, size: "63x512" }).ok,
+      parseSpecialized("images/generations", { ...body, size: "512x2049" }).ok,
+      parseSpecialized("images/generations", { ...body, size: "100x100" }).ok,
+      parseSpecialized("images/generations", { ...body, size: "512X512" }).ok,
+    ]).toEqual([true, true, false, false, false, false]);
+  });
+
 });

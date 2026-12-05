@@ -267,8 +267,8 @@ const multipartExamples: Partial<Record<Endpoint, { args: string[]; note: string
     note: "Use a supported audio file up to 2 MB.",
   },
   AudioTranslations: {
-    args: ["file=@recording.wav;type=audio/wav"],
-    note: "Use a mono 16 kHz PCM16 WAV file up to 30 seconds long.",
+    args: ["file=@recording.mp3;type=audio/mpeg"],
+    note: "Use a supported audio file up to 2 MB.",
   },
   ConvertFile: {
     args: ["files=@sample.pdf;type=application/pdf"],

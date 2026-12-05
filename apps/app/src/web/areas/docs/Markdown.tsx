@@ -63,9 +63,11 @@ const tableClasses = [
   "[&_[data-streamdown=table-wrapper]>div:has(>table)]:max-h-none! [&_[data-streamdown=table-wrapper]>div:has(>table)]:overflow-x-auto [&_[data-streamdown=table-wrapper]>div:has(>table)]:[scrollbar-width:thin]",
 ];
 
+const responsiveTableClass = "w-full table-fixed text-sm [&_:not(pre)>code]:[font-size:inherit] [&_td]:wrap-anywhere [&_th]:wrap-anywhere max-[820px]:block max-[820px]:[&_thead]:sr-only max-[820px]:[&_tbody]:block max-[820px]:[&_tr]:grid max-[820px]:[&_tr]:gap-2 max-[820px]:[&_tr]:px-3 max-[820px]:[&_tr]:py-3 max-[820px]:[&_td]:block max-[820px]:[&_td]:p-0";
+
 const mdComponents: Components = {
   code: DocsCode,
-  table: ({ className, ...props }) => <MarkdownTable {...props} className={cn(className, "w-max min-w-full text-sm [&_:not(pre)>code]:[font-size:inherit]")} />,
+  table: ({ className, ...props }) => <MarkdownTable {...props} className={cn(className, responsiveTableClass)} />,
   th: ({ className, ...props }) => <TableHeaderCell {...props} className={cn(className, "bg-secondary text-xs tracking-code-controls text-muted-foreground uppercase")} />,
   h2: ({ children }) => <h2 id={slugify(textOf(children))} className="mt-[34px] mb-3 scroll-mt-[17px] [@media(width<=820px)]:scroll-mt-[33px] text-[clamp(24px,2.5vw,31px)] tracking-section-heading">{children}</h2>,
   h3: ({ children }) => <h3 id={slugify(textOf(children))} className="mt-7 mb-2.5 scroll-mt-[17px] [@media(width<=820px)]:scroll-mt-[33px] text-[21px]">{children}</h3>,
