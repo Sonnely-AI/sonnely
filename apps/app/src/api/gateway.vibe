@@ -104,6 +104,15 @@ function providerOfModel(model: string): Usage.Provider {
   return "NearAI"
 }
 
+effect function markMetering(ref: string, marker: Reconciliation.MeteringStep) {
+  const operations = try Reconciliation.Machine
+  operations.send({ type: "markMetering", reference: ref, marker }) catch () => undefined
+}
+
+export effect function markMeteringProviderSubmitted(ref: string) {
+  try markMetering(ref, "MeteringProviderSubmitted")
+}
+
 effect function unwindMeter(ref: string, wallet: string, key: WorkspaceKeys.Key | undefined, cost: number, day: string, projectHeld: boolean, keyHeld: boolean, usageRecorded: boolean, opened: boolean) {
   if (key != undefined && keyHeld) {
     const keys = try WorkspaceKeys.Machine
@@ -123,6 +132,7 @@ effect function unwindMeter(ref: string, wallet: string, key: WorkspaceKeys.Key 
     const usage = try Usage.Machine
     usage.send({ type: "release", id: ref }, wallet) catch () => undefined
   }
+  try markMetering(ref, "MeteringClosed")
 }
 
 export interface MeterOpen {
@@ -168,30 +178,36 @@ export effect function openMeter(ref: string, wallet: string, key: WorkspaceKeys
   if (!Ledger.canReserve(try ledger.get(), wallet, ref, cost)) {
     return { refused: { error: { message: "Insufficient compute credits.", type: "insufficient_quota" }, status: 402 } }
   }
+  const operations = try Reconciliation.Machine
+  if ((try operations.get()).metering.some((metering) => metering.reference == ref)) {
+    return { refused: { error: { message: "A request with this reference is already open.", type: "invalid_request_error" }, status: 409 } }
+  }
+  const provider = providerOverride ?? providerOfModel(model)
+  const recorded = operations.send({
+    type: "recordMetering",
+    reference: ref,
+    wallet,
+    keyId: key?.id ?? "",
+    keyName: key?.label ?? "Console",
+    project: key?.project ?? "",
+    endpoint,
+    model,
+    provider,
+    stream,
+    reserve: cost,
+    day,
+    createdAt: now,
+  }) catch (e) => e
+  if (recorded instanceof Reconciliation.Rejected) {
+    return { refused: { error: { message: "A request with this reference is already open.", type: "invalid_request_error" }, status: 409 } }
+  }
   const reserved = ledger.send({ type: "reserve", wallet, detail: ref, amount: cost }) catch (e) => e
   if (reserved instanceof Ledger.Rejected) {
+    try markMetering(ref, "MeteringClosed")
     return { refused: { error: { message: "Insufficient compute credits.", type: "insufficient_quota" }, status: 402 } }
   }
-  let projectHeld = false
-  let keyHeld = false
-  if (key != undefined && key.project != "") {
-    const heldProject = teams.send({ type: "holdProject", projectId: key.project, amount: cost }) catch (e) => e
-    if (heldProject instanceof Teams.Rejected) {
-      ledger.send({ type: "release", wallet, detail: ref }) catch () => undefined
-      return { refused: { error: { message: "The project budget would be exceeded.", type: "insufficient_quota" }, status: 402 } }
-    }
-    projectHeld = true
-  }
-  if (key != undefined) {
-    const used = keys.send({ type: "recordUse", id: key.id, cost, day, now }, wallet) catch (e) => e
-    if (used instanceof WorkspaceKeys.Rejected) {
-      try unwindMeter(ref, wallet, key, cost, day, projectHeld, false, false, false)
-      return { refused: { error: { message: "The API key budget would be exceeded.", type: "insufficient_quota" }, status: 402 } }
-    }
-    keyHeld = true
-  }
+  try markMetering(ref, "MeteringLedgerReserved")
   const usage = try Usage.Machine
-  const provider = providerOverride ?? providerOfModel(model)
   const row = usage.send({
     type: "record",
     id: ref,
@@ -204,14 +220,34 @@ export effect function openMeter(ref: string, wallet: string, key: WorkspaceKeys
     cost,
   }, wallet) catch (e) => e
   if (row instanceof Usage.Rejected) {
-    try unwindMeter(ref, wallet, key, cost, day, projectHeld, keyHeld, false, false)
+    try unwindMeter(ref, wallet, key, cost, day, false, false, false, false)
     return { refused: { error: { message: "The request could not be metered.", type: "server_error" }, status: 500 } }
   }
+  try markMetering(ref, "MeteringUsageRecorded")
   const requests = try Requests.Machine
   const openedRequest = requests.send({ type: "open", ref, key: servedKey(key, wallet), endpoint, model, stream }) catch (e) => e
   if (openedRequest instanceof Requests.Rejected) {
-    try unwindMeter(ref, wallet, key, cost, day, projectHeld, keyHeld, true, false)
+    try unwindMeter(ref, wallet, key, cost, day, false, false, true, false)
     return { refused: { error: { message: "A request with this reference is already open.", type: "invalid_request_error" }, status: 409 } }
+  }
+  try markMetering(ref, "MeteringRequestOpened")
+  let projectHeld = false
+  if (key != undefined && key.project != "") {
+    const heldProject = teams.send({ type: "holdProject", projectId: key.project, amount: cost }) catch (e) => e
+    if (heldProject instanceof Teams.Rejected) {
+      try unwindMeter(ref, wallet, key, cost, day, false, false, true, true)
+      return { refused: { error: { message: "The project budget would be exceeded.", type: "insufficient_quota" }, status: 402 } }
+    }
+    projectHeld = true
+    try markMetering(ref, "MeteringProjectHeld")
+  }
+  if (key != undefined) {
+    const used = keys.send({ type: "recordUse", id: key.id, cost, day, now }, wallet) catch (e) => e
+    if (used instanceof WorkspaceKeys.Rejected) {
+      try unwindMeter(ref, wallet, key, cost, day, projectHeld, false, true, true)
+      return { refused: { error: { message: "The API key budget would be exceeded.", type: "insufficient_quota" }, status: 402 } }
+    }
+    try markMetering(ref, "MeteringKeyHeld")
   }
   return { meter: { ref, wallet, key, day, reserve: cost, endpoint, model, stream, startedAt: now, provider } }
 }
@@ -231,12 +267,23 @@ export effect function settleMeter(meter: MeterOpen, input: number, output: numb
   }
   if (row.status != "Pending") {
     // spec/app/usage.md, "Rows are never removed and settled rows never change"
-    if (row.status == "Complete") return { served: true, charged: row.cost }
+    if (row.status == "Complete") {
+      try markMetering(meter.ref, "MeteringClosed")
+      return { served: true, charged: row.cost }
+    }
     return { refused: { error: { message: "The charge could not be recorded.", type: "insufficient_quota" }, status: 402 } }
   }
   const ledger = try Ledger.Machine
-  const settledMoney = ledger.send({ type: "settleHold", wallet: meter.wallet, detail: meter.ref, amount: charge }) catch (e) => e
-  if (settledMoney instanceof Ledger.Rejected) return { refused: { error: { message: "The charge could not be recorded.", type: "insufficient_quota" }, status: 402 } }
+  let money = try ledger.get()
+  if (Ledger.heldOf(money, meter.wallet, meter.ref) > 0) {
+    const settledMoney = ledger.send({ type: "settleHold", wallet: meter.wallet, detail: meter.ref, amount: charge }) catch (e) => e
+    money = settledMoney instanceof Ledger.Rejected ? try ledger.get() : settledMoney
+  }
+  const captured = Ledger.entrySum(money, meter.wallet, meter.ref, "Charge")
+  const released = Ledger.entrySum(money, meter.wallet, meter.ref, "Release")
+  if (Ledger.heldOf(money, meter.wallet, meter.ref) != 0 || captured != charge || (charge == 0 && released == 0)) {
+    return { refused: { error: { message: "The charge could not be recorded.", type: "insufficient_quota" }, status: 402 } }
+  }
   if (meter.key != undefined && refund > 0) {
     const keys = try WorkspaceKeys.Machine
     keys.send({ type: "refundUse", id: meter.key.id, amount: refund, day: meter.day, ref: meter.ref }, meter.wallet) catch () => undefined
@@ -250,10 +297,20 @@ export effect function settleMeter(meter: MeterOpen, input: number, output: numb
   const requests = try Requests.Machine
   if (meter.stream && output > 0) requests.send({ type: "emit", ref: meter.ref, tokens: output }) catch () => undefined
   const finished = requests.send({ type: "finish", ref: meter.ref, cost: charge }) catch (e) => e
-  const chargedUse = usage.send({ type: "charge", id: meter.ref, input, output, cached, cost: charge, providerMs, provider }, meter.wallet) catch (e) => e
-  if (chargedUse instanceof Usage.Rejected || finished instanceof Requests.Rejected) {
-    return { refused: { error: { message: "The charge could not be recorded.", type: "insufficient_quota" }, status: 402 } }
+  if (finished instanceof Requests.Rejected) {
+    const served = (try requests.get()).requests.find((request) => request.ref == meter.ref)
+    if (served?.status != "Complete" || served.charged != charge) {
+      return { refused: { error: { message: "The charge could not be recorded.", type: "insufficient_quota" }, status: 402 } }
+    }
   }
+  const chargedUse = usage.send({ type: "charge", id: meter.ref, input, output, cached, cost: charge, providerMs, provider }, meter.wallet) catch (e) => e
+  if (chargedUse instanceof Usage.Rejected) {
+    const after = (try usage.get()).rows.find((candidate) => candidate.id == meter.ref)
+    if (after?.status != "Complete" || after.cost != charge) {
+      return { refused: { error: { message: "The charge could not be recorded.", type: "insufficient_quota" }, status: 402 } }
+    }
+  }
+  try markMetering(meter.ref, "MeteringClosed")
   return { served: true, charged: charge }
 }
 
@@ -279,6 +336,7 @@ export effect function failMeter(meter: MeterOpen, unreported: boolean) {
     requests.send({ type: "fault", ref: meter.ref }) catch () => undefined
     usage.send({ type: "release", id: meter.ref }, meter.wallet) catch () => undefined
   }
+  try markMetering(meter.ref, "MeteringClosed")
 }
 
 effect function stageMeter(ref: string, key: WorkspaceKeys.Key, endpoint: Requests.Endpoint, model: string, stream: boolean, emits: number[], cost: number) {
@@ -373,6 +431,7 @@ export effect function inferChat(raw: unknown, key: WorkspaceKeys.Key | undefine
   const meter = opened.meter
   const cacheSecret = key?.hash ?? wallet
   const providerAt = try Clock.currentTimeMillis
+  try markMeteringProviderSubmitted(ref)
   const upstream = callChatCandidates(selection.input, selection.candidates, cacheSecret) catch () => undefined
   const providerMs = try Clock.currentTimeMillis - providerAt
   if (upstream == undefined) {
@@ -659,6 +718,7 @@ export effect function inferSpecialized(path: string, endpoint: Requests.Endpoin
   const keepImage = path == "images/generations" && key == undefined && wallet != ""
     ? (galleryHistoryOn(wallet) catch () => false)
     : false
+  try markMeteringProviderSubmitted(servingRef)
   const upstream = callSpecialized(path, selected, form ?? fields) catch () => undefined
   const providerMs = try Clock.currentTimeMillis - providerAt
   if (upstream == undefined) {
