@@ -32,7 +32,14 @@ jobs:
       - name: Check generated UI stories
         run: pnpm -C packages/ui gen
       - name: Add PostgreSQL server binaries to PATH
-        run: echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
+        run: |
+          if ! command -v initdb >/dev/null 2>&1 && ! find /usr/lib/postgresql -type f -name initdb -print -quit 2>/dev/null | grep -q .; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql
+          fi
+          initdb_path=$(command -v initdb 2>/dev/null || find /usr/lib/postgresql -type f -name initdb 2>/dev/null | sort -V | tail -n 1)
+          test -n "$initdb_path"
+          dirname "$initdb_path" >> "$GITHUB_PATH"
       - name: Install Chromium and system dependencies
         run: pnpm -C apps/app exec playwright install --with-deps chromium
       - name: Install Dafny and check the Vibestack toolchain
