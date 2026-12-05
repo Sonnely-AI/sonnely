@@ -29,6 +29,7 @@ const contentSecurityPolicy = [
   "font-src 'self' https://fonts.gstatic.com",
   "img-src 'self' data: blob:",
   "media-src 'self' data: blob:",
+  "frame-src solana-wallet:",
   "connect-src 'self' http://localhost ws://localhost:* wss://sonnely.com wss://www.sonnely.com",
   "object-src 'none'",
   "base-uri 'none'",
