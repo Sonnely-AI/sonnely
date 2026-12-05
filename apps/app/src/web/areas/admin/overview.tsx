@@ -328,10 +328,10 @@ function OverviewQueues({ data, busy, act }: { data: AdminOverviewData; busy: bo
 
   return (
     <div className={adminGridClass}>
-      <FollowUpsDue />
-      <div id="admin-recovery">
+      <div id="admin-recovery" className="min-w-0 [@media(width>850px)]:col-span-2">
         <CreditRecovery data={data.creditRecovery} busy={busy} onResolve={reviewCredit} />
       </div>
+      <FollowUpsDue />
       <section className={adminPanelClass}>
         <h2 id="admin-payouts">Profit payouts</h2>
         <p className="text-sm text-muted-foreground">
@@ -539,7 +539,7 @@ function TreasuryPanel({ data, busy, act }: { data: AdminOverviewData; busy: boo
 
 function InferencePanel({ inference }: { inference: ReturnType<typeof metricRows> }) {
   return (
-    <section className={adminPanelClass}>
+    <section className={cn(adminPanelClass, "[@media(width>850px)]:col-span-2")}>
       <h2 id="admin-inference-by-model">Inference by model</h2>
       {inference.active.length ? (
         <ModelTable rows={inference.active} labelledBy="admin-inference-by-model" />

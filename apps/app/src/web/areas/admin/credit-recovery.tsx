@@ -3,7 +3,7 @@ import { CopyButton } from "../../../components/CopyButton.tsx";
 import { SearchX } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Table, Select, Button, EmptyState, Input, Label, Textarea, cn } from "@repo/ui";
-import { creditBalance, date, dateTime, parseCreditAmount, shorten } from "../console/bits.tsx";
+import { creditBalance, dateTime, parseCreditAmount, shorten } from "../console/bits.tsx";
 import { models } from "./model-display.ts";
 
 import type { HeldCreditQueue } from "./api.ts";
@@ -80,7 +80,7 @@ export function CreditRecovery({
           aria-labelledby="credit-recovery-heading"
           tabIndex={0}
         >
-          <Table className="[&_:where(th,td)]:whitespace-normal [&_:where(th,td)]:px-[7px] [&_:where(th,td)]:[overflow-wrap:anywhere]">
+          <Table>
             <thead>
               <tr>
                 <th>Wallet</th>
@@ -100,7 +100,7 @@ export function CreditRecovery({
                     </span>
                   </td>
                   <th scope="row">{models.find(({ id }) => id === item.model)?.name ?? item.model}</th>
-                  <td title={dateTime(item.created)}>{date(item.created)}</td>
+                  <td>{dateTime(item.created)}</td>
                   <td className="text-right font-mono">{creditBalance(item.cost)}</td>
                   <td>
                     <Button
