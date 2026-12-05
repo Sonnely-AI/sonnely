@@ -8,6 +8,7 @@ module node {
 }
 import { listening } from node
 import { HttpPlatform } from "effect/http/HttpPlatform"
+import * as HttpHeaders from "effect/http/Headers"
 import { stateStore, store } from "./store.vibe"
 import { providerCredentials } from "./api/gateway/provider-config.vibe"
 import { validWallet } from "./api/session/signin.ts"
@@ -68,29 +69,90 @@ function isNavigationRequest(request: HttpServerRequest.HttpServerRequest, path:
     ((request.headers["accept"] ?? "").includes("text/html") || !/\.[A-Za-z0-9]+$/.test(path))
 }
 
+const contentHashedAsset = /^\/assets\/[^/]*-[A-Za-z0-9_-]{8}\.[^/]+$/
+const notModifiedHeaders = ["cache-control", "content-location", "date", "etag", "expires", "last-modified", "vary"]
+
+function withoutRevalidationHeaders(request: HttpServerRequest.HttpServerRequest) {
+  if (request.headers["range"] != undefined) return request
+  return request.modify({
+    headers: HttpHeaders.fromRecordUnsafe(Object.fromEntries(Object.entries(request.headers).filter(([name]) => name != "if-none-match" && name != "if-modified-since"))),
+  })
+}
+
+function weakEtag(value: string) {
+  const trimmed = value.trim()
+  return trimmed.toLowerCase().startsWith("w/") ? trimmed.slice(2) : trimmed
+}
+
+function matchesIfNoneMatch(header: string, etag: string | undefined) {
+  if (etag == undefined) return false
+  const current = weakEtag(etag)
+  return header.split(",").some((candidate) => {
+    const value = candidate.trim()
+    return value == "*" || weakEtag(value) == current
+  })
+}
+
+function unmodifiedSince(header: string, lastModified: string | undefined) {
+  if (lastModified == undefined) return false
+  const since = Date.parse(header)
+  const modified = Date.parse(lastModified)
+  return !Number.isNaN(since) && !Number.isNaN(modified) && modified <= since
+}
+
+function notModified(response: HttpServerResponse.HttpServerResponse) {
+  const headers: Record<string, string> = {}
+  for (const name of notModifiedHeaders) {
+    const value = response.headers[name]
+    if (value != undefined) headers[name] = value
+  }
+  return HttpServerResponse.empty({ status: 304, headers })
+}
+
+function revalidated(request: HttpServerRequest.HttpServerRequest, response: HttpServerResponse.HttpServerResponse) {
+  const ifNoneMatch = request.headers["if-none-match"]
+  if (ifNoneMatch != undefined) {
+    return matchesIfNoneMatch(ifNoneMatch, response.headers["etag"]) ? notModified(response) : response
+  }
+  const ifModifiedSince = request.headers["if-modified-since"]
+  if (ifModifiedSince != undefined && unmodifiedSince(ifModifiedSince, response.headers["last-modified"])) return notModified(response)
+  return response
+}
+
+function cacheControl(pathname: string, response: HttpServerResponse.HttpServerResponse) {
+  const cacheableStatus = response.status == 200 || response.status == 206 || response.status == 304
+  const html = response.headers["content-type"]?.startsWith("text/html") == true
+  if (!cacheableStatus && !html) return response
+  if (contentHashedAsset.test(pathname)) {
+    return HttpServerResponse.setHeader(response, "cache-control", "public, max-age=31536000, immutable")
+  }
+  return HttpServerResponse.setHeader(response, "cache-control", "no-cache")
+}
+
 const staticFiles = (web: string) => Layer.unwrap(effect {
   const app = try HttpStaticServer.make({ root: web })
   const path = try Path.Path
   const platform = try HttpPlatform
   const index = path.join(web, "index.html")
-  return HttpRouter.add(
-    "GET",
-    "/*",
-    HttpEffect.withPreResponseHandler(
-      app.pipe(Effect.catch(HttpServerRespondable.toResponse)),
-      effect (request, response) => {
-        const pathname = request.url.split("?")[0] ?? ""
-        if (response.status != 404 || !isNavigationRequest(request, pathname)) return response
-        const fallback = effect {
-          const target = try Effect.try(() => redirectOf(request.url))
-          if (target != null) return HttpServerResponse.redirect(target, { status: 308 })
-          const status = try Effect.try(() => navigationStatus(pathname))
-          return try platform.fileResponse(index, { contentType: "text/html", status })
-        }
-        return fallback catch () => response
-      },
-    ),
-  )
+  const served = app.pipe(Effect.catch(HttpServerRespondable.toResponse))
+  const compress = HttpMiddleware.compression()
+  const staticResponse = effect {
+    const request = try HttpServerRequest.HttpServerRequest
+    const response = try served.pipe(Effect.provideService(HttpServerRequest.HttpServerRequest, withoutRevalidationHeaders(request)))
+    const pathname = request.url.split("?")[0] ?? ""
+    if (response.status != 404 || !isNavigationRequest(request, pathname)) return cacheControl(pathname, response)
+    const fallback = effect {
+      const target = try Effect.try(() => redirectOf(request.url))
+      if (target != null) return HttpServerResponse.redirect(target, { status: 308 })
+      const status = try Effect.try(() => navigationStatus(pathname))
+      return try platform.fileResponse(index, { contentType: "text/html", status })
+    }
+    return cacheControl(pathname, fallback catch () => response)
+  }
+  const validated = HttpEffect.withPreResponseHandler(staticResponse, effect (request, response) => {
+    return revalidated(request, response)
+  })
+  return HttpRouter.add("GET", "/*", compress(validated))
 })
 
 export function serve<
