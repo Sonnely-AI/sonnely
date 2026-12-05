@@ -2,7 +2,6 @@ import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import * as Console from "../gen/app__console.effect.vibe"
 import * as Chat from "../gen/app__console__chat.effect.vibe"
 import * as Logs from "../gen/app__console__logs.effect.vibe"
-import * as Batch from "../gen/app__console__batch.effect.vibe"
 import * as GatewayBatch from "../gen/app__gateway__batch.effect.vibe"
 
 export interface FleetMachine {
@@ -11,7 +10,7 @@ export interface FleetMachine {
   changes: Stream.Stream<unknown>
 }
 
-export const fleetMachineNames = ["console", "console__chat", "console__logs", "console__batch"] as const
+export const fleetMachineNames = ["console", "console__chat", "console__logs", "gateway-batch"] as const
 export type FleetMachineName = typeof fleetMachineNames[number] | "gateway-batch"
 
 class FleetKey extends Data.Class<{ readonly name: FleetMachineName; readonly wallet: string }> {}
@@ -67,7 +66,6 @@ export const fleetLive = Layer.effect(Fleet, effect {
         case "console": return try buildConsole(kv, key)
         case "console__chat": return try Effect.provide(Chat.Machine, Chat.stored(key)).pipe(provideStore, Effect.orDie)
         case "console__logs": return try buildLogs(kv, key)
-        case "console__batch": return try Effect.provide(Batch.Machine, Batch.stored(key)).pipe(provideStore, Effect.orDie)
         case "gateway-batch": return try Effect.provide(GatewayBatch.Machine, GatewayBatch.stored(key)).pipe(provideStore, Effect.orDie)
       }
     },

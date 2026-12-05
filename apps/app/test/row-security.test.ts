@@ -764,6 +764,7 @@ describe("row-level access", () => {
       },
       body: chatBody,
     }));
+    const settled = await (await batchRead(handler, batchToken)).json() as { tag: string; job?: { rows: { status: string }[] } };
     expect({
       inferenceCreated: inferenceCreated.status,
       batchCreated: batchCreated.status,
@@ -771,7 +772,107 @@ describe("row-level access", () => {
       batchCreate: batchCreate.status,
       batchInference: batchInference.status,
       batchRow: batchRow.status,
-    }).toEqual({ inferenceCreated: 200, batchCreated: 200, inferenceBatch: 402, batchCreate: 200, batchInference: 402, batchRow: 200 });
+      settledRow: settled.job?.rows[0]?.status,
+    }).toEqual({ inferenceCreated: 200, batchCreated: 200, inferenceBatch: 402, batchCreate: 200, batchInference: 402, batchRow: 200, settledRow: "Succeeded" });
+  });
+
+  // spec/app/gateway/batch.md, "Story: Run a resumable batch"
+  it("serves session and bearer batch rows through the same server-owned record", async () => {
+    const handler = makeApp();
+    const created = await handler(new Request("http://localhost/api/sonnely/batch", {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: "sonnely_session=" + tokenA },
+      body: JSON.stringify({ id: jobA, filename: "a.jsonl", customIds: ["row-1", "row-2"] }),
+    }));
+    const chatBody = JSON.stringify({ model: "deepseek-ai/DeepSeek-V4.1-Flash-1017", messages: [{ role: "user", content: "hello" }] });
+    const rowHeaders = {
+      "content-type": "application/json",
+      "x-sonnely-batch-wallet": walletA,
+    };
+    const sessionRow = await handler(new Request("http://localhost/api/sonnely/batch/chat", {
+      method: "POST",
+      headers: { ...rowHeaders, cookie: "sonnely_session=" + tokenA, "idempotency-key": "batch:" + jobA + ":0" },
+      body: chatBody,
+    }));
+    const bearerRow = await handler(new Request("http://localhost/api/sonnely/batch/chat", {
+      method: "POST",
+      headers: { ...rowHeaders, authorization: "Bearer " + apiTokenA, "idempotency-key": "batch:" + jobA + ":1" },
+      body: chatBody,
+    }));
+    const unknownJob = await handler(new Request("http://localhost/api/sonnely/batch/chat", {
+      method: "POST",
+      headers: { ...rowHeaders, authorization: "Bearer " + apiTokenA, "idempotency-key": "batch:" + jobB + ":0" },
+      body: chatBody,
+    }));
+    const missingRow = await handler(new Request("http://localhost/api/sonnely/batch/chat", {
+      method: "POST",
+      headers: { ...rowHeaders, authorization: "Bearer " + apiTokenA, "idempotency-key": "batch:" + jobA + ":8" },
+      body: chatBody,
+    }));
+    const foreignWallet = await handler(new Request("http://localhost/api/sonnely/batch/chat", {
+      method: "POST",
+      headers: { ...rowHeaders, authorization: "Bearer " + apiTokenA, "x-sonnely-batch-wallet": walletB, "idempotency-key": "batch:" + jobA + ":0" },
+      body: chatBody,
+    }));
+    const final = await (await batchRead(handler, apiTokenA)).json() as { tag: string; job?: { id: string; inFlight: string; rows: { status: string }[] } };
+    const consoleMachine = await get(handler, "/api/machines/gateway-batch", tokenA);
+    const consoleMachineState = await consoleMachine.json() as { tag: string; job?: { id: string } };
+    expect({
+      created: created.status,
+      sessionRow: sessionRow.status,
+      bearerRow: bearerRow.status,
+      unknownJob: unknownJob.status,
+      missingRow: missingRow.status,
+      foreignWallet: foreignWallet.status,
+      consoleMachine: consoleMachine.status,
+      consoleMachineJob: consoleMachineState.job?.id,
+      job: final.job?.id,
+      inFlight: final.job?.inFlight,
+      rows: final.job?.rows.map((row) => row.status),
+    }).toEqual({
+      created: 200,
+      sessionRow: 200,
+      bearerRow: 200,
+      unknownJob: 409,
+      missingRow: 409,
+      foreignWallet: 403,
+      consoleMachine: 200,
+      consoleMachineJob: jobA,
+      job: jobA,
+      inFlight: "",
+      rows: ["Succeeded", "Succeeded"],
+    });
+  });
+
+  // spec/app/gateway/batch.md, "An interrupted or blocked row can be sent again"
+  it("keeps a credit-blocked batch row retryable in the server-owned record", async () => {
+    const { handler, dir } = makeAppWithDir();
+    writeFileSync(join(dir, "billing-ledger"), JSON.stringify({ balance: 0, entries: [] }));
+    const created = await handler(new Request("http://localhost/api/sonnely/batch", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer " + apiTokenA },
+      body: JSON.stringify({ id: jobA, filename: "a.jsonl", customIds: ["row-1"] }),
+    }));
+    const row = () => handler(new Request("http://localhost/api/sonnely/batch/chat", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: "Bearer " + apiTokenA,
+        "x-sonnely-batch-wallet": walletA,
+        "idempotency-key": "batch:" + jobA + ":0",
+      },
+      body: JSON.stringify({ model: "deepseek-ai/DeepSeek-V4.1-Flash-1017", messages: [{ role: "user", content: "hello" }] }),
+    }));
+    const first = await row();
+    const second = await row();
+    const final = await (await batchRead(handler, apiTokenA)).json() as { job?: { inFlight: string; rows: { status: string }[] } };
+    expect({
+      created: created.status,
+      first: first.status,
+      second: second.status,
+      inFlight: final.job?.inFlight,
+      row: final.job?.rows[0]?.status,
+    }).toEqual({ created: 200, first: 402, second: 402, inFlight: "", row: "Blocked" });
   });
 
   function postMachine(handler: (request: Request) => Promise<Response>, machine: string, body: unknown, token: string) {

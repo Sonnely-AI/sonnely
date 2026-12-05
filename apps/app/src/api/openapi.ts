@@ -815,7 +815,7 @@ export const openApiDocument = {
     "/api/sonnely/v1/convert/file": multipartOperation("Convert one PDF into Markdown with OCR for scans.", { files: { ...fileField, description: "One PDF up to 2 MB." }, ...costField }, ["files"], convertResponse),
     "/api/sonnely/batch": {
       post: {
-        summary: "Create the workspace batch job, replacing any job under a different ID.",
+        summary: "Create the server-owned workspace batch job, replacing any job under a different ID.",
         security: specializedSecurity,
         requestBody: jsonRequest({
           type: "object",
@@ -828,12 +828,12 @@ export const openApiDocument = {
         responses: {
           "200": jsonSuccess({ type: "object", properties: { ok: { type: "boolean", const: true }, job: { type: "string" } }, required: ["ok", "job"] }),
           "401": errorResponse("The bearer key is missing, revoked or expired."),
-          "409": errorResponse("A different batch job is running, or the rows do not fit."),
+          "409": errorResponse("The same batch job is already recorded, or the rows do not fit."),
           "415": errorResponse("Send application/json."),
         },
       },
       get: {
-        summary: "Read the batch job state.",
+        summary: "Read the server-owned batch job state.",
         security: specializedSecurity,
         responses: {
           "200": { description: "The batch state.", content: jsonContent({ $ref: "#/components/schemas/BatchState" }) },
@@ -866,7 +866,7 @@ export const openApiDocument = {
     "/api/sonnely/batch/chat": {
       post: {
         summary: "Serve one non-streaming batch row as a chat completion.",
-        description: "Requires the X-Sonnely-Batch-Wallet header matching the key's workspace wallet and an Idempotency-Key of the form batch:<uuidv4>:<row index>.",
+        description: "Requires the X-Sonnely-Batch-Wallet header matching the credential's workspace wallet and an Idempotency-Key of the form batch:<uuidv4>:<row index>. The server begins and settles the named row in its owned job before answering.",
         security: specializedSecurity,
         parameters: [
           {
@@ -881,7 +881,7 @@ export const openApiDocument = {
             in: "header",
             required: true,
             schema: { type: "string" },
-            description: "The workspace wallet the key belongs to.",
+            description: "The workspace wallet the batch credential belongs to.",
           },
         ],
         requestBody: jsonRequest({ ...chatCompletionRequest, description: "A chat completion request. Streaming rows are refused." }),

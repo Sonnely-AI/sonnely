@@ -210,7 +210,7 @@ lemma begin_ensures(b: Batch, customId: string, at: int)
     assert forall i :: 0 <= i < |b.job.rows| ==> ms[i].customId == b.job.rows[i].customId;
     StableRows(b.job.rows, ms);
     assert customId != "" by {
-      var r :| (r in b.job.rows) && (r.customId == customId) && (r.status.Queued? || r.status.Interrupted?);
+      var r :| (r in b.job.rows) && (r.customId == customId) && (r.status.Queued? || r.status.Interrupted? || r.status.Blocked?);
       assert r.customId != "";
     }
     forall x | x in ms
