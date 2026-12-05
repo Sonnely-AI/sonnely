@@ -234,7 +234,7 @@ export function searchDocs(query: string): { success: boolean; results: SearchRe
   const results: SearchResult[] = [];
   for (const doc of docs) {
     const pageUrl = doc.slug === "index" ? "/docs" : `/docs/${doc.slug}`;
-    if (doc.title.toLowerCase().includes(needle) || doc.description.toLowerCase().includes(needle)) {
+    if (doc.slug === needle || doc.title.toLowerCase().includes(needle) || doc.description.toLowerCase().includes(needle)) {
       results.push({ id: pageUrl, url: pageUrl, type: "page", content: `${doc.title} — ${doc.description}`, slug: doc.slug, sectionId: null });
       continue;
     }

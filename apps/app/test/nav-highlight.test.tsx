@@ -303,7 +303,7 @@ it('opens the consumer tools and returns from the developer workspace (spec/app/
   act(() => {
     el.querySelector<HTMLButtonElement>('button[type="submit"][aria-label="Search docs"]')?.click();
   });
-  await eventually(() => expect(el.querySelector('[aria-label="Documentation search results"] a[href^="/docs/billing#"]')).not.toBeNull());
+  await eventually(() => expect(el.querySelector('[aria-label="Documentation search results"] a[href="/docs/billing"]')).not.toBeNull());
   await follow("/docs");
   await follow("/console/chat");
   const developerComposer = () => el.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]');
@@ -517,6 +517,21 @@ it("opens a plaintext search result at its matched section", async () => {
   } finally {
     scrollIntoView.mockRestore();
   }
+});
+
+// spec/app/docs/index.md, "Story: Read the documentation"
+it("finds a guide by its slug in documentation search", async () => {
+  const { el } = renderApp("/docs");
+  const input = el.querySelector<HTMLInputElement>("input[type=search]");
+  if (!input) throw new Error("Expected the documentation search input");
+  act(() => {
+    input.focus();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, "troubleshooting");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await eventually(() => {
+    expect(el.querySelector<HTMLAnchorElement>("[data-docs-part=search-results] a")?.getAttribute("href")).toBe("/docs/troubleshooting");
+  });
 });
 
 // spec/app/docs/index.md, "Story: Serve the documentation as markdown"
