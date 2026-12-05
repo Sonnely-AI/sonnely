@@ -164,7 +164,7 @@ effect function sendBatchRow(wallet: string, jobId: string, index: number, row: 
     if (response.status === 409 && validReference) return { ...row, status: "review" as const, reference: validReference, httpStatus: response.status, detail: detail || "This request may already have been accepted. Check settlement in Request logs." }
     if (response.status === 401 && !validReference) return { ...row, status: "blocked" as const, httpStatus: response.status, detail: detail || "The signed-in session was refused. Sign in again and resume the batch." }
     if ([402, 403, 429].includes(response.status) && !validReference) return { ...row, status: "blocked" as const, httpStatus: response.status, detail: detail || "The workspace cannot send more batch requests right now." }
-    if ([400, 404, 413, 415, 422].includes(response.status) && !validReference) return { ...row, status: "failed" as const, httpStatus: response.status, detail: detail || "The batch request was rejected before inference." }
+    if ([400, 404, 413, 415, 422, 503].includes(response.status) && !validReference) return { ...row, status: "failed" as const, httpStatus: response.status, detail: detail || "The batch request was rejected before inference." }
     return validReference
       ? { ...row, status: "review" as const, reference: validReference, httpStatus: response.status, detail: detail || "Check settlement in Request logs." }
       : { ...row, status: "interrupted" as const, httpStatus: response.status, detail: detail || "The request outcome is unknown." }
