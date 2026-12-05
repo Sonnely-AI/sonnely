@@ -35,7 +35,7 @@ function exportDays(raw: unknown) {
 }
 
 function usageMaxJson(rows: Usage.Row[]) {
-  const rowFrames = Stream.map(Stream.zipWithIndex(Stream.fromIterable(rows)), ([row, index]) => (index == 0 ? "" : ",") + JSON.stringify(row))
+  const rowFrames = Stream.map(Stream.zipWithIndex(Stream.fromIterable(rows, { chunkSize: 64 })), ([row, index]) => (index == 0 ? "" : ",") + JSON.stringify(row))
   return Stream.encodeText(Stream.concat(Stream.make("{\"rows\":["), Stream.concat(rowFrames, Stream.make("]}"))))
 }
 
