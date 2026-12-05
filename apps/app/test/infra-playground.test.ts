@@ -922,10 +922,11 @@ describe('bearer video generation (spec/app/gateway/index.md, "Story: Generate a
     const invalidModel = await publicVideoRequest(app.handler, "", { body: { model: directSeedanceModel.id, prompt: videoPrompt, max_cost_microusd: acceptedPrice }, idempotencyKey: "public-video-model" });
     const invalidSeconds = await publicVideoRequest(app.handler, "", { body: { seconds: 6, prompt: videoPrompt, max_cost_microusd: acceptedPrice }, idempotencyKey: "public-video-seconds" });
     const insufficient = await publicVideoRequest(app.handler, "", { body: { prompt: videoPrompt, max_cost_microusd: acceptedPrice }, idempotencyKey: "public-video-credit" });
+    const insufficientRetry = await publicVideoRequest(app.handler, "", { body: { prompt: videoPrompt, max_cost_microusd: acceptedPrice }, idempotencyKey: "public-video-credit" });
     const staleCeiling = await publicVideoRequest(app.handler, "", { body: { prompt: videoPrompt, max_cost_microusd: acceptedPrice - 1 }, idempotencyKey: "public-video-ceiling" });
     expect({
       quote: [quote.status, await quote.json()],
-      failures: await Promise.all([anonymous, missingIdempotency, invalidModel, invalidSeconds, insufficient, staleCeiling].map(async (response): Promise<[number, unknown]> => [response.status, await response.json() as unknown])),
+      failures: await Promise.all([anonymous, missingIdempotency, invalidModel, invalidSeconds, insufficient, insufficientRetry, staleCeiling].map(async (response): Promise<[number, unknown]> => [response.status, await response.json() as unknown])),
       upstreamCreates: provider.calls.filter(({ method }) => method === "POST"),
       ledger: readPlaygroundLedger(dir),
     }).toEqual({
@@ -935,6 +936,7 @@ describe('bearer video generation (spec/app/gateway/index.md, "Story: Generate a
         [400, { error: { message: "Provide a valid Idempotency-Key header.", type: "invalid_request_error", param: "Idempotency-Key", code: "idempotency_key_required" } }],
         [400, { error: { message: "Choose an available video model.", type: "invalid_request_error", param: "model", code: "invalid_model" } }],
         [400, { error: { message: "Choose a supported clip length.", type: "invalid_request_error", param: "seconds", code: "invalid_seconds" } }],
+        [402, { error: { message: "Insufficient compute credits.", type: "insufficient_quota", param: null, code: null } }],
         [402, { error: { message: "Insufficient compute credits.", type: "insufficient_quota", param: null, code: null } }],
         [409, { error: { message: "The current price exceeds max_cost_microusd.", type: "invalid_request_error", param: "max_cost_microusd", code: "max_cost_exceeded" } }],
       ],

@@ -725,12 +725,12 @@ effect function submitPublic(work: VideoWork, backend: Provider.VideoBackend | u
       const now = try Clock.currentTimeMillis
       const claimed = try machine.send({ type: "claimVideo", ref, wallet, maxCharge: quote.charge, claimUntil: now + claimMs })
       if (claimed.tag != "VideoStarted") return try publicUnavailable()
+      const store = try KeyValueStore.KeyValueStore
       const opened = try openMeter(ref, wallet, keyRecord, "VideoGenerations", model.id, false, quote.charge, "Nureta")
       if (opened.refused != undefined) {
-        try recordFailure(machine, claimed)
+        try store.remove(key)
         return try publicError(opened.refused.error.message, opened.refused.status, opened.refused.error.type)
       }
-      const store = try KeyValueStore.KeyValueStore
       const fingerprint = try Effect.try(() => sha256(model.id + ":" + seconds + ":" + prompt))
       try store.set(publicMetaKey(ref), JSON.stringify({ fingerprint, model: model.id, seconds }))
       const outcome = Provider.queueVideo(backend, selection, prompt, quote.provider) catch () => undefined
