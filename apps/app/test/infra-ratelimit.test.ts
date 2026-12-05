@@ -15,9 +15,11 @@ const tokenA = "rate-limit-session-a";
 const tokenB = "rate-limit-session-b";
 const keyTokenA = "rate-limit-key-a";
 const keyTokenB = "rate-limit-key-b";
+const keyTokenC = "rate-limit-key-c";
+const keyTokenRevoked = "rate-limit-key-revoked";
 const keyTokenOtherWallet = "rate-limit-key-other-wallet";
 
-function workspaceKey(id: string, token: string, wallet: string): WorkspaceKeys.Key {
+function workspaceKey(id: string, token: string, wallet: string, status: WorkspaceKeys.Key["status"] = "Active"): WorkspaceKeys.Key {
   return {
     id,
     label: id,
@@ -29,7 +31,7 @@ function workspaceKey(id: string, token: string, wallet: string): WorkspaceKeys.
     cap: 0,
     dailyCap: 0,
     expiresAt: 0,
-    status: "Active",
+    status,
     createdAt: 1,
     lastUsedAt: 0,
     spent: 0,
@@ -43,6 +45,8 @@ function keysLayer() {
     keys: [
       workspaceKey("key-a", keyTokenA, walletA),
       workspaceKey("key-b", keyTokenB, walletA),
+      workspaceKey("key-c", keyTokenC, walletA),
+      workspaceKey("key-revoked", keyTokenRevoked, walletA, "Revoked"),
       workspaceKey("key-other-wallet", keyTokenOtherWallet, walletB),
     ],
     refundRefs: [],
@@ -206,13 +210,12 @@ describe("rate limiting", () => {
 
   it("throttles metered inference by bearer key across source addresses", async () => {
     const handler = makeApi();
-    const unknownKey = "rate-limit-unknown-key";
     for (let attempt = 0; attempt < 30; attempt++) {
-      const response = await handler(post("/api/sonnely/v1/chat/completions", attempt % 2 == 0 ? "203.0.113.30" : "203.0.113.31", undefined, unknownKey));
+      const response = await handler(post("/api/sonnely/v1/chat/completions", attempt % 2 == 0 ? "203.0.113.30" : "203.0.113.31", undefined, keyTokenA));
       if (response.status != 200) throw new Error("attempt " + attempt + " was throttled early: " + response.status);
     }
-    const refused = await handler(post("/api/sonnely/v1/chat/completions", "203.0.113.32", undefined, unknownKey));
-    const otherKey = await handler(post("/api/sonnely/v1/chat/completions", "203.0.113.32", undefined, "rate-limit-other-unknown-key"));
+    const refused = await handler(post("/api/sonnely/v1/chat/completions", "203.0.113.32", undefined, keyTokenA));
+    const otherKey = await handler(post("/api/sonnely/v1/chat/completions", "203.0.113.32", undefined, keyTokenB));
     const body = await refused.json() as { error?: { message?: string; type?: string } };
     expect({
       status: refused.status,
@@ -230,9 +233,10 @@ describe("rate limiting", () => {
   it("throttles metered inference by owning wallet across keys", async () => {
     const handler = makeApi();
     const ip = "203.0.113.33";
-    for (let attempt = 0; attempt < 15; attempt++) {
+    for (let attempt = 0; attempt < 20; attempt++) {
       await handler(post("/api/sonnely/v1/chat/completions", ip, undefined, keyTokenA));
       await handler(post("/api/sonnely/v1/chat/completions", ip, undefined, keyTokenB));
+      await handler(post("/api/sonnely/v1/chat/completions", ip, undefined, keyTokenC));
     }
     const sameWallet = await handler(post("/api/sonnely/v1/chat/completions", ip, undefined, keyTokenA));
     const otherWallet = await handler(post("/api/sonnely/v1/chat/completions", ip, undefined, keyTokenOtherWallet));
@@ -254,7 +258,7 @@ describe("rate limiting", () => {
   it("throttles console streaming and replies in the same wallet inference budget", async () => {
     const handler = makeApi();
     const ip = "203.0.113.35";
-    for (let attempt = 0; attempt < 30; attempt++) {
+    for (let attempt = 0; attempt < 60; attempt++) {
       const response = await handler(post("/api/console/chat/stream", ip, tokenA));
       if (response.status != 200) throw new Error("attempt " + attempt + " was throttled early: " + response.status);
     }
@@ -266,7 +270,7 @@ describe("rate limiting", () => {
   it("keeps batch control separate from metered batch inference", async () => {
     const handler = makeApi();
     const ip = "203.0.113.36";
-    const bearer = "rate-limit-batch-control-key";
+    const bearer = keyTokenA;
     for (let attempt = 0; attempt < 30; attempt++) await handler(post("/api/sonnely/batch", ip, undefined, bearer));
     const control = await handler(post("/api/sonnely/batch", ip, undefined, bearer));
     const inference = await handler(post("/api/sonnely/batch/chat", ip, undefined, bearer));
@@ -282,6 +286,14 @@ describe("rate limiting", () => {
     }
     const refused = await handler(post("/api/sonnely/v1/responses", ip, undefined, keyTokenA));
     expect(refused.status).toBe(429);
+  });
+
+  it("does not spend wallet quota for a revoked key", async () => {
+    const handler = makeApi();
+    const ip = "203.0.113.40";
+    for (let attempt = 0; attempt < 60; attempt++) await handler(post("/api/sonnely/v1/chat/completions", ip, undefined, keyTokenRevoked));
+    const activeKey = await handler(post("/api/sonnely/v1/chat/completions", ip, undefined, keyTokenA));
+    expect(activeKey.status).toBe(200);
   });
 
   it("throttles usage exports in their own wallet budget", async () => {

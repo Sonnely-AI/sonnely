@@ -48,10 +48,10 @@ const controlCost: CostClass = { name: "control", cost: 1 }
 const exportCost: CostClass = { name: "usage-export", cost: 1 }
 const metadataCost: CostClass = { name: "metadata", cost: 1 }
 
-const inferenceBudget: Budget = { name: "inference", key: 60, wallet: 60, ip: 180 }
-const batchControlBudget: Budget = { name: "batch-control", key: 30, wallet: 30, ip: 90 }
+const inferenceBudget: Budget = { name: "inference", key: 60, wallet: 120, ip: 180 }
+const batchControlBudget: Budget = { name: "batch-control", key: 30, wallet: 60, ip: 90 }
 const usageExportBudget: Budget = { name: "usage-export", key: 12, wallet: 12, ip: 30 }
-const metadataBudget: Budget = { name: "gateway-metadata", key: 120, wallet: 120, ip: 240 }
+const metadataBudget: Budget = { name: "gateway-metadata", key: 120, wallet: 240, ip: 360 }
 
 const bearerPrincipals: readonly PrincipalKind[] = ["key", "wallet", "ip"]
 const sessionPrincipals: readonly PrincipalKind[] = ["wallet", "ip"]
@@ -174,15 +174,20 @@ function budgetFor(budget: Budget, kind: PrincipalKind): number {
 effect function meteredPrincipals(request: HttpServerRequest.HttpServerRequest, kinds: readonly PrincipalKind[]) {
   const principals: { kind: PrincipalKind; id: string }[] = []
   if (kinds.includes("ip")) principals.push({ kind: "ip", id: clientIp(request.headers, request.remoteAddress) })
-  let bearer: { id: string; wallet: string } | undefined = undefined
+  let bearer: { id: string; wallet: string; active: boolean } | undefined = undefined
   const authorization = request.headers["authorization"] ?? ""
   if ((kinds.includes("key") || kinds.includes("wallet")) && authorization.startsWith("Bearer ")) {
     const id = bearerTokenHash(authorization.slice(7))
     const keys = try WorkspaceKeys.Machine
     const key = (try keys.get()).keys.find((candidate) => candidate.hash == id)
-    bearer = { id, wallet: key?.wallet ?? "" }
+    const now = try Clock.currentTimeMillis
+    if (key != undefined && key.status == "Active" && (key.expiresAt == 0 || key.expiresAt > now)) {
+      bearer = { id, wallet: key.wallet, active: true }
+    } else {
+      bearer = { id, wallet: "", active: false }
+    }
   }
-  if (kinds.includes("key") && bearer != undefined) principals.push({ kind: "key", id: bearer.id })
+  if (kinds.includes("key") && bearer?.active == true) principals.push({ kind: "key", id: bearer.id })
   if (kinds.includes("wallet")) {
     let wallet = bearer?.wallet ?? ""
     if (wallet == "") wallet = try authenticatedWallet()
