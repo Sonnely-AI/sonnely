@@ -373,10 +373,12 @@ effect function reviewRows() {
     if (state.phase.tag != "VideoReview" && decision == undefined) continue
     const ledger = try Ledger.Machine
     const money = try ledger.get()
+    const knownUpstream = Video.videoUpstreamId(state.phase)
+    const ticket = knownUpstream == "" ? try storedTicket(key) : undefined
     rows.push({
       wallet: owner,
       ref,
-      upstream: state.phase.tag == "VideoReview" || state.phase.tag == "VideoQueued" ? state.phase.upstreamId : "",
+      upstream: knownUpstream != "" ? knownUpstream : ticket?.taskId ?? "",
       stage: state.phase.tag == "VideoReview" ? "review" : state.phase.tag == "VideoFailed" ? "failed" : state.phase.tag == "VideoReady" ? "ready" : "other",
       maxCharge: state.terms.maxCharge,
       held: Ledger.heldOf(money, owner, reference),
