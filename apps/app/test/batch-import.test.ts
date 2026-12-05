@@ -37,15 +37,25 @@ describe("Prepare and run a batch (spec/app/console/batch.md, \"Story: Prepare a
     expect(result.issues[0]?.detail).toBe("Tool calls are unavailable on this route.");
   });
 
-  it("moves interrupted rows from the retired API-key flow to review", () => {
+  it("moves retired version-one in-flight rows to review even without a key fingerprint", () => {
+    const row: BatchRow = {
+      customId: "row-1",
+      body: { model, provider: { only: ["tinfoil"] }, messages: [{ role: "user", content: "hello" }], max_cost_microusd: 1 },
+      estimatedMaximum: 1,
+      status: "interrupted" as const,
+    };
+    const migrated = resetInFlight({ version: 1, id: "123e4567-e89b-42d3-a456-426614174000", filename: "batch.jsonl", createdAt: 1, rows: [row] });
+    expect({ status: migrated.rows[0]?.status, detail: migrated.rows[0]?.detail }).toEqual({ status: "review", detail: "This row used the retired API-key batch flow. Check Request logs before importing a new batch." });
+  });
+
+  it("keeps version-two in-flight rows retryable as interrupted", () => {
     const row: BatchRow = {
       customId: "row-1",
       body: { model, provider: { only: ["tinfoil"] }, messages: [{ role: "user", content: "hello" }], max_cost_microusd: 1 },
       estimatedMaximum: 1,
       status: "sending" as const,
-      keyFingerprint: "a".repeat(64),
     };
-    const migrated = resetInFlight({ version: 1, id: "123e4567-e89b-42d3-a456-426614174000", filename: "batch.jsonl", createdAt: 1, rows: [row] });
-    expect({ status: migrated.rows[0]?.status, detail: migrated.rows[0]?.detail }).toEqual({ status: "review", detail: "This row used the retired API-key batch flow. Check Request logs before importing a new batch." });
+    const migrated = resetInFlight({ version: 2, id: "123e4567-e89b-42d3-a456-426614174000", filename: "batch.jsonl", createdAt: 1, rows: [row] });
+    expect({ status: migrated.rows[0]?.status, detail: migrated.rows[0]?.detail }).toEqual({ status: "interrupted", detail: "The tab closed while this request was in flight." });
   });
 });

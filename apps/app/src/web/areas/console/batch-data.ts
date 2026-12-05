@@ -85,14 +85,17 @@ const batchRowSchema = z.object({
   httpStatus: z.int().optional(),
   output: z.unknown().optional(),
 });
-const batchJobSchema = z.object({
-  version: z.literal(1),
+const batchJobBase = z.object({
   id: z.uuid(),
   filename: z.string(),
   createdAt: z.int(),
   lastSentAt: z.int().optional(),
   rows: z.array(batchRowSchema).min(1).max(batchLimits.rows),
 });
+const batchJobSchema = z.discriminatedUnion("version", [
+  batchJobBase.extend({ version: z.literal(1) }),
+  batchJobBase.extend({ version: z.literal(2) }),
+]);
 export type BatchRow = z.infer<typeof batchRowSchema>;
 export type BatchJob = z.infer<typeof batchJobSchema>;
 export type BatchIssue = { line: number; detail: string };
@@ -143,7 +146,7 @@ export function replaceRow(job: BatchJob, index: number, row: BatchRow) {
 export function resetInFlight(job: BatchJob) {
   let changed = false;
   const rows = job.rows.map((row) => {
-    if (row.keyFingerprint && (row.status === "sending" || row.status === "interrupted")) {
+    if (job.version === 1 && (row.status === "sending" || row.status === "interrupted")) {
       changed = true;
       return { ...row, status: "review" as const, detail: "This row used the retired API-key batch flow. Check Request logs before importing a new batch." };
     }

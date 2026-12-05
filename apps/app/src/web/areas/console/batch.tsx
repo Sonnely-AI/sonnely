@@ -453,7 +453,7 @@ function BatchWorkspaceLoaded({ boot, wallet, machine }: { boot: BatchBoot; wall
   const mirrored = machine.state?.tag === "Working" && saved && machine.state.id === saved.id ? machine.state.rows : [];
   const rows = savedRows.map((row, index) => {
     const mirror = mirrored[index];
-    return mirror?.customId === row.customId ? { ...row, status: machineRowStatus[mirror.status], detail: mirror.detail || row.detail } : row;
+    return mirror?.customId === row.customId && row.status !== "review" ? { ...row, status: machineRowStatus[mirror.status], detail: mirror.detail || row.detail } : row;
   });
   const completed = rows.filter((row) => row.status === "succeeded").length;
   const processed = rows.filter((row) => row.status === "succeeded" || row.status === "failed" || row.status === "review").length;
