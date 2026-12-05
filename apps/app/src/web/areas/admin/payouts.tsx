@@ -117,7 +117,7 @@ function ProviderReconciliationPanel() {
               <Table aria-label="Provider reconciliation rows">
                 <thead><tr><th>Request</th><th>Customer</th><th>Model</th><th>Provider request</th><th className="text-right">Customer</th><th className="text-right">Provider</th><th>Status</th></tr></thead>
                 <tbody>
-                  {report.rows.slice(0, 20).map((row) => (
+                  {report.rows.map((row) => (
                     <tr key={row.reference}>
                       <th scope="row">{shorten(row.reference)}</th>
                       <td>{shorten(row.wallet)}</td>
@@ -126,6 +126,28 @@ function ProviderReconciliationPanel() {
                       <td className="text-right tabular-nums">{creditBalance(row.customerMicros)}</td>
                       <td className="text-right tabular-nums">{row.providerNano == null ? "—" : nanoUsd(row.providerNano)}</td>
                       <td><Pill tone={row.status === "reconciled" ? "ok" : "warn"}>{row.status}</Pill></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
+            </div>
+          )}
+          <h3>Video review rows</h3>
+          {report.videos.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No video is waiting for review or has a recorded release decision.</p>
+          ) : (
+            <div className="w-full overflow-x-auto">
+              <Table aria-label="Video review rows">
+                <thead><tr><th>Video</th><th>Customer</th><th>Provider request</th><th>Stage</th><th className="text-right">Held</th><th>Decision</th></tr></thead>
+                <tbody>
+                  {report.videos.map((row) => (
+                    <tr key={row.ref}>
+                      <th scope="row">{shorten(row.ref)}</th>
+                      <td>{shorten(row.wallet)}</td>
+                      <td>{row.upstream ? shorten(row.upstream) : "—"}</td>
+                      <td><Pill tone={row.stage === "review" ? "warn" : row.stage === "failed" ? "ok" : "muted"}>{row.stage}</Pill></td>
+                      <td className="text-right tabular-nums">{creditBalance(row.held)}</td>
+                      <td>{row.evidence == null ? "Pending" : "Released by " + shorten(row.operator ?? "") + " · " + row.evidence}</td>
                     </tr>
                   ))}
                 </tbody>
