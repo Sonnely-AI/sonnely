@@ -160,7 +160,7 @@ async function startLiveApp() {
     teamsApi, consoleApi, consumerVideoApi, consumerGalleryApi,
   );
   const runtime = ManagedRuntime.make(
-    serve(web, listening(0), api, applicationState(dir)).pipe(Layer.provide(NodeServices.layer)),
+    serve(web, listening(0, "127.0.0.1"), api, applicationState(dir)).pipe(Layer.provide(NodeServices.layer)),
   );
   const { address } = await runtime.runPromise(HttpServer.HttpServer);
   if (!("port" in address)) throw new Error("Expected a loopback HTTP server");
