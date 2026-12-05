@@ -81,7 +81,7 @@ const frameSchema = z.object({
 });
 
 const postAnswerSchema = z.looseObject({
-  ok: z.boolean(),
+  ok: z.boolean().optional(),
   error: apiErrorMessageSchema.optional(),
   state: z.unknown().optional(),
 });
