@@ -51,7 +51,7 @@ export const articles: Article[] = [
       {
         heading: "Share the right view",
         paragraphs: [
-          "Each customer can view their own tokens, charges, and settlement status in Usage. Gateway-wide traces, invoice details, and incident history require administrative access. Prompts and response text stay out of gateway telemetry.",
+          "Each customer can view their own tokens, charges, and settlement status in Usage. Gateway-wide traces and invoice details require administrative access; the status page publishes operator-reviewed incident history. Prompts and response text stay out of gateway telemetry.",
         ],
       },
     ],
