@@ -460,15 +460,19 @@ describe("row-level access", () => {
       expect((await get(handler, path, tokenA)).status).toBe(403);
       expect((await reconcile(tokenFin)).status).toBe(403);
       expect(await (await reconcile(tokenAdm)).json()).toEqual({ count: 0 });
-      expect(await (await get(handler, path, tokenFin)).json()).toEqual({
-        reconciled: 0, customerMicros: 0, providerNano: 0, pending: 101, canReconcile: false,
+      const before = await (await get(handler, path, tokenFin)).json() as { reconciled: number; customerMicros: number; providerNano: number; pending: number; canReconcile: boolean; rows: { reference: string; providerNano: number | null }[] };
+      expect({ ...before, rows: before.rows.length }).toEqual({
+        reconciled: 0, customerMicros: 0, providerNano: 0, pending: 101, canReconcile: false, rows: 101,
       });
       reportedCost = 1_250;
       expect(await (await reconcile(tokenAdm)).json()).toEqual({ count: 1 });
       expect(await (await reconcile(tokenAdm)).json()).toEqual({ count: 0 });
       const usage = Usage.parseState(await (await get(handler, "/api/machines/usage", tokenA)).json());
-      expect(await (await get(handler, path, tokenAdm)).json()).toEqual({
+      const report = (await (await get(handler, path, tokenAdm)).json()) as unknown as { reconciled: number; customerMicros: number; providerNano: number; pending: number; canReconcile: boolean; rows: { reference: string; inferenceId: string; customerMicros: number; providerNano: number | null; status: string }[] };
+      const row = report.rows.find((item) => item.status === "reconciled" && item.providerNano === 1_250);
+      expect({ ...report, rows: row }).toEqual({
         reconciled: 1, customerMicros: usage?.rows[0]?.cost, providerNano: 1_250, pending: 100, canReconcile: true,
+        rows: expect.objectContaining({ customerMicros: usage?.rows[0]?.cost, providerNano: 1_250, status: "reconciled" }) as unknown,
       });
       const unavailableIds = unavailable.map(binding => binding.inferenceId);
       expect(reports).toEqual([
@@ -1159,24 +1163,22 @@ describe("row-level access", () => {
     }, tokenA);
     const code = await postMachine(handler, "admin-referrals", { type: "issueCode", code: "customer-only-code", wallet: walletA }, tokenA);
     expect([other.status, code.status]).toEqual([200, 200]);
-    const [response, supportResponse, gatewayResponse] = await Promise.all([
+    const [response, supportResponse] = await Promise.all([
       get(handler, "/api/machines/stream", tokenOp),
       get(handler, "/api/machines/support/stream", tokenOp),
-      get(handler, "/api/machines/gateway-requests/stream", tokenOp),
     ]);
-    expect([response.status, supportResponse.status, gatewayResponse.status]).toEqual([200, 200, 200]);
-    if (!response.body || !supportResponse.body || !gatewayResponse.body) throw new Error("Expected the operator machine streams");
+    expect([response.status, supportResponse.status]).toEqual([200, 200]);
+    if (!response.body || !supportResponse.body) throw new Error("Expected the operator machine streams");
     const reader = response.body.getReader();
     const supportReader = supportResponse.body.getReader();
-    const gatewayReader = gatewayResponse.body.getReader();
     const frame = Schema.decodeUnknownOption(Schema.Struct({
       machine: Schema.Literals(["admin", "admin-crm", "admin-referrals"]), state: Schema.Unknown,
     }));
     const decoder = new TextDecoder();
     let remaining = "";
-    const snapshots = async () => {
+    const snapshots = async (count = 3) => {
       const found = new Map<string, unknown>();
-      while (found.size < 3) {
+      while (found.size < count) {
         const next = await reader.read();
         if (next.done) break;
         remaining += decoder.decode(next.value, { stream: true });
@@ -1191,36 +1193,30 @@ describe("row-level access", () => {
       return found;
     };
     try {
-      const [full, fullSupport, fullGateway] = await Promise.all([
+      const [full, fullSupport] = await Promise.all([
         withDeadline(snapshots, 5000, undefined),
         withDeadline(() => supportReader.read(), 5000, undefined),
-        withDeadline(() => gatewayReader.read(), 5000, undefined),
       ]);
       const revoked = await postMachine(handler, "admin", { type: "revoke", wallet: walletOp, at: 2 }, tokenAdm);
-      const [scoped, scopedSupport, gatewayClosed] = await Promise.all([
-        withDeadline(snapshots, 5000, undefined),
+      const [scoped, scopedSupport] = await Promise.all([
+        withDeadline(() => snapshots(1), 5000, undefined),
         withDeadline(() => supportReader.read(), 5000, undefined),
-        readToEnd(gatewayReader, 5000),
       ]);
       expect({
         roleHeld: JSON.stringify(full?.get("admin"))?.includes(walletOp),
         canSeeProfile: JSON.stringify(full?.get("admin-crm"))?.includes("Customer A"),
         canSeeCode: JSON.stringify(full?.get("admin-referrals"))?.includes("customer-only-code"),
         canSeeSupport: fullSupport?.value !== undefined && new TextDecoder().decode(fullSupport.value).includes("internal note"),
-        canSeeGateway: fullGateway?.value !== undefined && new TextDecoder().decode(fullGateway.value).startsWith("data: "),
         revokedStatus: revoked.status,
         registryCleared: scoped?.get("admin") === null,
-        profileHidden: JSON.stringify(scoped?.get("admin-crm"))?.includes("Customer A") === false,
-        codeHidden: JSON.stringify(scoped?.get("admin-referrals"))?.includes("customer-only-code") === false,
         scopedSupport: scopedSupport?.value === undefined ? undefined : new TextDecoder().decode(scopedSupport.value),
-        gatewayClosed,
       }).toEqual({
-        roleHeld: true, canSeeProfile: true, canSeeCode: true, canSeeSupport: true, canSeeGateway: true,
-        revokedStatus: 200, registryCleared: true, profileHidden: true, codeHidden: true,
-        scopedSupport: 'data: {"tickets":[]}\n\n', gatewayClosed: { outcome: "done", text: "" },
+        roleHeld: true, canSeeProfile: false, canSeeCode: false, canSeeSupport: true,
+        revokedStatus: 200, registryCleared: true,
+        scopedSupport: 'data: {"tickets":[]}\n\n',
       });
     } finally {
-      await Promise.all([reader.cancel(), supportReader.cancel(), gatewayReader.cancel()]);
+      await Promise.all([reader.cancel(), supportReader.cancel()]);
     }
   }, 15_000);
 

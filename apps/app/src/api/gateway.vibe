@@ -9,9 +9,10 @@ import * as Usage from "../../gen/app__usage.effect.vibe"
 import * as Teams from "../../gen/app__teams.effect.vibe"
 import * as Admin from "../../gen/app__admin.effect.vibe"
 import * as Referrals from "../../gen/app__admin__referrals.effect.vibe"
+import { adminWorkspaceReader } from "./operator-policy.vibe"
 import { authenticatedWallet } from "./session.vibe"
 import { Fleet } from "../fleet.vibe"
-import { listedOperator, operatorBoundSse } from "../machines.vibe"
+import { operatorBoundSse } from "../machines.vibe"
 import { galleryHistoryOn, keepGalleryImage } from "./consumer/gallery-store.vibe"
 import { type StreamFinal, cachedTokens, settleUsageCost, sliceTopResults, multipartInput, validateMultipart, parseSpecialized, specializedInputTokens, specializedRoute, keyStatusPayload, idempotentRef, validIdempotencyKey, modelsPayload, parseChatInput, providerModelsPayload, providerRequestReference, publicUsage, selectChat, sha256, tokenCharge } from "./gateway/providers.ts"
 import { providerConfiguration } from "./gateway/provider-config.vibe"
@@ -538,7 +539,7 @@ effect function operatorRequired() {
   const wallet = try authenticatedWallet()
   if (wallet == "") return ""
   const admin = try Admin.Machine
-  return listedOperator(try admin.get(), wallet) ? wallet : ""
+  return adminWorkspaceReader(try admin.get(), wallet) ? wallet : ""
 }
 
 effect function getState(m: ReadMachine) {
@@ -905,7 +906,7 @@ export const gatewayApi = Layer.unwrap(effect {
   const requests = try Requests.Machine
   return Layer.mergeAll(
     HttpRouter.add("GET", "/api/machines/gateway-requests", getState(requests)),
-    HttpRouter.add("GET", "/api/machines/gateway-requests/stream", operatorBoundSse(requests.changes, listedOperator)),
+    HttpRouter.add("GET", "/api/machines/gateway-requests/stream", operatorBoundSse(requests.changes, adminWorkspaceReader)),
     HttpRouter.add("GET", "/api/sonnely/v1/models", listModels()),
     HttpRouter.add("GET", "/api/sonnely/v1/provider-models", providerModels()),
     HttpRouter.add("GET", "/api/sonnely/v1/key", keyStatus()),

@@ -189,6 +189,24 @@ describe("admin API", () => {
     }
   });
 
+  // spec/app/admin/operators.md, "Only an operator can grant access"
+  it("requires the bootstrap operator to be an administrator", async () => {
+    const { handler } = makeAdminApi();
+    const narrow = await post(handler, "/api/machines/admin", { type: "grant", wallet: operator, role: "Support", at: 1 });
+    const empty = await handler(new Request("http://localhost/api/machines/admin", { headers: { cookie: "sonnely_session=" + token } }));
+    await grantOperator(handler);
+    const granted = await handler(new Request("http://localhost/api/machines/admin", { headers: { cookie: "sonnely_session=" + token } }));
+    expect({
+      narrowStatus: narrow.status,
+      emptyResponse: (await empty.json()) as { error: string },
+      roster: (await granted.json() as Admin.Registry).ops.roster,
+    }).toEqual({
+      narrowStatus: 409,
+      emptyResponse: { error: "administrator access required" },
+      roster: [{ wallet: operator, role: "Admin" }],
+    });
+  });
+
   // spec/app/admin/index.md, "What the admin reads elsewhere"
   it("joins the keys and billing states the machines persist", async () => {
     const { handler, dir } = makeAdminApi();

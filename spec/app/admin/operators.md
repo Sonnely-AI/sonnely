@@ -50,13 +50,15 @@ pure def roleOf(d: Directory, wallet: str): str =
 
 ### Only an operator can grant access
 
-An empty directory appoints its first operator from whoever asks, so the
-admin surface can always be opened; once the directory holds someone, only a
-listed operator may grant.
+An empty directory appoints its first operator from whoever asks, and that
+first operator is an administrator, so the admin surface can always be opened
+and recovery cannot strand it inside a narrower workspace; once the directory
+holds someone, only a listed operator may grant.
 
 ```quint
 pure def canGrant(d: Directory, by: str, wallet: str, role: Role): bool =
-  by != "" and wallet != "" and (d.roster.length() == 0 or isOperator(d, by))
+  by != "" and wallet != "" and
+  ((d.roster.length() == 0 and role == Admin) or (d.roster.length() > 0 and isOperator(d, by)))
 
 pure def grant(d: Directory, by: str, wallet: str, role: Role): Directory =
   if (isOperator(d, wallet))

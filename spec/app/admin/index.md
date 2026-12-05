@@ -67,7 +67,10 @@ pure val joinedKeys: List[JoinedKey] = List(
   { projection: "support", storage: "support" },
   { projection: "teams", storage: "teams" },
   { projection: "deposits", storage: "billing-deposits" },
-  { projection: "crm", storage: "admin-crm" })
+  { projection: "crm", storage: "admin-crm" },
+  { projection: "referrals", storage: "admin-referrals" },
+  { projection: "payouts", storage: "billing-payouts" },
+  { projection: "reconciliation", storage: "billing-provider-reconciliation" })
 ```
 
 ## Story: Read provider credit balances
