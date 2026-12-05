@@ -204,7 +204,7 @@ it('negotiates compressed static assets without caching mutable HTML or API resp
   writeFileSync(join(web, "assets", "app-Abcd1234.js"), script);
   writeFileSync(join(web, "assets", "client.js"), mutableScript);
   writeFileSync(join(web, "assets", "archive.gz"), packed);
-  const [brotli, gzip, negotiated, identity, range, head, html, mutable, archive, api, revalidated] = await withStaticServer(web, async (port) => {
+  const [brotli, gzip, negotiated, identity, range, head, html, mutable, archive, api, revalidated, compressedRevalidated, htmlRevalidated] = await withStaticServer(web, async (port) => {
     const responses = await Promise.all([
       staticRequest(port, "/assets/app-Abcd1234.js", { headers: { "accept-encoding": "br" } }),
       staticRequest(port, "/assets/app-Abcd1234.js", { headers: { "accept-encoding": "gzip" } }),
@@ -218,9 +218,15 @@ it('negotiates compressed static assets without caching mutable HTML or API resp
       staticRequest(port, "/api/fixture", { headers: { "accept-encoding": "br" } }),
     ]);
     const etag = header(responses[3], "etag");
-    if (etag === undefined) throw new Error("Expected a static asset validator");
-    const revalidated = await staticRequest(port, "/assets/app-Abcd1234.js", { headers: { "if-none-match": etag } });
-    return [...responses, revalidated];
+    const compressedEtag = header(responses[1], "etag");
+    const htmlEtag = header(responses[6], "etag");
+    if (etag === undefined || compressedEtag === undefined || htmlEtag === undefined) throw new Error("Expected static response validators");
+    const revalidations = await Promise.all([
+      staticRequest(port, "/assets/app-Abcd1234.js", { headers: { "if-none-match": etag } }),
+      staticRequest(port, "/assets/app-Abcd1234.js", { headers: { "accept-encoding": "gzip", "if-none-match": compressedEtag } }),
+      staticRequest(port, "/chat?mode=image", { headers: { accept: "text/html", "accept-encoding": "br", "if-none-match": htmlEtag } }),
+    ]);
+    return [...responses, ...revalidations];
   });
   expect({
     status: brotli.status,
@@ -299,6 +305,33 @@ it('negotiates compressed static assets without caching mutable HTML or API resp
     cache: header(revalidated, "cache-control"),
     bodyLength: revalidated.body.length,
   }).toEqual({ status: 304, cache: "public, max-age=31536000, immutable", bodyLength: 0 });
+  expect({
+    status: compressedRevalidated.status,
+    etag: header(compressedRevalidated, "etag"),
+    vary: header(compressedRevalidated, "vary"),
+    cache: header(compressedRevalidated, "cache-control"),
+    bodyLength: compressedRevalidated.body.length,
+  }).toEqual({
+    status: 304,
+    etag: header(gzip, "etag"),
+    vary: "Accept-Encoding",
+    cache: "public, max-age=31536000, immutable",
+    bodyLength: 0,
+  });
+  expect(header(gzip, "etag")?.startsWith("W/")).toBe(true);
+  expect({
+    status: htmlRevalidated.status,
+    etag: header(htmlRevalidated, "etag"),
+    vary: header(htmlRevalidated, "vary"),
+    cache: header(htmlRevalidated, "cache-control"),
+    bodyLength: htmlRevalidated.body.length,
+  }).toEqual({
+    status: 304,
+    etag: header(html, "etag"),
+    vary: "Accept-Encoding",
+    cache: "no-cache",
+    bodyLength: 0,
+  });
   expect({
     encoding: header(api, "content-encoding"),
     vary: header(api, "vary"),
