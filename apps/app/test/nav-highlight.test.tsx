@@ -303,7 +303,7 @@ it('opens the consumer tools and returns from the developer workspace (spec/app/
   act(() => {
     el.querySelector<HTMLButtonElement>('button[type="submit"][aria-label="Search docs"]')?.click();
   });
-  await eventually(() => expect(el.querySelector('[aria-label="Documentation search results"] a[href="/docs/billing"]')).not.toBeNull());
+  await eventually(() => expect(el.querySelector('[aria-label="Documentation search results"] a[href^="/docs/billing#"]')).not.toBeNull());
   await follow("/docs");
   await follow("/console/chat");
   const developerComposer = () => el.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]');
@@ -490,6 +490,33 @@ it("dismisses keyboard search and returns to its input", async () => {
     document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   });
   expect([results(), document.activeElement, input.value]).toEqual([null, input, "Batch inference"]);
+});
+
+// spec/app/docs/index.md, "Story: Read the documentation"
+it("opens a plaintext search result at its matched section", async () => {
+  const { el } = renderApp("/docs");
+  const input = el.querySelector<HTMLInputElement>("input[type=search]");
+  if (!input) throw new Error("Expected the documentation search input");
+  act(() => {
+    input.focus();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, "curl");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const result = () => el.querySelector<HTMLAnchorElement>("[data-docs-part=search-results] a");
+  await eventually(() => {
+    expect(result()?.getAttribute("href")).toBe("/docs/quickstart#find-a-model-id");
+    expect(result()?.textContent).not.toMatch(/[`[\]]/);
+  });
+  const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
+  try {
+    act(() => result()?.click());
+    await eventually(() => {
+      expect([location.pathname, location.hash, el.querySelector("#find-a-model-id")?.id])
+        .toEqual(["/docs/quickstart", "#find-a-model-id", "find-a-model-id"]);
+    });
+  } finally {
+    scrollIntoView.mockRestore();
+  }
 });
 
 // spec/app/docs/index.md, "Story: Serve the documentation as markdown"

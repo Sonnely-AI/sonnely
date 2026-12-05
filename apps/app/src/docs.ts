@@ -164,6 +164,68 @@ export interface SearchResult {
   url: string;
   type: "page" | "text";
   content: string;
+  slug: string;
+  sectionId: string | null;
+}
+
+function inlineMarkdownText(text: string): string {
+  return text
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/`([^`]*)`/g, "$1")
+    .replace(/(\*\*|__)(.*?)\1/g, "$2")
+    .replace(/(^|\W)\*([^*\n]+)\*(?=\W|$)/g, "$1$2")
+    .replace(/(^|\W)_([^_\n]+)_(?=\W|$)/g, "$1$2")
+    .replace(/~~(.*?)~~/g, "$1")
+    .replace(/<[^>]+>/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function tableMarkdownText(line: string): string | undefined {
+  if (!line.startsWith("|") || !line.endsWith("|")) return undefined;
+  const cells = line.slice(1, -1).split("|").map((cell) => inlineMarkdownText(cell));
+  if (cells.every((cell) => /^:?-{3,}:?$/.test(cell.replaceAll(" ", "")))) return "";
+  return cells.filter((cell) => cell !== "").join(" — ");
+}
+
+function markdownLineText(line: string): string {
+  const trimmed = line.trim();
+  if (trimmed === "" || /^(```+|~~~+)/.test(trimmed)) return "";
+  const table = tableMarkdownText(trimmed);
+  if (table !== undefined) return table;
+  return inlineMarkdownText(
+    trimmed
+      .replace(/^#{1,6}\s+/, "")
+      .replace(/^>\s?/, "")
+      .replace(/^[-+*]\s+/, "")
+      .replace(/^\d+\.\s+/, ""),
+  );
+}
+
+type SearchHit = { content: string; sectionId: string | null };
+
+function scanSearchHit(lines: string[], needle: string, validSections: ReadonlySet<string>): SearchHit | undefined {
+  let fence = "";
+  let sectionId: string | null = null;
+  for (const line of lines) {
+    const trimmed = line.trim();
+    const marker = /^(```+|~~~+)/.exec(trimmed)?.[1];
+    if (marker !== undefined) {
+      if (fence === "") fence = marker[0];
+      else if (marker.startsWith(fence)) fence = "";
+      continue;
+    }
+    if (fence === "") {
+      const heading = /^(#{2,3})\s+(.+)$/.exec(trimmed);
+      if (heading) {
+        const id = slugify(inlineMarkdownText(heading[2]));
+        if (validSections.has(id)) sectionId = id;
+      }
+    }
+    const content = markdownLineText(line);
+    if (content.toLowerCase().includes(needle)) return { content, sectionId };
+  }
 }
 
 export function searchDocs(query: string): { success: boolean; results: SearchResult[] } {
@@ -171,13 +233,17 @@ export function searchDocs(query: string): { success: boolean; results: SearchRe
   if (needle === "") return { success: true, results: [] };
   const results: SearchResult[] = [];
   for (const doc of docs) {
-    const url = doc.slug === "index" ? "/docs" : `/docs/${doc.slug}`;
+    const pageUrl = doc.slug === "index" ? "/docs" : `/docs/${doc.slug}`;
     if (doc.title.toLowerCase().includes(needle) || doc.description.toLowerCase().includes(needle)) {
-      results.push({ id: url, url, type: "page", content: `${doc.title} — ${doc.description}` });
+      results.push({ id: pageUrl, url: pageUrl, type: "page", content: `${doc.title} — ${doc.description}`, slug: doc.slug, sectionId: null });
       continue;
     }
-    const hit = markdownOf(doc.slug).find((line) => line.toLowerCase().includes(needle));
-    if (hit !== undefined) results.push({ id: url, url, type: "text", content: hit.trim() });
+    const validSections = new Set(tocOf(bodyLines(doc.slug)).map((heading) => heading.id));
+    const hit = scanSearchHit(markdownOf(doc.slug), needle, validSections);
+    if (hit !== undefined) {
+      const url = hit.sectionId === null ? pageUrl : `${pageUrl}#${hit.sectionId}`;
+      results.push({ id: url, url, type: "text", content: hit.content, slug: doc.slug, sectionId: hit.sectionId });
+    }
   }
   return { success: true, results };
 }
@@ -198,7 +264,10 @@ export function tocOf(lines: string[]): { id: string; title: string; depth: 2 | 
     if (/^```/.test(line)) fence = fence === "" ? "```" : "";
     else if (fence === "") {
       const m = /^(#{2,3})\s+(.+)$/.exec(line);
-      if (m) out.push({ id: slugify(m[2]), title: m[2], depth: m[1].length as 2 | 3 });
+      if (m) {
+        const title = inlineMarkdownText(m[2]);
+        out.push({ id: slugify(title), title, depth: m[1].length as 2 | 3 });
+      }
     }
   }
   return out;

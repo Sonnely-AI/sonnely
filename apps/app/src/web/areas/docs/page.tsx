@@ -354,7 +354,7 @@ function SearchDocs() {
           {results.length === 0 && <p data-docs-part="search-empty" className="p-3 text-[13px] text-muted-foreground">No results for “{query}”.</p>}
           {results.map((r) => (
             <a key={r.id} href={r.url} className="grid gap-0.75 px-3 py-2.5 text-[13px] hover:bg-accent focus-visible:bg-accent" onClick={() => setOpen(false)}>
-              <strong>{r.type === "page" ? r.content.split(" — ")[0] : docTitle(r.url)}</strong>
+              <strong>{docAt(r.slug).title}</strong>
               <span className="line-clamp-2 text-muted-foreground">{r.content}</span>
             </a>
           ))}
@@ -362,9 +362,4 @@ function SearchDocs() {
       )}
     </div>
   );
-}
-
-function docTitle(url: string): string {
-  const slug = url === "/docs" ? "index" : url.replace("/docs/", "");
-  return docAt(slug).title || url;
 }
