@@ -5,10 +5,10 @@ import { Layer, ManagedRuntime } from "effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import type { Machine } from "../gen/app__nav.effect.vibe";
 import { docs } from "../src/docs.ts";
-import { App, navigate } from "../src/web/App.tsx";
+import { App, navigate, preloadInitialArea } from "../src/web/App.tsx";
 import { NavigationRuntime } from "../src/web/nav-runtime.ts";
 import { nav } from "../src/web/nav.vibe";
 import { DocsPage } from "../src/web/areas/docs/page.tsx";
@@ -68,7 +68,7 @@ for (const [index, d] of docs.entries()) {
   });
 }
 
-async function renderApp() {
+async function renderApp(path = "/") {
   const runtime: ManagedRuntime.ManagedRuntime<Machine, unknown> = ManagedRuntime.make(
     Layer.provide(nav, KeyValueStore.layerMemory),
   );
@@ -80,13 +80,24 @@ async function renderApp() {
   await act(async () => {
     root.render(
       <NavigationRuntime value={runtime}>
-        <App path="/" />
+        <App path={path} />
       </NavigationRuntime>,
     );
     await Promise.resolve();
   });
   return { el, runtime };
 }
+
+async function eventually(check: () => void) {
+  await vi.waitFor(check, { timeout: 5000 });
+}
+
+// spec/app/nav.md, "Pages and console sections"
+it("shows the missing-page screen for an unknown console section", async () => {
+  await preloadInitialArea("/console/constructor");
+  const { el } = await renderApp("/console/constructor");
+  await eventually(() => expect(el.querySelector("main h1")?.textContent).toBe("Nothing is at this address."));
+});
 
 // spec/app/docs/index.md, "Story: Read the documentation"
 it("opens a guide through real docs navigation", async () => {
@@ -95,6 +106,7 @@ it("opens a guide through real docs navigation", async () => {
     await navigate(runtime, { tag: "Docs" });
   });
   expect(location.pathname).toBe("/docs");
+  await eventually(() => expect(el.querySelector("nav[aria-label='Documentation'] a[href='/docs/quickstart']")).not.toBeNull());
   const link = el.querySelector("nav[aria-label='Documentation'] a[href='/docs/quickstart']");
   if (!(link instanceof HTMLAnchorElement)) throw new Error("quickstart link did not render");
   act(() => {
@@ -109,8 +121,8 @@ it('filters models through the only search field (spec/app/models.md, "Story: Fi
   await act(async () => {
     await navigate(runtime, { tag: "Models" });
   });
+  await eventually(() => expect(el.querySelectorAll('input[type="search"][aria-label="Find a model"]')).toHaveLength(1));
   const fields = el.querySelectorAll<HTMLInputElement>('input[type="search"][aria-label="Find a model"]');
-  expect(fields).toHaveLength(1);
   const [search] = fields;
   const matches = () => el.querySelector('#model-rates [role="status"]')?.textContent;
   const searchFor = async (value: string) => {
@@ -136,6 +148,7 @@ it('quotes each provider when they share a model ID (spec/app/models.md, "A cata
     await navigate(runtime, { tag: "Models" }, "#estimate");
   });
   expect(location.pathname + location.hash).toBe("/models#estimate");
+  await eventually(() => expect(el.querySelector("#estimate select")).not.toBeNull());
   const select = el.querySelector("#estimate select");
   if (!(select instanceof HTMLSelectElement)) throw new Error("The model catalog estimate picker did not render");
 
