@@ -1194,6 +1194,14 @@ describe("row-level access", () => {
     }).toEqual({ reads: [403, 403, 403, 200], streams: [403, 403, 403, 200] });
   });
 
+  // spec/app/admin/operators.md, "Operator roles"
+  it("withholds registry state when a grant leaves the sender without administrator access", async () => {
+    const handler = makeApp();
+    const changed = await postMachine(handler, "admin", { type: "grant", wallet: walletAdm, role: "Support", at: 1 }, tokenAdm);
+    const body = await changed.json() as { ok?: boolean; state?: unknown };
+    expect({ status: changed.status, ok: body.ok, hasState: "state" in body }).toEqual({ status: 200, ok: true, hasState: false });
+  });
+
   // spec/app/admin/index.md, "Accounts are registered once"; spec/app/admin/index.md, "Every admin change checks the sender"
   it("registers a wallet the first time it is served and moderates it end to end", async () => {
     const handler = makeApp();

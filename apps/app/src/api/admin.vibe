@@ -203,8 +203,8 @@ effect function postSender(m: Admin.Machine.Shape) {
     const status = tag == "NotAnEvent" ? 400 : 409
     return try HttpServerResponse.json({ ok: false, error: tag }, { status, headers: noStore })
   }
-  const listed = operatorRoleOf(sent.success, operator) != "member"
-  return try HttpServerResponse.json(listed ? { ok: true, state: sent.success } : { ok: true }, { headers: noStore })
+  const administrator = operatorRoleOf(sent.success, operator) == "admin"
+  return try HttpServerResponse.json(administrator ? { ok: true, state: sent.success } : { ok: true }, { headers: noStore })
 }
 
 effect function postOperatorEvent<State>(admin: Admin.Machine.Shape, m: ScopedMachine<State>, canReadFull: RoleRead, project: Projector<State>) {
