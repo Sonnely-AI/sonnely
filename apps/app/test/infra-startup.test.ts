@@ -107,13 +107,17 @@ describe("production startup validation", () => {
 });
 
 
-it('serves real deep links and uses the app recovery page for missing navigation URLs (spec/app/nav.md, "Story: Move around")', async () => {
+it('serves real deep links with baseline security headers and uses the app recovery page for missing navigation URLs (spec/app/nav.md, "Story: Move around")', async () => {
   const web = mkdtempSync(join(tmpdir(), "sonnely-static-routing-"));
   mkdirSync(join(web, "assets"));
   writeFileSync(join(web, "index.html"), "<!doctype html><title>Sonnely</title>");
   writeFileSync(join(web, "assets", "client.js"), "export default true;");
   const api = HttpRouter.add("GET", "/api/fixture", HttpServerResponse.text("ok"));
   const server = serve(web, listening(0), api, Layer.empty);
+  let navigationResponse: Response | undefined;
+  let assetResponse: Response | undefined;
+  let apiResponse: Response | undefined;
+  let missingApiResponse: Response | undefined;
   try {
     const responses = await Effect.runPromise(Effect.scoped(Effect.gen(function* () {
       const { address } = yield* HttpServer.HttpServer;
@@ -141,6 +145,10 @@ it('serves real deep links and uses the app recovery page for missing navigation
       ].map((path) => fetch(`http://127.0.0.1:${address.port}${path}`, {
         headers: { accept: "text/html" }, signal: AbortSignal.timeout(3_000), redirect: "manual",
       }).then(async (response) => {
+        if (path === "/chat?mode=image") navigationResponse = response;
+        if (path === "/assets/client.js") assetResponse = response;
+        if (path === "/api/fixture") apiResponse = response;
+        if (path === "/api/missing") missingApiResponse = response;
         const body = await response.text();
         return [response.status, response.headers.get("location") ?? body.includes("<title>Sonnely</title>")];
       }))));
@@ -149,6 +157,21 @@ it('serves real deep links and uses the app recovery page for missing navigation
       [200, true], [404, true], [200, true], [404, true], [404, true], [404, true], [404, true], [404, true],
       [200, true], [308, "/chat?job=local-ref&mode=video"], [308, "/models#pricing"], [200, true], [404, true], [200, true], [200, false], [404, false], [404, false], [200, false], [404, false],
     ]);
+    const expectedSecurityHeaders = {
+      "content-security-policy": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' http://localhost ws://localhost:* wss://sonnely.com wss://www.sonnely.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; manifest-src 'self'",
+      "strict-transport-security": "max-age=31536000",
+      "x-frame-options": "DENY",
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "strict-origin-when-cross-origin",
+      "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+    };
+    const headersOf = (response: Response | undefined) => response === undefined ? undefined : Object.fromEntries(
+      Object.keys(expectedSecurityHeaders).map((name) => [name, response.headers.get(name)]),
+    );
+    expect(headersOf(navigationResponse)).toEqual(expectedSecurityHeaders);
+    expect(headersOf(assetResponse)).toEqual(expectedSecurityHeaders);
+    expect(headersOf(apiResponse)).toEqual(expectedSecurityHeaders);
+    expect(headersOf(missingApiResponse)).toEqual(expectedSecurityHeaders);
   } finally {
     rmSync(web, { recursive: true, force: true });
   }
