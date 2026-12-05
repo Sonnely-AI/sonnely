@@ -78,7 +78,8 @@ export function pageOf(path: string): Page {
     case "chat": return parts.length === 1 ? { tag: "ConsumerChat", mode: modeFromSlug(query.get("mode") ?? "") } : { tag: "Unknown" };
     case "video": return parts.length === 1 ? { tag: "ConsumerChat", mode: "Video" } : { tag: "Unknown" };
     case "models": {
-      if (parts.length <= 2) return { tag: "Models" };
+      if (parts.length === 1) return { tag: "Models" };
+      if (parts.length === 2) return { tag: "Unknown" };
       const dynamic = decodeParts(parts.slice(1));
       return dynamic
         ? { tag: "Model", provider: dynamic[0], model: dynamic.slice(1).join("/") }

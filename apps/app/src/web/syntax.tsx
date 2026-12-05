@@ -1,4 +1,4 @@
-import { code as syntaxHighlighter, type HighlightOptions, type HighlightResult } from "@streamdown/code";
+import { createCodePlugin, type HighlightOptions, type HighlightResult } from "@streamdown/code";
 import { useCallback, useSyncExternalStore, type CSSProperties } from "react";
 import { Streamdown, type PluginConfig, type StreamdownProps } from "streamdown";
 import "streamdown/styles.css";
@@ -6,6 +6,7 @@ import "streamdown/styles.css";
 export type SyntaxLanguage = HighlightOptions["language"];
 export type SyntaxLine = HighlightResult["tokens"][number];
 
+const syntaxHighlighter = createCodePlugin({ themes: ["github-light-high-contrast", "github-dark"] });
 const plugins = { code: syntaxHighlighter } satisfies PluginConfig;
 
 export type MarkdownContentProps = StreamdownProps;
