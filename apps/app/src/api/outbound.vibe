@@ -22,7 +22,7 @@ module node {
 }
 
 import { fetchWithLifetime, requestLifetime, requestSignal } from node
-export { requestLifetime, requestSignal }
+export { fetchWithLifetime, requestLifetime, requestSignal }
 
 error OutboundResponseUnavailable
 
