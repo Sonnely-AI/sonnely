@@ -13,7 +13,7 @@ import * as Usage from "../gen/app__usage.effect.vibe";
 import { chatStream } from "../src/api/gateway/chat-stream.vibe";
 import { inferChat, openMeter, settleMeter } from "../src/api/gateway.vibe";
 import { callChatCandidates } from "../src/api/gateway/provider-io.vibe";
-import { keyStatusPayload, parseSpecialized, sliceTopResults, upstreamTimeouts, type ChatRoute, type StreamFinal } from "../src/api/gateway/providers.ts";
+import { keyStatusPayload, parseSpecialized, sliceTopResults, specializedInputTokens, upstreamTimeouts, type ChatRoute, type StreamFinal } from "../src/api/gateway/providers.ts";
 
 const wallet = "test-wallet";
 const stateLayer = () =>
@@ -480,6 +480,26 @@ describe("gateway inference", () => {
     const parsed = parseSpecialized("rerank", { model: "Qwen/Qwen3-Reranker-0.6B", query: "q", documents: ["a", "b"], top_n: 1 });
     const sliced = sliceTopResults("rerank", { results: [{ index: 0 }, { index: 1 }], usage: { prompt_tokens: 1, completion_tokens: 0 } }, 1);
     expect([parsed.ok, (sliced.results as unknown[]).length, "usage" in sliced]).toEqual([true, 1, true]);
+  });
+
+  // spec/app/docs/index.md, "Every endpoint the reference lists is documented"
+  it("enforces the documented redaction input limit and reservation estimate", () => {
+    const atLimit = parseSpecialized("redact", { text: "💩".repeat(32_000) });
+    const overLimit = parseSpecialized("redact", { text: "x".repeat(32_001) });
+    expect([atLimit.ok, overLimit.ok, specializedInputTokens("redact", { text: "test" })]).toEqual([true, false, 257]);
+  });
+
+  // spec/app/docs/index.md, "Every endpoint the reference lists is documented"
+  it("accepts provider-valid image sizes and rejects sizes the provider cannot serve exactly", () => {
+    const body = { model: "black-forest-labs/FLUX.2-klein-4B", prompt: "a harbor" };
+    expect([
+      parseSpecialized("images/generations", { ...body, size: "512x512" }).ok,
+      parseSpecialized("images/generations", { ...body, size: "768x1152" }).ok,
+      parseSpecialized("images/generations", { ...body, size: "63x512" }).ok,
+      parseSpecialized("images/generations", { ...body, size: "512x2049" }).ok,
+      parseSpecialized("images/generations", { ...body, size: "100x100" }).ok,
+      parseSpecialized("images/generations", { ...body, size: "512X512" }).ok,
+    ]).toEqual([true, true, false, false, false, false]);
   });
 
 });
