@@ -13,6 +13,9 @@ type Resolution = "release" | "settle";
 
 export type HeldCreditReview = {
   id: string;
+  kind: "usage" | "video";
+  wallet: string;
+  videoRef?: string;
   resolution: Resolution;
   charged: number | null;
   held: number;
@@ -51,10 +54,13 @@ export function CreditRecovery({
   async function review(event: FormEvent<HTMLFormElement>, reservation: HeldCreditQueue["held"][number]) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
-    const resolution = formText(fields, "resolution") === "settle" ? "settle" : "release";
+    const resolution = reservation.kind === "video" ? "release" : formText(fields, "resolution") === "settle" ? "settle" : "release";
     const charged = resolution === "release" ? 0 : parseCreditAmount(formText(fields, "charge"));
     if (await onResolve({
       id: reservation.id,
+      kind: reservation.kind,
+      wallet: reservation.wallet,
+      videoRef: reservation.videoRef,
       resolution,
       charged,
       held: reservation.cost,
@@ -66,8 +72,8 @@ export function CreditRecovery({
     <section className="flex flex-col gap-4 rounded-lg border border-border bg-card p-6 text-card-foreground shadow-sm">
       <h2 id="credit-recovery-heading" className="text-base font-semibold">Held credits</h2>
       <p className={captionClass}>
-        Review the provider record before resolving a reservation. In-flight requests appear here after 15
-        minutes.
+        Review provider evidence before resolving a reservation. Usage requests appear after 15 minutes;
+        videos appear when delivery is uncertain.
       </p>
       {!data ? (
         <EmptyState title="Recovery queue unavailable" icon={<SearchX size={20} aria-hidden="true" />}>
@@ -84,7 +90,7 @@ export function CreditRecovery({
             <thead>
               <tr>
                 <th>Wallet</th>
-                <th>Model</th>
+                <th>Workload</th>
                 <th>Received</th>
                 <th className="text-right">Held</th>
                 <th>Review</th>
@@ -99,7 +105,7 @@ export function CreditRecovery({
                       <CopyButton variant="ghost" value={item.wallet} label="Copy wallet" />
                     </span>
                   </td>
-                  <th scope="row">{models.find(({ id }) => id === item.model)?.name ?? item.model}</th>
+                  <th scope="row">{item.kind === "video" ? "Private video" : models.find(({ id }) => id === item.model)?.name ?? item.model}</th>
                   <td>{dateTime(item.created)}</td>
                   <td className="text-right font-mono">{creditBalance(item.cost)}</td>
                   <td>
@@ -119,7 +125,7 @@ export function CreditRecovery({
         </div>
       ) : (
         <EmptyState title="No held credits" icon={<SearchX size={20} aria-hidden="true" />}>
-          <p className={captionClass}>In-flight requests appear here after 15 minutes when a reservation needs review.</p>
+          <p className={captionClass}>Usage requests appear after 15 minutes; videos appear when delivery is uncertain.</p>
         </EmptyState>
       )}
       {row && (
@@ -139,17 +145,24 @@ export function CreditRecovery({
               <CopyButton variant="ghost" value={row.providerRequest} label="Copy provider request ID" />
             </p>
           )}
-          <div className="grid gap-2">
-            <Label htmlFor="credit-resolution">Resolution</Label>
-            <Select id="credit-resolution" name="resolution" >
-              <option value="release">Release the full reservation</option>
-              <option value="settle">Record the final charge and release the remainder</option>
-            </Select>
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="credit-charge">Final charge in USDC, if settling</Label>
-            <Input id="credit-charge" name="charge" type="text" inputMode="decimal" maxLength={24} placeholder="0.000001" />
-          </div>
+          {row.kind === "usage" && (
+            <>
+              <div className="grid gap-2">
+                <Label htmlFor="credit-resolution">Resolution</Label>
+                <Select id="credit-resolution" name="resolution" >
+                  <option value="release">Release the full reservation</option>
+                  <option value="settle">Record the final charge and release the remainder</option>
+                </Select>
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="credit-charge">Final charge in USDC, if settling</Label>
+                <Input id="credit-charge" name="charge" type="text" inputMode="decimal" maxLength={24} placeholder="0.000001" />
+              </div>
+            </>
+          )}
+          {row.kind === "video" && (
+            <p className={captionClass}>Release the full reservation only when the provider evidence shows the video was not delivered.</p>
+          )}
           <div className="grid gap-2">
             <Label htmlFor="credit-evidence">Provider receipt or investigation note</Label>
             <Textarea id="credit-evidence" name="evidence" rows={3} minLength={8} maxLength={500} required />

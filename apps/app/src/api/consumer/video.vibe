@@ -137,6 +137,36 @@ effect function storedVideo(key: string) {
   }
 }
 
+export type VideoReviewRow = {
+  id: string
+  wallet: string
+  videoRef: string
+  created: number
+  cost: number
+  status: "pending"
+  kind: "video"
+}
+
+export effect function videosNeedingReview() {
+  const store = try KeyValueStore.KeyValueStore
+  const keys = store.keys catch () => []
+  const rows: VideoReviewRow[] = []
+  for (const key of keys.filter(isJobKey)) {
+    const state = storedVideo(key) catch () => undefined
+    if (state == undefined || state.tag != "VideoStarted" || state.phase.tag != "VideoReview") continue
+    rows.push({
+      id: ledgerRef(state.terms.wallet, state.terms.ref),
+      wallet: state.terms.wallet,
+      videoRef: state.terms.ref,
+      created: Video.videoStartedAt(state.terms, claimMs),
+      cost: state.terms.maxCharge,
+      status: "pending",
+      kind: "video",
+    })
+  }
+  return rows.sort((left, right) => left.created - right.created)
+}
+
 effect function quote(backend: Provider.VideoBackend | undefined) {
   const wallet = try authenticatedWallet()
   if (wallet == "") return try reply({ error: "Sign in with a Solana wallet." }, 401)
