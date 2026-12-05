@@ -4,24 +4,32 @@ import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import * as Admin from "../../gen/app__admin.effect.vibe"
 import * as Crm from "../../gen/app__admin__crm.effect.vibe"
 import * as Ledger from "../../gen/app__billing__ledger.effect.vibe"
-import * as Operators from "../../gen/app__admin__operators.effect.vibe"
 import * as Referrals from "../../gen/app__admin__referrals.effect.vibe"
 import * as WorkspaceKeys from "../../gen/app__keys.effect.vibe"
 import * as Session from "../../gen/app__session.effect.vibe"
-import { listedOperator, machineStreamRegistration, sessionBoundSse } from "../machines.vibe"
+import { machineStreamRegistration, sessionBoundSse } from "../machines.vibe"
 import { authenticatedSession, authenticatedWallet } from "./session.vibe"
 import { operatorWallets } from "../serve.vibe"
 import { readProviderCreditBalances } from "./admin/provider-credits.vibe"
+import { mayReadAdminWorkspace, mayReadFinanceWorkspace, mayReadSupportWorkspace, operatorRoleOf, type OperatorRole } from "./operator-access.vibe"
 
 const noStore = { "cache-control": "no-store" }
 
 export error BadJson { raw: string }
+
+export interface ReadableMachine<State> {
+  get(): State!!
+  changes: Stream.Stream<State>
+}
 
 interface ScopedMachine<State> {
   get(): State!!
   receive(input: unknown): State!(Crm.NotAnEvent | Crm.Rejected | Referrals.NotAnEvent | Referrals.Rejected)
   changes: Stream.Stream<State>
 }
+
+type Projector<State> = (state: State, wallet: string) => unknown
+type RoleRead = (registry: Admin.Registry, wallet: string) => boolean
 
 function projectReferrals(state: { codes?: { owner: string; code: string }[]; signups?: { wallet: string; code: string }[] }, wallet: string) {
   const codes = (state.codes ?? []).filter((row) => row.owner == wallet)
@@ -38,39 +46,38 @@ function projectCrm(state: { profiles?: { wallet: string }[] }, wallet: string) 
 
 function operatorChanges(admin: Admin.Machine.Shape, wallet: string): Stream.Stream<Admin.Registry | null> {
   return admin.changes.pipe(
-    Stream.mapEffect(effect (state) => listedOperator(try admin.get(), wallet) ? state : null),
+    Stream.mapEffect(effect (state) => mayReadAdminWorkspace(try admin.get(), wallet) ? state : null),
     Stream.changes,
   )
 }
 
-function scopedChanges<State>(admin: Admin.Machine.Shape, machine: ScopedMachine<State>, wallet: string, project: (state: State, wallet: string) => unknown): Stream.Stream<unknown> {
-  const access = admin.changes.pipe(Stream.map((registry) => listedOperator(registry, wallet)), Stream.changes)
+export function roleScopedChanges<State>(admin: Admin.Machine.Shape, machine: ReadableMachine<State>, wallet: string, canReadFull: RoleRead, project: Projector<State>): Stream.Stream<unknown> {
+  const access = admin.changes.pipe(Stream.map((registry) => canReadFull(registry, wallet)), Stream.changes)
   return Stream.zipLatest(machine.changes, access).pipe(
     Stream.mapEffect(effect (item) => {
       const [state] = item
-      return listedOperator(try admin.get(), wallet) ? state : project(state, wallet)
+      return canReadFull(try admin.get(), wallet) ? state : project(state, wallet)
     }),
   )
 }
 
-effect function getScopedState<State>(admin: Admin.Machine.Shape, m: ScopedMachine<State>, project: (state: State, wallet: string) => unknown) {
+effect function getScopedState<State>(admin: Admin.Machine.Shape, m: ScopedMachine<State>, canReadFull: RoleRead, project: Projector<State>) {
   const wallet = try authenticatedWallet()
   if (wallet == "") return try HttpServerResponse.json({ error: "sign in required" }, { status: 401, headers: noStore })
   const state = try m.get()
-  const operator = try operatorRequired(admin)
-  return try HttpServerResponse.json(operator != "" ? state : project(state, wallet), { headers: noStore })
+  return try HttpServerResponse.json(canReadFull(try admin.get(), wallet) ? state : project(state, wallet), { headers: noStore })
 }
 
-effect function getScopedStream<State>(admin: Admin.Machine.Shape, m: ScopedMachine<State>, project: (state: State, wallet: string) => unknown) {
+effect function getScopedStream<State>(admin: Admin.Machine.Shape, m: ScopedMachine<State>, canReadFull: RoleRead, project: Projector<State>) {
   const session = try authenticatedSession()
   const wallet = session.wallet
   if (wallet == "") return try HttpServerResponse.json({ error: "sign in required" }, { status: 401, headers: noStore })
-  return try sessionBoundSse(scopedChanges(admin, m, wallet, project), wallet, session.digest)
+  return try sessionBoundSse(roleScopedChanges(admin, m, wallet, canReadFull, project), wallet, session.digest)
 }
 
 effect function getState(admin: Admin.Machine.Shape) {
-  const operator = try operatorRequired(admin)
-  if (operator == "") return try HttpServerResponse.json({ error: "operator access required" }, { status: 403, headers: noStore })
+  const operator = try operatorWithRoles(admin, ["admin"])
+  if (operator == "") return try HttpServerResponse.json({ error: "administrator access required" }, { status: 403, headers: noStore })
   return try HttpServerResponse.json(try admin.get(), { headers: noStore })
 }
 
@@ -107,15 +114,15 @@ export effect function operatorRole(admin: Admin.Machine.Shape) {
   const wallet = try authenticatedWallet()
   if (wallet == "") return ""
   const registry = try admin.get()
-  const role = Operators.roleOf(registry.ops, wallet)
+  const role = operatorRoleOf(registry, wallet)
   return role == "member" ? "" : role
 }
 
-export effect function operatorWithRoles(admin: Admin.Machine.Shape, roles: readonly string[]) {
+export effect function operatorWithRoles(admin: Admin.Machine.Shape, roles: readonly OperatorRole[]) {
   const wallet = try authenticatedWallet()
   if (wallet == "") return ""
   const registry = try admin.get()
-  return roles.includes(Operators.roleOf(registry.ops, wallet)) ? wallet : ""
+  return roles.includes(operatorRoleOf(registry, wallet)) ? wallet : ""
 }
 
 // spec/app/admin/index.md, "An administrator approves account security actions"
@@ -123,7 +130,7 @@ export effect function recentAdministrator(admin: Admin.Machine.Shape, now: numb
   const session = try authenticatedSession()
   if (session.wallet == "") return { tag: "Denied" as const, status: 401, message: "Sign in required." }
   const registry = try admin.get()
-  if (Operators.roleOf(registry.ops, session.wallet) != "admin") {
+  if (operatorRoleOf(registry, session.wallet) != "admin") {
     return { tag: "Denied" as const, status: 403, message: "Administrator access required." }
   }
   const sessions = try Session.Machine
@@ -157,11 +164,6 @@ effect function postResetSessions(admin: Admin.Machine.Shape) {
   return try HttpServerResponse.json({ ok: true }, { headers: noStore })
 }
 
-export effect function operatorRequired(admin: Admin.Machine.Shape) {
-  const operator = try authenticatedWallet()
-  return listedOperator(try admin.get(), operator) ? operator : ""
-}
-
 effect function postSender(m: Admin.Machine.Shape) {
   const request = try HttpServerRequest.HttpServerRequest
   if (!request.headers["content-type"]?.startsWith("application/json")) {
@@ -174,7 +176,7 @@ effect function postSender(m: Admin.Machine.Shape) {
     return try HttpServerResponse.json({ ok: false, error: "This event is not yours to send." }, { status: 403, headers: noStore })
   }
   const registry = try m.get()
-  const role = Operators.roleOf(registry.ops, operator)
+  const role = operatorRoleOf(registry, operator)
   const bootstrap = registry.ops.roster.length == 0 && input.type == "grant"
   if (role != "admin" && !bootstrap) {
     return try HttpServerResponse.json({ ok: false, error: "administrator access required" }, { status: 403, headers: noStore })
@@ -189,11 +191,11 @@ effect function postSender(m: Admin.Machine.Shape) {
     const status = tag == "NotAnEvent" ? 400 : 409
     return try HttpServerResponse.json({ ok: false, error: tag }, { status, headers: noStore })
   }
-  const listed = Operators.roleOf(sent.success.ops, operator) != "member"
+  const listed = operatorRoleOf(sent.success, operator) != "member"
   return try HttpServerResponse.json(listed ? { ok: true, state: sent.success } : { ok: true }, { headers: noStore })
 }
 
-effect function postOperatorEvent<State>(admin: Admin.Machine.Shape, m: ScopedMachine<State>, project: (state: State, wallet: string) => unknown) {
+effect function postOperatorEvent<State>(admin: Admin.Machine.Shape, m: ScopedMachine<State>, canReadFull: RoleRead, project: Projector<State>) {
   const request = try HttpServerRequest.HttpServerRequest
   if (!request.headers["content-type"]?.startsWith("application/json")) {
     return try HttpServerResponse.json({ error: "send application/json" }, { status: 415, headers: noStore })
@@ -228,31 +230,50 @@ effect function postOperatorEvent<State>(admin: Admin.Machine.Shape, m: ScopedMa
     const status = tag == "NotAnEvent" ? 400 : 409
     return try HttpServerResponse.json({ ok: false, error: tag }, { status, headers: noStore })
   }
-  return try HttpServerResponse.json({ ok: true, state: listedOperator(registry, wallet) ? sent.success : project(sent.success, wallet) }, { headers: noStore })
+  return try HttpServerResponse.json({ ok: true, state: canReadFull(registry, wallet) ? sent.success : project(sent.success, wallet) }, { headers: noStore })
 }
 
 effect function getStream(admin: Admin.Machine.Shape) {
   const session = try authenticatedSession()
-  const operator = try operatorRequired(admin)
-  if (operator == "") return try HttpServerResponse.json({ error: "operator access required" }, { status: 403, headers: noStore })
+  const operator = try operatorWithRoles(admin, ["admin"])
+  if (operator == "") return try HttpServerResponse.json({ error: "administrator access required" }, { status: 403, headers: noStore })
   return try sessionBoundSse(operatorChanges(admin, operator), operator, session.digest)
 }
 
+function overviewAccessFor(role: OperatorRole) {
+  if (role == "admin") return { projections: Admin.joinedKeys.map((joined) => joined.projection), registry: "full" as const }
+  if (role == "support") return { projections: ["support"], registry: "operators" as const }
+  return undefined
+}
+
+function overviewRegistry(registry: Admin.Registry, access: { registry: "full" | "operators" }): Admin.Registry {
+  if (access.registry == "full") return registry
+  return {
+    ops: { roster: registry.ops.roster.filter((operator) => mayReadSupportWorkspace(registry, operator.wallet)) },
+    records: [],
+    audit: [],
+  }
+}
+
 effect function overview(admin: Admin.Machine.Shape) {
-  const operator = try operatorRequired(admin)
-  if (operator == "") {
+  const wallet = try authenticatedWallet()
+  const registry = try admin.get()
+  const access = wallet == "" ? undefined : overviewAccessFor(operatorRoleOf(registry, wallet))
+  if (access == undefined) {
     return try HttpServerResponse.json({ error: "operator access required" }, { status: 403, headers: noStore })
   }
   const kv = try KeyValueStore.KeyValueStore
   const states = {} as Record<string, unknown>
   for (const joined of Admin.joinedKeys) {
+    states[joined.projection] = null
+    if (!access.projections.includes(joined.projection)) continue
     const found = kv.get(joined.storage) catch () => undefined
     states[joined.projection] =
       found === undefined
         ? null
         : (Effect.try({ try: () => JSON.parse(found) as unknown, catch: () => new BadJson({ raw: found }) }) catch () => null)
   }
-  states["registry"] = try admin.get()
+  states["registry"] = overviewRegistry(registry, access)
   return try HttpServerResponse.json(states, { headers: noStore })
 }
 
@@ -326,7 +347,7 @@ effect function postAdjust() {
   }
   const admin = try Admin.Machine
   const registry = try admin.get()
-  if (!["finance", "admin"].includes(Operators.roleOf(registry.ops, operator))) {
+  if (!mayReadFinanceWorkspace(registry, operator)) {
     return try HttpServerResponse.json({ ok: false, error: "finance or administrator access required" }, { status: 403, headers: noStore })
   }
   const raw = request.json catch () => undefined
@@ -440,8 +461,8 @@ export const adminApi = Layer.unwrap(effect {
   try bootstrapOperators(admin)
   return Layer.mergeAll(
     machineStreamRegistration("admin", { visibility: "user", changesFor: (wallet) => operatorChanges(admin, wallet) }),
-    machineStreamRegistration("admin-crm", { visibility: "user", changesFor: (wallet) => scopedChanges(admin, crm, wallet, projectCrm) }),
-    machineStreamRegistration("admin-referrals", { visibility: "user", changesFor: (wallet) => scopedChanges(admin, referrals, wallet, projectReferrals) }),
+    machineStreamRegistration("admin-crm", { visibility: "user", changesFor: (wallet) => roleScopedChanges(admin, crm, wallet, mayReadAdminWorkspace, projectCrm) }),
+    machineStreamRegistration("admin-referrals", { visibility: "user", changesFor: (wallet) => roleScopedChanges(admin, referrals, wallet, mayReadAdminWorkspace, projectReferrals) }),
     HttpRouter.add("POST", "/api/admin/reset-sessions", provideService(postResetSessions(admin), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(16))),
     HttpRouter.add("POST", "/api/admin/adjust", provideService(postAdjust(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(16))),
     HttpRouter.add("GET", "/api/machines/admin", getState(admin)),
@@ -450,12 +471,12 @@ export const adminApi = Layer.unwrap(effect {
     HttpRouter.add("GET", "/api/admin/overview", overview(admin)),
     HttpRouter.add("GET", "/api/admin/provider-credits", getProviderCredits(admin)),
     HttpRouter.add("POST", "/api/admin/revoke-key", provideService(postRevokeCustomerKey(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(16))),
-    HttpRouter.add("GET", "/api/machines/admin-crm", getScopedState(admin, crm, projectCrm)),
-    HttpRouter.add("POST", "/api/machines/admin-crm", provideService(postOperatorEvent(admin, crm, projectCrm), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
-    HttpRouter.add("GET", "/api/machines/admin-crm/stream", getScopedStream(admin, crm, projectCrm)),
-    HttpRouter.add("GET", "/api/machines/admin-referrals", getScopedState(admin, referrals, projectReferrals)),
-    HttpRouter.add("POST", "/api/machines/admin-referrals", provideService(postOperatorEvent(admin, referrals, projectReferrals), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
-    HttpRouter.add("GET", "/api/machines/admin-referrals/stream", getScopedStream(admin, referrals, projectReferrals)),
+    HttpRouter.add("GET", "/api/machines/admin-crm", getScopedState(admin, crm, mayReadAdminWorkspace, projectCrm)),
+    HttpRouter.add("POST", "/api/machines/admin-crm", provideService(postOperatorEvent(admin, crm, mayReadAdminWorkspace, projectCrm), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
+    HttpRouter.add("GET", "/api/machines/admin-crm/stream", getScopedStream(admin, crm, mayReadAdminWorkspace, projectCrm)),
+    HttpRouter.add("GET", "/api/machines/admin-referrals", getScopedState(admin, referrals, mayReadAdminWorkspace, projectReferrals)),
+    HttpRouter.add("POST", "/api/machines/admin-referrals", provideService(postOperatorEvent(admin, referrals, mayReadAdminWorkspace, projectReferrals), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
+    HttpRouter.add("GET", "/api/machines/admin-referrals/stream", getScopedStream(admin, referrals, mayReadAdminWorkspace, projectReferrals)),
   )
 })
 

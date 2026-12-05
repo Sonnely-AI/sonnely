@@ -3,9 +3,10 @@ import * as Result from "effect/Result"
 import { Machine, stored } from "../../gen/app__support.effect.vibe"
 import * as Admin from "../../gen/app__admin.effect.vibe"
 import type { Tickets } from "../../gen/app__support.ts"
-import { machineRegistration, sessionBoundSse } from "../machines.vibe"
+import { machineStreamRegistration, sessionBoundSse } from "../machines.vibe"
 import "../support-model.ts"
-import { operatorRequired, operatorWithRoles } from "./admin.vibe"
+import { operatorWithRoles, roleScopedChanges } from "./admin.vibe"
+import { mayReadSupportWorkspace } from "./operator-access.vibe"
 import { authenticatedSession, authenticatedWallet } from "./session.vibe"
 
 const noStore = { "cache-control": "no-store" }
@@ -22,7 +23,7 @@ effect function getState(admin: Admin.Machine.Shape, m: Machine.Shape) {
   const wallet = try authenticatedWallet()
   if (wallet == "") return try HttpServerResponse.json({ error: "sign in required" }, { status: 401, headers: noStore })
   const state = try m.get()
-  const operator = try operatorRequired(admin)
+  const operator = try operatorWithRoles(admin, ["support", "admin"])
   return try HttpServerResponse.json(operator != "" ? state : project(state, wallet), { headers: noStore })
 }
 
@@ -30,11 +31,7 @@ effect function getState(admin: Admin.Machine.Shape, m: Machine.Shape) {
 effect function getStream(admin: Admin.Machine.Shape, m: Machine.Shape) {
   const { wallet, digest } = try authenticatedSession()
   if (wallet == "") return try HttpServerResponse.json({ error: "sign in required" }, { status: 401, headers: noStore })
-  const access = admin.changes.pipe(Stream.map((registry) => Admin.isOperator(registry, wallet)), Stream.changes)
-  const states = Stream.mapEffect(Stream.zipLatest(m.changes, access), effect ([state]) => {
-    return Admin.isOperator(try admin.get(), wallet) ? state : project(state, wallet)
-  })
-  return try sessionBoundSse(states, wallet, digest)
+  return try sessionBoundSse(roleScopedChanges(admin, m, wallet, mayReadSupportWorkspace, project), wallet, digest)
 }
 
 const customerEvents = ["open", "reply"]
@@ -53,7 +50,7 @@ effect function postEvent(admin: Admin.Machine.Shape, m: Machine.Shape) {
   }
   const bound = input as Record<string, unknown>
   bound["now"] = try Clock.currentTimeMillis
-  let operator = try operatorRequired(admin)
+  let operator = try operatorWithRoles(admin, ["support", "admin"])
   if (staffEvents.includes(input.type as string)) {
     const staff = try operatorWithRoles(admin, ["support", "admin"])
     if (staff == "") return try HttpServerResponse.json({ ok: false, error: "support or administrator access required" }, { status: 403, headers: noStore })
@@ -85,7 +82,7 @@ export const supportApi = Layer.unwrap(effect {
     HttpRouter.add("GET", "/api/machines/support", getState(admin, queue)),
     HttpRouter.add("POST", "/api/machines/support", provideService(postEvent(admin, queue), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
     HttpRouter.add("GET", "/api/machines/support/stream", getStream(admin, queue)),
-    machineRegistration("support", queue, { visibility: "user", project }),
+    machineStreamRegistration("support", { visibility: "user", changesFor: (wallet) => roleScopedChanges(admin, queue, wallet, mayReadSupportWorkspace, project) }),
   )
 })
 
