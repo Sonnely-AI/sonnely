@@ -227,6 +227,24 @@ function ProjectBudgetFields({ project }: { project?: Project }) {
   );
 }
 
+function ProjectKeyFields({ now }: { now: number }) {
+  return (
+    <>
+      <label className={teamLabel}>
+        Key name
+        <Input name="name" maxLength={60} required />
+      </label>
+      <MoneyInput label="Lifetime key cap in USD" name="cap" />
+      <MoneyInput label="Daily key cap in USD" name="dailyCap" />
+      <label className={teamLabel}>
+        Expires at end of day UTC
+        <Input name="expiresOn" type="date" min={day(now)} />
+      </label>
+      <KeyScopeFields />
+    </>
+  );
+}
+
 function ProjectWorkspace({
   project,
   actor,
@@ -251,6 +269,7 @@ function ProjectWorkspace({
   run: RunAction;
 }) {
   const [newKey, setNewKey] = useState<string>();
+  const [keyFailure, setKeyFailure] = useState("");
   const canManage = role !== "Member" && !project.archived;
   const projectKeys = keys.filter((key) => key.project === project.id && key.status === "Active");
   const requests = entries.filter((entry) => entry.project === project.id).slice(0, 30);
@@ -264,7 +283,12 @@ function ProjectWorkspace({
     const dailyCap = money(fields, "dailyCap");
     const expiresOn = field(fields, "expiresOn");
     const scopes = fields.getAll("scopes").filter((value): value is string => typeof value === "string");
-    if (!name || cap === null || dailyCap === null || scopes.length === 0) return;
+    if (!name || cap === null || dailyCap === null) return;
+    if (scopes.length === 0) {
+      setKeyFailure("Choose at least one endpoint scope.");
+      return;
+    }
+    setKeyFailure("");
     const full = secret();
     const hash = await sha256(full);
     run(
@@ -356,22 +380,13 @@ function ProjectWorkspace({
       </Section>
       {role !== "Member" && (
         <Section title="Project API keys">
+          {keyFailure && <Alert variant="destructive">{keyFailure}</Alert>}
           {canManage && (
-            <details data-teams-part="disclosure" className={teamDisclosure}>
+            <details key={newKey ?? "draft"} data-teams-part="disclosure" className={teamDisclosure}>
               <summary className={teamSummary}>New project key</summary>
               <div data-teams-part="disclosure-body" className="grid gap-[0.85rem] p-[0.9rem] [&>button]:justify-self-start">
                 <FieldForm label="Create project key" pending={pending} submit={(fields) => void createKey(fields)}>
-                  <label className={teamLabel}>
-                    Key name
-                    <Input name="name" maxLength={60} required />
-                  </label>
-                  <MoneyInput label="Lifetime key cap in USD" name="cap" />
-                  <MoneyInput label="Daily key cap in USD" name="dailyCap" />
-                  <label className={teamLabel}>
-                    Expires at end of day UTC
-                    <Input name="expiresOn" type="date" min={day(now)} />
-                  </label>
-                  <KeyScopeFields />
+                  <ProjectKeyFields now={now} />
                 </FieldForm>
               </div>
             </details>
