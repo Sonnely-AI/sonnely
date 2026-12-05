@@ -204,20 +204,21 @@ function budgetFor(budget: Budget, kind: PrincipalKind): number {
 effect function meteredPrincipals(request: HttpServerRequest.HttpServerRequest, kinds: readonly PrincipalKind[]) {
   const principals: { kind: PrincipalKind; id: string }[] = []
   if (kinds.includes("ip")) principals.push({ kind: "ip", id: clientIp(request.headers, request.remoteAddress) })
-  let bearer: { id: string; wallet: string; active: boolean } | undefined = undefined
+  let bearer: { id: string; wallet: string; recognized: boolean } | undefined = undefined
   const authorization = request.headers["authorization"] ?? ""
   if ((kinds.includes("key") || kinds.includes("wallet")) && authorization.startsWith("Bearer ")) {
     const id = bearerTokenHash(authorization.slice(7))
     const keys = try WorkspaceKeys.Machine
     const key = (try keys.get()).keys.find((candidate) => candidate.hash == id)
     const now = try Clock.currentTimeMillis
-    if (key != undefined && key.status == "Active" && (key.expiresAt == 0 || key.expiresAt > now)) {
-      bearer = { id, wallet: key.wallet, active: true }
+    if (key != undefined) {
+      const active = key.status == "Active" && (key.expiresAt == 0 || key.expiresAt > now)
+      bearer = { id, wallet: active ? key.wallet : "", recognized: true }
     } else {
-      bearer = { id, wallet: "", active: false }
+      bearer = { id, wallet: "", recognized: false }
     }
   }
-  if (kinds.includes("key") && bearer?.active == true) principals.push({ kind: "key", id: bearer.id })
+  if (kinds.includes("key") && bearer?.recognized == true) principals.push({ kind: "key", id: bearer.id })
   if (kinds.includes("wallet")) {
     let wallet = bearer?.wallet ?? ""
     if (wallet == "") wallet = try authenticatedWallet()

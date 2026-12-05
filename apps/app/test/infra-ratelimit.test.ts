@@ -84,6 +84,7 @@ function makeApi() {
     HttpRouter.add("POST", "/api/sonnely/v1/responses", ok),
     HttpRouter.add("POST", "/api/sonnely/v1/images/generations", ok),
     HttpRouter.add("GET", "/api/sonnely/v1/realtime", ok),
+    HttpRouter.add("GET", "/api/sonnely/v1/key", ok),
     HttpRouter.add("POST", "/api/sonnely/batch", ok),
     HttpRouter.add("POST", "/api/sonnely/batch/chat", ok),
     HttpRouter.add("POST", "/api/console/chat/stream", ok),
@@ -297,12 +298,13 @@ describe("rate limiting", () => {
     expect(refused.status).toBe(429);
   });
 
-  it("does not spend wallet quota for a revoked key", async () => {
+  it("throttles revoked keys by key without spending wallet quota", async () => {
     const handler = makeApi();
     const ip = "203.0.113.40";
-    for (let attempt = 0; attempt < 60; attempt++) await handler(post("/api/sonnely/v1/chat/completions", ip, undefined, keyTokenRevoked));
-    const activeKey = await handler(post("/api/sonnely/v1/chat/completions", ip, undefined, keyTokenA));
-    expect(activeKey.status).toBe(200);
+    for (let attempt = 0; attempt < 120; attempt++) await handler(request("GET", "/api/sonnely/v1/key", ip, undefined, keyTokenRevoked));
+    const revokedKey = await handler(request("GET", "/api/sonnely/v1/key", ip, undefined, keyTokenRevoked));
+    const activeKey = await handler(request("GET", "/api/sonnely/v1/key", ip, undefined, keyTokenA));
+    expect({ revokedKey: revokedKey.status, activeKey: activeKey.status }).toEqual({ revokedKey: 429, activeKey: 200 });
   });
 
   it("throttles usage exports in their own wallet budget", async () => {
