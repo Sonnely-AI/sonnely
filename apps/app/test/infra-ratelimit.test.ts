@@ -1,9 +1,11 @@
-// spec/app/session.md, "Story: Sign in with a wallet"; spec/app/billing/deposits.md, "Story: Open a payment intent"
+// spec/app/session.md, "Story: Sign in with a wallet"; spec/app/billing/deposits.md, "Story: Open a payment intent"; spec/app/gateway/requests.md, "Story: Serve a metered completion"; spec/app/usage.md, "Story: Meter a request"
 import { Layer, Scheduler } from "effect";
 import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http";
 import { afterEach, describe, expect, it } from "vitest";
 import { ratelimitApi } from "../src/api/ratelimit.vibe";
 import * as Session from "../gen/app__session.effect.vibe";
+import * as WorkspaceKeys from "../gen/app__keys.effect.vibe";
+import { bearerTokenHash } from "../src/api/credentials.ts";
 import { sessionDigest } from "../src/api/session/signin.ts";
 
 const cleanups: Array<() => void | Promise<void>> = [];
@@ -11,6 +13,41 @@ const walletA = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
 const walletB = "DjVE6JNiYq52M37YLBjLvDSMaVG9eRQFRkPRCPwdJnn";
 const tokenA = "rate-limit-session-a";
 const tokenB = "rate-limit-session-b";
+const keyTokenA = "rate-limit-key-a";
+const keyTokenB = "rate-limit-key-b";
+const keyTokenOtherWallet = "rate-limit-key-other-wallet";
+
+function workspaceKey(id: string, token: string, wallet: string): WorkspaceKeys.Key {
+  return {
+    id,
+    label: id,
+    prefix: "sonnely_live_" + id,
+    hash: bearerTokenHash(token),
+    wallet,
+    project: "",
+    scopes: ["inference", "batch"],
+    cap: 0,
+    dailyCap: 0,
+    expiresAt: 0,
+    status: "Active",
+    createdAt: 1,
+    lastUsedAt: 0,
+    spent: 0,
+    dayKey: "",
+    daySpent: 0,
+  };
+}
+
+function keysLayer() {
+  return WorkspaceKeys.machine({
+    keys: [
+      workspaceKey("key-a", keyTokenA, walletA),
+      workspaceKey("key-b", keyTokenB, walletA),
+      workspaceKey("key-other-wallet", keyTokenOtherWallet, walletB),
+    ],
+    refundRefs: [],
+  });
+}
 
 function sessionLayer() {
   const expiresAt = Date.now() + 60_000;
@@ -29,6 +66,7 @@ function makeApi() {
   const routes = Layer.mergeAll(
     ratelimitApi,
     sessionLayer(),
+    keysLayer(),
     HttpRouter.add("POST", "/api/session/challenge", ok),
     HttpRouter.add("POST", "/api/session/verify", ok),
     HttpRouter.add("POST", "/api/billing/deposits", ok),
@@ -37,6 +75,16 @@ function makeApi() {
     HttpRouter.add("POST", "/api/machines/console", ok),
     HttpRouter.add("POST", "/api/session/referral", ok),
     HttpRouter.add("GET", "/api/machines/site", ok),
+    HttpRouter.add("POST", "/api/sonnely/v1/chat/completions", ok),
+    HttpRouter.add("POST", "/api/sonnely/v1/embeddings", ok),
+    HttpRouter.add("POST", "/api/sonnely/v1/images/generations", ok),
+    HttpRouter.add("GET", "/api/sonnely/v1/realtime", ok),
+    HttpRouter.add("POST", "/api/sonnely/batch", ok),
+    HttpRouter.add("POST", "/api/sonnely/batch/chat", ok),
+    HttpRouter.add("POST", "/api/console/chat/stream", ok),
+    HttpRouter.add("POST", "/api/console/chat/reply", ok),
+    HttpRouter.add("POST", "/api/console/playground/embeddings", ok),
+    HttpRouter.add("GET", "/api/sonnely/usage-max", ok),
   );
   const appLayer = routes.pipe(
     Layer.provide(HttpServer.layerServices),
@@ -47,11 +95,16 @@ function makeApi() {
   return app.handler;
 }
 
-function post(path: string, ip?: string, token?: string) {
+function request(method: string, path: string, ip?: string, token?: string, bearer?: string) {
   const headers: Record<string, string> = {};
   if (ip != undefined) headers["x-forwarded-for"] = ip;
   if (token != undefined) headers.cookie = "sonnely_session=" + token;
-  return new Request("http://localhost" + path, { method: "POST", headers });
+  if (bearer != undefined) headers.authorization = "Bearer " + bearer;
+  return new Request("http://localhost" + path, { method, headers });
+}
+
+function post(path: string, ip?: string, token?: string, bearer?: string) {
+  return request("POST", path, ip, token, bearer);
 }
 
 afterEach(async () => {
@@ -148,5 +201,84 @@ describe("rate limiting", () => {
     const sameIp = await handler(post("/api/billing/intents/quote", ip));
     const otherIp = await handler(post("/api/billing/intents/quote", "203.0.113.24"));
     expect({ sameIp: sameIp.status, otherIp: otherIp.status }).toEqual({ sameIp: 429, otherIp: 200 });
+  });
+
+  it("throttles metered inference by bearer key across source addresses", async () => {
+    const handler = makeApi();
+    const unknownKey = "rate-limit-unknown-key";
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const response = await handler(post("/api/sonnely/v1/chat/completions", attempt % 2 == 0 ? "203.0.113.30" : "203.0.113.31", undefined, unknownKey));
+      if (response.status != 200) throw new Error("attempt " + attempt + " was throttled early: " + response.status);
+    }
+    const refused = await handler(post("/api/sonnely/v1/chat/completions", "203.0.113.32", undefined, unknownKey));
+    const otherKey = await handler(post("/api/sonnely/v1/chat/completions", "203.0.113.32", undefined, "rate-limit-other-unknown-key"));
+    const body = await refused.json() as { error?: { message?: string; type?: string } };
+    expect({
+      status: refused.status,
+      retryAfter: refused.headers.get("retry-after") != null,
+      body,
+      otherKey: otherKey.status,
+    }).toEqual({
+      status: 429,
+      retryAfter: true,
+      body: { error: { message: "Too many requests.", type: "rate_limit_error" } },
+      otherKey: 200,
+    });
+  });
+
+  it("throttles metered inference by owning wallet across keys", async () => {
+    const handler = makeApi();
+    const ip = "203.0.113.33";
+    for (let attempt = 0; attempt < 15; attempt++) {
+      await handler(post("/api/sonnely/v1/chat/completions", ip, undefined, keyTokenA));
+      await handler(post("/api/sonnely/v1/chat/completions", ip, undefined, keyTokenB));
+    }
+    const sameWallet = await handler(post("/api/sonnely/v1/chat/completions", ip, undefined, keyTokenA));
+    const otherWallet = await handler(post("/api/sonnely/v1/chat/completions", ip, undefined, keyTokenOtherWallet));
+    expect({ sameWallet: sameWallet.status, otherWallet: otherWallet.status }).toEqual({ sameWallet: 429, otherWallet: 200 });
+  });
+
+  it("shares one weighted inference budget across endpoint cost classes", async () => {
+    const handler = makeApi();
+    const ip = "203.0.113.34";
+    for (let attempt = 0; attempt < 15; attempt++) {
+      const response = await handler(post("/api/sonnely/v1/images/generations", ip, undefined, keyTokenA));
+      if (response.status != 200) throw new Error("attempt " + attempt + " was throttled early: " + response.status);
+    }
+    const refused = await handler(post("/api/sonnely/v1/embeddings", ip, undefined, keyTokenA));
+    const exportRead = await handler(request("GET", "/api/sonnely/usage-max", ip, tokenA));
+    expect({ inference: refused.status, exportRead: exportRead.status }).toEqual({ inference: 429, exportRead: 200 });
+  });
+
+  it("throttles console streaming and replies in the same wallet inference budget", async () => {
+    const handler = makeApi();
+    const ip = "203.0.113.35";
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const response = await handler(post("/api/console/chat/stream", ip, tokenA));
+      if (response.status != 200) throw new Error("attempt " + attempt + " was throttled early: " + response.status);
+    }
+    const reply = await handler(post("/api/console/chat/reply", ip, tokenA));
+    const otherWallet = await handler(post("/api/console/chat/stream", ip, tokenB));
+    expect({ reply: reply.status, otherWallet: otherWallet.status }).toEqual({ reply: 429, otherWallet: 200 });
+  });
+
+  it("keeps batch control separate from metered batch inference", async () => {
+    const handler = makeApi();
+    const ip = "203.0.113.36";
+    const bearer = "rate-limit-batch-control-key";
+    for (let attempt = 0; attempt < 30; attempt++) await handler(post("/api/sonnely/batch", ip, undefined, bearer));
+    const control = await handler(post("/api/sonnely/batch", ip, undefined, bearer));
+    const inference = await handler(post("/api/sonnely/batch/chat", ip, undefined, bearer));
+    expect({ control: control.status, inference: inference.status }).toEqual({ control: 429, inference: 200 });
+  });
+
+  it("throttles usage exports in their own wallet budget", async () => {
+    const handler = makeApi();
+    const ip = "203.0.113.37";
+    for (let attempt = 0; attempt < 12; attempt++) await handler(request("GET", "/api/sonnely/usage-max", ip, tokenA));
+    const refused = await handler(request("GET", "/api/sonnely/usage-max", ip, tokenA));
+    const inference = await handler(post("/api/console/chat/reply", ip, tokenA));
+    const otherWallet = await handler(request("GET", "/api/sonnely/usage-max", ip, tokenB));
+    expect({ refused: refused.status, inference: inference.status, otherWallet: otherWallet.status }).toEqual({ refused: 429, inference: 200, otherWallet: 200 });
   });
 });

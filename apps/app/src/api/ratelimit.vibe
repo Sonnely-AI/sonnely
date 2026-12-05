@@ -1,4 +1,6 @@
 import type * as Types from "effect/Types"
+import * as WorkspaceKeys from "../../gen/app__keys.effect.vibe"
+import { bearerTokenHash } from "./credentials.ts"
 import { authenticatedWallet } from "./session.vibe"
 
 const windowMs = 60_000
@@ -9,25 +11,121 @@ const videoStatusAttempts = 40
 const machineWriteAttempts = 120
 
 interface Bucket {
+  kind: "single"
   name: string
   attempts: number
   walletAware: boolean
 }
 
-function bucketFor(method: string, path: string): Bucket | undefined {
+type PrincipalKind = "ip" | "wallet" | "key"
+
+interface CostClass {
+  name: string
+  cost: number
+}
+
+interface Budget {
+  name: string
+  key: number
+  wallet: number
+  ip: number
+}
+
+interface Metered {
+  kind: "metered"
+  budget: Budget
+  costClass: CostClass
+  principals: readonly PrincipalKind[]
+}
+
+type RouteLimit = Bucket | Metered
+
+const inferenceStandard: CostClass = { name: "inference-standard", cost: 1 }
+const inferenceStream: CostClass = { name: "inference-stream", cost: 2 }
+const inferenceHeavy: CostClass = { name: "inference-heavy", cost: 4 }
+const inferenceRealtime: CostClass = { name: "inference-realtime", cost: 6 }
+const controlCost: CostClass = { name: "control", cost: 1 }
+const exportCost: CostClass = { name: "usage-export", cost: 1 }
+const metadataCost: CostClass = { name: "metadata", cost: 1 }
+
+const inferenceBudget: Budget = { name: "inference", key: 60, wallet: 60, ip: 180 }
+const batchControlBudget: Budget = { name: "batch-control", key: 30, wallet: 30, ip: 90 }
+const usageExportBudget: Budget = { name: "usage-export", key: 12, wallet: 12, ip: 30 }
+const metadataBudget: Budget = { name: "gateway-metadata", key: 120, wallet: 120, ip: 240 }
+
+const bearerPrincipals: readonly PrincipalKind[] = ["key", "wallet", "ip"]
+const sessionPrincipals: readonly PrincipalKind[] = ["wallet", "ip"]
+
+interface MeteredRoute {
+  method: string
+  path: string
+  costClass: CostClass
+  budget: Budget
+  principals: readonly PrincipalKind[]
+}
+
+const meteredRoutes: MeteredRoute[] = [
+  { method: "POST", path: "/api/sonnely/v1/chat/completions", costClass: inferenceStream, budget: inferenceBudget, principals: bearerPrincipals },
+  { method: "POST", path: "/api/sonnely/v1/embeddings", costClass: inferenceStandard, budget: inferenceBudget, principals: bearerPrincipals },
+  { method: "POST", path: "/api/sonnely/v1/rerank", costClass: inferenceStandard, budget: inferenceBudget, principals: bearerPrincipals },
+  { method: "POST", path: "/api/sonnely/v1/responses", costClass: inferenceStream, budget: inferenceBudget, principals: bearerPrincipals },
+  { method: "POST", path: "/api/sonnely/v1/redact", costClass: inferenceStandard, budget: inferenceBudget, principals: bearerPrincipals },
+  { method: "POST", path: "/api/sonnely/v1/systemone", costClass: inferenceStandard, budget: inferenceBudget, principals: bearerPrincipals },
+  { method: "POST", path: "/api/sonnely/v1/images/generations", costClass: inferenceHeavy, budget: inferenceBudget, principals: bearerPrincipals },
+  { method: "POST", path: "/api/sonnely/v1/images/edits", costClass: inferenceHeavy, budget: inferenceBudget, principals: bearerPrincipals },
+  { method: "POST", path: "/api/sonnely/v1/audio/speech", costClass: inferenceHeavy, budget: inferenceBudget, principals: bearerPrincipals },
+  { method: "POST", path: "/api/sonnely/v1/audio/transcriptions", costClass: inferenceHeavy, budget: inferenceBudget, principals: bearerPrincipals },
+  { method: "POST", path: "/api/sonnely/v1/audio/translations", costClass: inferenceHeavy, budget: inferenceBudget, principals: bearerPrincipals },
+  { method: "POST", path: "/api/sonnely/v1/convert/file", costClass: inferenceHeavy, budget: inferenceBudget, principals: bearerPrincipals },
+  { method: "GET", path: "/api/sonnely/v1/realtime", costClass: inferenceRealtime, budget: inferenceBudget, principals: bearerPrincipals },
+  { method: "POST", path: "/api/sonnely/batch/chat", costClass: inferenceStandard, budget: inferenceBudget, principals: bearerPrincipals },
+  { method: "POST", path: "/api/console/chat/reply", costClass: inferenceStandard, budget: inferenceBudget, principals: sessionPrincipals },
+  { method: "POST", path: "/api/console/chat/stream", costClass: inferenceStream, budget: inferenceBudget, principals: sessionPrincipals },
+  { method: "POST", path: "/api/console/playground/responses", costClass: inferenceStream, budget: inferenceBudget, principals: sessionPrincipals },
+  { method: "POST", path: "/api/console/playground/embeddings", costClass: inferenceStandard, budget: inferenceBudget, principals: sessionPrincipals },
+  { method: "POST", path: "/api/console/playground/rerank", costClass: inferenceStandard, budget: inferenceBudget, principals: sessionPrincipals },
+  { method: "POST", path: "/api/console/playground/redact", costClass: inferenceStandard, budget: inferenceBudget, principals: sessionPrincipals },
+  { method: "POST", path: "/api/console/playground/systemone", costClass: inferenceStandard, budget: inferenceBudget, principals: sessionPrincipals },
+  { method: "POST", path: "/api/console/playground/images/generations", costClass: inferenceHeavy, budget: inferenceBudget, principals: sessionPrincipals },
+  { method: "POST", path: "/api/console/playground/images/edits", costClass: inferenceHeavy, budget: inferenceBudget, principals: sessionPrincipals },
+  { method: "POST", path: "/api/console/playground/audio/speech", costClass: inferenceHeavy, budget: inferenceBudget, principals: sessionPrincipals },
+  { method: "POST", path: "/api/console/playground/audio/transcriptions", costClass: inferenceHeavy, budget: inferenceBudget, principals: sessionPrincipals },
+  { method: "POST", path: "/api/console/playground/audio/translations", costClass: inferenceHeavy, budget: inferenceBudget, principals: sessionPrincipals },
+  { method: "POST", path: "/api/console/playground/convert/file", costClass: inferenceHeavy, budget: inferenceBudget, principals: sessionPrincipals },
+  { method: "POST", path: "/api/sonnely/batch", costClass: controlCost, budget: batchControlBudget, principals: bearerPrincipals },
+  { method: "GET", path: "/api/sonnely/batch", costClass: controlCost, budget: batchControlBudget, principals: bearerPrincipals },
+  { method: "DELETE", path: "/api/sonnely/batch", costClass: controlCost, budget: batchControlBudget, principals: bearerPrincipals },
+  { method: "POST", path: "/api/sonnely/batch/interrupt", costClass: controlCost, budget: batchControlBudget, principals: bearerPrincipals },
+  { method: "GET", path: "/api/sonnely/usage-max", costClass: exportCost, budget: usageExportBudget, principals: sessionPrincipals },
+  { method: "POST", path: "/api/sonnely/usage-max", costClass: exportCost, budget: usageExportBudget, principals: sessionPrincipals },
+  { method: "GET", path: "/api/sonnely/v1/models", costClass: metadataCost, budget: metadataBudget, principals: bearerPrincipals },
+  { method: "GET", path: "/api/sonnely/v1/provider-models", costClass: metadataCost, budget: metadataBudget, principals: bearerPrincipals },
+  { method: "GET", path: "/api/sonnely/v1/key", costClass: metadataCost, budget: metadataBudget, principals: bearerPrincipals },
+]
+
+function bucketFor(method: string, path: string): RouteLimit | undefined {
   if (method == "GET" && /^\/api\/consumer\/video\/jobs\/[^/]+$/.test(path)) {
-    return { name: "video-status", attempts: videoStatusAttempts, walletAware: true }
+    return { kind: "single", name: "video-status", attempts: videoStatusAttempts, walletAware: true }
   }
-  if (method != "POST") return undefined
-  if (path == "/api/consumer/video/age") return { name: "video-age-confirmation", attempts: sessionAttempts, walletAware: true }
-  if (path == "/api/consumer/video/quote") return { name: "video-quote", attempts: intentQuoteAttempts, walletAware: true }
-  if (path == "/api/consumer/video/jobs") return { name: "video-order", attempts: sessionAttempts, walletAware: true }
-  if (path == "/api/session/challenge") return { name: "session-challenge", attempts: sessionAttempts, walletAware: false }
-  if (path == "/api/session/verify") return { name: "session-verify", attempts: sessionAttempts, walletAware: false }
-  if (path == "/api/billing/intents/quote") return { name: "billing-intents-quote", attempts: intentQuoteAttempts, walletAware: true }
-  if (path.startsWith("/api/billing/deposits")) return { name: "billing-deposits", attempts: sessionAttempts, walletAware: true }
-  if (path.startsWith("/api/machines/") || path == "/api/session/referral") {
-    return { name: "machine-write", attempts: machineWriteAttempts, walletAware: true }
+  if (method == "POST") {
+    if (path == "/api/consumer/video/age") return { kind: "single", name: "video-age-confirmation", attempts: sessionAttempts, walletAware: true }
+    if (path == "/api/consumer/video/quote") return { kind: "single", name: "video-quote", attempts: intentQuoteAttempts, walletAware: true }
+    if (path == "/api/consumer/video/jobs") return { kind: "single", name: "video-order", attempts: sessionAttempts, walletAware: true }
+    if (path == "/api/session/challenge") return { kind: "single", name: "session-challenge", attempts: sessionAttempts, walletAware: false }
+    if (path == "/api/session/verify") return { kind: "single", name: "session-verify", attempts: sessionAttempts, walletAware: false }
+    if (path == "/api/billing/intents/quote") return { kind: "single", name: "billing-intents-quote", attempts: intentQuoteAttempts, walletAware: true }
+    if (path.startsWith("/api/billing/deposits")) return { kind: "single", name: "billing-deposits", attempts: sessionAttempts, walletAware: true }
+    if (path.startsWith("/api/machines/") || path == "/api/session/referral") {
+      return { kind: "single", name: "machine-write", attempts: machineWriteAttempts, walletAware: true }
+    }
+  }
+  const metered = meteredRoutes.find((route) => route.method == method && route.path == path)
+  if (metered != undefined) return { kind: "metered", budget: metered.budget, costClass: metered.costClass, principals: metered.principals }
+  if ((method == "POST" || method == "GET") && path.startsWith("/api/sonnely/v1/")) {
+    return { kind: "metered", budget: inferenceBudget, costClass: inferenceStandard, principals: bearerPrincipals }
+  }
+  if (method == "POST" && path.startsWith("/api/console/playground/")) {
+    return { kind: "metered", budget: inferenceBudget, costClass: inferenceStandard, principals: sessionPrincipals }
   }
   return undefined
 }
@@ -47,7 +145,7 @@ interface Window {
   count: number
 }
 
-function throttle(windows: Map<string, Window>, key: string, now: number) {
+function throttle(windows: Map<string, Window>, key: string, now: number, cost: number) {
   const current = windows.get(key)
   if (current == undefined || now - current.start >= windowMs) {
     if (current == undefined && windows.size >= maxEntries) {
@@ -60,32 +158,78 @@ function throttle(windows: Map<string, Window>, key: string, now: number) {
         windows.delete(oldest.value)
       }
     }
-    windows.set(key, { start: now, count: 1 })
-    return { count: 1, retryAfterSeconds: 0 }
+    windows.set(key, { start: now, count: cost })
+    return { count: cost, retryAfterSeconds: Math.ceil(windowMs / 1000) }
   }
-  current.count += 1
+  current.count += cost
   return { count: current.count, retryAfterSeconds: Math.ceil((current.start + windowMs - now) / 1000) }
+}
+
+function budgetFor(budget: Budget, kind: PrincipalKind): number {
+  if (kind == "key") return budget.key
+  if (kind == "wallet") return budget.wallet
+  return budget.ip
+}
+
+effect function meteredPrincipals(request: HttpServerRequest.HttpServerRequest, kinds: readonly PrincipalKind[]) {
+  const principals: { kind: PrincipalKind; id: string }[] = []
+  if (kinds.includes("ip")) principals.push({ kind: "ip", id: clientIp(request.headers, request.remoteAddress) })
+  let bearer: { id: string; wallet: string } | undefined = undefined
+  const authorization = request.headers["authorization"] ?? ""
+  if ((kinds.includes("key") || kinds.includes("wallet")) && authorization.startsWith("Bearer ")) {
+    const id = bearerTokenHash(authorization.slice(7))
+    const keys = try WorkspaceKeys.Machine
+    const key = (try keys.get()).keys.find((candidate) => candidate.hash == id)
+    bearer = { id, wallet: key?.wallet ?? "" }
+  }
+  if (kinds.includes("key") && bearer != undefined) principals.push({ kind: "key", id: bearer.id })
+  if (kinds.includes("wallet")) {
+    let wallet = bearer?.wallet ?? ""
+    if (wallet == "") wallet = try authenticatedWallet()
+    if (wallet != "") principals.push({ kind: "wallet", id: wallet })
+  }
+  return principals
+}
+
+effect function limited(path: string, retryAfterSeconds: number) {
+  const payload = path.startsWith("/api/sonnely/v1/") || path.startsWith("/api/sonnely/batch")
+    ? { error: { message: "Too many requests.", type: "rate_limit_error" } }
+    : path.startsWith("/api/sonnely/") || path.startsWith("/api/console/")
+      ? { error: "Too many requests." }
+      : { ok: false, error: "Too many requests." }
+  return try HttpServerResponse.json(payload, {
+    status: 429,
+    headers: { "cache-control": "no-store", "retry-after": String(retryAfterSeconds) },
+  })
 }
 
 export const ratelimitApi = HttpRouter.middleware(effect {
   const windows = new Map<string, Window>()
   return (next: HttpServerResponse.HttpServerResponse!Types.unhandled) => effect {
     const request = try HttpServerRequest.HttpServerRequest
-    const bucket = bucketFor(request.method, (request.url.split("?")[0] ?? ""))
-    if (bucket == undefined) return try next
+    const path = request.url.split("?")[0] ?? ""
+    const route = bucketFor(request.method, path)
+    if (route == undefined) return try next
     const now = try Clock.currentTimeMillis
-    let principal = "ip:" + clientIp(request.headers, request.remoteAddress)
-    if (bucket.walletAware) {
-      const wallet = try authenticatedWallet()
-      if (wallet != "") principal = "wallet:" + wallet
+    if (route.kind == "single") {
+      let principal = "ip:" + clientIp(request.headers, request.remoteAddress)
+      if (route.walletAware) {
+        const wallet = try authenticatedWallet()
+        if (wallet != "") principal = "wallet:" + wallet
+      }
+      const outcome = throttle(windows, route.name + "|" + principal, now, 1)
+      if (outcome.count > route.attempts) return try limited(path, outcome.retryAfterSeconds)
+      return try next
     }
-    const outcome = throttle(windows, bucket.name + "|" + principal, now)
-    if (outcome.count > bucket.attempts) {
-      return try HttpServerResponse.json({ ok: false, error: "Too many requests." }, {
-        status: 429,
-        headers: { "cache-control": "no-store", "retry-after": String(outcome.retryAfterSeconds) },
-      })
+    let retryAfterSeconds = 0
+    let refused = false
+    for (const principal of try meteredPrincipals(request, route.principals)) {
+      const attempts = budgetFor(route.budget, principal.kind)
+      const outcome = throttle(windows, route.budget.name + "|" + principal.kind + ":" + principal.id, now, route.costClass.cost)
+      retryAfterSeconds = Math.max(retryAfterSeconds, outcome.retryAfterSeconds)
+      if (outcome.count > attempts) refused = true
     }
+    if (refused) return try limited(path, retryAfterSeconds)
     return try next
   }
 }, { global: true })
