@@ -10,7 +10,7 @@ import type { Key } from "../../../../gen/app__keys.ts";
 import type { Row, Status } from "../../../../gen/app__usage.ts";
 import { reconnectMachine, useRemote } from "../../remote.ts";
 import { ConsoleFrame } from "../console/frame.tsx";
-import { WorkspaceHeading, creditBalance, creditDecimal, date, dateTime, day, parseCreditAmount, shorten } from "../console/bits.tsx";
+import { KeyScopeFields, WorkspaceHeading, creditBalance, creditDecimal, date, dateTime, day, parseCreditAmount, shorten } from "../console/bits.tsx";
 
 const roles: Record<Role, string> = { Owner: "Owner", Admin: "Admin", Member: "Member" };
 const usageStatuses: Record<Status, string> = {
@@ -263,7 +263,8 @@ function ProjectWorkspace({
     const cap = money(fields, "cap");
     const dailyCap = money(fields, "dailyCap");
     const expiresOn = field(fields, "expiresOn");
-    if (!name || cap === null || dailyCap === null) return;
+    const scopes = fields.getAll("scopes").filter((value): value is string => typeof value === "string");
+    if (!name || cap === null || dailyCap === null || scopes.length === 0) return;
     const full = secret();
     const hash = await sha256(full);
     run(
@@ -276,7 +277,7 @@ function ProjectWorkspace({
         hash,
         wallet: actor,
         project: project.id,
-        scopes: ["inference"],
+        scopes,
         cap,
         dailyCap,
         expiresAt: expiresOn ? Date.parse(expiresOn + "T23:59:59Z") : 0,
@@ -370,6 +371,7 @@ function ProjectWorkspace({
                     Expires at end of day UTC
                     <Input name="expiresOn" type="date" min={day(now)} />
                   </label>
+                  <KeyScopeFields />
                 </FieldForm>
               </div>
             </details>

@@ -307,3 +307,92 @@ pure def lawFiltersKeepMatches(rows: List[Row], keyId: str, model: str, provider
   and byProvider(rows, provider).every(r => r.provider == provider)
   and byStatus(rows, status).every(r => r.status == status)
 ```
+
+## Story: Reconcile usage by API key
+
+> As a developer, I want a bearer-key usage lookup and export over a bounded
+> window, so that I can reconcile metered requests against their ledger
+> settlement without a browser session.
+
+### Bearer usage visibility follows the key's resource boundary
+
+A project-scoped key reads only rows for its project. A workspace key reads
+the same rows the key owner's console can read: rows charged to that wallet
+plus rows in projects where that wallet is currently a member. Public rows
+omit wallet addresses. Key, project and status filters only narrow that
+visible set.
+
+```quint
+pure val walletValues = Set("w1", "w2")
+pure val teamProjectsValues = Set(Set()).union(Set(Set("p1")))
+
+pure def keyVisibleRows(rows: List[Row], wallet: str, project: str, teamProjects: Set[str]): List[Row] =
+  if (project != "") rows.select(r => r.project == project)
+  else visibleRows({ rows: rows }, wallet, teamProjects)
+
+pure def lawProjectKeyStaysInProject(rows: List[Row], wallet: str, project: str, teamProjects: Set[str]): bool =
+  project == "" or keyVisibleRows(rows, wallet, project, teamProjects).every(r => r.project == project)
+
+pure def lawWorkspaceRowsStayVisible(rows: List[Row], wallet: str, teamProjects: Set[str]): bool =
+  keyVisibleRows(rows, wallet, "", teamProjects).every(r => r.wallet == wallet or teamProjects.contains(r.project))
+```
+
+### Lookup windows are complete before pagination
+
+`start_ms` is inclusive and `end_ms` is exclusive. The lookup totals count
+every matching row in that half-open window before the cursor page is cut;
+the export answers every matching row with no arbitrary row cap. Cursor
+pagination is a read representation only: it never changes which rows match
+the window.
+
+```quint
+pure val startValues = Set(0, 1000)
+pure val endValues = Set(1000, 2000)
+
+pure def window(rows: List[Row], start: int, end: int): List[Row] =
+  rows.select(r => r.time >= start and r.time < end)
+
+pure def lawWindowKeepsOnlyInside(rows: List[Row], start: int, end: int): bool =
+  window(rows, start, end).every(r => r.time >= start and r.time < end)
+
+pure def lawWindowTotalsCountEveryMatch(rows: List[Row], start: int, end: int): bool =
+  totals(window(rows, start, end)).requests == window(rows, start, end).length()
+```
+
+### Settlement truth comes from the append-only ledger
+
+Each public row carries the reserve, release, charge and refund entries
+whose wallet and detail match the request reference, plus their sums. A row
+does not become settled because its status says so; clients reconcile it
+against those ledger facts.
+
+```quint
+import ledger as Ledger from "./billing/ledger"
+
+type SettlementTotals = { reserved: int, released: int, charged: int, refunded: int, held: int, netCharged: int }
+
+pure val entriesValues = Set(List()).union(Set(List(
+  { wallet: "w1", kind: Ledger::Reserve, detail: "r1", amount: 100 },
+  { wallet: "w1", kind: Ledger::Release, detail: "r1", amount: 100 },
+  { wallet: "w1", kind: Ledger::Charge, detail: "r1", amount: 90 })))
+
+pure def settlementEntries(row: Row, entries: List[Ledger::Entry]): List[Ledger::Entry] =
+  entries.select(e =>
+    e.wallet == row.wallet and e.detail == row.id
+    and (e.kind == Ledger::Reserve or e.kind == Ledger::Release or e.kind == Ledger::Charge or e.kind == Ledger::Refund))
+
+pure def settlementKindSum(entries: List[Ledger::Entry], kind: Ledger::EntryKind): int =
+  entries.foldl(0, (sum, e) => if (e.kind == kind) sum + e.amount else sum)
+
+pure def settlementTotals(row: Row, entries: List[Ledger::Entry]): SettlementTotals = {
+  val facts = settlementEntries(row, entries)
+  val reserved = settlementKindSum(facts, Ledger::Reserve)
+  val released = settlementKindSum(facts, Ledger::Release)
+  val charged = settlementKindSum(facts, Ledger::Charge)
+  val refunded = settlementKindSum(facts, Ledger::Refund)
+  { reserved: reserved, released: released, charged: charged, refunded: refunded, held: reserved - released, netCharged: charged - refunded }
+}
+
+pure def lawSettlementEntriesMatchRows(rows: List[Row], entries: List[Ledger::Entry]): bool =
+  rows.every(row => settlementEntries(row, entries).every(e => e.wallet == row.wallet and e.detail == row.id))
+```
