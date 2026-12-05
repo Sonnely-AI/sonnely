@@ -145,24 +145,54 @@ interface Window {
   count: number
 }
 
+function makeRoom(windows: Map<string, Window>, now: number) {
+  if (windows.size < maxEntries) return
+  for (const [held, window] of windows) {
+    if (now - window.start >= windowMs) windows.delete(held)
+  }
+  while (windows.size >= maxEntries) {
+    const oldest = windows.keys().next()
+    if (oldest.done == true) break
+    windows.delete(oldest.value)
+  }
+}
+
 function throttle(windows: Map<string, Window>, key: string, now: number, cost: number) {
   const current = windows.get(key)
   if (current == undefined || now - current.start >= windowMs) {
-    if (current == undefined && windows.size >= maxEntries) {
-      for (const [held, window] of windows) {
-        if (now - window.start >= windowMs) windows.delete(held)
-      }
-      while (windows.size >= maxEntries) {
-        const oldest = windows.keys().next()
-        if (oldest.done == true) break
-        windows.delete(oldest.value)
-      }
-    }
+    if (current == undefined) makeRoom(windows, now)
     windows.set(key, { start: now, count: cost })
     return { count: cost, retryAfterSeconds: Math.ceil(windowMs / 1000) }
   }
   current.count += cost
   return { count: current.count, retryAfterSeconds: Math.ceil((current.start + windowMs - now) / 1000) }
+}
+
+interface Assessment {
+  key: string
+  cost: number
+  count: number
+  retryAfterSeconds: number
+}
+
+function assess(windows: Map<string, Window>, key: string, now: number, cost: number): Assessment {
+  const current = windows.get(key)
+  if (current == undefined || now - current.start >= windowMs) {
+    return { key, cost, count: cost, retryAfterSeconds: Math.ceil(windowMs / 1000) }
+  }
+  return { key, cost, count: current.count + cost, retryAfterSeconds: Math.ceil((current.start + windowMs - now) / 1000) }
+}
+
+function commit(windows: Map<string, Window>, assessments: readonly Assessment[], now: number) {
+  for (const assessment of assessments) {
+    const current = windows.get(assessment.key)
+    if (current == undefined || now - current.start >= windowMs) {
+      if (current == undefined) makeRoom(windows, now)
+      windows.set(assessment.key, { start: now, count: assessment.cost })
+    } else {
+      current.count += assessment.cost
+    }
+  }
 }
 
 function budgetFor(budget: Budget, kind: PrincipalKind): number {
@@ -226,15 +256,23 @@ export const ratelimitApi = HttpRouter.middleware(effect {
       if (outcome.count > route.attempts) return try limited(path, outcome.retryAfterSeconds)
       return try next
     }
+    const assessments: { assessment: Assessment; limit: number }[] = []
+    for (const principal of try meteredPrincipals(request, route.principals)) {
+      assessments.push({
+        assessment: assess(windows, route.budget.name + "|" + principal.kind + ":" + principal.id, now, route.costClass.cost),
+        limit: budgetFor(route.budget, principal.kind),
+      })
+    }
     let retryAfterSeconds = 0
     let refused = false
-    for (const principal of try meteredPrincipals(request, route.principals)) {
-      const attempts = budgetFor(route.budget, principal.kind)
-      const outcome = throttle(windows, route.budget.name + "|" + principal.kind + ":" + principal.id, now, route.costClass.cost)
-      retryAfterSeconds = Math.max(retryAfterSeconds, outcome.retryAfterSeconds)
-      if (outcome.count > attempts) refused = true
+    for (const { assessment, limit } of assessments) {
+      if (assessment.count > limit) {
+        refused = true
+        retryAfterSeconds = Math.max(retryAfterSeconds, assessment.retryAfterSeconds)
+      }
     }
     if (refused) return try limited(path, retryAfterSeconds)
+    commit(windows, assessments.map((entry) => entry.assessment), now)
     return try next
   }
 }, { global: true })

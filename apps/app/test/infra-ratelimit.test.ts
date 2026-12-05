@@ -277,6 +277,15 @@ describe("rate limiting", () => {
     expect({ control: control.status, inference: inference.status }).toEqual({ control: 429, inference: 200 });
   });
 
+  it("does not spend quota on a weighted request that does not fit", async () => {
+    const handler = makeApi();
+    const ip = "203.0.113.38";
+    for (let attempt = 0; attempt < 29; attempt++) await handler(post("/api/sonnely/v1/chat/completions", ip, undefined, keyTokenA));
+    const image = await handler(post("/api/sonnely/v1/images/generations", ip, undefined, keyTokenA));
+    const embedding = await handler(post("/api/sonnely/v1/embeddings", ip, undefined, keyTokenA));
+    expect({ image: image.status, embedding: embedding.status }).toEqual({ image: 429, embedding: 200 });
+  });
+
   it("charges Responses requests as non-streaming inference", async () => {
     const handler = makeApi();
     const ip = "203.0.113.39";
