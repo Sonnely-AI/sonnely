@@ -534,7 +534,7 @@ const authedErrors = {
   "401": errorResponse("The bearer key is missing, revoked or expired."),
   "402": errorResponse("The key, project or balance budget would be exceeded."),
   "404": errorResponse("The model is unavailable on this endpoint or provider."),
-  "409": errorResponse("An Idempotency-Key repeat or a conflicting batch state."),
+  "409": errorResponse("An Idempotency-Key payload conflict or a conflicting batch state."),
   "413": errorResponse("The request is too large."),
   "415": errorResponse("The wrong content type for this endpoint."),
   "502": errorResponse("The provider could not complete this request."),
@@ -546,7 +546,7 @@ const idempotencyParameter = {
   in: "header",
   required: false,
   schema: { type: "string", pattern: "^[a-zA-Z0-9_.:-]{8,128}$" },
-  description: "A value unique to the operation, 8 to 128 letters, numbers, dots, underscores, colons or hyphens. A repeat returns HTTP 409 with the original request reference and does not reserve credits again.",
+  description: "A value unique to the operation, 8 to 128 letters, numbers, dots, underscores, colons or hyphens. Repeating it with the same canonical request replays the stored original outcome; a different payload returns HTTP 409.",
 };
 
 const receiptParameter = {

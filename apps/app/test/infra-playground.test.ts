@@ -18,6 +18,7 @@ import * as Usage from "../gen/app__usage.effect.vibe";
 import { consoleApi } from "../src/api/console.vibe";
 import { consumerVideoApi } from "../src/api/consumer/video.vibe";
 import { consumerGalleryApi } from "../src/api/consumer/gallery.vibe";
+import { idempotencyApi } from "../src/api/idempotency.vibe";
 import { fleetLive } from "../src/fleet.vibe";
 import { sessionDigest } from "../src/api/session/signin.ts";
 import { store } from "../src/serve.vibe";
@@ -63,7 +64,7 @@ function openApp(dir: string, providerFetch: typeof fetch = globalThis.fetch) {
     ),
     Layer.merge(store(dir), Layer.succeed(FetchHttpClient.Fetch, providerFetch)),
   );
-  const appLayer = Layer.provideMerge(Layer.mergeAll(consoleApi, consumerVideoApi, consumerGalleryApi), state).pipe(
+  const appLayer = Layer.provideMerge(Layer.mergeAll(idempotencyApi, consoleApi, consumerVideoApi, consumerGalleryApi), state).pipe(
     Layer.provide(HttpServer.layerServices),
     Layer.provideMerge(scheduler),
     Layer.provideMerge(ConfigProvider.layer(ConfigProvider.fromEnv())),
@@ -405,14 +406,14 @@ it('charges one wallet, honors its accepted price, and reopens its image (spec/a
   expect({
     result: [accepted.status, accepted.headers.get("x-sonnely-provider"), accepted.headers.get("cache-control"), await accepted.json()],
     hasRequestId: Boolean(requestId),
-    replay: [replay.status, replay.headers.get("x-sonnely-request-id")],
+    replay: [replay.status, replay.headers.get("x-sonnely-request-id"), replay.headers.get("idempotency-replayed"), await replay.json()],
     denials: [capped.status, anonymous.status],
     upstream: calls,
     ledger: readPlaygroundLedger(dir),
   }).toEqual({
     result: [200, "near-ai", "no-store", { ...output, model, sonnely_request_id: requestId, sonnely_provider: "near-ai" }],
     hasRequestId: true,
-    replay: [409, requestId],
+    replay: [200, requestId, "true", { ...output, model, sonnely_request_id: requestId, sonnely_provider: "near-ai" }],
     denials: [400, 401],
     upstream: [["https://cloud-api.near.ai/v1/images/generations", "POST", "Bearer test-provider-key", { model, prompt }]],
     ledger: {
@@ -860,5 +861,65 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
       audit: [{ operator: anotherWallet, evidence: providerEvidence, held: acceptedPrice, charged: 0 }],
       applied: [audit?.reviews[0]?.reference],
     });
+  });
+});
+
+describe("HTTP idempotency replay", () => {
+  it("keeps one playground inference in flight, replays it after reopen, and conflicts on a changed payload", async () => {
+    vi.stubEnv("NEAR_AI_API_KEY", "test-provider-key");
+    const model = "Qwen/Qwen3-Embedding-0.6B";
+    const output = { object: "list", data: [{ object: "embedding", index: 0, embedding: [0.25] }], model, usage: { prompt_tokens: 1, total_tokens: 1 } };
+    let upstreamCalls = 0;
+    let release: (() => void) | undefined;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (url !== "https://cloud-api.near.ai/v1/embeddings") return new Response(null, { status: 404 });
+      upstreamCalls += 1;
+      await gate;
+      return Response.json(output);
+    });
+    const dir = prepareApp(seedPlaygroundCredit);
+    const firstApp = openApp(dir);
+    const path = "/api/console/playground/embeddings";
+    const key = "playground-embedding-replay";
+    const body = { model, input: "hello" };
+    const firstPromise = firstApp.handler(playgroundRequest(path, { body, idempotencyKey: key }));
+    await vi.waitFor(() => expect(upstreamCalls).toBe(1));
+    const running = await firstApp.handler(playgroundRequest(path, { body, idempotencyKey: key }));
+    expect([running.status, running.headers.get("idempotency-status")]).toEqual([202, "running"]);
+    release?.();
+    const first = await firstPromise;
+    expect(first.status).toBe(200);
+    const firstText = await first.text();
+    await firstApp.dispose();
+    const restarted = openApp(dir);
+    cleanups.push(() => restarted.dispose());
+    const replay = await restarted.handler(new Request("http://localhost" + path, {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: "sonnely_session=" + token, "idempotency-key": key },
+      body: "{ \"input\":\"hello\", \"model\":\"" + model + "\" }",
+    }));
+    const conflict = await restarted.handler(playgroundRequest(path, { body: { ...body, input: "changed" }, idempotencyKey: key }));
+    expect([replay.status, replay.headers.get("idempotency-replayed"), await replay.text()]).toEqual([200, "true", firstText]);
+    expect(conflict.status).toBe(409);
+    expect(upstreamCalls).toBe(1);
+  });
+
+  it("replays a completed console chat stream byte for byte", async () => {
+    const dir = prepareApp((path) => seedPlainChat(path, false));
+    seedPlaygroundCredit(dir);
+    const app = openApp(dir);
+    cleanups.push(() => app.dispose());
+    const key = "console-stream-replay";
+    const body = { id: "thread-plain", model: chatModel };
+    const options = { body, idempotencyKey: key, chatDigest: sessionDigest(token) };
+    const first = await app.handler(playgroundRequest("/api/console/chat/stream", options));
+    expect(first.status).toBe(200);
+    const firstText = await first.text();
+    const replay = await app.handler(playgroundRequest("/api/console/chat/stream", options));
+    expect([replay.status, replay.headers.get("idempotency-replayed")]).toEqual([200, "true"]);
+    expect(await replay.text()).toBe(firstText);
+    expect(replay.headers.get("x-sonnely-request-id")).toBe(first.headers.get("x-sonnely-request-id"));
   });
 });

@@ -10,6 +10,7 @@ import { consumerGalleryApi } from "./api/consumer/gallery.vibe"
 import { docsApi } from "./api/docs.vibe"
 import { gatewayApi, gatewayState } from "./api/gateway.vibe"
 import { healthApi } from "./api/health.vibe"
+import { idempotencyApi } from "./api/idempotency.vibe"
 import { keysApi, keys } from "./api/keys.vibe"
 import { payoutsApi, payoutsMachine } from "./api/payouts.vibe"
 import { ratelimitApi } from "./api/ratelimit.vibe"
@@ -37,7 +38,7 @@ effect function main() {
   const dir = (try path.fromFileUrl(new URL("../data", import.meta.url)))
   const port = try Config.withDefault(Config.Number("PORT"), 0)
   const api = Layer.mergeAll(
-    ratelimitApi, healthApi, sessionApi, adminApi, billingApi, providerReconciliationApi, heldReviewApi, payoutsApi,
+    ratelimitApi, idempotencyApi, healthApi, sessionApi, adminApi, billingApi, providerReconciliationApi, heldReviewApi, payoutsApi,
     siteApi, docsApi, gatewayApi, realtimeApi, keysApi, usageApi, supportApi,
     teamsApi, consoleApi, consumerVideoApi, consumerGalleryApi,
   )
