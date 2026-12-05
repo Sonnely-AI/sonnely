@@ -9,7 +9,7 @@ export type UsageQuery = {
   startMs: number;
   endMs: number;
   limit: number;
-  cursor: { time: number; id: string } | undefined;
+  cursor: { time: number; id: string; startMs: number; endMs: number } | undefined;
   keyId: string;
   project: string;
   status: Status | undefined;
@@ -33,13 +33,15 @@ function decodeCursor(raw: string) {
   try {
     const parsed = JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) as { time?: unknown; id?: unknown };
     if (typeof parsed.time !== "number" || !Number.isSafeInteger(parsed.time) || typeof parsed.id !== "string") return undefined;
-    return { time: parsed.time, id: parsed.id };
+    const withWindow = parsed as { startMs?: unknown; endMs?: unknown };
+    if (typeof withWindow.startMs !== "number" || !Number.isSafeInteger(withWindow.startMs) || typeof withWindow.endMs !== "number" || !Number.isSafeInteger(withWindow.endMs)) return undefined;
+    return { time: parsed.time, id: parsed.id, startMs: withWindow.startMs, endMs: withWindow.endMs };
   } catch {
     return undefined;
   }
 }
 
-export function encodeCursor(cursor: { time: number; id: string }) {
+export function encodeCursor(cursor: { time: number; id: string; startMs: number; endMs: number }) {
   return Buffer.from(JSON.stringify(cursor), "utf8").toString("base64url");
 }
 
@@ -48,16 +50,16 @@ export function parseUsageQuery(params: URLSearchParams, now: number, exportRows
   const startValue = integerParam(params, "start_ms");
   const limitValue = integerParam(params, "limit");
   if (endValue === null || startValue === null || limitValue === null) return { ok: false, message: "Window and limit values must be nonnegative integers." };
-  const endMs = endValue ?? now;
-  const startMs = startValue ?? endMs - 30 * 86_400_000;
+  const rawCursor = textParam(params, "cursor");
+  const cursor = rawCursor === "" || exportRows ? undefined : decodeCursor(rawCursor);
+  if (rawCursor !== "" && cursor === undefined && !exportRows) return { ok: false, message: "cursor is invalid." };
+  const endMs = cursor?.endMs ?? endValue ?? now;
+  const startMs = cursor?.startMs ?? startValue ?? endMs - 30 * 86_400_000;
   const limit = limitValue ?? 100;
   if (startMs >= endMs) return { ok: false, message: "start_ms must be before end_ms." };
   if (!exportRows && (limit < 1 || limit > maxLimit)) return { ok: false, message: "limit must be between 1 and 500." };
   const rawStatus = textParam(params, "status").toLowerCase();
   if (rawStatus !== "" && !statuses.has(rawStatus)) return { ok: false, message: "status must be complete, failed, pending, or unreported." };
-  const rawCursor = textParam(params, "cursor");
-  const cursor = rawCursor === "" || exportRows ? undefined : decodeCursor(rawCursor);
-  if (rawCursor !== "" && cursor === undefined && !exportRows) return { ok: false, message: "cursor is invalid." };
   return {
     ok: true,
     query: {
@@ -102,14 +104,21 @@ function totals(rows: readonly Row[]) {
   }), { requests: 0, input_tokens: 0, cached_input_tokens: 0, output_tokens: 0, spend_microusd: 0, held_microusd: 0 });
 }
 
-function settlementEntries(row: Row, ledgerEntries: readonly Entry[]) {
-  return ledgerEntries
-    .filter((entry) => entry.wallet === row.wallet && entry.detail === row.id && (entry.kind === "Reserve" || entry.kind === "Release" || entry.kind === "Charge" || entry.kind === "Refund"))
-    .map((entry) => ({ kind: entry.kind.toLowerCase(), amount_microusd: entry.amount }));
+type LedgerFact = { kind: string; amount_microusd: number };
+type SettlementLookup = (row: Row) => LedgerFact[];
+
+function settlementLookup(ledgerEntries: readonly Entry[]): SettlementLookup {
+  const facts = new Map<string, LedgerFact[]>();
+  for (const entry of ledgerEntries) {
+    if (entry.kind !== "Reserve" && entry.kind !== "Release" && entry.kind !== "Charge" && entry.kind !== "Refund") continue;
+    const ref = JSON.stringify([entry.wallet, entry.detail]);
+    facts.set(ref, [...(facts.get(ref) ?? []), { kind: entry.kind.toLowerCase(), amount_microusd: entry.amount }]);
+  }
+  return (row) => facts.get(JSON.stringify([row.wallet, row.id])) ?? [];
 }
 
-function settlement(row: Row, ledgerEntries: readonly Entry[]) {
-  const entries = settlementEntries(row, ledgerEntries);
+function settlement(row: Row, lookup: SettlementLookup) {
+  const entries = lookup(row);
   const amount = (kind: string) => entries.filter((entry) => entry.kind === kind).reduce((sum, entry) => sum + entry.amount_microusd, 0);
   const reserved = amount("reserve");
   const released = amount("release");
@@ -126,7 +135,7 @@ function settlement(row: Row, ledgerEntries: readonly Entry[]) {
   };
 }
 
-function serializedRow(row: Row, ledgerEntries: readonly Entry[]) {
+function serializedRow(row: Row, lookup: SettlementLookup) {
   return {
     id: row.id,
     object: "usage_row",
@@ -143,7 +152,7 @@ function serializedRow(row: Row, ledgerEntries: readonly Entry[]) {
     output_tokens: row.output,
     cost_microusd: row.cost,
     provider_duration_ms: row.providerMs < 0 ? null : row.providerMs,
-    settlement: settlement(row, ledgerEntries),
+    settlement: settlement(row, lookup),
   };
 }
 
@@ -153,12 +162,13 @@ function afterCursor(row: Row, cursor: { time: number; id: string } | undefined)
 
 export function usagePage(rows: readonly Row[], ledgerEntries: readonly Entry[], key: Key, memberProjects: readonly string[], query: UsageQuery) {
   const matching = filteredRows(visibleRowsForKey(rows, key, memberProjects), query);
+  const lookup = settlementLookup(ledgerEntries);
   const pageRows = matching.filter((row) => afterCursor(row, query.cursor)).slice(0, query.limit);
   const last = pageRows.at(-1);
-  const nextCursor = last !== undefined && matching.some((row) => afterCursor(row, { time: last.time, id: last.id })) ? encodeCursor({ time: last.time, id: last.id }) : null;
+  const nextCursor = last !== undefined && matching.some((row) => afterCursor(row, { time: last.time, id: last.id })) ? encodeCursor({ time: last.time, id: last.id, startMs: query.startMs, endMs: query.endMs }) : null;
   return {
     object: "list",
-    data: pageRows.map((row) => serializedRow(row, ledgerEntries)),
+    data: pageRows.map((row) => serializedRow(row, lookup)),
     has_more: nextCursor !== null,
     next_cursor: nextCursor,
     window: { start_ms: query.startMs, end_ms: query.endMs, inclusive_end: false },
@@ -168,9 +178,10 @@ export function usagePage(rows: readonly Row[], ledgerEntries: readonly Entry[],
 
 export function usageExport(rows: readonly Row[], ledgerEntries: readonly Entry[], key: Key, memberProjects: readonly string[], query: UsageQuery) {
   const matching = filteredRows(visibleRowsForKey(rows, key, memberProjects), query);
+  const lookup = settlementLookup(ledgerEntries);
   return {
     object: "usage_export",
-    data: matching.map((row) => serializedRow(row, ledgerEntries)),
+    data: matching.map((row) => serializedRow(row, lookup)),
     window: { start_ms: query.startMs, end_ms: query.endMs, inclusive_end: false },
     totals: totals(matching),
   };
