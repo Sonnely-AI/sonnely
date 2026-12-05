@@ -6,7 +6,7 @@ import { parseState as parseReferrals } from "../../gen/app__admin__referrals.ts
 import { parseState as parseDeposits } from "../../gen/app__billing__deposits.ts";
 import { parseState as parseLedger } from "../../gen/app__billing__ledger.ts";
 import { parseState as parseConsole } from "../../gen/app__console.ts";
-import { parseState as parseBatch } from "../../gen/app__console__batch.ts";
+import { parseState as parseGatewayBatch } from "../../gen/app__gateway__batch.ts";
 import { parseState as parseChat } from "../../gen/app__console__chat.ts";
 import { parseState as parseLogs } from "../../gen/app__console__logs.ts";
 import { parseState as parseKeys } from "../../gen/app__keys.ts";
@@ -48,7 +48,7 @@ const stateParsers = {
   "billing-deposits": parseDeposits,
   "billing-ledger": parseLedger,
   console: parseConsole,
-  console__batch: parseBatch,
+  "gateway-batch": parseGatewayBatch,
   console__chat: parseChat,
   console__logs: parseLogs,
   site: parseSite,
@@ -85,7 +85,7 @@ const postAnswerSchema = z.looseObject({
   state: z.unknown().optional(),
 });
 
-const writeAnswerStateVisible = new Set<MachineName>(["console", "console__chat", "console__logs", "console__batch", "workspace-keys"]);
+const writeAnswerStateVisible = new Set<MachineName>(["console", "console__chat", "console__logs", "gateway-batch", "workspace-keys"]);
 
 type MachineFrame = z.infer<typeof frameSchema>;
 

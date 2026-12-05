@@ -972,7 +972,7 @@ pure val bodies: List[List[str]] = List(
         "",
         "## Run and resume",
         "",
-        "Select **Run batch** when the file is ready. The browser sends one request at a time and spaces starts at least five seconds apart. Requests use standard inference prices and wallet credits. Keep the app open while it runs. **Pause batch** lets the current request finish and saves its status before stopping.",
+        "Select **Run batch** when the file is ready. The browser sends one request at a time and spaces starts at least five seconds apart. The server-owned batch job records each row before the answer returns. Requests use standard inference prices and wallet credits. Keep the app open while it runs. **Pause batch** lets the current request finish and saves its local progress before stopping.",
         "",
         "Reopen Batch with the same wallet and browser to resume. A blocked row can be resumed after you address its sign-in, credit, or request limit issue. A row with an interrupted connection has its own retry control. Retry sends the original checkpoint key so the gateway can identify any existing reservation. When the gateway returns the original reference, open **Request details** to see its settlement. The gateway stores request metadata for lookup and does not replay completion bodies.",
         "",
@@ -980,7 +980,7 @@ pure val bodies: List[List[str]] = List(
         "",
         "**Download results** exports completed responses as JSONL. **Download errors and status** exports the checkpoint status and any request reference for each remaining row. Both files retain the original `custom_id` and input order for matching.",
         "",
-        "The uploaded file and result bodies are held in your browser’s local Batch storage. Sonnely receives each request through the normal inference gateway. Each wallet has one saved batch on a browser. Export results before selecting **Clear saved batch** to remove the local files and checkpoints. Preserve any checkpoints you want to investigate. Importing a cleared file again creates a new batch with new request keys."
+        "The uploaded file and result bodies are held in your browser’s local Batch storage as progress and resume evidence; the server-owned job is the batch state of record. Another device can see that job’s progress but cannot run its rows without the original file artifacts. Sonnely receives each request through the normal inference gateway. Each wallet has one server batch job. Export results before selecting **Clear saved batch** to clear the server job and remove the local files and checkpoints. Preserve any checkpoints you want to investigate. Importing a cleared file again creates a new batch with new request keys."
     ),
     List(
         "## Data handling",

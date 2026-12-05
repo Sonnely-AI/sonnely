@@ -1,11 +1,11 @@
-// spec/app/console/batch.md, "Story: Prepare and run a batch"
+// spec/app/console/batch.md, "Story: Resume a batch on this device"
 import { z } from "zod";
 import { catalog } from "../../../../gen/app__console__catalog.ts";
 import { providerIds, type ProviderId } from "./logs-shared.tsx";
 
 export const batchLimits = { rows: 200, bytes: 4 * 1024 * 1024, delayMs: 5000 } as const;
 export const batchEndpoint = "/v1/chat/completions";
-export const batchMachine = "console__batch";
+export const batchMachine = "gateway-batch";
 export const interruptedDetail = "The tab closed while this request was in flight.";
 const utf8 = new TextEncoder();
 const requestLimits = { bodyBytes: 36_000, messages: 32, charactersPerMessage: 12_000, defaultOutputTokens: 512, maxOutputTokens: 2_048 } as const;

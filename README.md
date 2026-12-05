@@ -262,9 +262,10 @@ after the cache evicts its entry.
 
 The [Batch workflow](apps/app/src/web/areas/console/batch-workflow.vibe) locks
 each wallet’s IndexedDB checkpoint while it imports, runs, or clears a job.
-It checks the saved rows against the generated server machine before resuming
-and reuses the original checkpoint ID and inference key for interrupted
-requests. The [checkout shell](apps/app/src/web/areas/billing/checkout.vibe)
+The checkpoint is client progress and resume evidence only; the wallet-scoped
+server batch machine owns the job and row states. The browser checks its saved
+rows against that server record before resuming and reuses the original
+checkpoint ID and inference key for interrupted requests. The [checkout shell](apps/app/src/web/areas/billing/checkout.vibe)
 opens and resumes generated deposit intents, validates quotes and wallet
 transactions, and asks the server to confirm finality. [Playground
 streaming](apps/app/src/web/areas/console/playground-stream.vibe) consumes the

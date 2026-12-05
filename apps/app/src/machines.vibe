@@ -252,6 +252,16 @@ export function fleetMachineApi(name: FleetMachineName, policy: WritePolicy = { 
   })
 }
 
+export function fleetMachineReadApi(name: FleetMachineName) {
+  return Layer.unwrap(effect {
+    const fleet = try Fleet
+    return Layer.mergeAll(
+      HttpRouter.add("GET", `/api/machines/${name}`, getFleetState(fleet, name)),
+      HttpRouter.add("GET", `/api/machines/${name}/stream`, getFleetStream(fleet, name)),
+    )
+  })
+}
+
 effect function getMultiplexedStream(registry: MachineRegistry.Shape) {
   const session = try authenticatedSession()
   const wallet = session.wallet

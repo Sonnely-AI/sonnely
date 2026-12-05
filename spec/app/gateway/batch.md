@@ -1,11 +1,12 @@
 # Batch jobs
 
-A batch is a resumable, client-owned list of chat rows. The console uploads
-a JSONL file of non-streaming chat requests, keeps the job on the device per
-wallet, and sends one row at a time to `/api/sonnely/batch/chat` with the
-job's checkpoint `Idempotency-Key` (`batch:<job id>:<row index>`) and the
-workspace wallet. A row sent twice asks for review rather than a second
-charge.
+A batch is a resumable, server-owned list of chat rows. A bearer client or
+the console creates one job per wallet through `/api/sonnely/batch`, then
+sends one row at a time to `/api/sonnely/batch/chat` with the job's
+`Idempotency-Key` (`batch:<job id>:<row index>`). The server begins and
+settles the row in this job before answering. Browser and device checkpoints
+are client progress and resume evidence only, never the batch's source of
+truth. A row sent twice asks for review rather than a second charge.
 
 ## Domain
 
@@ -13,8 +14,8 @@ charge.
 
 One job per wallet at a time. Each row is identified by its `custom_id` from
 the input file and moves through `Queued`, `Sending`, `Interrupted`, then
-one of the terminal verdicts `Succeeded`, `Failed`, `Blocked` or `Review`.
-`Blocked` is a workspace refusal (sign-in, budget or limit); `Review` means
+one of the terminal verdicts `Succeeded`, `Failed` or `Review`.
+`Blocked` is a retryable workspace refusal (sign-in, budget or limit); `Review` means
 the gateway may already hold the request and its settlement must be checked
 before resending. `inFlight` remembers the one row being sent.
 
@@ -30,7 +31,10 @@ type Batch = Empty | Running({ job: Job })
 pure val initial: Batch = Empty
 
 pure def terminal(s: RowStatus): bool =
-  s == Succeeded or s == Failed or s == Blocked or s == Review
+  s == Succeeded or s == Failed or s == Review
+
+pure def resolution(s: RowStatus): bool =
+  terminal(s) or s == Blocked
 
 pure def jobId(b: Batch): str =
   match b { | Empty => "" | Running(j) => j.job.id }
@@ -96,13 +100,13 @@ pure def create(b: Batch, id: str, filename: str, customIds: List[str], createdA
 
 ### Rows are sent one at a time
 
-A queued or interrupted row may be sent next; nothing else may be in flight.
+A queued, interrupted or blocked row may be sent next; nothing else may be in flight.
 
 ```quint
 pure def canBegin(b: Batch, customId: str, at: int): bool =
   at >= 0 and
   inFlight(b) == "" and
-  rows(b).some((r) => r.customId == customId and (r.status == Queued or r.status == Interrupted))
+  rows(b).some((r) => r.customId == customId and (r.status == Queued or r.status == Interrupted or r.status == Blocked))
 
 pure def begin(b: Batch, customId: str, at: int): Batch =
   match b {
@@ -112,11 +116,11 @@ pure def begin(b: Batch, customId: str, at: int): Batch =
   }
 ```
 
-### A sent row reaches a terminal verdict
+### A sent row reaches a verdict
 
 ```quint
 pure def canResolve(b: Batch, customId: str, verdict: RowStatus): bool =
-  terminal(verdict) and
+  resolution(verdict) and
   inFlight(b) == customId and
   rows(b).some((r) => r.customId == customId and r.status == Sending)
 
@@ -129,8 +133,8 @@ pure def resolve(b: Batch, customId: str, verdict: RowStatus): Batch =
 
 ### A row in flight can be interrupted and sent again
 
-A dropped connection or a closed tab leaves the row `Interrupted`, not
-charged and resumable.
+An explicit interrupt leaves the row `Interrupted` and resumable; a dropped
+client connection does not itself revise the canonical server job.
 
 ```quint
 pure def canInterrupt(b: Batch, customId: str): bool =
@@ -192,8 +196,8 @@ pure def alwaysSingleFlight(b: Batch): bool =
 
 ### A terminal row never moves
 
-While the same job stays open, a row that reached `Succeeded`, `Failed`,
-`Blocked` or `Review` keeps its verdict — it is never sent again.
+While the same job stays open, a row that reached `Succeeded`, `Failed` or
+`Review` keeps its verdict — it is never sent again.
 
 ```quint
 pure def stepTerminalRowsStay(before: Batch, after: Batch): bool =
@@ -227,12 +231,12 @@ pure def stepRowsAreStable(before: Batch, after: Batch): bool =
   }
 ```
 
-### An interrupted row can be sent again
+### An interrupted or blocked row can be sent again
 
 ```quint
 pure def lawInterruptedResends(b: Batch, customId: str, at: int): bool =
   at < 0 or
-  not(rows(b).some((r) => r.customId == customId and r.status == Interrupted) and inFlight(b) == "") or
+  not(rows(b).some((r) => r.customId == customId and (r.status == Interrupted or r.status == Blocked)) and inFlight(b) == "") or
   canBegin(b, customId, at)
 ```
 

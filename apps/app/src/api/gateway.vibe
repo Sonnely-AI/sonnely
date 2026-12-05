@@ -11,7 +11,7 @@ import * as Admin from "../../gen/app__admin.effect.vibe"
 import * as Referrals from "../../gen/app__admin__referrals.effect.vibe"
 import { authenticatedWallet } from "./session.vibe"
 import { Fleet } from "../fleet.vibe"
-import { listedOperator, operatorBoundSse } from "../machines.vibe"
+import { fleetMachineReadApi, listedOperator, operatorBoundSse } from "../machines.vibe"
 import { galleryHistoryOn, keepGalleryImage } from "./consumer/gallery-store.vibe"
 import { type StreamFinal, cachedTokens, settleUsageCost, sliceTopResults, multipartInput, validateMultipart, parseSpecialized, specializedInputTokens, specializedRoute, keyStatusPayload, idempotentRef, validIdempotencyKey, modelsPayload, parseChatInput, providerModelsPayload, providerRequestReference, publicUsage, selectChat, sha256, tokenCharge } from "./gateway/providers.ts"
 import { providerConfiguration } from "./gateway/provider-config.vibe"
@@ -770,8 +770,8 @@ effect function keyStatus() {
 
 // spec/app/gateway/batch.md, "Story: Run a resumable batch"
 interface BatchMachine {
-  get(): unknown!!
-  send(event: unknown): unknown!unknown
+  get(): Batch.Batch!!
+  send(event: Batch.Event): Batch.Batch!unknown
 }
 
 effect function batchWallet(route: string) {
@@ -779,11 +779,11 @@ effect function batchWallet(route: string) {
   if (bearerId(request) != "") {
     const auth = try bearerKey(route)
     if ("refused" in auth) return { refused: auth.refused }
-    return { wallet: auth.key.wallet }
+    return { wallet: auth.key.wallet, key: auth.key }
   }
   const wallet = try authenticatedWallet()
-  if (wallet == "") return { refused: { error: { message: "A valid bearer key is required.", type: "invalid_request_error" }, status: 401 } }
-  return { wallet }
+  if (wallet == "") return { refused: { error: { message: "Sign in with a Solana wallet or use a valid bearer key.", type: "invalid_request_error" }, status: 401 } }
+  return { wallet, key: undefined }
 }
 
 effect function batchInstance(wallet: string) {
@@ -849,34 +849,48 @@ effect function batchInterrupt() {
   return try reply({ ok: true })
 }
 
+function batchVerdict(status: number): Batch.RowStatus {
+  if (status >= 200 && status < 300) return "Succeeded"
+  if ([401, 402, 403, 429].includes(status)) return "Blocked"
+  if (status == 409) return "Review"
+  if ([400, 404, 413, 415, 422, 503].includes(status)) return "Failed"
+  return status >= 500 ? "Review" : "Failed"
+}
+
 effect function batchChat() {
   const request = try HttpServerRequest.HttpServerRequest
   if (!request.headers["content-type"]?.startsWith("application/json")) return try oops("send application/json", 415)
   const raw = request.json catch () => undefined
   const body = chatBody(raw)
   if (body.stream) return try oops("Batch rows must be non-streaming chat completions.", 400)
-  const auth = try authorized("BatchChatCompletions", body.model, "batch/chat")
-  if ("refused" in auth) {
-    const r = auth.refused as { error: unknown; status: number }
+  const owner = try batchWallet("batch/chat")
+  if ("refused" in owner) {
+    const r = owner.refused as { error: unknown; status: number }
     return try refusalReply(r, "")
   }
+  if (!Requests.registered("BatchChatCompletions", body.model)) {
+    return try refusalReply({ error: { message: "Choose a model from the catalog.", type: "invalid_request_error" }, status: 404 }, "")
+  }
   const wallet = request.headers["x-sonnely-batch-wallet"] ?? ""
-  if (wallet == "" || wallet != auth.key.wallet) return try inferenceFailure("The batch wallet does not match this key's workspace.", 403, "")
+  if (wallet == "" || wallet != owner.wallet) return try inferenceFailure("The batch wallet does not match this credential's workspace.", 403, "")
   const idempotency = request.headers["idempotency-key"] ?? ""
   if (!/^batch:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}:\d+$/i.test(idempotency)) {
     return try inferenceFailure("Use Idempotency-Key batch:<uuidv4>:<row index>.", 400, "")
   }
-  const ref = try Effect.try(() => idempotentRef(auth.key.wallet, auth.key.id, idempotency))
-  const config = try providerConfiguration()
-  if (config.keys.size > 0 || !config.staging) return try inferChat(raw, auth.key, auth.key.wallet, ref, false, "BatchChatCompletions")
-  const cost = stagedCost(body.bytes)
-  const settled = try stageMeter(ref, auth.key, "BatchChatCompletions", body.model, false, [], cost)
-  if ("refused" in settled) {
-    const r = settled.refused as { error: unknown; status: number }
-    return try refusalReply(r, ref)
-  }
-  const response = try reply(completionShape(ref, body.model, cost))
-  return HttpServerResponse.setHeaders(response, { "X-Sonnely-Request-Id": ref, "X-Sonnely-Provider": "staging" })
+  const parts = idempotency.split(":")
+  const jobId = parts[1] ?? ""
+  const rowIndex = Number(parts[2] ?? "-1")
+  const ref = try Effect.try(() => idempotentRef(owner.wallet, "batch", idempotency))
+  const batch = try batchInstance(owner.wallet)
+  const state = try batch.get()
+  const row = state.tag == "Running" && state.job.id == jobId && rowIndex >= 0 ? state.job.rows[rowIndex] : undefined
+  if (row == undefined) return try inferenceFailure("The batch checkpoint does not name a row of the server-owned job.", 409, ref)
+  const now = try Clock.currentTimeMillis
+  const started = batch.send({ type: "begin", customId: row.customId, at: now }) catch (e) => e
+  if (started instanceof Batch.Rejected) return try inferenceFailure("The batch row is not queued for sending in the server-owned job.", 409, ref)
+  const served = try inferChat(raw, owner.key, owner.wallet, ref, false, "BatchChatCompletions")
+  batch.send({ type: "resolve", customId: row.customId, verdict: batchVerdict(served.status) }) catch () => undefined
+  return served
 }
 
 effect function gone() {
@@ -915,6 +929,7 @@ export const gatewayApi = Layer.unwrap(effect {
     HttpRouter.add("GET", "/api/sonnely/batch", batchShow()),
     HttpRouter.add("DELETE", "/api/sonnely/batch", batchClear()),
     HttpRouter.add("POST", "/api/sonnely/batch/interrupt", provideService(batchInterrupt(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
+    fleetMachineReadApi("gateway-batch"),
     HttpRouter.add("POST", "/api/sonnely/batch/chat", provideService(batchChat(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
     HttpRouter.add("GET", "/api/v1/*", gone()),
     HttpRouter.add("POST", "/api/v1/*", gone()),
