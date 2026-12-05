@@ -866,7 +866,7 @@ pure val bodies: List[List[str]] = List(
         "| `POST /redact` | `pii-filter` | JSON `text`, up to 32,000 characters |",
         "| `POST /responses` | A mapped Tinfoil text model | JSON `input` string, optional `instructions` and `max_output_tokens` |",
         "",
-        "Responses accepts single-turn text with `stream: false` and `store: false`. Tinfoil converts supported translation audio to mono 16 kHz PCM16 WAV before inference and applies the model duration limit. Audio translation returns `text` in English. Tinfoil processes the audio and translates the transcript through an attested text route. PDF conversion returns `document.md_content`. Redaction returns `redacted_text` and charges the request fee plus an input estimate based on UTF-8 bytes with a 256-token allowance. Review redacted output before sharing it. A detector can miss sensitive information.",
+        "Responses accepts single-turn text with `stream: false` and `store: false`. Tinfoil converts supported translation audio to mono 16 kHz PCM16 WAV before inference and applies the model duration limit. Audio translation returns `text` in English. Tinfoil processes the audio and translates the transcript through an attested text route. PDF conversion returns `document.md_content`. Redaction returns `redacted_text` and charges the request fee plus an input estimate based on UTF-8 bytes. Review redacted output before sharing it. A detector can miss sensitive information.",
         "",
         "Realtime transcription over WebSocket (`voxtral-mini-4b-realtime`) is served at `/api/sonnely/v1/realtime`. One-shot audio transcription is available through `POST /audio/transcriptions`.",
         "",

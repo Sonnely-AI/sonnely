@@ -413,8 +413,7 @@ export function specializedInputTokens(endpoint: string, body: Record<string, un
     const documents = body.documents;
     return count(body.query) + (Array.isArray(documents) ? (documents as unknown[]).reduce((sum: number, item) => sum + count(item), 0) : 0);
   }
-  if (endpoint === "redact") return count(body.text) + 256;
-  if (endpoint === "responses" || endpoint === "systemone" || endpoint === "audio/speech") return count(body.input ?? body.state);
+  if (endpoint === "responses" || endpoint === "redact" || endpoint === "systemone" || endpoint === "audio/speech") return count(body.input ?? body.text ?? body.state);
   return 0;
 }
 export function formModel(form: FormData, fallback: string) {

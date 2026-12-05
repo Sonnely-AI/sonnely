@@ -13,7 +13,7 @@ import * as Usage from "../gen/app__usage.effect.vibe";
 import { chatStream } from "../src/api/gateway/chat-stream.vibe";
 import { inferChat, openMeter, settleMeter } from "../src/api/gateway.vibe";
 import { callChatCandidates } from "../src/api/gateway/provider-io.vibe";
-import { keyStatusPayload, parseSpecialized, sliceTopResults, specializedInputTokens, upstreamTimeouts, type ChatRoute, type StreamFinal } from "../src/api/gateway/providers.ts";
+import { keyStatusPayload, parseSpecialized, sliceTopResults, upstreamTimeouts, type ChatRoute, type StreamFinal } from "../src/api/gateway/providers.ts";
 
 const wallet = "test-wallet";
 const stateLayer = () =>
@@ -483,10 +483,10 @@ describe("gateway inference", () => {
   });
 
   // spec/app/docs/index.md, "Every endpoint the reference lists is documented"
-  it("enforces the documented redaction input limit and reservation estimate", () => {
+  it("enforces the documented redaction input limit", () => {
     const atLimit = parseSpecialized("redact", { text: "💩".repeat(32_000) });
     const overLimit = parseSpecialized("redact", { text: "x".repeat(32_001) });
-    expect([atLimit.ok, overLimit.ok, specializedInputTokens("redact", { text: "test" })]).toEqual([true, false, 257]);
+    expect([atLimit.ok, overLimit.ok]).toEqual([true, false]);
   });
 
   // spec/app/docs/index.md, "Every endpoint the reference lists is documented"
