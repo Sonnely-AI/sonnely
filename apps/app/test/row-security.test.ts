@@ -1154,6 +1154,32 @@ describe("row-level access", () => {
     return withDeadline(reading, ms, "timeout").then(outcome => ({ outcome, text: collected.join("") }));
   }
 
+  // spec/app/admin/operators.md, "Operator roles"
+  it("shows a finance operator their roster role in the operator stream", async () => {
+    const handler = makeApp();
+    const response = await get(handler, "/api/machines/stream", tokenFin);
+    expect(response.status).toBe(200);
+    if (!response.body) throw new Error("Expected the operator machine stream");
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let text = "";
+    try {
+      for (let index = 0; index < 8 && !text.includes('"machine":"admin"'); index += 1) {
+        const next = await withDeadline(() => reader.read(), 5000, undefined);
+        if (!next || next.done) break;
+        text += decoder.decode(next.value, { stream: true });
+      }
+      const line = text.split("\n\n").find((frame) => frame.includes('"machine":"admin"'));
+      expect({
+        found: line !== undefined,
+        financeListed: line?.includes(walletFin) ?? false,
+        customerHidden: line?.includes(walletA) ?? true,
+      }).toEqual({ found: true, financeListed: true, customerHidden: false });
+    } finally {
+      await reader.cancel();
+    }
+  });
+
   // spec/app/admin/operators.md, "Operator roles"; spec/app/admin/crm.md, "Customer profiles are keyed by wallet"
   it("updates open operator views after the operator loses access", async () => {
     const handler = makeApp();

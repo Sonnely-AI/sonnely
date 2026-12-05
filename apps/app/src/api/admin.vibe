@@ -54,7 +54,7 @@ function operatorChanges(admin: Admin.Machine.Shape, wallet: string): Stream.Str
     Stream.mapEffect(effect (state) => {
       const role = operatorRoleOf(try admin.get(), wallet)
       if (role == "admin") return state
-      return role == "member" || role == "finance" ? null : projectRegistry(state, wallet)
+      return role == "member" ? null : projectRegistry(state, wallet)
     }),
     Stream.changes,
   )
