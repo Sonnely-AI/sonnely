@@ -8,12 +8,22 @@ function jsonl(body: Record<string, unknown>) {
   return JSON.stringify({ custom_id: "row-1", method: "POST", url: "/v1/chat/completions", body }) + "\n";
 }
 
-function capabilities(tools: boolean, structuredOutputs: boolean) {
+function capabilitiesFor(routes: ReadonlyArray<readonly [string, boolean, boolean]>) {
   const parsed = batchRouteCapabilities({
-    data: [{ id: model, sonnely: { routes: [{ provider: "tinfoil", capabilities: { tools, structured_outputs: structuredOutputs } }] } }],
+    data: [{ id: model, sonnely: { routes: routes.map(([provider, tools, structured_outputs]) => ({ provider, capabilities: { tools, structured_outputs } })) } }],
   });
   if (!parsed) throw new Error("capabilities payload did not parse");
   return parsed;
+}
+
+function capabilities(tools: boolean, structuredOutputs: boolean) {
+  return capabilitiesFor([["tinfoil", tools, structuredOutputs]]);
+}
+
+function withoutProvider(body: Record<string, unknown>) {
+  const copy = { ...body };
+  delete copy.provider;
+  return copy;
 }
 
 const agentBody = {
@@ -35,6 +45,12 @@ describe("Prepare and run a batch (spec/app/console/batch.md, \"Story: Prepare a
     const result = preflightBatch(jsonl(agentBody), capabilities(false, false));
     expect(result.issueCount).toBe(1);
     expect(result.issues[0]?.detail).toBe("Tool calls are unavailable on this route.");
+  });
+
+  it("chooses a compatible live route for an unpinned tool and structured-output row", () => {
+    const live = capabilitiesFor([["phala", true, false], ["tinfoil", true, true]]);
+    const result = preflightBatch(jsonl(withoutProvider(agentBody)), live);
+    expect({ issues: result.issueCount, provider: result.rows[0]?.body.provider.only[0] }).toEqual({ issues: 0, provider: "tinfoil" });
   });
 
   it("moves retired version-one in-flight rows to review even without a key fingerprint", () => {

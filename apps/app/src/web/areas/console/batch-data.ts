@@ -172,13 +172,26 @@ function prepareLine(value: unknown, capabilities: BatchRouteCapabilities): { ro
   const { custom_id: customId, body } = parsed.data;
   if (!knownModels.has(body.model)) return { issue: "The model is not in the Sonnely chat catalog." };
   const requested = body.provider?.only[0];
-  const route = chatRoutes.find((candidate) => candidate.modelId === body.model && (requested ? candidate.provider === requested : candidate.provider === "near-ai"))
-    ?? chatRoutes.find((candidate) => candidate.modelId === body.model && (!requested || candidate.provider === requested));
-  if (!route) return { issue: "No available route matches this model and provider." };
-  const capability = capabilities.get(route.provider + "/" + body.model);
   const usesTools = body.tools || body.tool_choice !== undefined || body.messages.some((item) => item.role === "tool" || (item.role === "assistant" && item.tool_calls));
+  const usesStructuredOutput = body.response_format !== undefined && body.response_format.type !== "text";
+  const routeKey = (route: { provider: string }) => route.provider + "/" + body.model;
+  const fits = (route: { provider: string }) => {
+    const capability = capabilities.get(routeKey(route));
+    return (!usesTools || capability?.tools === true) && (!usesStructuredOutput || capability?.structuredOutputs === true);
+  };
+  const staticRoutes = chatRoutes.filter((candidate) => candidate.modelId === body.model && (!requested || candidate.provider === requested));
+  const liveRoutes = staticRoutes.filter((candidate) => capabilities.has(routeKey(candidate)));
+  const route = requested
+    ? staticRoutes[0]
+    : staticRoutes.find((candidate) => capabilities.has(routeKey(candidate)) && fits(candidate))
+      ?? liveRoutes.find((candidate) => candidate.provider === "near-ai")
+      ?? liveRoutes[0]
+      ?? staticRoutes.find((candidate) => candidate.provider === "near-ai")
+      ?? staticRoutes[0];
+  if (!route) return { issue: "No available route matches this model and provider." };
+  const capability = capabilities.get(routeKey(route));
   if (usesTools && capability?.tools !== true) return { issue: "Tool calls are unavailable on this route." };
-  if (body.response_format && body.response_format.type !== "text" && capability?.structuredOutputs !== true) return { issue: "Structured output is unavailable on this route." };
+  if (usesStructuredOutput && capability?.structuredOutputs !== true) return { issue: "Structured output is unavailable on this route." };
   if (body.tool_choice && !body.tools) return { issue: "tool_choice requires tools." };
   if (body.messages.some((item) => item.role === "assistant" && !item.content && !item.tool_calls)) return { issue: "Assistant messages require content or tool calls." };
   const shape = { tools: body.tools, tool_choice: body.tool_choice, response_format: body.response_format };
