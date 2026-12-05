@@ -68,7 +68,7 @@ function HomeProof() {
             <span className={terminalCaret} data-term-caret="" aria-hidden="true" />
           </span>
         </div>
-        <ol className="m-0 grid list-none p-0">
+        <ol className="m-0 grid list-none p-0" role="list">
           {proofSteps.map((step, index) => (
             <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 px-[clamp(14px,1.8vw,22px)] py-4 not-first:border-t not-first:border-border/66" key={step.title}>
               <span className="mt-0.5 grid size-9 place-items-center rounded-full border border-border bg-secondary text-ring shadow-edge-highlight">
