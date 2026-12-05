@@ -79,7 +79,9 @@ model and length. Changing either requires a new quote and agreement.
 Submission uses the agreed selection for both its live price check and the
 provider request. The bearer API exposes the same selection and asynchronous
 job truth to workspace inference keys; it does not present generation as a
-synchronous completion.
+synchronous completion. Its reserved usage is not an orphaned synchronous
+request while the asynchronous job is still submitting, queued, or under
+review; terminal provider evidence or held-credit review resolves it.
 
 ```quint
 pure val defaultVideoClipLength: int = 5
