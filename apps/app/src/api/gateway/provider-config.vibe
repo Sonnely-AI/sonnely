@@ -5,14 +5,18 @@ effect function setting(name: string) {
   return Config.String(name) catch () => ""
 }
 
-export effect function providerCredentials(): Map<ProviderId, string>!! {
+export effect function providerCredentialEntries(): Array<[ProviderId, string]>!! {
   const paused = (try setting("SONNELY_PAUSED_PROVIDERS")).split(",").map((provider) => provider.trim())
-  const keys = new Map<ProviderId, string>()
+  const keys: Array<[ProviderId, string]> = []
   for (const provider of providerIds) {
     const key = try setting(providerKeys[provider])
-    if (key.trim() !== "" && !paused.includes(provider)) keys.set(provider, key)
+    if (key.trim() !== "" && !paused.includes(provider)) keys.push([provider, key])
   }
   return keys
+}
+
+export effect function providerCredentials(): Map<ProviderId, string>!! {
+  return new Map(try providerCredentialEntries())
 }
 
 export effect function providerConfiguration(): ProviderConfiguration!! {

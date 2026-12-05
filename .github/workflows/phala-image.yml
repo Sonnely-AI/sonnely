@@ -97,8 +97,23 @@ jobs:
           const health = await get('/api/health')
           assert.deepEqual(await health.json(), { ok: true, service: 'sonnely' })
 
-          const ready = await get('/api/ready')
-          assert.equal((await ready.json()).ok, true)
+          const ready = await fetch(new URL('/api/ready', 'http://127.0.0.1:3010'), {
+            signal: AbortSignal.timeout(5000),
+          })
+          assert.equal(ready.status, 503)
+          assert.deepEqual(await ready.json(), {
+            ok: false,
+            checks: {
+              store: true,
+              ledger: true,
+              session: true,
+              admin: true,
+              billingConfig: true,
+              treasury: true,
+              solanaRpc: false,
+              providerCredentials: false,
+            },
+          })
 
           const page = await get('/console/chat')
           assert.match(page.headers.get('content-type') ?? '', /^text\/html/)

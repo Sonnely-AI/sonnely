@@ -1,10 +1,18 @@
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
+import { FetchHttpClient, HttpClient } from "effect/http"
 import * as Admin from "../../gen/app__admin.effect.vibe"
 import * as Ledger from "../../gen/app__billing__ledger.effect.vibe"
 import * as Session from "../../gen/app__session.effect.vibe"
+import { verifyCluster } from "./billing/solana-rpc.vibe"
+import { isValidAddress } from "./billing/solana.ts"
+import { providerCredentialEntries } from "./gateway/provider-config.vibe"
+import { providerUrls } from "./gateway/providers.ts"
+import { fetchWithLifetime } from "./outbound.vibe"
 
 const noStore = { "cache-control": "no-store" }
 const probeKey = ".readiness-probe"
+const dependencyTimeout = "4 seconds"
+const dependencyCacheTtl = "30 seconds"
 
 function setting(name: string) {
   return Config.withDefault(Config.String(name), "")
@@ -46,19 +54,69 @@ effect function billingConfigured() {
   return cluster != "" && treasury != "" && rpc != ""
 }
 
-effect function ready() {
-  const checks = {
-    store: try storeWritable(),
-    ledger: try stateDecodes("billing-ledger", Ledger.decodeState),
-    session: try stateDecodes("session", Session.decodeState),
-    admin: try stateDecodes("admin", Admin.decodeState),
-    billingConfig: try billingConfigured(),
-  }
-  const ok = checks.store && checks.ledger && checks.session && checks.admin && checks.billingConfig
-  return try HttpServerResponse.json({ ok, checks }, { status: ok ? 200 : 503, headers: noStore })
+effect function treasuryValid() {
+  const treasury = setting("SOLANA_TREASURY") catch () => ""
+  return treasury != "" && isValidAddress(treasury)
 }
 
-export const healthApi = Layer.mergeAll(
-  HttpRouter.add("GET", "/api/health", health()),
-  HttpRouter.add("GET", "/api/ready", ready()),
-)
+effect function solanaRpcReady() {
+  const cluster = setting("SOLANA_BILLING_CLUSTER") catch () => ""
+  const rpc = setting("SOLANA_RPC_URL") catch () => ""
+  if (cluster == "" || rpc == "") return false
+  const checked = effect {
+    try verifyCluster(rpc, cluster)
+    return true
+  }
+  return timeout(checked, dependencyTimeout) catch () => false
+}
+
+effect function providerCredentialReady(client: HttpClient.HttpClient, provider: keyof typeof providerUrls, key: string) {
+  const fetch = try sync(() => fetchWithLifetime())
+  return timeout(scoped(effect {
+    provide FetchHttpClient.Fetch = fetch, FetchHttpClient.RequestInit = { cache: "no-store", redirect: "error" }, HttpClient.TracerPropagationEnabled = false {
+      const response = try HttpClient.withScope(client).get(providerUrls[provider] + "/v1/models", {
+        headers: { Authorization: "Bearer " + key },
+      })
+      return response.status >= 200 && response.status < 300
+    }
+  }), dependencyTimeout) catch () => false
+}
+
+effect function providerCredentialsReady(client: HttpClient.HttpClient) {
+  const credentials = try providerCredentialEntries()
+  if (credentials.length == 0) return false
+  const results = try Effect.forEach(credentials, (entry) => providerCredentialReady(client, entry[0], entry[1]), {
+    concurrency: "unbounded",
+  })
+  return results.every((ready) => ready)
+}
+
+effect function dependencyReadiness(client: HttpClient.HttpClient) {
+  const [solanaRpc, credentials] = try Effect.all([solanaRpcReady(), providerCredentialsReady(client)], {
+    concurrency: "unbounded",
+  })
+  return { solanaRpc, providerCredentials: credentials }
+}
+
+export const healthApi = Layer.unwrap(effect {
+  const client = try HttpClient.HttpClient
+  const dependencies = try Effect.cachedWithTTL(dependencyReadiness(client), dependencyCacheTtl)
+  const ready = effect {
+    const local = {
+      store: try storeWritable(),
+      ledger: try stateDecodes("billing-ledger", Ledger.decodeState),
+      session: try stateDecodes("session", Session.decodeState),
+      admin: try stateDecodes("admin", Admin.decodeState),
+      billingConfig: try billingConfigured(),
+      treasury: try treasuryValid(),
+    }
+    const external = try dependencies
+    const checks = { ...local, ...external }
+    const ok = Object.values(checks).every((check) => check)
+    return try HttpServerResponse.json({ ok, checks }, { status: ok ? 200 : 503, headers: noStore })
+  }
+  return Layer.mergeAll(
+    HttpRouter.add("GET", "/api/health", health()),
+    HttpRouter.add("GET", "/api/ready", ready),
+  )
+}).pipe(Layer.provide(FetchHttpClient.layer))
