@@ -270,6 +270,7 @@ function ProjectWorkspace({
 }) {
   const [newKey, setNewKey] = useState<string>();
   const [keyFailure, setKeyFailure] = useState("");
+  const [keyFormVersion, setKeyFormVersion] = useState(0);
   const canManage = role !== "Member" && !project.archived;
   const projectKeys = keys.filter((key) => key.project === project.id && key.status === "Active");
   const requests = entries.filter((entry) => entry.project === project.id).slice(0, 30);
@@ -307,7 +308,10 @@ function ProjectWorkspace({
         expiresAt: expiresOn ? Date.parse(expiresOn + "T23:59:59Z") : 0,
         now: Date.now(),
       },
-      () => setNewKey(full),
+      () => {
+        setNewKey(full);
+        setKeyFormVersion((version) => version + 1);
+      },
       "Could not create the project key.",
     );
   }
@@ -382,7 +386,7 @@ function ProjectWorkspace({
         <Section title="Project API keys">
           {keyFailure && <Alert variant="destructive">{keyFailure}</Alert>}
           {canManage && (
-            <details key={newKey ?? "draft"} data-teams-part="disclosure" className={teamDisclosure}>
+            <details key={keyFormVersion} data-teams-part="disclosure" className={teamDisclosure}>
               <summary className={teamSummary}>New project key</summary>
               <div data-teams-part="disclosure-body" className="grid gap-[0.85rem] p-[0.9rem] [&>button]:justify-self-start">
                 <FieldForm label="Create project key" pending={pending} submit={(fields) => void createKey(fields)}>
