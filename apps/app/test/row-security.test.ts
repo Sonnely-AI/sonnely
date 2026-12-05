@@ -266,6 +266,14 @@ function expiredReferral(response: Response) {
   return response.headers.getSetCookie().some((cookie) => /^sonnely_referral= *;/.test(cookie));
 }
 
+function postRevokeSession(handler: RequestHandler, body: unknown, token: string, origin = "http://localhost") {
+  return handler(new Request("http://localhost/api/session/revoke", {
+    method: "POST",
+    headers: { origin, "content-type": "application/json", cookie: "sonnely_session=" + token },
+    body: JSON.stringify(body),
+  }));
+}
+
 function postReferral(handler: RequestHandler, body: unknown, cookie: string, origin = "http://localhost") {
   return handler(new Request("http://localhost/api/session/referral", {
     method: "POST",
@@ -798,6 +806,43 @@ describe("row-level access", () => {
       ...overrides,
     };
   }
+
+  // spec/app/teams.md, "An owner or admin can invite; only an owner may offer admin"
+  it("rejects invitation wallets that are not valid Solana addresses", async () => {
+    const handler = makeApp();
+    const directory = { releaseRefs: [], teams: [{ id: "team-guard", name: "Guard", members: [{ wallet: walletA, role: "Owner" as const }], invites: [], projects: [] }] };
+    expect({
+      invalid: Teams.canInvite(directory, "team-guard", walletA, "not-a-wallet", "Member", 1000, 1),
+      valid: Teams.canInvite(directory, "team-guard", walletA, walletB, "Member", 1000, 1),
+    }).toEqual({ invalid: false, valid: true });
+    const invalid = await postMachine(handler, "teams", { type: "invite", teamId: "team-a", actor: walletA, wallet: "not-a-wallet", role: "Member", expiresAt: 1000, now: 1 }, tokenA);
+    const body = Schema.decodeUnknownSync(Schema.Struct({ error: Schema.String }))(await invalid.json());
+    const teams = await (await get(handler, "/api/machines/teams", tokenA)).json() as { teams: Array<{ invites: unknown[] }> };
+    expect({ status: invalid.status, error: body.error, invites: teams.teams[0]?.invites.length }).toEqual({
+      status: 400,
+      error: "Enter a valid Solana wallet address.",
+      invites: 0,
+    });
+  });
+
+  // spec/app/session.md, "A wallet can end only another active session it owns"
+  it("revokes only another active session owned by the signing wallet", async () => {
+    const handler = makeApp();
+    const foreign = await postRevokeSession(handler, { digest: sessionDigest(tokenB) }, tokenA);
+    const current = await postRevokeSession(handler, { digest: sessionDigest(tokenA) }, tokenA);
+    const other = await postRevokeSession(handler, { digest: sessionDigest(tokenAOther) }, tokenA);
+    const repeated = await postRevokeSession(handler, { digest: sessionDigest(tokenAOther) }, tokenA);
+    const currentSession = decodeSessionTag(await (await get(handler, "/api/session", tokenA)).json());
+    const revokedSession = decodeSessionTag(await (await get(handler, "/api/session", tokenAOther)).json());
+    expect({
+      foreign: foreign.status,
+      current: current.status,
+      other: other.status,
+      repeated: repeated.status,
+      currentSession: currentSession.tag,
+      revokedSession: revokedSession.tag,
+    }).toEqual({ foreign: 404, current: 409, other: 200, repeated: 200, currentSession: "SignedIn", revokedSession: "SignedOut" });
+  });
 
   // spec/app/support.md, "Every ticket stays well formed and uniquely identified"
   it("answers a refused write without the machine state, however the event is shaped", async () => {

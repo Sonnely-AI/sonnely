@@ -29,6 +29,18 @@ type Team = { id: str, name: str, members: List[Membership], invites: List[Invit
 type Teams = { teams: List[Team], releaseRefs: Set[str] }
 ```
 
+### Solana wallet syntax is parsed outside the model
+
+The shell parses a wallet address as base58 text for exactly 32 bytes before
+it enters the directory. The model treats that syntax check as opaque because
+Quint has no string length or character operations.
+
+```quint
+const solanaWallet: (str) => bool
+
+pure def lawSolanaWalletRejectsEmpty(wallet: str): bool = (wallet == "") implies not (solanaWallet(wallet))
+```
+
 ### The directory starts empty
 
 ```quint
@@ -112,13 +124,14 @@ pure def alwaysTeamsAreWellFormed(s: Teams): bool =
 
 ### An owner or admin can invite; only an owner may offer admin
 
-An invitation needs a wallet that is not already a member and a future
-deadline; a pending invite to the same wallet for the admin role can be
-replaced only by an owner. A team holds at most 50 open invites.
+An invitation needs a syntactically valid Solana address that is not already
+a member and has a future deadline; a pending invite to the same wallet for
+the admin role can be replaced only by an owner. A team holds at most 50 open
+invites.
 
 ```quint
 pure def canInvite(s: Teams, teamId: str, actor: str, wallet: str, role: Role, expiresAt: int, now: int): bool =
-  wallet != "" and role != Owner and expiresAt > now and now >= 0
+  solanaWallet(wallet) and role != Owner and expiresAt > now and now >= 0
   and teamWithId(s, teamId).some(t =>
        manages(t, actor)
        and (role != Admin or owns(t, actor))

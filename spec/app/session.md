@@ -151,6 +151,24 @@ pure def signOut(s: Sessions, digest: str): Sessions =
       if (l.digest == digest and l.state == LoginActive) { ...l, state: LoginEnded } else l) }
 ```
 
+## Story: Control active sessions
+
+> As a wallet holder, I want to end my other active sessions, so that a lost
+> device loses workspace access without signing out this device.
+
+### A wallet can end only another active session it owns
+
+The shell sends `signOut` for a target digest only when the target is an
+active, unexpired session of the authenticated wallet and is not the current
+device's credential. Ending the current device uses sign-out instead, which
+also clears that device's credential cookie.
+
+```quint
+pure def revocableOtherSession(s: Sessions, wallet: str, target: str, currentDigest: str, now: int): bool =
+  wallet != "" and target != "" and currentDigest != "" and target != currentDigest and now >= 0
+  and loginWithDigest(s, target).some(l => l.wallet == wallet and l.state == LoginActive and l.expiresAt > now)
+```
+
 ### Expiry closes open challenges and active sessions
 
 A challenge or session whose deadline has passed cannot be used later. The
