@@ -722,6 +722,26 @@ describe("row-level access", () => {
     const sessionView = await (await get(handler, "/api/sonnely/batch", tokenA)).json() as { tag: string; job?: { id: string } };
     const bearerView = await (await batchRead(handler, apiTokenA)).json() as { tag: string; job?: { id: string } };
     const otherSession = await (await get(handler, "/api/sonnely/batch", tokenB)).json() as { tag: string };
+    const row = await handler(new Request("http://localhost/api/sonnely/batch/chat", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        cookie: "sonnely_session=" + tokenA,
+        "x-sonnely-batch-wallet": walletA,
+        "idempotency-key": "batch:" + jobA + ":0",
+      },
+      body: JSON.stringify({ model: "deepseek-ai/DeepSeek-V4.1-Flash-1017", messages: [{ role: "user", content: "hello" }] }),
+    }));
+    const noCreditRow = await handler(new Request("http://localhost/api/sonnely/batch/chat", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        cookie: "sonnely_session=" + tokenB,
+        "x-sonnely-batch-wallet": walletB,
+        "idempotency-key": "batch:" + jobB + ":0",
+      },
+      body: JSON.stringify({ model: "deepseek-ai/DeepSeek-V4.1-Flash-1017", messages: [{ role: "user", content: "hello" }] }),
+    }));
     expect({
       created: created.status,
       sessionTag: sessionView.tag,
@@ -729,7 +749,11 @@ describe("row-level access", () => {
       bearerTag: bearerView.tag,
       bearerId: bearerView.job?.id,
       otherTag: otherSession.tag,
-    }).toEqual({ created: 200, sessionTag: "Running", sessionId: jobA, bearerTag: "Running", bearerId: jobA, otherTag: "Empty" });
+      row: row.status,
+      reference: /^idem[a-f0-9]{32}$/.test(row.headers.get("x-sonnely-request-id") ?? ""),
+      noCreditRow: noCreditRow.status,
+      noCreditReference: noCreditRow.headers.get("x-sonnely-request-id"),
+    }).toEqual({ created: 200, sessionTag: "Running", sessionId: jobA, bearerTag: "Running", bearerId: jobA, otherTag: "Empty", row: 200, reference: true, noCreditRow: 402, noCreditReference: null });
   });
 
   // spec/app/keys.md, "Endpoint scopes form a capability matrix"
@@ -764,6 +788,16 @@ describe("row-level access", () => {
       },
       body: chatBody,
     }));
+    const inferenceBatchRow = await handler(new Request("http://localhost/api/sonnely/batch/chat", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: "Bearer " + inferenceToken,
+        "x-sonnely-batch-wallet": walletA,
+        "idempotency-key": "batch:" + jobA + ":1",
+      },
+      body: chatBody,
+    }));
     expect({
       inferenceCreated: inferenceCreated.status,
       batchCreated: batchCreated.status,
@@ -771,7 +805,8 @@ describe("row-level access", () => {
       batchCreate: batchCreate.status,
       batchInference: batchInference.status,
       batchRow: batchRow.status,
-    }).toEqual({ inferenceCreated: 200, batchCreated: 200, inferenceBatch: 402, batchCreate: 200, batchInference: 402, batchRow: 200 });
+      inferenceBatchRow: inferenceBatchRow.status,
+    }).toEqual({ inferenceCreated: 200, batchCreated: 200, inferenceBatch: 402, batchCreate: 200, batchInference: 402, batchRow: 200, inferenceBatchRow: 402 });
   });
 
   function postMachine(handler: (request: Request) => Promise<Response>, machine: string, body: unknown, token: string) {
