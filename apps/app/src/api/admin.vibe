@@ -12,6 +12,7 @@ import { listedOperator, machineStreamRegistration, sessionBoundSse } from "../m
 import { authenticatedSession, authenticatedWallet } from "./session.vibe"
 import { operatorWallets } from "../serve.vibe"
 import { readProviderCreditBalances } from "./admin/provider-credits.vibe"
+import { apiErrorResponse } from "./errors.vibe"
 
 const noStore = { "cache-control": "no-store" }
 
@@ -55,7 +56,7 @@ function scopedChanges<State>(admin: Admin.Machine.Shape, machine: ScopedMachine
 
 effect function getScopedState<State>(admin: Admin.Machine.Shape, m: ScopedMachine<State>, project: (state: State, wallet: string) => unknown) {
   const wallet = try authenticatedWallet()
-  if (wallet == "") return try HttpServerResponse.json({ error: "sign in required" }, { status: 401, headers: noStore })
+  if (wallet == "") return try apiErrorResponse("sign in required", 401)
   const state = try m.get()
   const operator = try operatorRequired(admin)
   return try HttpServerResponse.json(operator != "" ? state : project(state, wallet), { headers: noStore })
@@ -64,26 +65,26 @@ effect function getScopedState<State>(admin: Admin.Machine.Shape, m: ScopedMachi
 effect function getScopedStream<State>(admin: Admin.Machine.Shape, m: ScopedMachine<State>, project: (state: State, wallet: string) => unknown) {
   const session = try authenticatedSession()
   const wallet = session.wallet
-  if (wallet == "") return try HttpServerResponse.json({ error: "sign in required" }, { status: 401, headers: noStore })
+  if (wallet == "") return try apiErrorResponse("sign in required", 401)
   return try sessionBoundSse(scopedChanges(admin, m, wallet, project), wallet, session.digest)
 }
 
 effect function getState(admin: Admin.Machine.Shape) {
   const operator = try operatorRequired(admin)
-  if (operator == "") return try HttpServerResponse.json({ error: "operator access required" }, { status: 403, headers: noStore })
+  if (operator == "") return try apiErrorResponse("operator access required", 403)
   return try HttpServerResponse.json(try admin.get(), { headers: noStore })
 }
 
 // spec/app/admin/index.md, "Only an administrator can read provider credits"
 effect function getProviderCredits(admin: Admin.Machine.Shape) {
   const wallet = try authenticatedWallet()
-  if (wallet == "") return try HttpServerResponse.json({ error: "sign in required" }, { status: 401, headers: noStore })
+  if (wallet == "") return try apiErrorResponse("sign in required", 401)
   if (!Admin.administratorMayReadProviderCredits(try admin.get(), wallet)) {
-    return try HttpServerResponse.json({ error: "administrator access required" }, { status: 403, headers: noStore })
+    return try apiErrorResponse("administrator access required", 403)
   }
   const providers = try readProviderCreditBalances()
   if ((try authenticatedWallet()) != wallet || !Admin.administratorMayReadProviderCredits(try admin.get(), wallet)) {
-    return try HttpServerResponse.json({ error: "administrator access required" }, { status: 403, headers: noStore })
+    return try apiErrorResponse("administrator access required", 403)
   }
   return try HttpServerResponse.json({ providers }, { headers: noStore })
 }
@@ -137,20 +138,20 @@ export effect function recentAdministrator(admin: Admin.Machine.Shape, now: numb
 effect function postResetSessions(admin: Admin.Machine.Shape) {
   const request = try HttpServerRequest.HttpServerRequest
   if (!request.headers["content-type"]?.startsWith("application/json")) {
-    return try HttpServerResponse.json({ ok: false, error: "Send application/json." }, { status: 415, headers: noStore })
+    return try apiErrorResponse("Send application/json.", 415)
   }
   const now = try Clock.currentTimeMillis
   const approval = try recentAdministrator(admin, now)
   if (approval.tag == "Denied") {
-    return try HttpServerResponse.json({ ok: false, error: approval.message }, { status: approval.status, headers: noStore })
+    return try apiErrorResponse(approval.message, approval.status)
   }
   const input = request.json catch () => undefined
   if (typeof input != "object" || input == null || !("account" in input) || typeof input.account != "string" || input.account == "") {
-    return try HttpServerResponse.json({ ok: false, error: "A customer account is required." }, { status: 400, headers: noStore })
+    return try apiErrorResponse("A customer account is required.", 400)
   }
   const recorded = admin.send({ type: "recordAccountSecurityAction", id: input.account, at: now, operation: { tag: "ResetSessions" } }, approval.wallet) catch () => undefined
   if (recorded == undefined) {
-    return try HttpServerResponse.json({ ok: false, error: "The administrator or customer account is unavailable." }, { status: 403, headers: noStore })
+    return try apiErrorResponse("The administrator or customer account is unavailable.", 403)
   }
   const sessions = try Session.Machine
   try sessions.send({ type: "resetWallet", wallet: input.account, now })
@@ -165,29 +166,29 @@ export effect function operatorRequired(admin: Admin.Machine.Shape) {
 effect function postSender(m: Admin.Machine.Shape) {
   const request = try HttpServerRequest.HttpServerRequest
   if (!request.headers["content-type"]?.startsWith("application/json")) {
-    return try HttpServerResponse.json({ error: "send application/json" }, { status: 415, headers: noStore })
+    return try apiErrorResponse("send application/json", 415)
   }
   const operator = try authenticatedWallet()
-  if (operator == "") return try HttpServerResponse.json({ ok: false, error: "sign in required" }, { status: 401, headers: noStore })
+  if (operator == "") return try apiErrorResponse("sign in required", 401)
   const input = (request.json catch () => undefined) as { type?: unknown } | undefined
   if (input == undefined || typeof input.type != "string" || !adminUserEvents.includes(input.type as string)) {
-    return try HttpServerResponse.json({ ok: false, error: "This event is not yours to send." }, { status: 403, headers: noStore })
+    return try apiErrorResponse("This event is not yours to send.", 403)
   }
   const registry = try m.get()
   const role = Operators.roleOf(registry.ops, operator)
   const bootstrap = registry.ops.roster.length == 0 && input.type == "grant"
   if (role != "admin" && !bootstrap) {
-    return try HttpServerResponse.json({ ok: false, error: "administrator access required" }, { status: 403, headers: noStore })
+    return try apiErrorResponse("administrator access required", 403)
   }
   const sender = Admin.decodeSender(operator) catch () => undefined
   if (sender === undefined) {
-    return try HttpServerResponse.json({ ok: false, error: "NotASender" }, { status: 400, headers: noStore })
+    return try apiErrorResponse("NotASender", 400)
   }
   const sent = try Effect.result(m.receive({ ...input, at: try Clock.currentTimeMillis }, sender))
   if (Result.isFailure(sent)) {
     const tag = sent.failure._tag
     const status = tag == "NotAnEvent" ? 400 : 409
-    return try HttpServerResponse.json({ ok: false, error: tag }, { status, headers: noStore })
+    return try apiErrorResponse(tag, status)
   }
   const listed = Operators.roleOf(sent.success.ops, operator) != "member"
   return try HttpServerResponse.json(listed ? { ok: true, state: sent.success } : { ok: true }, { headers: noStore })
@@ -196,15 +197,15 @@ effect function postSender(m: Admin.Machine.Shape) {
 effect function postOperatorEvent<State>(admin: Admin.Machine.Shape, m: ScopedMachine<State>, project: (state: State, wallet: string) => unknown) {
   const request = try HttpServerRequest.HttpServerRequest
   if (!request.headers["content-type"]?.startsWith("application/json")) {
-    return try HttpServerResponse.json({ error: "send application/json" }, { status: 415, headers: noStore })
+    return try apiErrorResponse("send application/json", 415)
   }
   const wallet = try authenticatedWallet()
-  if (wallet == "") return try HttpServerResponse.json({ ok: false, error: "sign in required" }, { status: 401, headers: noStore })
+  if (wallet == "") return try apiErrorResponse("sign in required", 401)
   const raw = request.json catch () => undefined
   const input = typeof raw == "object" && raw != null && "type" in raw ? raw : undefined
   const registry = try admin.get()
   let event: unknown = input
-  if (input?.type == "signup") return try HttpServerResponse.json({ ok: false, error: "Claim invites through your session." }, { status: 403, headers: noStore })
+  if (input?.type == "signup") return try apiErrorResponse("Claim invites through your session.", 403)
   if (input?.type == "issueCode") {
     const own = { ...input }
     if ("owner" in own) own["owner"] = wallet
@@ -215,10 +216,10 @@ effect function postOperatorEvent<State>(admin: Admin.Machine.Shape, m: ScopedMa
   } else {
     const operator = try operatorWithRoles(admin, ["admin"])
     if (operator == "") {
-      return try HttpServerResponse.json({ ok: false, error: "administrator access required" }, { status: 403, headers: noStore })
+      return try apiErrorResponse("administrator access required", 403)
     }
     if (input?.type == "recordAdjustment") {
-      return try HttpServerResponse.json({ ok: false, error: "Use /api/admin/adjust for balance adjustments." }, { status: 403, headers: noStore })
+      return try apiErrorResponse("Use /api/admin/adjust for balance adjustments.", 403)
     }
     if (input != undefined) event = bindCrmEvidence(input, operator, try Clock.currentTimeMillis)
   }
@@ -226,7 +227,7 @@ effect function postOperatorEvent<State>(admin: Admin.Machine.Shape, m: ScopedMa
   if (Result.isFailure(sent)) {
     const tag = sent.failure._tag
     const status = tag == "NotAnEvent" ? 400 : 409
-    return try HttpServerResponse.json({ ok: false, error: tag }, { status, headers: noStore })
+    return try apiErrorResponse(tag, status)
   }
   return try HttpServerResponse.json({ ok: true, state: listedOperator(registry, wallet) ? sent.success : project(sent.success, wallet) }, { headers: noStore })
 }
@@ -234,14 +235,14 @@ effect function postOperatorEvent<State>(admin: Admin.Machine.Shape, m: ScopedMa
 effect function getStream(admin: Admin.Machine.Shape) {
   const session = try authenticatedSession()
   const operator = try operatorRequired(admin)
-  if (operator == "") return try HttpServerResponse.json({ error: "operator access required" }, { status: 403, headers: noStore })
+  if (operator == "") return try apiErrorResponse("operator access required", 403)
   return try sessionBoundSse(operatorChanges(admin, operator), operator, session.digest)
 }
 
 effect function overview(admin: Admin.Machine.Shape) {
   const operator = try operatorRequired(admin)
   if (operator == "") {
-    return try HttpServerResponse.json({ error: "operator access required" }, { status: 403, headers: noStore })
+    return try apiErrorResponse("operator access required", 403)
   }
   const kv = try KeyValueStore.KeyValueStore
   const states = {} as Record<string, unknown>
@@ -265,36 +266,36 @@ const RevokeCustomerKey = Schema.Struct({
 effect function postRevokeCustomerKey() {
   const request = try HttpServerRequest.HttpServerRequest
   if (!request.headers["content-type"]?.startsWith("application/json")) {
-    return try HttpServerResponse.json({ error: "send application/json" }, { status: 415, headers: noStore })
+    return try apiErrorResponse("send application/json", 415)
   }
   const admin = try Admin.Machine
   const operator = try operatorWithRoles(admin, ["admin"])
   if (operator == "") {
-    return try HttpServerResponse.json({ error: "Administrator access required." }, { status: 403, headers: noStore })
+    return try apiErrorResponse("Administrator access required.", 403)
   }
   const now = try Clock.currentTimeMillis
   const raw = request.json catch () => undefined
   const parsed = Schema.decodeUnknownOption(RevokeCustomerKey)(raw)
   if (Option.isNone(parsed)) {
-    return try HttpServerResponse.json({ error: "An account and key ID are required." }, { status: 400, headers: noStore })
+    return try apiErrorResponse("An account and key ID are required.", 400)
   }
   const { account, id } = parsed.value
   const keys = try WorkspaceKeys.Machine
   const key = (try keys.get()).keys.find((candidate) => candidate.id == id && candidate.wallet == account)
   if (key == undefined || !Admin.registered(try admin.get(), account)) {
-    return try HttpServerResponse.json({ error: "Key unavailable." }, { status: 404, headers: noStore })
+    return try apiErrorResponse("Key unavailable.", 404)
   }
   if (key.status == "Revoked") return try HttpServerResponse.json({ ok: true }, { headers: noStore })
   const audited = try Effect.exit(admin.send({
     type: "recordAccountSecurityAction", id: account, at: now, operation: { tag: "RevokeKey", keyId: id },
   }, operator))
   if (Exit.isFailure(audited)) {
-    return try HttpServerResponse.json({ error: "The key revocation could not be audited." }, { status: 409, headers: noStore })
+    return try apiErrorResponse("The key revocation could not be audited.", 409)
   }
   const revoked = try Effect.exit(keys.send({ type: "revoke", id }, account))
   if (Exit.isFailure(revoked) && !(try keys.get()).keys.some((candidate) =>
     candidate.id == id && candidate.wallet == account && candidate.status == "Revoked")) {
-    return try HttpServerResponse.json({ error: "The key could not be revoked." }, { status: 409, headers: noStore })
+    return try apiErrorResponse("The key could not be revoked.", 409)
   }
   return try HttpServerResponse.json({ ok: true }, { headers: noStore })
 }
@@ -320,14 +321,14 @@ function balanceBeforeEntry(entries: Ledger.Entry[], wallet: string, detail: str
 effect function postAdjust() {
   const request = try HttpServerRequest.HttpServerRequest
   const operator = try authenticatedWallet()
-  if (operator == "") return try HttpServerResponse.json({ ok: false, error: "sign in required" }, { status: 401, headers: noStore })
+  if (operator == "") return try apiErrorResponse("sign in required", 401)
   if (!request.headers["content-type"]?.startsWith("application/json")) {
-    return try HttpServerResponse.json({ error: "send application/json" }, { status: 415, headers: noStore })
+    return try apiErrorResponse("send application/json", 415)
   }
   const admin = try Admin.Machine
   const registry = try admin.get()
   if (!["finance", "admin"].includes(Operators.roleOf(registry.ops, operator))) {
-    return try HttpServerResponse.json({ ok: false, error: "finance or administrator access required" }, { status: 403, headers: noStore })
+    return try apiErrorResponse("finance or administrator access required", 403)
   }
   const raw = request.json catch () => undefined
   const input = raw as { id?: unknown; activityId?: unknown; account?: unknown; delta?: unknown; reason?: unknown } | undefined
@@ -337,13 +338,13 @@ effect function postAdjust() {
   const delta = typeof input?.delta == "number" && Number.isSafeInteger(input.delta) ? input.delta : 0
   const reason = typeof input?.reason == "string" ? input.reason.trim() : ""
   if (id == "" || activityId == "" || account == "") {
-    return try HttpServerResponse.json({ ok: false, error: "An adjustment id, activity id and account are required." }, { status: 400, headers: noStore })
+    return try apiErrorResponse("An adjustment id, activity id and account are required.", 400)
   }
   if (delta == 0 || Math.abs(delta) > 1_000_000_000) {
-    return try HttpServerResponse.json({ ok: false, error: "Adjust by a whole credit amount within 1,000 USD." }, { status: 400, headers: noStore })
+    return try apiErrorResponse("Adjust by a whole credit amount within 1,000 USD.", 400)
   }
   if (reason.length < 8 || reason.length > 500) {
-    return try HttpServerResponse.json({ ok: false, error: "Record an evidence note of 8 to 500 characters." }, { status: 400, headers: noStore })
+    return try apiErrorResponse("Record an evidence note of 8 to 500 characters.", 400)
   }
   const amount = Math.abs(delta)
   const kind = delta > 0 ? "AdjustCredit" : "AdjustDebit"
@@ -354,30 +355,30 @@ effect function postAdjust() {
   const written = adjustmentEntry(before, id)
   const writtenMatches = entryMatches(written, account, kind, amount)
   if (written != undefined && !writtenMatches) {
-    return try HttpServerResponse.json({ ok: false, error: "This adjustment id names a different ledger entry." }, { status: 409, headers: noStore })
+    return try apiErrorResponse("This adjustment id names a different ledger entry.", 409)
   }
   const record = crmBefore.adjustments.find((row) => row.id == id)
   const recordMatches = record != undefined && record.account == account && record.admin == operator && record.delta == delta && record.reason == reason
   if (record != undefined && !recordMatches) {
-    return try HttpServerResponse.json({ ok: false, error: "This adjustment id names a different audited record." }, { status: 409, headers: noStore })
+    return try apiErrorResponse("This adjustment id names a different audited record.", 409)
   }
   const activity = crmBefore.activities.find((row) => row.id == activityId)
   const activityMatches = activity != undefined && activity.account == account && activity.actor == operator && activity.kind == "adjust"
   if (recordMatches && activityMatches) {
     if (writtenMatches) return try HttpServerResponse.json({ ok: true, balanceAfter: record.balanceAfter }, { headers: noStore })
-    return try HttpServerResponse.json({ ok: false, error: "The audited record exists without its ledger entry." }, { status: 500, headers: noStore })
+    return try apiErrorResponse("The audited record exists without its ledger entry.", 500)
   }
   if (record != undefined || activity != undefined) {
-    return try HttpServerResponse.json({ ok: false, error: "This adjustment or activity id is already used in the customer timeline." }, { status: 409, headers: noStore })
+    return try apiErrorResponse("This adjustment or activity id is already used in the customer timeline.", 409)
   }
   const balanceBefore = writtenMatches ? balanceBeforeEntry(before.entries, account, id) : Ledger.balanceOf(before, account)
   if (!writtenMatches && balanceBefore + delta < 0) {
-    return try HttpServerResponse.json({ ok: false, error: "This adjustment would overdraw the account balance." }, { status: 409, headers: noStore })
+    return try apiErrorResponse("This adjustment would overdraw the account balance.", 409)
   }
   const now = try Clock.currentTimeMillis
   const summary = "Balance adjusted by operations: " + reason.slice(0, 120)
   if (!Crm.canRecordAdjustment(crmBefore, id, activityId, account, operator, delta, reason, balanceBefore, summary, now)) {
-    return try HttpServerResponse.json({ ok: false, error: "The adjustment record was refused." }, { status: 409, headers: noStore })
+    return try apiErrorResponse("The adjustment record was refused.", 409)
   }
   if (!writtenMatches) {
     const movement = delta > 0
@@ -386,7 +387,7 @@ effect function postAdjust() {
     if (movement instanceof Ledger.Rejected) {
       const current = try ledger.get()
       if (!entryMatches(adjustmentEntry(current, id), account, kind, amount)) {
-        return try HttpServerResponse.json({ ok: false, error: "The ledger refused the adjustment." }, { status: 409, headers: noStore })
+        return try apiErrorResponse("The ledger refused the adjustment.", 409)
       }
     }
   }
@@ -396,7 +397,7 @@ effect function postAdjust() {
     const completed = current.adjustments.some((row) => row.id == id && row.account == account && row.admin == operator && row.delta == delta && row.reason == reason) &&
       current.activities.some((row) => row.id == activityId && row.account == account && row.kind == "adjust")
     if (!completed) {
-      return try HttpServerResponse.json({ ok: false, error: "The ledger moved the credit but the record was refused." }, { status: 500, headers: noStore })
+      return try apiErrorResponse("The ledger moved the credit but the record was refused.", 500)
     }
   }
   return try HttpServerResponse.json({ ok: true, balanceAfter: balanceBefore + delta }, { headers: noStore })

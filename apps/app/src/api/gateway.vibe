@@ -18,6 +18,7 @@ import { providerConfiguration } from "./gateway/provider-config.vibe"
 import { callChatCandidates, callSpecialized, multipartForm, nearEvidence, phalaEvidence, readChatCompletion } from "./gateway/provider-io.vibe"
 import { chatStream } from "./gateway/chat-stream.vibe"
 import { bindNearBillingId } from "./billing/reconciliation.vibe"
+import { apiErrorResponse, apiRefusal, apiRefusalResponse, type ApiRefusal } from "./errors.vibe"
 
 module node {
   import { createHash, randomUUID } from "node:crypto"
@@ -39,12 +40,11 @@ effect function reply(value: unknown, status: number = 200) {
 }
 
 effect function oops(message: string, status: number, type: string = "invalid_request_error") {
-  return try reply({ error: { message, type, param: null, code: null } }, status)
+  return try apiErrorResponse(message, status, noStore, type)
 }
 
-effect function refusalReply(refused: { error: unknown; status: number }, ref: string) {
-  const inner = refused.error as { message: string; type: string }
-  const response = try reply({ error: { message: inner.message, type: inner.type, param: null, code: null } }, refused.status)
+effect function refusalReply(refused: ApiRefusal, ref: string) {
+  const response = try apiRefusalResponse(refused)
   if (ref == "") return response
   return HttpServerResponse.setHeaders(response, { "X-Sonnely-Request-Id": ref })
 }
@@ -65,22 +65,22 @@ effect function suspendedAccount(wallet: string) {
 export effect function bearerKey(route: string) {
   const request = try HttpServerRequest.HttpServerRequest
   const id = bearerId(request)
-  if (id == "") return { refused: { error: { message: "A valid bearer key is required.", type: "invalid_request_error" }, status: 401 } }
+  if (id == "") return { refused: apiRefusal("A valid bearer key is required.", 401, "invalid_request_error") }
   const keys = try WorkspaceKeys.Machine
   const state = try keys.get()
   const key = state.keys.find((k) => k.hash == id)
   if (key == undefined || key.status != "Active") {
-    return { refused: { error: { message: "The key is missing or revoked.", type: "invalid_request_error" }, status: 401 } }
+    return { refused: apiRefusal("The key is missing or revoked.", 401, "invalid_request_error") }
   }
   const now = try Clock.currentTimeMillis
   if (key.expiresAt != 0 && key.expiresAt <= now) {
-    return { refused: { error: { message: "The key has expired.", type: "invalid_request_error" }, status: 401 } }
+    return { refused: apiRefusal("The key has expired.", 401, "invalid_request_error") }
   }
   if (!WorkspaceKeys.scopeAllows(route, key.scopes)) {
-    return { refused: { error: { message: "The key cannot use this endpoint.", type: "insufficient_quota" }, status: 402 } }
+    return { refused: apiRefusal("The key cannot use this endpoint.", 402, "insufficient_quota") }
   }
   if (try suspendedAccount(key.wallet)) {
-    return { refused: { error: { message: "This account's inference access is suspended.", type: "invalid_request_error" }, status: 403 } }
+    return { refused: apiRefusal("This account's inference access is suspended.", 403, "invalid_request_error") }
   }
   return { key }
 }
@@ -89,7 +89,7 @@ effect function authorized(endpoint: Requests.Endpoint, model: string, route: st
   const auth = try bearerKey(route)
   if ("refused" in auth) return auth
   if (!Requests.registered(endpoint, model)) {
-    return { refused: { error: { message: "Choose a model from the catalog.", type: "invalid_request_error" }, status: 404 } }
+    return { refused: apiRefusal("Choose a model from the catalog.", 404, "invalid_request_error") }
   }
   return auth
 }
@@ -154,23 +154,23 @@ export effect function openMeter(ref: string, wallet: string, key: WorkspaceKeys
   const day = new Date(now).toISOString().slice(0, 10)
   const keys = try WorkspaceKeys.Machine
   if (key != undefined && !WorkspaceKeys.canRecordUse(try keys.get(), wallet, key.id, cost, day, now)) {
-    return { refused: { error: { message: "The API key budget would be exceeded.", type: "insufficient_quota" }, status: 402 } }
+    return { refused: apiRefusal("The API key budget would be exceeded.", 402, "insufficient_quota") }
   }
   const teams = try Teams.Machine
   if (key != undefined && key.project != "" && !Teams.canHoldProject(try teams.get(), key.project, cost)) {
-    return { refused: { error: { message: "The project budget would be exceeded.", type: "insufficient_quota" }, status: 402 } }
+    return { refused: apiRefusal("The project budget would be exceeded.", 402, "insufficient_quota") }
   }
   const requestLedger = try Requests.Machine
   if ((try requestLedger.get()).requests.some((served) => served.ref == ref)) {
-    return { refused: { error: { message: "A request with this reference is already open.", type: "invalid_request_error" }, status: 409 } }
+    return { refused: apiRefusal("A request with this reference is already open.", 409, "invalid_request_error") }
   }
   const ledger = try Ledger.Machine
   if (!Ledger.canReserve(try ledger.get(), wallet, ref, cost)) {
-    return { refused: { error: { message: "Insufficient compute credits.", type: "insufficient_quota" }, status: 402 } }
+    return { refused: apiRefusal("Insufficient compute credits.", 402, "insufficient_quota") }
   }
   const reserved = ledger.send({ type: "reserve", wallet, detail: ref, amount: cost }) catch (e) => e
   if (reserved instanceof Ledger.Rejected) {
-    return { refused: { error: { message: "Insufficient compute credits.", type: "insufficient_quota" }, status: 402 } }
+    return { refused: apiRefusal("Insufficient compute credits.", 402, "insufficient_quota") }
   }
   let projectHeld = false
   let keyHeld = false
@@ -178,7 +178,7 @@ export effect function openMeter(ref: string, wallet: string, key: WorkspaceKeys
     const heldProject = teams.send({ type: "holdProject", projectId: key.project, amount: cost }) catch (e) => e
     if (heldProject instanceof Teams.Rejected) {
       ledger.send({ type: "release", wallet, detail: ref }) catch () => undefined
-      return { refused: { error: { message: "The project budget would be exceeded.", type: "insufficient_quota" }, status: 402 } }
+      return { refused: apiRefusal("The project budget would be exceeded.", 402, "insufficient_quota") }
     }
     projectHeld = true
   }
@@ -186,7 +186,7 @@ export effect function openMeter(ref: string, wallet: string, key: WorkspaceKeys
     const used = keys.send({ type: "recordUse", id: key.id, cost, day, now }, wallet) catch (e) => e
     if (used instanceof WorkspaceKeys.Rejected) {
       try unwindMeter(ref, wallet, key, cost, day, projectHeld, false, false, false)
-      return { refused: { error: { message: "The API key budget would be exceeded.", type: "insufficient_quota" }, status: 402 } }
+      return { refused: apiRefusal("The API key budget would be exceeded.", 402, "insufficient_quota") }
     }
     keyHeld = true
   }
@@ -205,13 +205,13 @@ export effect function openMeter(ref: string, wallet: string, key: WorkspaceKeys
   }, wallet) catch (e) => e
   if (row instanceof Usage.Rejected) {
     try unwindMeter(ref, wallet, key, cost, day, projectHeld, keyHeld, false, false)
-    return { refused: { error: { message: "The request could not be metered.", type: "server_error" }, status: 500 } }
+    return { refused: apiRefusal("The request could not be metered.", 500, "server_error") }
   }
   const requests = try Requests.Machine
   const openedRequest = requests.send({ type: "open", ref, key: servedKey(key, wallet), endpoint, model, stream }) catch (e) => e
   if (openedRequest instanceof Requests.Rejected) {
     try unwindMeter(ref, wallet, key, cost, day, projectHeld, keyHeld, true, false)
-    return { refused: { error: { message: "A request with this reference is already open.", type: "invalid_request_error" }, status: 409 } }
+    return { refused: apiRefusal("A request with this reference is already open.", 409, "invalid_request_error") }
   }
   return { meter: { ref, wallet, key, day, reserve: cost, endpoint, model, stream, startedAt: now, provider } }
 }
@@ -227,16 +227,16 @@ export effect function settleMeter(meter: MeterOpen, input: number, output: numb
   const usage = try Usage.Machine
   const row = (try usage.get()).rows.find((r) => r.id == meter.ref)
   if (row == undefined) {
-    return { refused: { error: { message: "The charge could not be recorded.", type: "insufficient_quota" }, status: 402 } }
+    return { refused: apiRefusal("The charge could not be recorded.", 402, "insufficient_quota") }
   }
   if (row.status != "Pending") {
     // spec/app/usage.md, "Rows are never removed and settled rows never change"
     if (row.status == "Complete") return { served: true, charged: row.cost }
-    return { refused: { error: { message: "The charge could not be recorded.", type: "insufficient_quota" }, status: 402 } }
+    return { refused: apiRefusal("The charge could not be recorded.", 402, "insufficient_quota") }
   }
   const ledger = try Ledger.Machine
   const settledMoney = ledger.send({ type: "settleHold", wallet: meter.wallet, detail: meter.ref, amount: charge }) catch (e) => e
-  if (settledMoney instanceof Ledger.Rejected) return { refused: { error: { message: "The charge could not be recorded.", type: "insufficient_quota" }, status: 402 } }
+  if (settledMoney instanceof Ledger.Rejected) return { refused: apiRefusal("The charge could not be recorded.", 402, "insufficient_quota") }
   if (meter.key != undefined && refund > 0) {
     const keys = try WorkspaceKeys.Machine
     keys.send({ type: "refundUse", id: meter.key.id, amount: refund, day: meter.day, ref: meter.ref }, meter.wallet) catch () => undefined
@@ -252,7 +252,7 @@ export effect function settleMeter(meter: MeterOpen, input: number, output: numb
   const finished = requests.send({ type: "finish", ref: meter.ref, cost: charge }) catch (e) => e
   const chargedUse = usage.send({ type: "charge", id: meter.ref, input, output, cached, cost: charge, providerMs, provider }, meter.wallet) catch (e) => e
   if (chargedUse instanceof Usage.Rejected || finished instanceof Requests.Rejected) {
-    return { refused: { error: { message: "The charge could not be recorded.", type: "insufficient_quota" }, status: 402 } }
+    return { refused: apiRefusal("The charge could not be recorded.", 402, "insufficient_quota") }
   }
   return { served: true, charged: charge }
 }
@@ -336,12 +336,12 @@ export effect function inferChat(raw: unknown, key: WorkspaceKeys.Key | undefine
     const cost = stagedCost(JSON.stringify(raw ?? {}).length)
     const openedStage = try openMeter(ref, wallet, key, endpoint, input.model, input.stream === true, cost)
     if ("refused" in openedStage) {
-      const r = openedStage.refused as { error: unknown; status: number }
+      const r = openedStage.refused as ApiRefusal
       return try refusalReply(r, ref)
     }
     const settledStage = try settleMeter(openedStage.meter, 0, 8, -1, cost, -1)
     if ("refused" in settledStage) {
-      const r = settledStage.refused as { error: unknown; status: number }
+      const r = settledStage.refused as ApiRefusal
       return try refusalReply(r, ref)
     }
     if (input.stream !== true) {
@@ -367,7 +367,7 @@ export effect function inferChat(raw: unknown, key: WorkspaceKeys.Key | undefine
   const reserve = selection.candidates.reduce((max, item) => Math.max(max, item.estimate), 0)
   const opened = try openMeter(ref, wallet, key, endpoint, selection.input.model, selection.stream, reserve, meterProvider(firstCandidate.provider))
   if ("refused" in opened) {
-    const r = opened.refused as { error: unknown; status: number }
+    const r = opened.refused as ApiRefusal
     return try refusalReply(r, ref)
   }
   const meter = opened.meter
@@ -410,7 +410,7 @@ export effect function inferChat(raw: unknown, key: WorkspaceKeys.Key | undefine
     if (candidate.provider == "near-ai") try bindNearBillingId(try Reconciliation.Machine, ref, providerReference)
     const settled = try settleMeter(meter, usage.prompt_tokens, usage.completion_tokens, cached, cost, providerMs, provider)
     if ("refused" in settled) {
-      const r = settled.refused as { error: unknown; status: number }
+      const r = settled.refused as ApiRefusal
       return try refusalReply(r, ref)
     }
     const body: Record<string, unknown> = {
@@ -543,7 +543,7 @@ effect function operatorRequired() {
 
 effect function getState(m: ReadMachine) {
   const operator = try operatorRequired()
-  if (operator == "") return try reply({ error: "operator access required" }, 403)
+  if (operator == "") return try apiErrorResponse("operator access required", 403)
   return try reply(try m.get())
 }
 
@@ -555,7 +555,7 @@ effect function chatCompletions() {
   const body = chatBody(raw)
   const auth = try authorized("ChatCompletions", body.model, "chat/completions")
   if ("refused" in auth) {
-    const r = auth.refused as { error: unknown; status: number }
+    const r = auth.refused as ApiRefusal
     return try refusalReply(r, "")
   }
   const idempotency = request.headers["idempotency-key"]
@@ -569,7 +569,7 @@ effect function chatCompletions() {
   if (!body.stream) {
     const settled = try stageMeter(ref, auth.key, "ChatCompletions", body.model, false, [], cost)
     if ("refused" in settled) {
-      const r = settled.refused as { error: unknown; status: number }
+      const r = settled.refused as ApiRefusal
       return try refusalReply(r, ref)
     }
     const response = try reply(completionShape(ref, body.model, cost))
@@ -578,7 +578,7 @@ effect function chatCompletions() {
   const emits = [4, 4]
   const settled = try stageMeter(ref, auth.key, "ChatCompletions", body.model, true, emits, cost)
   if ("refused" in settled) {
-    const r = settled.refused as { error: unknown; status: number }
+    const r = settled.refused as ApiRefusal
     return try refusalReply(r, ref)
   }
   const chunks = Stream.fromIterable([
@@ -634,7 +634,7 @@ export effect function inferSpecialized(path: string, endpoint: Requests.Endpoin
   if (key == undefined && wallet == "") {
     const auth = try authorized(endpoint, named, path)
     if ("refused" in auth) {
-      const r = auth.refused as { error: unknown; status: number }
+      const r = auth.refused as ApiRefusal
       return try refusalReply(r, ref)
     }
     meterKey = auth.key
@@ -651,7 +651,7 @@ export effect function inferSpecialized(path: string, endpoint: Requests.Endpoin
   if (typeof fields.max_cost_microusd == "number" && selected.reserve > fields.max_cost_microusd) return try inferenceFailure("The estimated reservation exceeds max_cost_microusd.", 400, servingRef)
   const opened = try openMeter(servingRef, meterWallet, meterKey, endpoint, named, false, selected.reserve, meterProvider(selected.provider))
   if ("refused" in opened) {
-    const r = opened.refused as { error: unknown; status: number }
+    const r = opened.refused as ApiRefusal
     return try refusalReply(r, servingRef)
   }
   const meter = opened.meter
@@ -680,7 +680,7 @@ export effect function inferSpecialized(path: string, endpoint: Requests.Endpoin
     }
     const settled = try settleMeter(meter, inputTokens, 0, -1, selected.reserve, providerMs)
     if ("refused" in settled) {
-      const r = settled.refused as { error: unknown; status: number }
+      const r = settled.refused as ApiRefusal
       return try refusalReply(r, servingRef)
     }
     return HttpServerResponse.uint8Array(bytesResult, {
@@ -700,7 +700,7 @@ export effect function inferSpecialized(path: string, endpoint: Requests.Endpoin
   } else {
     const settled = try settleMeter(meter, decision.input, decision.output, -1, decision.cost, providerMs)
     if ("refused" in settled) {
-      const r = settled.refused as { error: unknown; status: number }
+      const r = settled.refused as ApiRefusal
       return try refusalReply(r, servingRef)
     }
     if (keepImage && typeof fields.prompt == "string") {
@@ -728,7 +728,7 @@ function endpointRoute({ path, endpoint, defaultModel, shape }: (typeof endpoint
     const named = typeof requestedModel == "string" ? requestedModel : requestedModel == null ? defaultModel : ""
     const auth = try authorized(endpoint, named, path)
     if ("refused" in auth) {
-      const r = auth.refused as { error: unknown; status: number }
+      const r = auth.refused as ApiRefusal
       return try refusalReply(r, "")
     }
     const idempotency = request.headers["idempotency-key"]
@@ -738,7 +738,7 @@ function endpointRoute({ path, endpoint, defaultModel, shape }: (typeof endpoint
     const cost = stagedCost(JSON.stringify(raw ?? {}).length)
     const settled = try stageMeter(ref, auth.key, endpoint, named, false, [], cost)
     if ("refused" in settled) {
-      const r = settled.refused as { error: unknown; status: number }
+      const r = settled.refused as ApiRefusal
       return try refusalReply(r, ref)
     }
     const response = try reply(shape(ref, named, cost))
@@ -782,7 +782,7 @@ effect function batchWallet(route: string) {
     return { wallet: auth.key.wallet }
   }
   const wallet = try authenticatedWallet()
-  if (wallet == "") return { refused: { error: { message: "A valid bearer key is required.", type: "invalid_request_error" }, status: 401 } }
+  if (wallet == "") return { refused: apiRefusal("A valid bearer key is required.", 401, "invalid_request_error") }
   return { wallet }
 }
 
@@ -796,7 +796,7 @@ effect function batchCreate() {
   if (!request.headers["content-type"]?.startsWith("application/json")) return try oops("send application/json", 415)
   const owner = try batchWallet("batch")
   if ("refused" in owner) {
-    const r = owner.refused as { error: unknown; status: number }
+    const r = owner.refused as ApiRefusal
     return try refusalReply(r, "")
   }
   const raw = request.json catch () => undefined
@@ -814,7 +814,7 @@ effect function batchCreate() {
 effect function batchShow() {
   const owner = try batchWallet("batch")
   if ("refused" in owner) {
-    const r = owner.refused as { error: unknown; status: number }
+    const r = owner.refused as ApiRefusal
     return try refusalReply(r, "")
   }
   const batch = try batchInstance(owner.wallet)
@@ -824,7 +824,7 @@ effect function batchShow() {
 effect function batchClear() {
   const owner = try batchWallet("batch")
   if ("refused" in owner) {
-    const r = owner.refused as { error: unknown; status: number }
+    const r = owner.refused as ApiRefusal
     return try refusalReply(r, "")
   }
   const batch = try batchInstance(owner.wallet)
@@ -838,7 +838,7 @@ effect function batchInterrupt() {
   if (!request.headers["content-type"]?.startsWith("application/json")) return try oops("send application/json", 415)
   const owner = try batchWallet("batch/interrupt")
   if ("refused" in owner) {
-    const r = owner.refused as { error: unknown; status: number }
+    const r = owner.refused as ApiRefusal
     return try refusalReply(r, "")
   }
   const raw = request.json catch () => undefined
@@ -857,7 +857,7 @@ effect function batchChat() {
   if (body.stream) return try oops("Batch rows must be non-streaming chat completions.", 400)
   const auth = try authorized("BatchChatCompletions", body.model, "batch/chat")
   if ("refused" in auth) {
-    const r = auth.refused as { error: unknown; status: number }
+    const r = auth.refused as ApiRefusal
     return try refusalReply(r, "")
   }
   const wallet = request.headers["x-sonnely-batch-wallet"] ?? ""
@@ -872,7 +872,7 @@ effect function batchChat() {
   const cost = stagedCost(body.bytes)
   const settled = try stageMeter(ref, auth.key, "BatchChatCompletions", body.model, false, [], cost)
   if ("refused" in settled) {
-    const r = settled.refused as { error: unknown; status: number }
+    const r = settled.refused as ApiRefusal
     return try refusalReply(r, ref)
   }
   const response = try reply(completionShape(ref, body.model, cost))
@@ -880,7 +880,7 @@ effect function batchChat() {
 }
 
 effect function gone() {
-  return try reply({ error: { message: "/api/v1 is retired; use /api/sonnely/v1.", type: "gone" } }, 410)
+  return try apiErrorResponse("/api/v1 is retired; use /api/sonnely/v1.", 410, noStore, "gone")
 }
 
 export function requestsMachine() {
