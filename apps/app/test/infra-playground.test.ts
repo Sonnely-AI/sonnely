@@ -492,9 +492,8 @@ type VideoProviderResult =
   | { status: "failed" }
   | { status: "succeeded"; videoUrl: string };
 
-function stubVideoProvider({ ambiguousSubmission = false, acceptAmbiguousSubmission = false, result = { status: "running" } }: {
+function stubVideoProvider({ ambiguousSubmission = false, result = { status: "running" } }: {
   ambiguousSubmission?: boolean;
-  acceptAmbiguousSubmission?: boolean;
   result?: VideoProviderResult;
 } = {}) {
   const id = "cgt-20261130-video-test";
@@ -504,21 +503,8 @@ function stubVideoProvider({ ambiguousSubmission = false, acceptAmbiguousSubmiss
     if (id === selectedVideoModel.id) prices[selectedClip.seconds] = selectedClip.price;
     return { id, prices };
   });
-  const tasks: Array<{
-    id: string;
-    model: string;
-    duration: number;
-    created_at: number;
-    prompt: string;
-    usage: { price_usd: number; refunded?: boolean };
-  }> = [];
+  let usage: { price_usd: number } = { price_usd: defaultVideoModel.price };
   const calls: VideoProviderCall[] = [];
-  const taskView = (task: (typeof tasks)[number]) => ({
-    ...task,
-    status: result.status,
-    usage: result.status === "failed" ? { ...task.usage, refunded: true } : task.usage,
-    ...(result.status === "succeeded" ? { content: { video_url: result.videoUrl } } : {}),
-  });
   const fetch: typeof globalThis.fetch = async (input, init) => {
     const request = new Request(input, init);
     const { url, method } = request;
@@ -533,33 +519,19 @@ function stubVideoProvider({ ambiguousSubmission = false, acceptAmbiguousSubmiss
       return Response.json({ models: catalog });
     }
     if (url === nuretaTasksUrl && method === "POST") {
-      const input = z.object({
-        model: z.string(),
-        duration: z.number(),
-        content: z.array(z.object({ type: z.literal("text"), text: z.string() })).min(1),
-      }).parse(body);
-      const price = catalog.find(({ id }) => id === input.model)?.prices[input.duration];
+      const { model, duration } = z.object({ model: z.string(), duration: z.number() }).parse(body);
+      const price = catalog.find(({ id }) => id === model)?.prices[duration];
       if (price === undefined) return new Response(null, { status: 404 });
-      const task = {
-        id,
-        model: input.model,
-        duration: input.duration,
-        created_at: Math.floor(Date.now() / 1000),
-        prompt: input.content[0].text,
-        usage: { price_usd: price },
-      };
-      if (!ambiguousSubmission || acceptAmbiguousSubmission) tasks.push(task);
+      usage = { price_usd: price };
       return ambiguousSubmission
         ? Response.json({ error: "Provider response lost" }, { status: 500 })
-        : Response.json({ ...task, status: "queued" }, { status: 201 });
-    }
-    const listUrl = new URL(url);
-    if (listUrl.origin + listUrl.pathname === nuretaTasksUrl && method === "GET") {
-      return Response.json({ items: tasks.map(taskView).reverse(), total: tasks.length });
+        : Response.json({ id, status: "queued", usage }, { status: 201 });
     }
     if (url === taskUrl && method === "GET") {
-      const task = tasks.find(({ id: taskId }) => taskId === id);
-      return task == undefined ? Response.json({}, { status: 404 }) : Response.json(taskView(task));
+      const task = { id, status: result.status, usage };
+      if (result.status === "failed") return Response.json({ ...task, usage: { ...usage, refunded: true } });
+      if (result.status === "succeeded") return Response.json({ ...task, content: { video_url: result.videoUrl } });
+      return Response.json(task);
     }
     if (url === signedClipUrl && method === "GET") {
       return new Response(clip, { headers: { "content-type": "video/mp4", "content-length": String(clip.length) } });
@@ -567,16 +539,7 @@ function stubVideoProvider({ ambiguousSubmission = false, acceptAmbiguousSubmiss
     if (url === taskUrl && method === "DELETE") return Response.json({});
     throw new Error("Unexpected video provider request: " + method + " " + url);
   };
-  return {
-    fetch,
-    calls,
-    taskUrl,
-    deliver() { result = { status: "succeeded", videoUrl: signedClipUrl }; },
-    duplicate() {
-      const task = tasks[0];
-      if (task != undefined) tasks.push({ ...task, id: id + "-copy" });
-    },
-  };
+  return { fetch, calls, taskUrl, deliver() { result = { status: "succeeded", videoUrl: signedClipUrl }; } };
 }
 
 describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private video with credits")', () => {
@@ -830,71 +793,6 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
       media: 404,
       upstream: [nuretaQuoteCall, nuretaCreateCall, { url: provider.taskUrl, method: "GET", authorization: nuretaAuthorization }],
       ledger: { balance, entries },
-    });
-  });
-
-  it('recovers one exact upstream submission after a restart without resubmitting (spec/app/gateway/index.md, "An orphaned submission is adopted only on one exact provider match")', async () => {
-    const provider = stubVideoProvider({ ambiguousSubmission: true, acceptAmbiguousSubmission: true });
-    const dir = prepareApp(seedPlaygroundCredit);
-    const ref = crypto.randomUUID();
-    const path = "/jobs/" + ref;
-    const body = { ref, wallet, prompt: videoPrompt, maxCharge: acceptedPrice };
-    const first = openApp(dir, provider.fetch);
-    try {
-      await confirmVideoAge(first.handler);
-      const submitted = await videoRequest(first.handler, "/jobs", { body });
-      expect([submitted.status, videoState.parse(await submitted.json())]).toEqual([202, { ref, stage: "review" }]);
-    } finally {
-      await first.dispose();
-    }
-
-    const resumed = openApp(dir, provider.fetch);
-    cleanups.push(() => resumed.dispose());
-    provider.deliver();
-    const ready = { ref, stage: "ready", charge: acceptedPrice };
-    await expect.poll(async () => videoState.parse(await (await videoRequest(resumed.handler, path)).json()), {
-      timeout: 7_000, interval: 100,
-    }).toEqual(ready);
-    const media = await videoRequest(resumed.handler, path + "/media");
-    expect({
-      media: [media.status, new Uint8Array(await media.arrayBuffer())],
-      submissions: provider.calls.filter(({ method }) => method === "POST"),
-      lists: provider.calls.filter(({ method, url }) => method === "GET" && url.startsWith(nuretaTasksUrl + "?")).length,
-      ledger: readPlaygroundLedger(dir),
-    }).toEqual({
-      media: [200, clip],
-      submissions: [nuretaCreateCall],
-      lists: 1,
-      ledger: {
-        balance: fundedBalance - acceptedPrice,
-        entries: [
-          { wallet, kind: "Reserve", amount: acceptedPrice },
-          { wallet, kind: "Release", amount: acceptedPrice },
-          { wallet, kind: "Charge", amount: acceptedPrice },
-        ],
-      },
-    });
-  }, 10_000);
-
-  it('keeps ambiguous orphan evidence in review with the hold untouched (spec/app/gateway/index.md, "An orphaned submission is adopted only on one exact provider match")', async () => {
-    const provider = stubVideoProvider({ ambiguousSubmission: true, acceptAmbiguousSubmission: true });
-    const dir = prepareApp(seedPlaygroundCredit);
-    const app = openApp(dir, provider.fetch);
-    cleanups.push(() => app.dispose());
-    await confirmVideoAge(app.handler);
-    const ref = crypto.randomUUID();
-    const body = { ref, wallet, prompt: videoPrompt, maxCharge: acceptedPrice };
-    expect((await videoRequest(app.handler, "/jobs", { body })).status).toBe(202);
-    provider.duplicate();
-    const status = await videoRequest(app.handler, "/jobs/" + ref);
-    expect({
-      state: videoState.parse(await status.json()),
-      submissions: provider.calls.filter(({ method }) => method === "POST").length,
-      ledger: readPlaygroundLedger(dir),
-    }).toEqual({
-      state: { ref, stage: "review" },
-      submissions: 1,
-      ledger: { balance: fundedBalance - acceptedPrice, entries: [{ wallet, kind: "Reserve", amount: acceptedPrice }] },
     });
   });
 

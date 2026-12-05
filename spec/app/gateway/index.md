@@ -107,34 +107,11 @@ type VideoPhase =
 
 type VideoJob = VideoNew | VideoStarted({ terms: VideoTerms, phase: VideoPhase })
 
-type VideoSubmissionEvidence = {
-  model: str,
-  seconds: int,
-  promptHash: str,
-  quotedMicros: int,
-  submittedAt: int,
-}
-
-type VideoProviderTaskEvidence = {
-  upstreamId: str,
-  model: str,
-  seconds: int,
-  promptHash: str,
-  priceMicros: int,
-  createdAt: int,
-}
-
-type VideoOrphanRecovery =
-  | VideoOrphanUnmatched
-  | VideoOrphanAmbiguous
-  | VideoOrphanFound({ upstreamId: str })
-
 pure val initial: VideoJob = VideoNew
 
 pure val videoClaimWindowMs: int = 60000
 pure val videoPollWindowMs: int = 1800000
 pure val videoArtifactWindowMs: int = 3600000
-pure val videoRecoveryWindowMs: int = 120000
 
 pure def videoStartedAt(terms: VideoTerms, claimWindow: int): int =
   if (terms.claimUntil >= claimWindow) terms.claimUntil - claimWindow else 0
@@ -177,63 +154,6 @@ pure def queueVideo(v: VideoJob, upstreamId: str, pollUntil: int): VideoJob =
   match v {
   | VideoNew => v
   | VideoStarted(j) => VideoStarted({ ...j, phase: VideoQueued({ upstreamId: upstreamId, pollUntil: pollUntil }) })
-  }
-```
-
-### An orphaned submission is adopted only on one exact provider match
-
-Before the application submits upstream, it durably records a fingerprint of
-the exact submission: model, clip length, prompt hash, provider price, and
-submission time. After a crash or restart it may scan the provider's own task
-list. Exactly one task with the same fingerprint inside the recovery window is
-provider acknowledgement; zero or several matches are not evidence and never
-cause a refund, charge, second submission, or adoption by themselves.
-
-```quint
-pure def videoSubmissionTimeMatches(submittedAt: int, createdAt: int): bool =
-  createdAt >= submittedAt - videoRecoveryWindowMs and createdAt <= submittedAt + videoRecoveryWindowMs
-
-pure def videoTaskMatchesSubmission(submission: VideoSubmissionEvidence, task: VideoProviderTaskEvidence): bool =
-  task.upstreamId != "" and task.model == submission.model and task.seconds == submission.seconds and
-  task.promptHash == submission.promptHash and task.priceMicros == submission.quotedMicros and
-  videoSubmissionTimeMatches(submission.submittedAt, task.createdAt)
-
-pure def videoOrphanRecovery(submission: VideoSubmissionEvidence, tasks: List[VideoProviderTaskEvidence]): VideoOrphanRecovery =
-  val upstreamIds = tasks.foldl(List(), (found, task) =>
-    if (videoTaskMatchesSubmission(submission, task)) found.append(task.upstreamId) else found)
-  if (upstreamIds.length() == 1) VideoOrphanFound({ upstreamId: upstreamIds.nthOr(0, "") })
-  else if (upstreamIds.length() == 0) VideoOrphanUnmatched
-  else VideoOrphanAmbiguous
-```
-
-### A confirmed orphaned submission returns to polling without a new submission
-
-A job still in submission, or a review that never learned its provider
-identifier, can record the recovered identifier and retrieval deadline. Recovery
-never applies to a review that already has a provider identifier, and it never
-creates another upstream task.
-
-```quint
-pure def videoRecoverablePhase(phase: VideoPhase): bool =
-  match phase {
-  | VideoSubmitting => true
-  | VideoReview(r) => r.upstreamId == ""
-  | _ => false
-  }
-
-pure def canRecoverVideo(v: VideoJob, upstreamId: str, pollUntil: int): bool =
-  match v {
-  | VideoNew => false
-  | VideoStarted(j) => upstreamId != "" and pollUntil > 0 and videoRecoverablePhase(j.phase)
-  }
-
-pure def recoverVideo(v: VideoJob, upstreamId: str, pollUntil: int): VideoJob =
-  match v {
-  | VideoNew => v
-  | VideoStarted(j) =>
-      if (canRecoverVideo(v, upstreamId, pollUntil))
-        VideoStarted({ ...j, phase: VideoQueued({ upstreamId: upstreamId, pollUntil: pollUntil }) })
-      else v
   }
 ```
 
