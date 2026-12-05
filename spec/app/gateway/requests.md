@@ -99,9 +99,12 @@ pure val costValues = Set(0, 7, 250)
 ### A request opens only for a serving key and a registered model
 
 The shell resolves the bearer credential to the stored key record and
-presents it in the event. An idempotency-keyed retry reuses its reference,
-so a reference already in the ledger is refused — the shell answers that
-with `409` and the original reference.
+presents it in the event. An idempotency-keyed retry reuses its reference.
+The server boundary answers a completed retry with the stored original
+outcome, answers a retry still in flight truthfully without submitting it
+again, and keeps a different payload on the same key a conflict. A
+reference already in the ledger is still refused when an uncached shell
+attempt reaches it, so the ledger never opens the same reference twice.
 
 ```quint
 pure def canOpen(g: Gateway, ref: str, key: GatewayContract::ServingKey, endpoint: Endpoint, model: str): bool =

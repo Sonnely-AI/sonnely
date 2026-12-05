@@ -1,0 +1,234 @@
+import type * as Types from "effect/Types"
+import * as Result from "effect/Result"
+import * as Idempotency from "./idempotency-format.ts"
+import { sessionDigest } from "./session/signin.ts"
+
+module node {
+  import { randomBytes } from "node:crypto"
+
+  export function newBootId() {
+    return randomBytes(16).toString("hex")
+  }
+}
+import { newBootId } from node
+
+const validKey = /^[A-Za-z0-9._:-]{8,128}$/
+const noStore = { "cache-control": "no-store" }
+
+function covered(method: string, path: string): boolean {
+  if (method == "POST" && path.startsWith("/api/sonnely/v1/")) return true
+  if (method == "POST" && path.startsWith("/api/console/playground/")) return true
+  if (method == "POST" && (path == "/api/console/chat/stream" || path == "/api/console/chat/reply")) return true
+  if (method == "POST" && (path == "/api/sonnely/batch" || path == "/api/sonnely/batch/interrupt" || path == "/api/sonnely/batch/chat")) return true
+  if (method == "DELETE" && path == "/api/sonnely/batch") return true
+  if (method == "POST" && (path == "/api/consumer/video/jobs" || path == "/api/admin/consumer-video/review")) return true
+  if (method == "POST" && path.startsWith("/api/billing/deposits")) return true
+  if (method == "POST" && path == "/api/billing/intents/quote") return true
+  if (method == "POST" && (path == "/api/admin/payouts/prepare" || path == "/api/admin/payouts/execute" || path == "/api/admin/payouts/cancel")) return true
+  if (method == "POST" && (path == "/api/admin/adjust" || path == "/api/admin/held-credit")) return true
+  return false
+}
+
+function ownerFor(headers: Record<string, string | undefined>, cookies: Record<string, string | undefined>): string {
+  const authorization = headers["authorization"]
+  if (authorization != undefined && authorization.startsWith("Bearer ") && authorization.length > 7) {
+    return "bearer:" + Idempotency.sha256(authorization.slice(7))
+  }
+  const session = cookies["sonnely_session"]
+  if (session != undefined && session != "") return "session:" + sessionDigest(session)
+  return ""
+}
+
+effect function problem(message: string, status: number, state?: string) {
+  return try HttpServerResponse.json({ ok: false, error: message, ...(state == undefined ? {} : { idempotency: state }) }, {
+    status,
+    headers: { ...noStore, ...(state == undefined ? {} : { "idempotency-status": state }), ...(state == "running" ? { "retry-after": "1" } : {}) },
+  })
+}
+
+effect function replayStored(record: Idempotency.IdempotencyRecord) {
+  if (record.response == undefined) return try problem("The original outcome was not stored safely.", 503, "interrupted")
+  const bytes = Idempotency.decodeBytes(record.response.body)
+  const options = {
+    status: record.response.status,
+    ...(record.response.statusText == "" ? {} : { statusText: record.response.statusText }),
+    headers: Idempotency.replayHeaders(record.response),
+  }
+  if (bytes.byteLength == 0) return HttpServerResponse.empty(options)
+  return HttpServerResponse.uint8Array(bytes, options)
+}
+
+function combine(chunks: Uint8Array[]) {
+  return Idempotency.concatBytes(chunks)
+}
+
+export const idempotencyApi = HttpRouter.middleware(effect {
+  const claimLock = try Semaphore.make(1)
+  const kv = try KeyValueStore.KeyValueStore
+  const boot = try Effect.try(() => newBootId())
+
+  effect function writeRecord(key: string, record: Idempotency.IdempotencyRecord) {
+    const written = try Effect.result(kv.set(key, JSON.stringify(record)))
+    return Result.isSuccess(written)
+  }
+
+  effect function removeRecord(key: string) {
+    const removed = try Effect.result(kv.remove(key))
+    return Result.isSuccess(removed)
+  }
+
+  effect function interruptRecord(key: string, record: Idempotency.IdempotencyRecord, reason: string) {
+    const now = try Clock.currentTimeMillis
+    return try writeRecord(key, Idempotency.interruptRecord(record, reason, now))
+  }
+
+  effect function completeRecord(key: string, record: Idempotency.IdempotencyRecord, response: Idempotency.StoredResponse) {
+    const now = try Clock.currentTimeMillis
+    const saved = try writeRecord(key, Idempotency.completeRecord(record, response, now))
+    if (!saved) try interruptRecord(key, record, "outcome-persistence-failed")
+    return saved
+  }
+
+  effect function sweep() {
+    for (;;) {
+      const now = try Clock.currentTimeMillis
+      const keys = (kv.keys catch () => []).filter((key) => key.startsWith(Idempotency.idempotencyPrefix))
+      for (const key of keys) {
+        const raw = kv.get(key) catch () => undefined
+        const record = raw == undefined ? undefined : Idempotency.parseIdempotencyRecord(raw)
+        if (record != undefined && Idempotency.expired(record, now)) try removeRecord(key)
+      }
+      try sleep("1 hour")
+    }
+  }
+  fork.scoped sweep()
+
+  effect function captureResponse(key: string, record: Idempotency.IdempotencyRecord, response: HttpServerResponse.HttpServerResponse) {
+    const body = response.body
+    if (body._tag == "Empty") {
+      try completeRecord(key, record, {
+        status: response.status,
+        statusText: response.statusText ?? "",
+        headers: Idempotency.storableHeaders(response.headers),
+        body: "",
+      })
+      return response
+    }
+    if (body._tag == "Uint8Array") {
+      const bytes = body.body
+      if (bytes.byteLength > Idempotency.replayBodyLimit) {
+        try interruptRecord(key, record, "response-limit")
+        return response
+      }
+      try completeRecord(key, record, {
+        status: response.status,
+        statusText: response.statusText ?? "",
+        headers: Idempotency.storableHeaders(response.headers),
+        body: Idempotency.encodeBytes(bytes),
+      })
+      return response
+    }
+    if (body._tag == "Stream") {
+      let chunks: Uint8Array[] = []
+      let size = 0
+      let oversized = false
+      let outcomeStored = false
+      const finish = effect {
+        if (!oversized) {
+          outcomeStored = try completeRecord(key, record, {
+            status: response.status,
+            statusText: response.statusText ?? "",
+            headers: Idempotency.storableHeaders(response.headers),
+            body: Idempotency.encodeBytes(combine(chunks)),
+          })
+        }
+      }
+      const interrupt = effect {
+        if (!outcomeStored) {
+          try interruptRecord(key, record, oversized ? "response-limit" : "stream-interrupted")
+        }
+      }
+      const captured = body.stream.pipe(
+        Stream.mapEffect(effect (chunk) => {
+          if (!oversized) {
+            size += chunk.byteLength
+            if (size > Idempotency.replayBodyLimit) {
+              oversized = true
+              chunks = []
+            } else {
+              chunks.push(chunk)
+            }
+          }
+          return chunk
+        }),
+        Stream.onEnd(finish),
+        Stream.ensuring(interrupt),
+      )
+      return HttpServerResponse.stream(captured, {
+        status: response.status,
+        ...(response.statusText == undefined ? {} : { statusText: response.statusText }),
+        headers: response.headers,
+        cookies: response.cookies,
+        ...(body.contentType == "" ? {} : { contentType: body.contentType }),
+        ...(body.contentLength == undefined ? {} : { contentLength: body.contentLength }),
+      })
+    }
+    try interruptRecord(key, record, "unsupported-response-body")
+    return response
+  }
+
+  return (next: HttpServerResponse.HttpServerResponse!Types.unhandled) => effect {
+    const request = try HttpServerRequest.HttpServerRequest
+    const path = request.url.split("?")[0] ?? ""
+    if (!covered(request.method, path)) return try next
+    const key = request.headers["idempotency-key"]
+    if (key == undefined || key == "") return try next
+    if (!validKey.test(key)) return try problem("Use 8–128 letters, numbers, dots, underscores, colons, or hyphens in Idempotency-Key.", 400)
+    const tenant = ownerFor(request.headers, request.cookies)
+    if (tenant == "") return try next
+    const body = new Uint8Array(try request.arrayBuffer)
+    const fingerprint = Idempotency.requestFingerprint({
+      method: request.method,
+      url: request.url,
+      contentType: request.headers["content-type"],
+      body,
+    })
+    const storageKey = Idempotency.idempotencyStorageKey(tenant, key)
+    const now = try Clock.currentTimeMillis
+
+    const claim = try claimLock.withPermit(effect {
+      const found = try Effect.result(kv.get(storageKey))
+      if (Result.isFailure(found)) return { tag: "storage" as const }
+      const raw = found.success
+      if (raw != undefined) {
+        const existing = Idempotency.parseIdempotencyRecord(raw)
+        if (existing == undefined) return { tag: "corrupt" as const }
+        if (!Idempotency.expired(existing, now)) {
+          if (existing.tenant != tenant) return { tag: "conflict" as const }
+          if (existing.fingerprint != fingerprint) return { tag: "conflict" as const }
+          if (existing.state == "completed") return { tag: "completed" as const, record: existing }
+          if (existing.state == "interrupted") return { tag: "interrupted" as const, record: existing }
+          if (existing.owner != boot) {
+            try interruptRecord(storageKey, existing, "owner-restarted")
+            return { tag: "interrupted" as const, record: Idempotency.interruptRecord(existing, "owner-restarted", now) }
+          }
+          return { tag: "running" as const, record: existing }
+        }
+        try removeRecord(storageKey)
+      }
+      const running = Idempotency.makeRunningRecord({ tenant, key, fingerprint, owner: boot, now })
+      const written = try writeRecord(storageKey, running)
+      return written ? { tag: "claimed" as const, record: running } : { tag: "storage" as const }
+    })
+
+    if (claim.tag == "storage") return try problem("Idempotency state is unavailable; the request was not submitted.", 503)
+    if (claim.tag == "corrupt") return try problem("Stored idempotency state is unreadable; the request was not resubmitted.", 503, "interrupted")
+    if (claim.tag == "conflict") return try problem("This Idempotency-Key was already used for a different request.", 409)
+    if (claim.tag == "completed") return try replayStored(claim.record)
+    if (claim.tag == "interrupted") return try problem("The original request did not reach a safely stored outcome and was not resubmitted.", 503, "interrupted")
+    if (claim.tag == "running") return try problem("The original request is still in progress; it was not submitted again.", 202, "running")
+
+    const response = try next
+    return try captureResponse(storageKey, claim.record, response)
+  }
+}, { global: true })
