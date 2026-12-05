@@ -44,9 +44,21 @@ function projectCrm(state: { profiles?: { wallet: string }[] }, wallet: string) 
   }
 }
 
+function projectRegistry(registry: Admin.Registry, wallet: string): Admin.Registry {
+  return {
+    ops: { roster: registry.ops.roster.filter((operator) => operator.wallet == wallet) },
+    records: [],
+    audit: [],
+  }
+}
+
 function operatorChanges(admin: Admin.Machine.Shape, wallet: string): Stream.Stream<Admin.Registry | null> {
   return admin.changes.pipe(
-    Stream.mapEffect(effect (state) => mayReadAdminWorkspace(try admin.get(), wallet) ? state : null),
+    Stream.mapEffect(effect (state) => {
+      const role = operatorRoleOf(try admin.get(), wallet)
+      if (role == "admin") return state
+      return role == "member" ? null : projectRegistry(state, wallet)
+    }),
     Stream.changes,
   )
 }

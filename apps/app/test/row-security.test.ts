@@ -1292,9 +1292,16 @@ describe("row-level access", () => {
       ]);
       const revoked = await postMachine(handler, "admin", { type: "revoke", wallet: walletOp, at: 2 }, tokenAdm);
       const scopedSupport = await withDeadline(() => supportReader.read(), 5000, undefined);
+      const scopedRegistry = scoped?.get("admin") as { ops: { roster: { wallet: string; role: string }[] }; records: unknown[]; audit: unknown[] } | null | undefined;
       expect({
         gatewayReads: gatewayReads.map((gateway) => gateway.status),
-        adminRegistryHidden: scoped?.get("admin") === null,
+        adminRegistryScoped: scopedRegistry != null
+          ? {
+            roster: scopedRegistry.ops.roster.map((row) => ({ wallet: row.wallet, role: row.role })),
+            records: scopedRegistry.records.length,
+            audit: scopedRegistry.audit.length,
+          }
+          : null,
         profileHidden: JSON.stringify(scoped?.get("admin-crm"))?.includes("Customer A") === false,
         codeHidden: JSON.stringify(scoped?.get("admin-referrals"))?.includes("customer-only-code") === false,
         supportSeesInternal: fullSupport?.value !== undefined && new TextDecoder().decode(fullSupport.value).includes("internal note"),
@@ -1303,7 +1310,7 @@ describe("row-level access", () => {
         scopedSupport: scopedSupport?.value === undefined ? undefined : new TextDecoder().decode(scopedSupport.value),
       }).toEqual({
         gatewayReads: [403, 403, 403, 200],
-        adminRegistryHidden: true,
+        adminRegistryScoped: { roster: [{ wallet: walletOp, role: "Support" }], records: 0, audit: 0 },
         profileHidden: true,
         codeHidden: true,
         supportSeesInternal: true,
