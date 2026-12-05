@@ -1,12 +1,12 @@
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
-import { FetchHttpClient, HttpClient } from "effect/http"
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import * as Admin from "../../gen/app__admin.effect.vibe"
 import * as Ledger from "../../gen/app__billing__ledger.effect.vibe"
 import * as Session from "../../gen/app__session.effect.vibe"
 import { verifyCluster } from "./billing/solana-rpc.vibe"
 import { isValidAddress } from "./billing/solana.ts"
 import { providerCredentialEntries } from "./gateway/provider-config.vibe"
-import { providerUrls } from "./gateway/providers.ts"
+import { providerChatProbeModel, providerUrls } from "./gateway/providers.ts"
 import { fetchWithLifetime } from "./outbound.vibe"
 
 const noStore = { "cache-control": "no-store" }
@@ -46,6 +46,7 @@ effect function stateDecodes(key: string, decode: (input: unknown) => unknown!un
 }
 
 error CorruptProbe {}
+error ProviderProbeUnavailable {}
 
 effect function billingConfigured() {
   const cluster = setting("SOLANA_BILLING_CLUSTER") catch () => ""
@@ -71,13 +72,16 @@ effect function solanaRpcReady() {
 }
 
 effect function providerCredentialReady(client: HttpClient.HttpClient, provider: keyof typeof providerUrls, key: string) {
+  const model = Effect.try({ try: () => providerChatProbeModel(provider), catch: () => new ProviderProbeUnavailable() }) catch () => undefined
+  if (model == undefined) return false
   const fetch = try sync(() => fetchWithLifetime())
   return timeout(scoped(effect {
     provide FetchHttpClient.Fetch = fetch, FetchHttpClient.RequestInit = { cache: "no-store", redirect: "error" }, HttpClient.TracerPropagationEnabled = false {
-      const response = try HttpClient.withScope(client).get(providerUrls[provider] + "/v1/models", {
+      const request = try HttpClientRequest.bodyJson(HttpClientRequest.post(providerUrls[provider] + "/v1/chat/completions", {
         headers: { Authorization: "Bearer " + key },
-      })
-      return response.status >= 200 && response.status < 300
+      }), { model, messages: "readiness-probe", max_tokens: 1 })
+      const response = try HttpClient.withScope(client).execute(request)
+      return response.status == 400 || response.status == 422
     }
   }), dependencyTimeout) catch () => false
 }

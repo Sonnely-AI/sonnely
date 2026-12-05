@@ -59,9 +59,9 @@ function stubDependencies(behavior: DependencyBehavior = {}) {
         result: behavior.rpc === "wrong-chain" ? devnetGenesis : mainnetGenesis,
       });
     }
-    if (request.url.endsWith("/v1/models")) {
+    if (request.url.endsWith("/v1/chat/completions")) {
       authorizations.push(request.headers.get("authorization") ?? "");
-      return Response.json({ data: [] }, { status: behavior.providerStatus ?? 200 });
+      return Response.json({ error: "messages must be an array" }, { status: behavior.providerStatus ?? 400 });
     }
     throw new Error("unexpected readiness dependency request: " + request.url);
   });
@@ -203,7 +203,7 @@ describe("health and readiness", () => {
         const { id } = await request.json() as { id: string };
         return Response.json({ jsonrpc: "2.0", id, result: mainnetGenesis });
       }
-      return Response.json({ data: [] }, { status: 200 });
+      return Response.json({ error: "messages must be an array" }, { status: 400 });
     });
     const { handler } = makeHealthApi(billingEnv);
     const first = await ready(handler);

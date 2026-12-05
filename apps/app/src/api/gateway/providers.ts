@@ -33,6 +33,10 @@ export type ProviderConfiguration = {
   agent: boolean;
 };
 
+export function providerChatProbeModel(provider: ProviderId) {
+  return catalog.find((model) => model.provider === provider && model.routes.some((route) => route.endpoint === "chat/completions"))?.upstreamId;
+}
+
 const billingReport = z.object({
   requests: z.array(z.object({ requestId: z.uuid(), costNanoUsd: z.number().int().nonnegative() })),
 });
