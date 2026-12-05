@@ -158,7 +158,7 @@ it('serves real deep links with baseline security headers and uses the app recov
       [200, true], [308, "/chat?job=local-ref&mode=video"], [308, "/models#pricing"], [200, true], [404, true], [200, true], [200, false], [404, false], [404, false], [200, false], [404, false],
     ]);
     const expectedSecurityHeaders = {
-      "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' data: blob:; frame-src solana-wallet:; connect-src 'self' http://localhost ws://localhost:* wss://sonnely.com wss://www.sonnely.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; manifest-src 'self'",
+      "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' data: blob:; frame-src solana-wallet:; connect-src 'self' http://localhost ws://localhost:*; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; manifest-src 'self'",
       "strict-transport-security": "max-age=31536000",
       "x-frame-options": "DENY",
       "x-content-type-options": "nosniff",
