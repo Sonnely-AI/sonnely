@@ -15,7 +15,7 @@ import { payoutsApi, payoutsMachine } from "./api/payouts.vibe"
 import { ratelimitApi } from "./api/ratelimit.vibe"
 import { realtimeApi } from "./api/realtime.vibe"
 import { sessionApi, sessionState } from "./api/session.vibe"
-import { siteApi, site } from "./api/site.vibe"
+import { incidentHistory, siteApi, site } from "./api/site.vibe"
 import { supportApi, support } from "./api/support.vibe"
 import { teamsApi, teams } from "./api/teams.vibe"
 import { usageApi, usage } from "./api/usage.vibe"
@@ -24,7 +24,7 @@ import { listening, serve, stateStore, validateStartup } from "./serve.vibe"
 
 export function applicationState(dir: string) {
   const machines = Layer.provideMerge(
-    Layer.mergeAll(sessionState, adminState, billingState, payoutsMachine, site, gatewayState, keys, usage, support, teams, fleetLive),
+    Layer.mergeAll(sessionState, adminState, billingState, payoutsMachine, site, incidentHistory, gatewayState, keys, usage, support, teams, fleetLive),
     stateStore(dir),
   )
   return Layer.provideMerge(billingWorkers, machines)

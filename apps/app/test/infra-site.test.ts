@@ -6,6 +6,7 @@ import { TestClock } from "effect/testing";
 import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseState } from "../gen/app__site.ts";
+import { parseState as parseIncidents } from "../gen/app__site__incidents.ts";
 import { sessionDigest } from "../src/api/session/signin.ts";
 import { siteApi } from "../src/api/site.vibe";
 import { applicationState } from "../src/main.vibe";
@@ -46,6 +47,22 @@ function makeSiteApi(config: Record<string, string> = {}, providerFetch?: typeof
   const app = HttpRouter.toWebHandler(appLayer);
   cleanups.push(() => app.dispose());
   return app.handler;
+}
+
+function incidentState(value: unknown) {
+  const state = parseIncidents(value);
+  if (!state) throw new Error("invalid incident state");
+  return state;
+}
+
+function incidentPost(path: string, value: unknown, token?: string) {
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (token !== undefined) headers.cookie = "sonnely_session=" + token;
+  return new Request("http://localhost" + path, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(value),
+  });
 }
 
 function probe(token?: string) {
@@ -154,5 +171,90 @@ describe("site status probes", () => {
       if (received.includes('"tag":"Live"') || received.length > 100_000) break;
     }
     expect(received).toContain('"tag":"Live"');
+  });
+});
+
+describe("site incident history", () => {
+  // spec/app/site/incidents.md, "An incident opens once with a title and first update"
+  it("keeps incident reads public and writes operator-only", async () => {
+    const handler = makeSiteApi();
+    expect((await handler(new Request("http://localhost/api/machines/site-incidents"))).status).toBe(200);
+    expect((await handler(incidentPost("/api/admin/incidents/open", { id: "incident-a", title: "Provider routing degraded", text: "Investigating elevated inference errors." }))).status).toBe(401);
+    expect((await handler(incidentPost("/api/admin/incidents/open", { id: "incident-a", title: "Provider routing degraded", text: "Investigating elevated inference errors." }, outsiderToken))).status).toBe(403);
+  });
+
+  // spec/app/site/incidents.md, "An incident opens once with a title and first update"
+  it("publishes a durable timestamp, status, and public text", async () => {
+    const before = Date.now();
+    const handler = makeSiteApi();
+    const opened = await handler(incidentPost("/api/admin/incidents/open", {
+      id: "incident-a",
+      title: "Provider routing degraded",
+      text: "Investigating elevated inference errors.",
+    }, operatorToken));
+    expect(opened.status).toBe(200);
+    const openedBody = await opened.json() as { state: unknown };
+    const openedState = incidentState(openedBody.state);
+    expect(openedState.incidents).toHaveLength(1);
+    const incident = openedState.incidents.at(0);
+    const opening = incident?.updates.at(0);
+    if (!incident || !opening) throw new Error("missing opening incident update");
+    expect(opening).toMatchObject({
+      status: "Investigating",
+      text: "Investigating elevated inference errors.",
+    });
+    expect(incident.startedAt).toBe(opening.at);
+    expect(opening.at).toBeGreaterThanOrEqual(before);
+
+    const duplicate = await handler(incidentPost("/api/admin/incidents/open", {
+      id: "incident-a",
+      title: "Provider routing degraded",
+      text: "Investigating elevated inference errors.",
+    }, operatorToken));
+    expect(duplicate.status).toBe(409);
+
+    const publicRead = incidentState(await (await handler(new Request("http://localhost/api/machines/site-incidents"))).json());
+    expect(publicRead.incidents.at(0)?.updates.at(0)?.text).toBe("Investigating elevated inference errors.");
+  });
+
+  // spec/app/site/incidents.md, "Updates append in time order and a resolved incident stays closed"
+  it("appends updates and closes a resolved incident", async () => {
+    const handler = makeSiteApi();
+    await handler(incidentPost("/api/admin/incidents/open", {
+      id: "incident-a",
+      title: "Provider routing degraded",
+      text: "Investigating elevated inference errors.",
+    }, operatorToken));
+    const invalid = await handler(incidentPost("/api/admin/incidents/update", {
+      id: "incident-a",
+      status: "Degraded",
+      text: "Routing recovered and errors stopped.",
+    }, operatorToken));
+    expect(invalid.status).toBe(400);
+
+    const resolved = await handler(incidentPost("/api/admin/incidents/update", {
+      id: "incident-a",
+      status: "Resolved",
+      text: "Routing recovered and errors stopped.",
+    }, operatorToken));
+    expect(resolved.status).toBe(200);
+    const resolvedBody = await resolved.json() as { state: unknown };
+    const state = incidentState(resolvedBody.state);
+    expect(state.incidents.at(0)?.updates.at(-1)).toMatchObject({
+      status: "Resolved",
+      text: "Routing recovered and errors stopped.",
+    });
+
+    const closed = await handler(incidentPost("/api/admin/incidents/update", {
+      id: "incident-a",
+      status: "Monitoring",
+      text: "Still watching routing.",
+    }, operatorToken));
+    expect(closed.status).toBe(409);
+    expect((await handler(incidentPost("/api/admin/incidents/update", {
+      id: "missing",
+      status: "Resolved",
+      text: "Routing recovered and errors stopped.",
+    }, operatorToken))).status).toBe(409);
   });
 });

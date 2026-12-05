@@ -7,6 +7,7 @@ import {
   LifeBuoy,
   ListTree,
   ScrollText,
+  Siren,
   UserCog,
   Users,
 } from "lucide-react";
@@ -18,6 +19,7 @@ import { AdminLogs } from "./audit.tsx";
 import { AdminOperators } from "./operators.tsx";
 import { AdminPayouts } from "./payouts.tsx";
 import { AdminKeys } from "./keys.tsx";
+import { AdminIncidents } from "./incidents.tsx";
 
 export type AdminTab = {
   id: AdminArea;
@@ -56,6 +58,13 @@ export const adminTabs: AdminTab[] = [
     group: "Operations",
     Icon: UserCog,
     render: (wallet) => <AdminOperators key={wallet} />,
+  },
+  {
+    id: "incidents",
+    label: "Incidents",
+    group: "Operations",
+    Icon: Siren,
+    render: () => <AdminIncidents />,
   },
   {
     id: "keys",
