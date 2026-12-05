@@ -21,6 +21,7 @@ import { consumerGalleryApi } from "../src/api/consumer/gallery.vibe";
 import { fleetLive } from "../src/fleet.vibe";
 import { sessionDigest } from "../src/api/session/signin.ts";
 import { store } from "../src/serve.vibe";
+import { termsRequiredMessage } from "../src/api/terms.vibe";
 
 const wallet = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
 const token = "playground-session-token";
@@ -29,6 +30,23 @@ const anotherToken = "another-playground-session-token";
 const renewedToken = "renewed-playground-session-token";
 const chatModel = "deepseek-ai/DeepSeek-V4.1-Flash-1017";
 const cleanups: Array<() => void | Promise<void>> = [];
+
+function writeAcceptedTerms(dir: string) {
+  writeFileSync(join(dir, "playground-crm"), JSON.stringify({
+    ...Crm.initial,
+    profiles: [wallet, anotherWallet].map((address) => ({
+      wallet: address,
+      name: "",
+      username: "",
+      joined: 1,
+      onboarding: "later",
+      termsVersion: Crm.termsVersion,
+      termsAcceptedAt: 1,
+      inviter: "",
+      updatedAt: 1,
+    })),
+  }));
+}
 
 function prepareApp(seed?: (dir: string) => void) {
   const dir = mkdtempSync(join(process.cwd(), ".tmp-playground-"));
@@ -41,6 +59,7 @@ function prepareApp(seed?: (dir: string) => void) {
       { digest: sessionDigest(renewedToken), nonce: "renewed-nonce", wallet, createdAt: Date.now(), expiresAt: Date.now() + 60_000, state: "LoginActive" },
     ],
   }));
+  writeAcceptedTerms(dir);
   seed?.(dir);
   return dir;
 }
@@ -115,6 +134,21 @@ afterEach(async () => {
 });
 
 describe("playground inference honesty", () => {
+  it("refuses console inference until the current terms are accepted", async () => {
+    const refusedHandler = makeApp((dir) => {
+      seedPlainChat(dir, true);
+      writeFileSync(join(dir, "playground-crm"), JSON.stringify({ ...Crm.initial }));
+    });
+    const refused = await postChat(refusedHandler, "stream");
+    const refusal = await refused.json() as { error?: string };
+    expect({ status: refused.status, error: refusal.error }).toEqual({ status: 403, error: termsRequiredMessage });
+
+    const acceptedHandler = makeApp((dir) => seedPlainChat(dir, true));
+    const accepted = await postChat(acceptedHandler, "stream");
+    const body = await accepted.text();
+    expect({ status: accepted.status, served: body.includes("data:") }).toEqual({ status: 200, served: true });
+  });
+
   it("serves the deterministic staged answer outside production", async () => {
     const handler = makeApp();
     const response = await postEmbeddings(handler);
@@ -352,20 +386,7 @@ function seedPlaygroundCredit(dir: string) {
     balance: fundedBalance,
     entries: [{ wallet, kind: "Credit", detail: "seed", amount: fundedBalance }],
   }));
-  writeFileSync(join(dir, "playground-crm"), JSON.stringify({
-    ...Crm.initial,
-    profiles: [wallet, anotherWallet].map((address) => ({
-      wallet: address,
-      name: "",
-      username: "",
-      joined: 1,
-      onboarding: "completed",
-      termsVersion: Crm.termsVersion,
-      termsAcceptedAt: 1,
-      inviter: "",
-      updatedAt: 1,
-    })),
-  }));
+  writeAcceptedTerms(dir);
 }
 
 function readPlaygroundLedger(dir: string) {
