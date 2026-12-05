@@ -59,7 +59,7 @@ effect function report() {
     })
   }
   rows.sort((left, right) => (left.status == right.status ? right.time - left.time : left.status == "pending" ? -1 : 1))
-  return try reply({ reconciled, customerMicros, providerNano, pending: pendingBindings.length, canReconcile: role == "admin", rows: rows.slice(0, 200) })
+  return try reply({ reconciled, customerMicros, providerNano, pending: pendingBindings.length, canReconcile: role == "admin", rows: rows })
 }
 
 effect function reconcile() {
