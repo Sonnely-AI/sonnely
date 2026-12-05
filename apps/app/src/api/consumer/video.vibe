@@ -741,7 +741,7 @@ effect function submitPublic(work: VideoWork, backend: Provider.VideoBackend | u
       if (outcome.kind == "rejected") {
         try recordFailure(machine, claimed)
         const failed = try machine.get()
-        return failed.tag == "VideoStarted" ? try reply(try publicProjection(failed)) : try publicUnavailable()
+        return failed.tag == "VideoStarted" ? try reply(try publicProjection(failed), 202) : try publicUnavailable()
       }
       try store.set(ticketKey(key), JSON.stringify(outcome.ticket))
       const queuedAt = try Clock.currentTimeMillis

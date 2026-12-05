@@ -494,8 +494,9 @@ type VideoProviderResult =
   | { status: "failed" }
   | { status: "succeeded"; videoUrl: string };
 
-function stubVideoProvider({ ambiguousSubmission = false, result = { status: "running" } }: {
+function stubVideoProvider({ ambiguousSubmission = false, rejectSubmission = false, result = { status: "running" } }: {
   ambiguousSubmission?: boolean;
+  rejectSubmission?: boolean;
   result?: VideoProviderResult;
 } = {}) {
   const id = "cgt-20261130-video-test";
@@ -524,6 +525,7 @@ function stubVideoProvider({ ambiguousSubmission = false, result = { status: "ru
       const { model, duration } = z.object({ model: z.string(), duration: z.number() }).parse(body);
       const price = catalog.find(({ id }) => id === model)?.prices[duration];
       if (price === undefined) return new Response(null, { status: 404 });
+      if (rejectSubmission) return Response.json({ error: "rejected" }, { status: 422 });
       usage = { price_usd: price };
       return ambiguousSubmission
         ? Response.json({ error: "Provider response lost" }, { status: 500 })
@@ -942,6 +944,38 @@ describe('bearer video generation (spec/app/gateway/index.md, "Story: Generate a
       ],
       upstreamCreates: [],
       ledger: { balance: acceptedPrice - 1, entries: [] },
+    });
+  });
+
+
+  it("returns the documented accepted failure projection when the provider rejects submission", async () => {
+    const provider = stubVideoProvider({ rejectSubmission: true });
+    const dir = prepareApp(seedPublicVideoKey);
+    const app = openApp(dir, provider.fetch);
+    cleanups.push(() => app.dispose());
+    await confirmVideoAge(app.handler);
+    const body = { prompt: videoPrompt, max_cost_microusd: acceptedPrice };
+    const submitted = await publicVideoRequest(app.handler, "", { body, idempotencyKey: "public-video-rejected" });
+    const projection = await submitted.json() as { id: string; status: string; charge_microusd?: number };
+    const replay = await publicVideoRequest(app.handler, "", { body, idempotencyKey: "public-video-rejected" });
+    const replayed = await replay.json() as { id: string; status: string };
+    const usage = Usage.parseState(JSON.parse(readFileSync(join(dir, "playground-usage"), "utf8")));
+    expect({
+      submission: [submitted.status, projection.status, projection.charge_microusd],
+      replay: [replay.status, replayed.id, replayed.status],
+      usage: usage?.rows.find(({ id }) => id === projection.id)?.status,
+      ledger: readPlaygroundLedger(dir),
+    }).toEqual({
+      submission: [202, "failed", 0],
+      replay: [202, projection.id, "failed"],
+      usage: "Failed",
+      ledger: {
+        balance: fundedBalance,
+        entries: [
+          { wallet, kind: "Reserve", amount: acceptedPrice },
+          { wallet, kind: "Release", amount: acceptedPrice },
+        ],
+      },
     });
   });
 
