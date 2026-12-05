@@ -8,7 +8,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Machine } from "../gen/app__nav.effect.vibe";
 import { docs } from "../src/docs.ts";
-import { App, navigate } from "../src/web/App.tsx";
+import { App, navigate, preloadInitialArea } from "../src/web/App.tsx";
 import { NavigationRuntime } from "../src/web/nav-runtime.ts";
 import { nav } from "../src/web/nav.vibe";
 import { DocsPage } from "../src/web/areas/docs/page.tsx";
@@ -68,7 +68,7 @@ for (const [index, d] of docs.entries()) {
   });
 }
 
-async function renderApp() {
+async function renderApp(path = "/") {
   const runtime: ManagedRuntime.ManagedRuntime<Machine, unknown> = ManagedRuntime.make(
     Layer.provide(nav, KeyValueStore.layerMemory),
   );
@@ -80,7 +80,7 @@ async function renderApp() {
   await act(async () => {
     root.render(
       <NavigationRuntime value={runtime}>
-        <App path="/" />
+        <App path={path} />
       </NavigationRuntime>,
     );
     await Promise.resolve();
@@ -91,6 +91,13 @@ async function renderApp() {
 async function eventually(check: () => void) {
   await vi.waitFor(check, { timeout: 5000 });
 }
+
+// spec/app/nav.md, "Pages and console sections"
+it("shows the missing-page screen for an unknown console section", async () => {
+  await preloadInitialArea("/console/constructor");
+  const { el } = await renderApp("/console/constructor");
+  await eventually(() => expect(el.querySelector("main h1")?.textContent).toBe("Nothing is at this address."));
+});
 
 // spec/app/docs/index.md, "Story: Read the documentation"
 it("opens a guide through real docs navigation", async () => {
