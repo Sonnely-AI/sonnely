@@ -883,7 +883,7 @@ function ChatWelcome({ consumer, mode, onPrompt, onSample, ready, select }: { co
     const prompt = mode === "Image" ? "Riverside rooftops at dawn in watercolor" : "A slow camera glide along a misty riverside at dawn";
     return (
       <div data-chat-part="welcome" className="grid justify-items-center gap-3 py-5 text-center sm:py-8">
-        <h1 className={welcomeHeadingClass}>{mode === "Image" ? "Create an image" : "Create a video"}</h1>
+        <h2 className={welcomeHeadingClass}>{mode === "Image" ? "Create an image" : "Create a video"}</h2>
         <Button type="button" size="auto" variant="outline" className={cn(chatControlClass, "max-w-full whitespace-normal px-2.5 py-1 text-sm")} onClick={() => onPrompt(prompt)}>
           {prompt}
         </Button>
