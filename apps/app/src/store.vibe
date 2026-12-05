@@ -1,17 +1,111 @@
 // spec/app/usage.md, "Story: Meter a request"
 module node {
+  import { DatabaseSync } from "node:sqlite"
   import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
 
+  interface WriterHandle {
+    exec(sql: string): void
+    close(): void
+  }
+
   export const filesystem = NodeFileSystem.layer
+
+  export function lockWriter(file: string) {
+    const writer = new DatabaseSync(file)
+    try {
+      writer.exec("begin immediate")
+      return { writer, cause: undefined }
+    } catch (cause) {
+      writer.close()
+      if (typeof cause === "object" && cause !== null && "errcode" in cause && cause.errcode === 5) return { writer: undefined, cause }
+      throw cause
+    }
+  }
+
+  export function unlockWriter(writer: WriterHandle) {
+    try {
+      writer.exec("rollback")
+    } finally {
+      writer.close()
+    }
+  }
 }
 
-import { filesystem } from node
+import { filesystem, lockWriter, unlockWriter } from node
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import { cutoverMarkerName, postgresStore } from "./postgres-store.vibe"
 
 const platform = Layer.merge(filesystem, Path.layer)
 
 error StaleFileState { message: string }
+error FileWriterUnavailable { message: string; cause: unknown }
+error FileWriterReleaseFailed { cause: unknown }
+
+interface FileWriter {
+  exec(sql: string): void
+  close(): void
+}
+
+effect function acquireWriter(fs: FileSystem.FileSystem, path: Path.Path, dir: string) {
+  try fs.makeDirectory(dir, { recursive: true })
+  const file = path.join(dir, ".writer.sqlite")
+  const deadline = Date.now() + 60_000
+  while (true) {
+    const acquired = try Effect.try({
+      try: () => lockWriter(file),
+      catch: (cause) => new FileWriterUnavailable({
+        message: `Unable to open the file machine-state writer lock at ${file}`,
+        cause,
+      }),
+    })
+    if (acquired.writer !== undefined) {
+      for (const entry of try fs.readDirectory(dir)) {
+        if (entry.startsWith(".write-")) try fs.remove(path.join(dir, entry))
+      }
+      return acquired.writer
+    }
+    if (Date.now() >= deadline) {
+      throw new FileWriterUnavailable({
+        message: `Unable to acquire the file machine-state writer lock at ${file} within 60 seconds; run one file-backed writer for this data directory or configure DATABASE_URL`,
+        cause: acquired.cause,
+      })
+    }
+    try Effect.sleep("50 millis")
+  }
+}
+
+effect function releaseWriter(writer: FileWriter) {
+  Effect.try({ try: () => unlockWriter(writer), catch: (cause) => new FileWriterReleaseFailed({ cause }) }) catch () => undefined
+}
+
+function internalFileKey(key: string) {
+  return key.startsWith(".writer") || key.startsWith(".write-")
+}
+
+effect function visibleKeys(kv: KeyValueStore.KeyValueStore) {
+  return (try kv.keys).filter((key) => !internalFileKey(key))
+}
+
+effect function visibleSize(kv: KeyValueStore.KeyValueStore) {
+  return (try visibleKeys(kv)).length
+}
+
+effect function clearVisible(kv: KeyValueStore.KeyValueStore, prefix: string | undefined) {
+  const keys = try visibleKeys(kv)
+  const selected = prefix === undefined ? keys : keys.filter((key) => key.startsWith(prefix))
+  for (const key of selected) try kv.remove(key)
+}
+
+effect function applicationEntry<A>(method: string, key: string | undefined, operation: () => A!KeyValueStore.KeyValueStoreError) {
+  if (key !== undefined && internalFileKey(key)) {
+    throw new KeyValueStore.KeyValueStoreError({
+      method,
+      key,
+      message: `The file machine-state storage metadata ${key} is not application state`,
+    })
+  }
+  return try operation()
+}
 
 effect function setAtomically(fs: FileSystem.FileSystem, path: Path.Path, dir: string, key: string, value: string | Uint8Array) {
   return scoped(effect {
@@ -53,15 +147,16 @@ export function store(dir: string) {
     const kv = try KeyValueStore.KeyValueStore
     const fs = try FileSystem.FileSystem
     const path = try Path.Path
+    try acquireRelease(acquireWriter(fs, path, dir), releaseWriter)
     return KeyValueStore.make({
-      get: kv.get,
-      getUint8Array: kv.getUint8Array,
-      set: (key, value) => key.length === 0 || key === "." || key === ".." ? kv.set(key, value) : setAtomically(fs, path, dir, key, value),
-      remove: kv.remove,
-      clear: kv.clear,
-      clearPrefix: kv.clearPrefix,
-      size: kv.size,
-      keys: kv.keys,
+      get: (key) => applicationEntry("get", key, () => kv.get(key)),
+      getUint8Array: (key) => applicationEntry("getUint8Array", key, () => kv.getUint8Array(key)),
+      set: (key, value) => applicationEntry("set", key, () => key.length === 0 || key === "." || key === ".." ? kv.set(key, value) : setAtomically(fs, path, dir, key, value)),
+      remove: (key) => applicationEntry("remove", key, () => kv.remove(key)),
+      clear: applicationEntry("clear", undefined, () => clearVisible(kv, undefined)),
+      clearPrefix: (prefix) => applicationEntry("clearPrefix", prefix, () => clearVisible(kv, prefix)),
+      size: applicationEntry("size", undefined, () => visibleSize(kv)),
+      keys: applicationEntry("keys", undefined, () => visibleKeys(kv)),
     })
   })
   return Layer.provide(atomic, base)
