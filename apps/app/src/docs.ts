@@ -168,16 +168,16 @@ export interface SearchResult {
   sectionId: string | null;
 }
 
-function inlineMarkdownText(text: string): string {
-  return text
+function inlineMarkdownText(text: string, stripTags = true): string {
+  const plaintext = text
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/`([^`]*)`/g, "$1")
     .replace(/(\*\*|__)(.*?)\1/g, "$2")
     .replace(/(^|\W)\*([^*\n]+)\*(?=\W|$)/g, "$1$2")
     .replace(/(^|\W)_([^_\n]+)_(?=\W|$)/g, "$1$2")
-    .replace(/~~(.*?)~~/g, "$1")
-    .replace(/<[^>]+>/g, "")
+    .replace(/~~(.*?)~~/g, "$1");
+  return (stripTags ? plaintext.replace(/<[^>]+>/g, "") : plaintext)
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -189,7 +189,7 @@ function tableMarkdownText(line: string): string | undefined {
   return cells.filter((cell) => cell !== "").join(" — ");
 }
 
-function markdownLineText(line: string): string {
+function markdownLineText(line: string, inFence = false): string {
   const trimmed = line.trim();
   if (trimmed === "" || /^(```+|~~~+)/.test(trimmed)) return "";
   const table = tableMarkdownText(trimmed);
@@ -200,6 +200,7 @@ function markdownLineText(line: string): string {
       .replace(/^>\s?/, "")
       .replace(/^[-+*]\s+/, "")
       .replace(/^\d+\.\s+/, ""),
+    !inFence,
   );
 }
 
@@ -223,7 +224,7 @@ function scanSearchHit(lines: string[], needle: string, validSections: ReadonlyS
         if (validSections.has(id)) sectionId = id;
       }
     }
-    const content = markdownLineText(line);
+    const content = markdownLineText(line, fence !== "");
     if (content.toLowerCase().includes(needle)) return { content, sectionId };
   }
 }

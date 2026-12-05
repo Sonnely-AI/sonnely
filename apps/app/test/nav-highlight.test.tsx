@@ -520,17 +520,22 @@ it("opens a plaintext search result at its matched section", async () => {
 });
 
 // spec/app/docs/index.md, "Story: Read the documentation"
-it("finds a guide by its slug in documentation search", async () => {
+it("finds guide slugs and TypeScript types in documentation search", async () => {
   const { el } = renderApp("/docs");
   const input = el.querySelector<HTMLInputElement>("input[type=search]");
   if (!input) throw new Error("Expected the documentation search input");
-  act(() => {
+  const result = () => el.querySelector<HTMLAnchorElement>("[data-docs-part=search-results] a");
+  const search = (value: string) => act(() => {
     input.focus();
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, "troubleshooting");
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
+  search("troubleshooting");
+  await eventually(() => expect(result()?.getAttribute("href")).toBe("/docs/troubleshooting"));
+  search("redacted_text: string");
   await eventually(() => {
-    expect(el.querySelector<HTMLAnchorElement>("[data-docs-part=search-results] a")?.getAttribute("href")).toBe("/docs/troubleshooting");
+    expect(result()?.getAttribute("href")).toBe("/docs/sdks#specialized-inference");
+    expect(result()?.textContent).toContain("redacted_text: string");
   });
 });
 
