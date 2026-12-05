@@ -1,5 +1,5 @@
 // spec/app/console/chat.md, "Story: Converse with a model"
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ConfigProvider, Layer, Scheduler } from "effect";
 import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http";
@@ -795,6 +795,17 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
       ledger: { balance, entries },
     });
   });
+
+  it('removes artifact bytes whose owning job does not retain them (spec/app/gateway/index.md, "Artifact bytes have one owning job and a bounded lifetime")', async () => {
+    const dir = prepareApp(seedPlaygroundCredit);
+    const app = openApp(dir, stubVideoProvider().fetch);
+    cleanups.push(() => app.dispose());
+    const artifact = "consumer-video/job/" + wallet + "/orphaned-video-ref-123456/mp4";
+    const path = join(dir, encodeURIComponent(artifact));
+    writeFileSync(path, clip);
+    expect(existsSync(path)).toBe(true);
+    await expect.poll(() => existsSync(path), { timeout: 12_000, interval: 250 }).toBe(false);
+  }, 15_000);
 
   // spec/app/billing/index.md, "Story: Record a held-credit decision"
   it("holds an uncertain submission and releases it once after an authorized review", async () => {

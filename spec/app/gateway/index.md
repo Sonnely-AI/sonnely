@@ -109,6 +109,10 @@ type VideoJob = VideoNew | VideoStarted({ terms: VideoTerms, phase: VideoPhase }
 
 pure val initial: VideoJob = VideoNew
 
+pure val videoClaimWindowMs: int = 60000
+pure val videoPollWindowMs: int = 1800000
+pure val videoArtifactWindowMs: int = 3600000
+
 pure def videoStartedAt(terms: VideoTerms, claimWindow: int): int =
   if (terms.claimUntil >= claimWindow) terms.claimUntil - claimWindow else 0
 
@@ -233,6 +237,48 @@ pure def expireVideo(v: VideoJob, now: int): VideoJob =
   match v {
   | VideoNew => v
   | VideoStarted(j) => VideoStarted({ ...j, phase: expireVideoPhase(j.phase) })
+  }
+```
+
+### Artifact bytes have one owning job and a bounded lifetime
+
+The durable artifact key belongs to exactly one job reference. Bytes written
+before the ready transition are delivery-in-flight evidence of that job and may
+be retained only until the job's delivery deadline. Once ready, only the
+artifact identifier named by the job may be downloaded, and only before its
+expiry. Bytes whose owner is missing, failed, expired, past the delivery
+deadline, or no longer naming them are cleanup obligations, not media.
+
+```quint
+pure def videoArtifactExpiry(terms: VideoTerms): int =
+  terms.claimUntil + videoPollWindowMs + videoArtifactWindowMs
+
+pure def videoReadyArtifactMatches(phase: VideoPhase, artifactId: str, now: int): bool =
+  match phase {
+  | VideoReady(r) => r.artifactId == artifactId and now >= 0 and now < r.expiresAt
+  | _ => false
+  }
+
+pure def videoArtifactAvailable(v: VideoJob, artifactId: str, now: int): bool =
+  match v {
+  | VideoNew => false
+  | VideoStarted(j) => videoReadyArtifactMatches(j.phase, artifactId, now)
+  }
+
+pure def videoDeliveryOpen(phase: VideoPhase): bool =
+  match phase {
+  | VideoSubmitting => true
+  | VideoQueued(_) => true
+  | VideoReview(_) => true
+  | _ => false
+  }
+
+pure def videoArtifactRetained(v: VideoJob, artifactId: str, now: int): bool =
+  match v {
+  | VideoNew => false
+  | VideoStarted(j) =>
+      if (videoDeliveryOpen(j.phase)) now >= 0 and now < videoArtifactExpiry(j.terms)
+      else videoArtifactAvailable(v, artifactId, now)
   }
 ```
 
