@@ -159,18 +159,25 @@ async function startLiveApp() {
     siteApi, docsApi, gatewayApi, realtimeApi, keysApi, usageApi, supportApi,
     teamsApi, consoleApi, consumerVideoApi, consumerGalleryApi,
   );
-  const runtime = ManagedRuntime.make(
-    serve(web, listening(0, "127.0.0.1"), api, applicationState(dir)).pipe(Layer.provide(NodeServices.layer)),
-  );
-  const { address } = await runtime.runPromise(HttpServer.HttpServer);
-  if (!("port" in address)) throw new Error("Expected a loopback HTTP server");
-  return {
-    origin: `http://127.0.0.1:${address.port}`,
-    close: async () => {
-      await runtime.dispose();
-      rmSync(dir, { recursive: true, force: true });
-    },
-  };
+  const databaseUrl = process.env.DATABASE_URL;
+  process.env.DATABASE_URL = "";
+  try {
+    const runtime = ManagedRuntime.make(
+      serve(web, listening(0, "127.0.0.1"), api, applicationState(dir)).pipe(Layer.provide(NodeServices.layer)),
+    );
+    const { address } = await runtime.runPromise(HttpServer.HttpServer);
+    if (!("port" in address)) throw new Error("Expected a loopback HTTP server");
+    return {
+      origin: `http://127.0.0.1:${address.port}`,
+      close: async () => {
+        await runtime.dispose();
+        rmSync(dir, { recursive: true, force: true });
+      },
+    };
+  } finally {
+    if (databaseUrl === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = databaseUrl;
+  }
 }
 
 async function focusableCount(page: Page) {
