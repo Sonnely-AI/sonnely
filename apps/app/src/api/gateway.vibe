@@ -293,6 +293,7 @@ effect function stageMeter(ref: string, key: WorkspaceKeys.Key, endpoint: Reques
 
 effect function inferenceFailure(message: string, status: number, ref: string) {
   const response = try oops(message, status, "sonnely_error")
+  if (ref == "") return response
   return HttpServerResponse.setHeaders(response, { "X-Sonnely-Request-Id": ref })
 }
 
@@ -323,9 +324,9 @@ effect function receiptFor(input: unknown, candidate: unknown, completionId: str
 }
 
 export effect function inferChat(raw: unknown, key: WorkspaceKeys.Key | undefined, wallet: string, ref: string, withReceipt: boolean = false, endpoint: Requests.Endpoint = "ChatCompletions") {
-  if (key == undefined && wallet != "" && try suspendedAccount(wallet)) return try inferenceFailure("This account's inference access is suspended.", 403, ref)
+  if (key == undefined && wallet != "" && try suspendedAccount(wallet)) return try inferenceFailure("This account's inference access is suspended.", 403, "")
   const parsedResult = try Effect.try(() => parseChatInput(raw))
-  if (!parsedResult.ok) return try inferenceFailure(parsedResult.message, parsedResult.status, ref)
+  if (!parsedResult.ok) return try inferenceFailure(parsedResult.message, parsedResult.status, "")
   const usageBefore = try Usage.Machine
   if ((try usageBefore.get()).rows.some((row) => row.id == ref)) {
     return try inferenceFailure("This Idempotency-Key already started a request. Look up the reference in Request logs.", 409, ref)
@@ -337,7 +338,7 @@ export effect function inferChat(raw: unknown, key: WorkspaceKeys.Key | undefine
     const openedStage = try openMeter(ref, wallet, key, endpoint, input.model, input.stream === true, cost)
     if ("refused" in openedStage) {
       const r = openedStage.refused as { error: unknown; status: number }
-      return try refusalReply(r, ref)
+      return try refusalReply(r, r.status == 409 ? ref : "")
     }
     const settledStage = try settleMeter(openedStage.meter, 0, 8, -1, cost, -1)
     if ("refused" in settledStage) {
@@ -360,15 +361,15 @@ export effect function inferChat(raw: unknown, key: WorkspaceKeys.Key | undefine
     })
   }
   const selectedResult = try Effect.try(() => selectChat(parsedResult.value, config))
-  if (!selectedResult.ok) return try inferenceFailure(selectedResult.message, selectedResult.status, ref)
+  if (!selectedResult.ok) return try inferenceFailure(selectedResult.message, selectedResult.status, "")
   const selection = selectedResult.value
   const firstCandidate = selection.candidates[0]
-  if (firstCandidate == undefined) return try inferenceFailure("Managed inference is awaiting provider activation.", 503, ref)
+  if (firstCandidate == undefined) return try inferenceFailure("Managed inference is awaiting provider activation.", 503, "")
   const reserve = selection.candidates.reduce((max, item) => Math.max(max, item.estimate), 0)
   const opened = try openMeter(ref, wallet, key, endpoint, selection.input.model, selection.stream, reserve, meterProvider(firstCandidate.provider))
   if ("refused" in opened) {
     const r = opened.refused as { error: unknown; status: number }
-    return try refusalReply(r, ref)
+    return try refusalReply(r, r.status == 409 ? ref : "")
   }
   const meter = opened.meter
   const cacheSecret = key?.hash ?? wallet

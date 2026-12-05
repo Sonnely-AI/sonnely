@@ -732,6 +732,16 @@ describe("row-level access", () => {
       },
       body: JSON.stringify({ model: "deepseek-ai/DeepSeek-V4.1-Flash-1017", messages: [{ role: "user", content: "hello" }] }),
     }));
+    const noCreditRow = await handler(new Request("http://localhost/api/sonnely/batch/chat", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        cookie: "sonnely_session=" + tokenB,
+        "x-sonnely-batch-wallet": walletB,
+        "idempotency-key": "batch:" + jobB + ":0",
+      },
+      body: JSON.stringify({ model: "deepseek-ai/DeepSeek-V4.1-Flash-1017", messages: [{ role: "user", content: "hello" }] }),
+    }));
     expect({
       created: created.status,
       sessionTag: sessionView.tag,
@@ -741,7 +751,9 @@ describe("row-level access", () => {
       otherTag: otherSession.tag,
       row: row.status,
       reference: /^idem[a-f0-9]{32}$/.test(row.headers.get("x-sonnely-request-id") ?? ""),
-    }).toEqual({ created: 200, sessionTag: "Running", sessionId: jobA, bearerTag: "Running", bearerId: jobA, otherTag: "Empty", row: 200, reference: true });
+      noCreditRow: noCreditRow.status,
+      noCreditReference: noCreditRow.headers.get("x-sonnely-request-id"),
+    }).toEqual({ created: 200, sessionTag: "Running", sessionId: jobA, bearerTag: "Running", bearerId: jobA, otherTag: "Empty", row: 200, reference: true, noCreditRow: 402, noCreditReference: null });
   });
 
   // spec/app/keys.md, "Endpoint scopes form a capability matrix"
