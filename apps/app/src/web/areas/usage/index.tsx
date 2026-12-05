@@ -155,7 +155,7 @@ function UsageMax({ days, hasUsage }: { days: number; hasUsage: boolean }) {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <h2 id="usagemax-heading" className="text-base font-semibold">Export to UsageMax</h2>
-            <p className={captionClass}>Download up to 100 settled requests from the selected date range as a JSON file for import into UsageMax.</p>
+            <p className={captionClass}>Download every settled request from the selected date range as a JSON file for import into UsageMax.</p>
           </div>
           <Button asChild variant="outline" size="sm">
             <a href="https://usagemax.com/docs" target="_blank" rel="noreferrer">
