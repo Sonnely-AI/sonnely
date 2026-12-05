@@ -242,7 +242,7 @@ effect function postOperatorEvent<State>(admin: Admin.Machine.Shape, m: ScopedMa
     const status = tag == "NotAnEvent" ? 400 : 409
     return try HttpServerResponse.json({ ok: false, error: tag }, { status, headers: noStore })
   }
-  return try HttpServerResponse.json({ ok: true, state: canReadFull(registry, wallet) ? sent.success : project(sent.success, wallet) }, { headers: noStore })
+  return try HttpServerResponse.json({ ok: true, state: canReadFull(try admin.get(), wallet) ? sent.success : project(sent.success, wallet) }, { headers: noStore })
 }
 
 effect function getStream(admin: Admin.Machine.Shape) {
@@ -269,21 +269,27 @@ function overviewRegistry(registry: Admin.Registry, access: { registry: "full" |
 
 effect function overview(admin: Admin.Machine.Shape) {
   const wallet = try authenticatedWallet()
-  const registry = try admin.get()
-  const access = wallet == "" ? undefined : overviewAccessFor(operatorRoleOf(registry, wallet))
-  if (access == undefined) {
+  const initial = try admin.get()
+  if (wallet == "" || overviewAccessFor(operatorRoleOf(initial, wallet)) == undefined) {
     return try HttpServerResponse.json({ error: "operator access required" }, { status: 403, headers: noStore })
   }
   const kv = try KeyValueStore.KeyValueStore
-  const states = {} as Record<string, unknown>
+  const stored = {} as Record<string, unknown>
   for (const joined of Admin.joinedKeys) {
-    states[joined.projection] = null
-    if (!access.projections.includes(joined.projection)) continue
     const found = kv.get(joined.storage) catch () => undefined
-    states[joined.projection] =
+    stored[joined.projection] =
       found === undefined
         ? null
         : (Effect.try({ try: () => JSON.parse(found) as unknown, catch: () => new BadJson({ raw: found }) }) catch () => null)
+  }
+  const registry = try admin.get()
+  const access = overviewAccessFor(operatorRoleOf(registry, wallet))
+  if (access == undefined) {
+    return try HttpServerResponse.json({ error: "operator access required" }, { status: 403, headers: noStore })
+  }
+  const states = {} as Record<string, unknown>
+  for (const joined of Admin.joinedKeys) {
+    states[joined.projection] = access.projections.includes(joined.projection) ? stored[joined.projection] ?? null : null
   }
   states["registry"] = overviewRegistry(registry, access)
   return try HttpServerResponse.json(states, { headers: noStore })
