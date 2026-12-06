@@ -45,23 +45,14 @@ lemma record_ensures(l: Logs, entry: LogEntry)
   }
 }
 
-// spec/app/console/logs.md, "The workspace opens with a sample history": the
-// three starter rows have distinct request ids.
+// spec/app/console/logs.md, "Real history starts empty; sample rows are non-production seeds": the
+// empty initial history has no repeated request id.
 lemma initialHolds_ensures()
   ensures inv(initialHolds())
 {
   var l := initialHolds();
-  assert l == initial;
+  assert l.entries == [];
   UniqueP(l);
-  forall e | e in l.entries
-    ensures |ProofLib.Filter((x: LogEntry) => (x.id == e.id), l.entries)| == 1
-  {
-    assert e == l.entries[0] || e == l.entries[1] || e == l.entries[2];
-    ProofLib.FilterCons((x: LogEntry) => (x.id == e.id), l.entries);
-    ProofLib.FilterCons((x: LogEntry) => (x.id == e.id), l.entries[1..]);
-    ProofLib.FilterCons((x: LogEntry) => (x.id == e.id), l.entries[1..][1..]);
-    ProofLib.FilterNil((x: LogEntry) => (x.id == e.id), l.entries[1..][1..][1..]);
-  }
   assert !(exists e :: e in l.entries && !(|ProofLib.Filter((x: LogEntry) => (x.id == e.id), l.entries)| == 1));
 }
 

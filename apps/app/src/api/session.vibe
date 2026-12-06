@@ -2,6 +2,7 @@
 import * as Crm from "../../gen/app__admin__crm.effect.vibe"
 import * as Referrals from "../../gen/app__admin__referrals.effect.vibe"
 import * as Session from "../../gen/app__session.effect.vibe"
+import * as Result from "effect/Result"
 import { sseResponse } from "../machines.vibe"
 import type { WalletChallenge, WorkspaceSession } from "../session-view.vibe"
 import * as signin from "./session/signin.ts"
@@ -262,6 +263,37 @@ effect function postVerify() {
     : signedIn
 }
 
+// spec/app/session.md, "A wallet can end only another active session it owns"
+effect function postRevokeSession() {
+  const request = try HttpServerRequest.HttpServerRequest
+  const where = site(request)
+  if (!sameSite(request, where.uri)) return try reply({ ok: false, error: "The session revocation origin does not match this site." }, 403)
+  if (!request.headers["content-type"]?.startsWith("application/json")) return try reply({ ok: false, error: "send application/json" }, 415)
+  const raw = request.json catch () => undefined
+  const input = raw as { digest?: unknown } | undefined
+  const targetDigest = typeof input?.digest == "string" ? input.digest : ""
+  if (targetDigest == "") return try reply({ ok: false, error: "Choose a session to revoke." }, 400)
+  const sessions = try Session.Machine
+  const now = try Clock.currentTimeMillis
+  const current = try sessions.get()
+  if (Session.canExpire(current, now)) {
+    sessions.send({ type: "expire", now }) catch () => undefined
+  }
+  const state = try sessions.get()
+  const currentDigest = tokenDigest(request.cookies["sonnely_session"])
+  const wallet = Session.activeWallet(state, currentDigest, now)
+  if (wallet == "") return try reply({ ok: false, error: "sign in required" }, 401)
+  if (targetDigest == currentDigest) return try reply({ ok: false, error: "Use sign out to end this device’s session." }, 409)
+  const target = Session.loginWithDigest(state, targetDigest)[0]
+  if (!Session.revocableOtherSession(state, wallet, targetDigest, currentDigest, now)) {
+    if (target != undefined && target.wallet == wallet) return try reply({ ok: true })
+    return try reply({ ok: false, error: "That active session was not found." }, 404)
+  }
+  const revoked = try Effect.result(sessions.send({ type: "signOut", digest: targetDigest }))
+  if (Result.isFailure(revoked)) return try reply({ ok: false, error: "That session is no longer active." }, 409)
+  return try reply({ ok: true })
+}
+
 effect function postSignOut() {
   const request = try HttpServerRequest.HttpServerRequest
   const where = site(request)
@@ -282,8 +314,14 @@ export const sessionApi = Layer.unwrap(effect {
     HttpRouter.add("POST", "/api/session/challenge", provideService(postChallenge(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(16))),
     HttpRouter.add("POST", "/api/session/verify", provideService(postVerify(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(32))),
     HttpRouter.add("POST", "/api/session/referral", provideService(postReferral(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(16))),
+    HttpRouter.add("POST", "/api/session/revoke", provideService(postRevokeSession(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(16))),
     HttpRouter.add("POST", "/api/session/signout", postSignOut()),
   )
 })
 
 export const sessionState = Session.stored("session")
+
+export effect function dispatchSession(input: unknown) {
+  const machine = try Session.Machine
+  return try machine.receive(input)
+}

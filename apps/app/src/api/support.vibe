@@ -6,7 +6,7 @@ import type { Tickets } from "../../gen/app__support.ts"
 import { machineStreamRegistration, sessionBoundSse } from "../machines.vibe"
 import "../support-model.ts"
 import { operatorWithRoles, roleScopedChanges } from "./admin.vibe"
-import { supportWorkspaceReader } from "./operator-policy.vibe"
+import { mayReadSupportWorkspace } from "./operator-access.vibe"
 import { authenticatedSession, authenticatedWallet } from "./session.vibe"
 
 const noStore = { "cache-control": "no-store" }
@@ -31,7 +31,7 @@ effect function getState(admin: Admin.Machine.Shape, m: Machine.Shape) {
 effect function getStream(admin: Admin.Machine.Shape, m: Machine.Shape) {
   const { wallet, digest } = try authenticatedSession()
   if (wallet == "") return try HttpServerResponse.json({ error: "sign in required" }, { status: 401, headers: noStore })
-  return try sessionBoundSse(roleScopedChanges(admin, m, wallet, supportWorkspaceReader, project), wallet, digest)
+  return try sessionBoundSse(roleScopedChanges(admin, m, wallet, mayReadSupportWorkspace, project), wallet, digest)
 }
 
 const customerEvents = ["open", "reply"]
@@ -82,7 +82,7 @@ export const supportApi = Layer.unwrap(effect {
     HttpRouter.add("GET", "/api/machines/support", getState(admin, queue)),
     HttpRouter.add("POST", "/api/machines/support", provideService(postEvent(admin, queue), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
     HttpRouter.add("GET", "/api/machines/support/stream", getStream(admin, queue)),
-    machineStreamRegistration("support", { visibility: "user", changesFor: (wallet) => roleScopedChanges(admin, queue, wallet, supportWorkspaceReader, project) }),
+    machineStreamRegistration("support", { visibility: "user", changesFor: (wallet) => roleScopedChanges(admin, queue, wallet, mayReadSupportWorkspace, project) }),
   )
 })
 

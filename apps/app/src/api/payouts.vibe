@@ -8,7 +8,7 @@ import { billingConfig, CheckoutUnavailable } from "./billing.vibe"
 import type { PaymentOrder } from "./billing/solana.ts"
 import * as solana from "./billing/solana.ts"
 import * as paymentRpc from "./billing/solana-rpc.vibe"
-import { financeWorkspaceReader } from "./operator-policy.vibe"
+import { mayReadFinanceWorkspace } from "./operator-access.vibe"
 import { authenticatedWallet } from "./session.vibe"
 
 const noStore = { "cache-control": "no-store" }
@@ -280,7 +280,7 @@ interface ReadMachine {
 }
 
 function canReadPayouts(registry: Admin.Registry, wallet: string): boolean {
-  return financeWorkspaceReader(registry, wallet)
+  return mayReadFinanceWorkspace(registry, wallet)
 }
 
 effect function operatorRequired() {

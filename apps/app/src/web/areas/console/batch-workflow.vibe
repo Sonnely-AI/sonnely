@@ -6,22 +6,17 @@ import { webResponse } from "../../browser-transport.vibe"
 import { readRemoteState } from "../../remote.ts"
 import { type BatchStorageFailure, loadBatchCheckpoint, saveBatchCheckpoint, withBatchWallet } from "./batch-storage.vibe"
 import {
-  batchLimits, batchMachine, interruptedDetail, keyShape, preflightBatch, record, replaceRow, resetInFlight, savedBatchJob,
+  batchLimits, batchMachine, batchRouteCapabilities, interruptedDetail, preflightBatch, record, replaceRow, resetInFlight, savedBatchJob,
   type BatchIssue, type BatchJob, type BatchRow,
 } from "./batch-data.ts"
 
 module browser {
-  export async function fingerprint(key: string) {
-    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key))
-    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")
-  }
-
   export function newBatchId() {
     return crypto.randomUUID()
   }
 }
 
-import { fingerprint, newBatchId } from browser
+import { newBatchId } from browser
 
 export error BatchWorkflowFailed { message: string }
 
@@ -29,7 +24,7 @@ export type Update =
   | { kind: "checkpoint"; job: BatchJob | undefined }
   | { kind: "progress"; job: BatchJob }
   | { kind: "warning"; message: string }
-  | { kind: "key-refused" }
+  | { kind: "session-refused" }
 
 type Workflow = {
   wallet: string
@@ -41,7 +36,7 @@ type ImportOutcome =
   | { kind: "issues"; count: number; lines: BatchIssue[] }
   | { kind: "imported"; job: BatchJob }
 
-type RunRequest = Workflow & { jobId: string; key: string; retryIndex?: number; signal: AbortSignal }
+type RunRequest = Workflow & { jobId: string; retryIndex?: number; signal: AbortSignal }
 
 function batchFailureText(cause: unknown) {
   return cause instanceof Error ? cause.message : "The request outcome is unknown."
@@ -109,15 +104,25 @@ effect function recoverCheckpoint(workflow: Workflow, loaded: BatchJob) {
   return { job, checkpoint, recovered: pending }
 }
 
+effect function readCapabilities() {
+  const response = try webResponse("/api/sonnely/v1/models", { cache: "no-store" })
+  if (!response.ok) throw new BatchWorkflowFailed({ message: "The live model catalog could not be read. Try importing again." })
+  const output: unknown = tryPromise(() => response.json()) catch () => undefined
+  const capabilities = try Effect.try({ try: () => batchRouteCapabilities(output), catch: workflowFailure })
+  if (!capabilities) throw new BatchWorkflowFailed({ message: "The live model catalog answer was malformed." })
+  return capabilities
+}
+
 effect function importLocked(workflow: Workflow, file: File, state: Batch | undefined, signal: AbortSignal) {
   if (file.size > batchLimits.bytes) throw new BatchWorkflowFailed({ message: "Choose a JSONL file up to 4 MiB." })
   if (try readBatch(workflow.wallet)) throw new BatchWorkflowFailed({ message: "Clear the saved batch before importing a new file." })
   const text = try tryPromise({ try: () => file.text(), catch: workflowFailure })
-  const result = try Effect.try({ try: () => preflightBatch(text), catch: workflowFailure })
+  const capabilities = try readCapabilities()
+  const result = try Effect.try({ try: () => preflightBatch(text, capabilities), catch: workflowFailure })
   if (signal.aborted) return undefined
   if (result.issueCount) return { kind: "issues" as const, count: result.issueCount, lines: result.issues }
   const next: BatchJob = {
-    version: 1,
+    version: 2,
     id: try Effect.try({ try: newBatchId, catch: workflowFailure }),
     filename: file.name,
     createdAt: try Clock.currentTimeMillis,
@@ -135,13 +140,12 @@ export effect function importBatch(workflow: Workflow, file: File, state: Batch 
   return try withBatchWallet(workflow.wallet, () => runPromise(importLocked(workflow, file, state, signal)))
 }
 
-effect function sendBatchRow(wallet: string, key: string, jobId: string, index: number, row: BatchRow) {
+effect function sendBatchRow(wallet: string, jobId: string, index: number, row: BatchRow) {
   return effect {
     const response = try webResponse("/api/sonnely/batch/chat", {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        authorization: `Bearer ${key}`,
         "idempotency-key": `batch:${jobId}:${index}`,
         "x-sonnely-batch-wallet": wallet,
       },
@@ -158,9 +162,9 @@ effect function sendBatchRow(wallet: string, key: string, jobId: string, index: 
     const completion = try Effect.try(() => record(output) && Array.isArray(output.choices))
     if (response.ok && validReference && completion) return { ...row, status: "succeeded" as const, reference: validReference, httpStatus: response.status, output, detail: undefined }
     if (response.status === 409 && validReference) return { ...row, status: "review" as const, reference: validReference, httpStatus: response.status, detail: detail || "This request may already have been accepted. Check settlement in Request logs." }
-    if (response.status === 401 && !validReference) return { ...row, status: "blocked" as const, httpStatus: response.status, detail: detail || "The inference key was refused. Paste a valid key and run the batch again." }
+    if (response.status === 401 && !validReference) return { ...row, status: "blocked" as const, httpStatus: response.status, detail: detail || "The signed-in session was refused. Sign in again and resume the batch." }
     if ([402, 403, 429].includes(response.status) && !validReference) return { ...row, status: "blocked" as const, httpStatus: response.status, detail: detail || "The workspace cannot send more batch requests right now." }
-    if ([400, 404, 413, 415, 422].includes(response.status) && !validReference) return { ...row, status: "failed" as const, httpStatus: response.status, detail: detail || "The batch request was rejected before inference." }
+    if ([400, 404, 413, 415, 422, 503].includes(response.status) && !validReference) return { ...row, status: "failed" as const, httpStatus: response.status, detail: detail || "The batch request was rejected before inference." }
     return validReference
       ? { ...row, status: "review" as const, reference: validReference, httpStatus: response.status, detail: detail || "Check settlement in Request logs." }
       : { ...row, status: "interrupted" as const, httpStatus: response.status, detail: detail || "The request outcome is unknown." }
@@ -169,11 +173,10 @@ effect function sendBatchRow(wallet: string, key: string, jobId: string, index: 
 
 
 effect function runLocked(input: RunRequest) {
-  const { wallet, jobId, key, retryIndex, signal, update } = input
+  const { wallet, jobId, retryIndex, signal, update } = input
   const loaded = try readBatch(wallet)
   if (!loaded || loaded.id !== jobId) throw new BatchWorkflowFailed({ message: "This batch changed in another tab. Refresh the saved batch." })
   const resumed = try recoverCheckpoint(input, loaded)
-  const keyFingerprint = try tryPromise({ try: () => fingerprint(key), catch: workflowFailure })
   let job = resumed.job
   try sync(() => update({ kind: "progress", job }))
   const selected = job.rows.flatMap((row, index) => (retryIndex === undefined ? row.status === "queued" || row.status === "blocked" : index === retryIndex && row.status === "interrupted") ? [index] : [])
@@ -181,15 +184,9 @@ effect function runLocked(input: RunRequest) {
     if (signal.aborted) break
     const previous = job.rows[index]
     const retrying = retryIndex === index && (resumed.recovered === index || resumed.checkpoint.rows[index]?.status === "Interrupted")
-    if (retryIndex === index && previous.keyFingerprint !== keyFingerprint) {
-      const message = previous.keyFingerprint
-        ? "Use the same inference key to retry this interrupted request."
-        : "The inference key used for this older checkpoint is unknown. Check Request logs before starting a new batch."
-      throw new BatchWorkflowFailed({ message })
-    }
     try waitForSlot(job.lastSentAt, signal)
     if (signal.aborted) break
-    const row: BatchRow = { customId: previous.customId, body: previous.body, estimatedMaximum: previous.estimatedMaximum, status: "sending", keyFingerprint }
+    const row: BatchRow = { customId: previous.customId, body: previous.body, estimatedMaximum: previous.estimatedMaximum, status: "sending" }
     const current = job
     const started = { ...(try Effect.try(() => replaceRow(current, index, row))), lastSentAt: try Clock.currentTimeMillis }
     try writeBatch(input, started)
@@ -206,7 +203,7 @@ effect function runLocked(input: RunRequest) {
       throw new BatchWorkflowFailed({ message: "The batch machine refused to start this row, so the request was not sent. Refresh the saved batch before running again." })
     }
     try sync(() => update({ kind: "progress", job: started }))
-    const result = try sendBatchRow(wallet, key, jobId, index, row)
+    const result = try sendBatchRow(wallet, jobId, index, row)
     job = try Effect.try(() => replaceRow(started, index, result))
     try writeBatch(input, job)
     if (!(try sendRow(input, index, result))) {
@@ -214,7 +211,7 @@ effect function runLocked(input: RunRequest) {
     }
     try sync(() => update({ kind: "progress", job }))
     if (result.httpStatus === 401) {
-      try sync(() => update({ kind: "key-refused" }))
+      try sync(() => update({ kind: "session-refused" }))
       break
     }
     if (result.status === "blocked" || result.status === "interrupted") break
@@ -227,9 +224,6 @@ effect function runLocked(input: RunRequest) {
 }
 
 export effect function runBatch(input: RunRequest): string!(BatchWorkflowFailed | BatchStorageFailure) {
-  if (!keyShape.test(input.key)) {
-    throw new BatchWorkflowFailed({ message: "Batch requests authenticate with a workspace inference key. Paste one below before running." })
-  }
   return try withBatchWallet(input.wallet, () => runPromise(runLocked(input)))
 }
 

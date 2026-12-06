@@ -12,16 +12,16 @@ export function operatorRoleOf(registry: Admin.Registry, wallet: string): Operat
   return "member"
 }
 
-export function adminWorkspaceReader(registry: Admin.Registry, wallet: string): boolean {
+export function mayReadAdminWorkspace(registry: Admin.Registry, wallet: string): boolean {
   return operatorRoleOf(registry, wallet) == "admin"
 }
 
-export function supportWorkspaceReader(registry: Admin.Registry, wallet: string): boolean {
+export function mayReadSupportWorkspace(registry: Admin.Registry, wallet: string): boolean {
   const role = operatorRoleOf(registry, wallet)
   return role == "admin" || role == "support"
 }
 
-export function financeWorkspaceReader(registry: Admin.Registry, wallet: string): boolean {
+export function mayReadFinanceWorkspace(registry: Admin.Registry, wallet: string): boolean {
   const role = operatorRoleOf(registry, wallet)
   return role == "admin" || role == "finance"
 }

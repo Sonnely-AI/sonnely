@@ -13,6 +13,7 @@ import * as Ledger from "../../../../gen/app__billing__ledger.ts";
 import * as Support from "../../../../gen/app__support.ts";
 import * as Usage from "../../../../gen/app__usage.ts";
 import "../../../support-model.ts";
+import { adminAreas } from "./areas.ts";
 
 const origin = new URL(process.env.BASE ?? "http://localhost:3117");
 const base = origin.origin;
@@ -265,7 +266,7 @@ function seed() {
   }
 }
 
-const areas: readonly string[] = ["", "customers", "support", "traces", "operators", "keys", "payouts", "analytics", "logs"];
+const areas: readonly string[] = adminAreas.map((area) => area === "overview" ? "" : area);
 const failures: string[] = [];
 
 type Theme = "light" | "dark";

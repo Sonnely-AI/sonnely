@@ -15,7 +15,7 @@ import { EmptyState, Skeleton, adminErrorClass, adminGridClass, adminMetricGridC
 import { useAdminRead } from "./use-admin-read.ts";
 import { CreditRecovery, type HeldCreditReview } from "./credit-recovery.tsx";
 import { models } from "./model-display.ts";
-import { readBadges, readFollowUps, readOverview, reconcileProviderCosts, resolveHeldCredit } from "./api.ts";
+import { readBadges, readFollowUps, readOverview, reconcileProviderCosts, releaseReviewedVideo, resolveHeldCredit } from "./api.ts";
 
 type ModelMetric = {
   requests: number;
@@ -317,7 +317,12 @@ function StatCards({ data, badges }: { data: AdminOverviewData; badges: NavBadge
 }
 
 function OverviewQueues({ data, busy, act }: { data: AdminOverviewData; busy: boolean; act: Act }) {
-  const reviewCredit = ({ id, resolution, charged, held, evidence }: HeldCreditReview) => act(async () => {
+  const reviewCredit = ({ id, kind, wallet, videoRef, resolution, charged, held, evidence }: HeldCreditReview) => act(async () => {
+    if (kind === "video") {
+      if (videoRef === undefined) throw new Error("The video reference is missing.");
+      await releaseReviewedVideo({ wallet, ref: videoRef, evidence });
+      return "Video reservation returned to the account.";
+    }
     if (charged === null || charged > held)
       throw new Error("Enter a positive USDC amount up to " + creditBalance(held) + ".");
     await resolveHeldCredit({ id, resolution, charged, evidence });
