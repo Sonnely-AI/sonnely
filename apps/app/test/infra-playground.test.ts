@@ -1043,7 +1043,7 @@ describe('bearer video generation (spec/app/gateway/index.md, "Story: Generate a
   it("creates an idempotent asynchronous job, settles verified delivery, and serves ranged media", async () => {
     const provider = stubVideoProvider();
     const dir = prepareApp(seedPublicVideoKey);
-    const app = openApp(dir, provider.fetch);
+    let app = openApp(dir, provider.fetch);
     cleanups.push(() => app.dispose());
     await confirmVideoAge(app.handler);
     const body = { model: selectedVideoModel.id, seconds: selectedClip.seconds, prompt: videoPrompt, max_cost_microusd: selectedClip.charge };
@@ -1052,7 +1052,7 @@ describe('bearer video generation (spec/app/gateway/index.md, "Story: Generate a
     const replay = await publicVideoRequest(app.handler, "", { body, idempotencyKey: "public-video-journey" });
     const replayed = await replay.json() as { id: string; status: string };
     expect([submitted.status, created.status, replay.status, replayed.id, replayed.status]).toEqual([202, "pending", 202, created.id, "pending"]);
-    const journal = Reconciliation.parseState(JSON.parse(readFileSync(join(dir, "playground-billing"), "utf8")));
+    const journal = Reconciliation.parseState(JSON.parse(readFileSync(join(dir, "billing-provider-reconciliation"), "utf8")));
     expect(journal?.metering.find(({ reference }) => reference === created.id)).toMatchObject({
       keyId: "public-video-key-0", endpoint: "VideoGenerations", provider: "Nureta", reserve: selectedClip.charge, providerSubmitted: true, closed: false,
     });
@@ -1066,6 +1066,8 @@ describe('bearer video generation (spec/app/gateway/index.md, "Story: Generate a
     expect(foreign.status).toBe(404);
     const pending = await publicVideoRequest(app.handler, "/" + created.id);
     expect([pending.status, (await pending.json() as { status: string }).status]).toEqual([200, "pending"]);
+    await app.dispose();
+    app = openApp(dir, provider.fetch);
     provider.deliver();
     let readyBody: { status: string; media_url?: string; charge_microusd?: number } | undefined;
     await expect.poll(async () => {
