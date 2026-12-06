@@ -4,7 +4,8 @@ The public pages and what is on them: home, the product pages, the journal,
 status, privacy, terms, verify and contact. Most of the site is prose; the
 status board is the one thing on it that has a life cycle: the app probes
 its dependencies and reports what it finds, and the board shows the latest
-report.
+report. Operator-reviewed incident history has its own durable lifecycle in
+[Incident history](./incidents.md).
 
 ## Domain
 
