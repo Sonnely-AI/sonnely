@@ -7,6 +7,7 @@ import type { Page } from "../../../../gen/app__nav.ts";
 import { useSession } from "../../session.ts";
 import type { Ticket, TicketState } from "../../../../gen/app__support.ts";
 import { useRemote } from "../../remote.ts";
+import { supportTicketAnchor } from "../../routes.ts";
 import { ConsoleFrame } from "../console/frame.tsx";
 import { WorkspaceHeading, dateTime } from "../console/bits.tsx";
 
@@ -236,10 +237,13 @@ function SignedInSupport({ wallet, reload }: { wallet: string; reload: () => voi
                   const staffTimes = visible.filter((item) => item.author === "Staff").map((item) => item.time);
                   const lastReplyAt = staffTimes.length ? Math.max(...staffTimes) : undefined;
                   const unread = staffTimes.length > 0 && (lastReplyAt ?? 0) > (seen[row.id] ?? 0);
+                  const anchor = supportTicketAnchor(row.id);
                   return (
                     <details
                       data-support="ticket"
                       className="group overflow-clip rounded-sm border border-border bg-muted/38"
+                      id={anchor}
+                      open={location.hash === `#${anchor}` || undefined}
                       key={row.id}
                       onToggle={(event) => {
                         if (event.currentTarget.open) markSeen(row.id, lastReplyAt);

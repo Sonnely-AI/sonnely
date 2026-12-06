@@ -62,6 +62,14 @@ export function pathOf(page: Page): string {
   }
 }
 
+export function supportTicketAnchor(id: string): string {
+  return `ticket-${encodeURIComponent(id)}`;
+}
+
+export function supportTicketHref(id: string): string {
+  return `${pathOf({ tag: "Console", section: "Support", area: "" })}#${supportTicketAnchor(id)}`;
+}
+
 export function redirectOf(path: string): string | null {
   const { pathname, query } = routeParts(path);
   if (pathname === "/pricing") return "/models#pricing";
