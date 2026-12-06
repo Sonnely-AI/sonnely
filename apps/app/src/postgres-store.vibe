@@ -102,7 +102,7 @@ effect function migrationEntries(dir: string) {
   const migrated: Array<{ file: string; key: string; value: string }> = []
   for (const entry of entries) {
     const file = entry.name
-    if (!entry.isFile() || file.startsWith(".write-") || file.endsWith(archivedSuffix) || file === cutoverMarkerName) continue
+    if (!entry.isFile() || file.startsWith(".write-") || file.startsWith(".writer") || file.endsWith(archivedSuffix) || file === cutoverMarkerName) continue
     const key = Effect.try(() => decodeURIComponent(file)) catch () => undefined
     if (key === undefined) continue
     migrated.push({ file, key, value: try fs.readFileString(path.join(dir, file)) })

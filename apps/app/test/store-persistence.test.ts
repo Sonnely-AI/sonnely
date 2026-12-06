@@ -191,6 +191,47 @@ describe("machine state persistence (spec/app/usage.md, \"Story: Meter a request
     expect(readFileSync(join(dir, "fallback-key"), "utf8")).toBe("file-value");
   });
 
+  it("waits for the file writer lock and hands it to a second instance after release", async () => {
+    const dir = tempDir("sonnely-file-writer-");
+    const firstScope = Scope.makeUnsafe();
+    cleanups.push(async () => {
+      if (firstScope.state._tag !== "Closed") await Effect.runPromise(Scope.close(firstScope, Exit.void));
+    });
+    await Effect.runPromise(Layer.build(store(dir)).pipe(Effect.provideService(Scope.Scope, firstScope)));
+    let secondFinished = false;
+    const secondOutcome = Effect.runPromise(Effect.scoped(Layer.build(store(dir)))).then(
+      () => {
+        secondFinished = true;
+        return "acquired";
+      },
+      () => {
+        secondFinished = true;
+        return "failed";
+      },
+    );
+    await Effect.runPromise(Effect.sleep("100 millis"));
+    const waiting = !secondFinished;
+    await Effect.runPromise(Scope.close(firstScope, Exit.void));
+    const handover = await secondOutcome;
+    expect({ waiting, handover }).toEqual({ waiting: true, handover: "acquired" });
+  });
+
+  it("recovers committed file state without exposing an interrupted write", async () => {
+    const dir = tempDir("sonnely-interrupted-write-");
+    writeFileSync(join(dir, "usage"), "committed");
+    writeFileSync(join(dir, ".write-interrupted"), "partial");
+    const recovered = await Effect.runPromise(
+      Effect.gen(function* () {
+        const kv = yield* KeyValueStore.KeyValueStore;
+        return { usage: yield* kv.get("usage"), keys: yield* kv.keys, size: yield* kv.size };
+      }).pipe(Effect.provide(store(dir))),
+    );
+    expect({ recovered, stagingExists: existsSync(join(dir, ".write-interrupted")) }).toEqual({
+      recovered: { usage: "committed", keys: ["usage"], size: 1 },
+      stagingExists: false,
+    });
+  });
+
   it("refuses the file fallback in production once PostgreSQL holds the state", async () => {
     const dir = tempDir("sonnely-cutover-refused-");
     writeFileSync(join(dir, cutoverMarkerName), "migrated");
@@ -232,6 +273,7 @@ describe("machine state persistence (spec/app/usage.md, \"Story: Meter a request
       writeFileSync(join(dir, "usage"), JSON.stringify({ rows: [{ id: "file-row" }] }));
       writeFileSync(join(dir, "console%3Awallet"), JSON.stringify({ owner: "wallet" }));
       writeFileSync(join(dir, ".write-stale"), JSON.stringify({ stale: true }));
+      writeFileSync(join(dir, ".writer.sqlite"), "writer-lock");
       const setup = postgres(url, { max: 1, onnotice: false });
       try {
         await setup`create schema if not exists ${setup.identifier(schema)}`;
@@ -253,6 +295,7 @@ describe("machine state persistence (spec/app/usage.md, \"Story: Meter a request
             usage: yield* kv.get("usage"),
             console: yield* kv.get("console:wallet"),
             staging: yield* kv.get(".write-stale"),
+            writer: yield* kv.get(".writer.sqlite"),
           };
         }).pipe(Effect.provide(postgresStore({ databaseUrl: url, migrationDir: dir, schema }))),
       );
@@ -260,6 +303,7 @@ describe("machine state persistence (spec/app/usage.md, \"Story: Meter a request
         usage: JSON.stringify({ rows: [{ id: "database-row" }] }),
         console: JSON.stringify({ owner: "wallet" }),
         staging: undefined,
+        writer: undefined,
       });
     });
 
