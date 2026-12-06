@@ -39,12 +39,6 @@ jobs:
         run: pnpm exec vibestack doctor --install-dafny
       - name: Install the Quint Rust evaluator
         run: |
-          evaluator_dir="$HOME/.quint/rust-evaluator-v0.7.1"
-          if [ ! -x "$evaluator_dir/quint_evaluator" ]; then
-            mkdir -p "$evaluator_dir"
-            curl -fsSL --retry 3 "https://github.com/quint-co/quint/releases/download/evaluator%2Fv0.7.1/quint_evaluator-x86_64-unknown-linux-gnu.tar.gz" | tar -xz -C "$evaluator_dir"
-            chmod +x "$evaluator_dir/quint_evaluator"
-          fi
           quint=$(node -p '
             const { createRequire } = require("node:module");
             const { dirname, resolve } = require("node:path");
