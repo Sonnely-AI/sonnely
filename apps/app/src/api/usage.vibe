@@ -1,5 +1,6 @@
 // spec/app/usage.md, "Story: Meter a request"
 import * as Ledger from "../../gen/app__billing__ledger.effect.vibe"
+import { apiErrorResponse, apiRefusalResponse, browserErrorResponse } from "./errors.vibe"
 import * as Usage from "../../gen/app__usage.effect.vibe"
 import { sessionBoundSse } from "../machines.vibe"
 import { bearerKey } from "./gateway.vibe"
@@ -19,14 +20,14 @@ effect function projectState(state: Usage.Usage, wallet: string) {
 
 effect function getState(usage: Usage.Machine.Shape) {
   const wallet = try authenticatedWallet()
-  if (wallet == "") return try reply({ error: "sign in required" }, 401)
+  if (wallet == "") return try browserErrorResponse({ error: "sign in required" }, 401, noStore)
   return try reply(try projectState(try usage.get(), wallet))
 }
 
 effect function getStream(usage: Usage.Machine.Shape) {
   const session = try authenticatedSession()
   const wallet = session.wallet
-  if (wallet == "") return try reply({ error: "sign in required" }, 401)
+  if (wallet == "") return try browserErrorResponse({ error: "sign in required" }, 401, noStore)
   const states = Stream.mapEffect(usage.changes, (state) => projectState(state, wallet))
   return try sessionBoundSse(states, wallet, session.digest)
 }
@@ -44,7 +45,7 @@ function usageMaxJson(rows: Usage.Row[]) {
 
 effect function exportDownload(usage: Usage.Machine.Shape, days: number) {
   const wallet = try authenticatedWallet()
-  if (wallet == "") return try reply({ error: "sign in required" }, 401)
+  if (wallet == "") return try browserErrorResponse({ error: "sign in required" }, 401, noStore)
   const now = try Clock.currentTimeMillis
   const since = now - days * 86_400_000
   const visible = (try projectState(try usage.get(), wallet)).rows
@@ -61,23 +62,14 @@ effect function getUsageMax(usage: Usage.Machine.Shape) {
   return try exportDownload(usage, exportDays(new URL(request.url, "http://usage").searchParams.get("days") ?? undefined))
 }
 
-effect function apiProblem(message: string, status: number, type: string = "invalid_request_error") {
-  return try reply({ error: { message, type, param: null, code: null } }, status)
-}
-
-effect function bearerProblem(refused: { error: unknown; status: number }) {
-  const inner = refused.error as { message: string; type: string }
-  return try apiProblem(inner.message, refused.status, inner.type)
-}
-
 effect function usageRead(usage: Usage.Machine.Shape, exportRows: boolean) {
   const route = exportRows ? "usage/export" : "usage"
   const auth = try bearerKey(route)
-  if ("refused" in auth) return try bearerProblem(auth.refused as { error: unknown; status: number })
+  if (auth.refused != undefined) return try apiRefusalResponse(auth.refused, noStore)
   const now = try Clock.currentTimeMillis
   const request = try HttpServerRequest.HttpServerRequest
   const parsed = try Effect.try(() => parseUsageQuery(new URL(request.url, "http://usage").searchParams, now, exportRows))
-  if (!parsed.ok) return try apiProblem(parsed.message, 400)
+  if (!parsed.ok) return try apiErrorResponse(parsed.message, 400, noStore)
   const ledger = try Ledger.Machine
   const memberProjects = try memberProjectsFor(auth.key.wallet)
   const rows = (try usage.get()).rows

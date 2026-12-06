@@ -1,3 +1,4 @@
+import { apiErrorResponse, browserErrorResponse } from "./errors.vibe"
 import type * as Types from "effect/Types"
 import * as WorkspaceKeys from "../../gen/app__keys.effect.vibe"
 import { bearerTokenHash } from "./credentials.ts"
@@ -230,15 +231,15 @@ effect function meteredPrincipals(request: HttpServerRequest.HttpServerRequest, 
 }
 
 effect function limited(path: string, retryAfterSeconds: number) {
-  const payload = path.startsWith("/api/sonnely/v1/") || path.startsWith("/api/sonnely/batch")
-    ? { error: { message: "Too many requests.", type: "rate_limit_error" } }
-    : path.startsWith("/api/sonnely/") || path.startsWith("/api/console/")
-      ? { error: "Too many requests." }
-      : { ok: false, error: "Too many requests." }
-  return try HttpServerResponse.json(payload, {
-    status: 429,
-    headers: { "cache-control": "no-store", "retry-after": String(retryAfterSeconds) },
-  })
+  const headers = { "cache-control": "no-store", "retry-after": String(retryAfterSeconds) }
+  const message = "Too many requests."
+  if (path.startsWith("/api/sonnely/v1/") || path.startsWith("/api/sonnely/batch")) {
+    return try apiErrorResponse(message, 429, headers, "rate_limit_error")
+  }
+  const legacy = path.startsWith("/api/sonnely/") || path.startsWith("/api/console/")
+    ? { error: message }
+    : { ok: false, error: message } as const
+  return try browserErrorResponse(legacy, 429, headers, "rate_limit_error")
 }
 
 export const ratelimitApi = HttpRouter.middleware(effect {
