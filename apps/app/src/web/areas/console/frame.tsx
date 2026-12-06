@@ -260,7 +260,7 @@ function ConsoleRail({
       );
     });
   return (
-    <aside className={workspaceRailClass} ref={attachNavigation} id="console-navigation" data-console-part="rail" data-console-glass="" data-console-rail-open={navOpen ? "" : undefined}>
+    <aside className={workspaceRailClass} ref={attachNavigation} id="console-navigation" data-console-part="rail" data-console-glass="" data-console-rail-open={navOpen ? "" : undefined} aria-label="Workspace">
       <div data-console-part="rail-top" className={railTopClass}>
         <Brand onClick={dismissNavigation} />
         <p className={cn("font-mono", "text-muted-foreground text-[11px] mt-2.5")} data-console-part="rail-caption">Developer console</p>

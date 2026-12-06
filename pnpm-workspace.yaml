@@ -49,6 +49,7 @@ catalog:
 
 overrides:
   "@effect/platform-node-shared": 4.1.1
+  "ethers>ws": 8.23.0
 
 allowBuilds:
   esbuild: true

@@ -556,6 +556,7 @@ it("lets the browser open the guide's Markdown URL", async () => {
 // spec/app/nav.md, "Story: Move around"
 it.each([
   ["/404", "/docs"],
+  ["/models/nope", "/models"],
   ["/models/near-ai/%", "/models"],
   ["/docs/missing", "/docs"],
 ])("offers recovery for the missing page at %s", async (path, recoveryPath) => {

@@ -287,3 +287,8 @@ export const sessionApi = Layer.unwrap(effect {
 })
 
 export const sessionState = Session.stored("session")
+
+export effect function dispatchSession(input: unknown) {
+  const machine = try Session.Machine
+  return try machine.receive(input)
+}

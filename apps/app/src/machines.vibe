@@ -170,10 +170,6 @@ export effect function sessionBoundSse(states: Stream.Stream<unknown>, wallet: s
   return eventResponse(try sessionBoundFrames(open, wallet, digest))
 }
 
-export function listedOperator(registry: Admin.Registry, wallet: string): boolean {
-  return wallet != "" && registry.ops.roster.some((operator) => operator.wallet == wallet)
-}
-
 export effect function operatorBoundSse(states: Stream.Stream<unknown>, canRead: (registry: Admin.Registry, wallet: string) => boolean) {
   const session = try authenticatedSession()
   const admin = try Admin.Machine
