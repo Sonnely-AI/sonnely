@@ -8,33 +8,33 @@ module node {
 }
 import { randomUUID } from node
 
-interface AuthorizedCompletion {
+interface AuthorizedCompletion<R> {
   readonly ref: string
   readonly fingerprint: string
-  readonly hasReservation: () => boolean!!
+  readonly canRetry: () => boolean!!R
   readonly hasCompleted: () => boolean!!
 }
 
-interface Claim {
+interface Claim<R> {
   readonly key: string
   readonly fingerprint: string
-  readonly hasReservation: AuthorizedCompletion["hasReservation"]
-  readonly hasCompleted: AuthorizedCompletion["hasCompleted"]
+  readonly canRetry: AuthorizedCompletion<R>["canRetry"]
+  readonly hasCompleted: AuthorizedCompletion<R>["hasCompleted"]
   finished: boolean
 }
 
 export service ChatReplay {
   static readonly key = "@repo/app/gateway/ChatReplay"
   execute<R>(
-    input: AuthorizedCompletion,
+    input: AuthorizedCompletion<R>,
     submit: () => HttpServerResponse.HttpServerResponse!unknown!R,
   ): HttpServerResponse.HttpServerResponse!unknown!(R | Scope.Scope)
 }
 
 const noStore = { "cache-control": "no-store" }
 
-type ClaimResult =
-  | { kind: "new"; claim: Claim }
+type ClaimResult<R> =
+  | { kind: "new"; claim: Claim<R> }
   | { kind: "complete"; record: Extract<ReplayRecord, { kind: "complete" }> }
   | { kind: "conflict" }
   | { kind: "storage" }
@@ -50,14 +50,14 @@ export const chatReplay = Layer.effect(ChatReplay, effect {
     return Result.isSuccess(try Effect.result(store.set(key, JSON.stringify(record))))
   }
 
-  effect function interrupt(claim: Claim) {
+  effect function interrupt<R>(claim: Claim<R>) {
     claim.finished = try save(claim.key, { kind: "interrupted", fingerprint: claim.fingerprint, recordedAt: try Clock.currentTimeMillis })
   }
 
-  effect function finishUnserved(claim: Claim) {
+  effect function finishUnserved<R>(claim: Claim<R>) {
     try Semaphore.withPermit(claims)(effect {
       if (claim.finished) return
-      if (try claim.hasReservation()) {
+      if (!(try claim.canRetry())) {
         try interrupt(claim)
         return
       }
@@ -65,7 +65,7 @@ export const chatReplay = Layer.effect(ChatReplay, effect {
     })
   }
 
-  effect function claimCompletion(input: AuthorizedCompletion): ClaimResult!never {
+  effect function claimCompletion<R>(input: AuthorizedCompletion<R>): ClaimResult<R>!!R {
     const key = chatReplayPrefix + input.ref
     return try Semaphore.withPermit(claims)(effect {
       const found = try Effect.result(store.get(key))
@@ -81,14 +81,14 @@ export const chatReplay = Layer.effect(ChatReplay, effect {
         }
         if (previous.kind === "running" && previous.boot === boot) return { kind: "running" as const }
       }
-      if (try input.hasReservation()) return { kind: "interrupted" as const }
-      const claim: Claim = { key, fingerprint: input.fingerprint, hasReservation: input.hasReservation, hasCompleted: input.hasCompleted, finished: false }
+      if (!(try input.canRetry())) return { kind: "interrupted" as const }
+      const claim: Claim<R> = { key, fingerprint: input.fingerprint, canRetry: input.canRetry, hasCompleted: input.hasCompleted, finished: false }
       const saved = try save(key, { kind: "running", fingerprint: input.fingerprint, boot })
       return saved ? { kind: "new" as const, claim } : { kind: "storage" as const }
     })
   }
 
-  effect function publish(claim: Claim, response: HttpServerResponse.HttpServerResponse, body: Uint8Array) {
+  effect function publish<R>(claim: Claim<R>, response: HttpServerResponse.HttpServerResponse, body: Uint8Array) {
     try Semaphore.withPermit(claims)(effect {
       if (!(try claim.hasCompleted()) || body.byteLength > replayBodyLimit) {
         try interrupt(claim)
@@ -123,7 +123,7 @@ export const chatReplay = Layer.effect(ChatReplay, effect {
   }
   fork.scoped sweep()
 
-  effect function capture(claim: Claim, response: HttpServerResponse.HttpServerResponse) {
+  effect function capture<R>(claim: Claim<R>, response: HttpServerResponse.HttpServerResponse) {
     if (response.status < 200 || response.status >= 300) {
       try finishUnserved(claim)
       return response
@@ -192,8 +192,7 @@ export const chatReplay = Layer.effect(ChatReplay, effect {
           })
         }
         const claim = result.claim
-        const scope = try Scope.Scope
-        try Scope.addFinalizer(scope, finishUnserved(claim))
+        try Effect.addFinalizer(() => finishUnserved(claim))
         restore {
           return try capture(claim, try submit())
         }

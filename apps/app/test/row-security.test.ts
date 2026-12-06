@@ -10,6 +10,7 @@ import * as Session from "../gen/app__session.effect.vibe";
 import * as Admin from "../gen/app__admin.effect.vibe";
 import * as Crm from "../gen/app__admin__crm.effect.vibe";
 import * as Ledger from "../gen/app__billing__ledger.effect.vibe";
+import * as Reconciliation from "../gen/app__billing.effect.vibe";
 import * as Deposits from "../gen/app__billing__deposits.effect.vibe";
 import * as Teams from "../gen/app__teams.effect.vibe";
 import * as Support from "../gen/app__support.effect.vibe";
@@ -26,6 +27,7 @@ import { teamsApi } from "../src/api/teams.vibe";
 import { usageApi } from "../src/api/usage.vibe";
 import { supportApi } from "../src/api/support.vibe";
 import { gatewayApi } from "../src/api/gateway.vibe";
+import { idempotentRef } from "../src/api/gateway/providers.ts";
 import { sessionApi } from "../src/api/session.vibe";
 import { fleetMachineApi } from "../src/machines.vibe";
 import { fleetLive } from "../src/fleet.vibe";
@@ -443,13 +445,27 @@ describe("row-level access", () => {
       const ledgerFile = join(first.dir, "billing-ledger");
       const stored = await Effect.runPromise(Ledger.decodeState(JSON.parse(readFileSync(ledgerFile, "utf8"))));
       writeFileSync(ledgerFile, JSON.stringify(Ledger.credit(stored, walletB, "second-wallet-deposit", 5_000)));
+      const stranded = idempotentRef(walletB, "key-b", referenceKey);
+      const submitted = idempotentRef(walletB, "key-b", "already-submitted-without-reply");
+      const model = "deepseek-ai/DeepSeek-V4.1-Flash-1017";
+      const now = Date.now();
+      const day = new Date(now).toISOString().slice(0, 10);
+      const seedMetering = (state: Reconciliation.ProviderReconciliation, reference: string) =>
+        Reconciliation.recordMetering(state, reference, walletB, "key-b", "key-b", "", "ChatCompletions", model, "NearAI", true, 5, day, now);
+      const active = seedMetering(seedMetering(Reconciliation.initial, stranded), submitted);
+      const submittedState = Reconciliation.markMetering(active, submitted, "MeteringProviderSubmitted");
+      writeFileSync(join(first.dir, "billing-provider-reconciliation"), JSON.stringify(submittedState));
       const restarted = openRowSecurityApp(first.dir, "replay-provider-fixture");
+      const closed = await submit(restarted.handler, "already-submitted-without-reply");
+      expect([closed.status, closed.headers.get("idempotency-status"), deliveries]).toEqual([503, "interrupted", 0]);
       const success = await submit(restarted.handler, referenceKey);
       const firstStream = await success.text();
       expect(success.status).toBe(200);
       expect(firstStream).toContain("data: [DONE]");
       const repeated = await submit(restarted.handler, referenceKey);
-      expect([repeated.status, repeated.headers.get("idempotency-replayed"), await repeated.text(), deliveries]).toEqual([200, "true", firstStream, 1]);
+      expect([repeated.status, repeated.headers.get("idempotency-replayed"), repeated.headers.get("content-type"), await repeated.text(), deliveries]).toEqual([
+        200, "true", success.headers.get("content-type"), firstStream, 1,
+      ]);
 
       streamIsComplete = false;
       const interrupted = await submit(restarted.handler, "closed-without-terminal-usage");
@@ -546,6 +562,57 @@ describe("row-level access", () => {
       key: 35,
       project: 35,
       usage: [{ id: reviewId, status: "Complete", cost: 35 }, { id: youngId, status: "Pending", cost: 100 }],
+    });
+  });
+
+  it('reviewing a metered crash release refunds only journal-proven budget holds (spec/app/billing/index.md, "Story: Recover metered inference after a crash")', async () => {
+    const { handler, dir } = makeAppWithDir();
+    const reviewId = "held-unproven";
+    writeFileSync(join(dir, "usage"), JSON.stringify({ rows: [
+      { ...usageRow(reviewId, walletA, "proj-a"), keyId: "key-a", status: "Pending", input: 0, output: 0, cached: -1, providerMs: -1 },
+    ] }));
+    writeFileSync(join(dir, "billing-ledger"), JSON.stringify({ balance: 4900, entries: [
+      { wallet: walletA, kind: "Credit", detail: "deposit-a", amount: 5000 },
+      { wallet: walletA, kind: "Reserve", detail: reviewId, amount: 100 },
+    ] }));
+    writeFileSync(join(dir, "workspace-keys"), JSON.stringify({
+      keys: [{ ...apiKey("key-a", apiTokenA, walletA), project: "proj-a", spent: 150 }],
+      refundRefs: [],
+    }));
+    writeFileSync(join(dir, "teams"), JSON.stringify({ releaseRefs: [], teams: [{
+      id: "team-a", name: "A team", members: [{ wallet: walletA, role: "Owner" }], invites: [],
+      projects: [{ id: "proj-a", name: "A project", budget: 10000, spent: 150, archived: false }],
+    }] }));
+    writeFileSync(join(dir, "billing-provider-reconciliation"), JSON.stringify({
+      bindings: [], costs: [], reviews: [], appliedReviews: [],
+      metering: [{
+        reference: reviewId, wallet: walletA, keyId: "key-a", keyName: "key-a", project: "proj-a",
+        endpoint: "ChatCompletions", model: "model-a", provider: "NearAI", stream: false,
+        reserve: 100, day: "2026-01-01", createdAt: 1,
+        ledgerReserved: true, usageRecorded: true, requestOpened: true,
+        projectHeld: false, keyHeld: false, providerSubmitted: false, closed: false,
+      }],
+    }));
+    const path = "/api/admin/held-credit";
+    const response = await handler(new Request("http://localhost" + path, {
+      method: "POST", headers: { "content-type": "application/json", cookie: "sonnely_session=" + tokenAdm },
+      body: JSON.stringify({ id: reviewId, resolution: "release", charged: 0, evidence: "Provider never received the request" }),
+    }));
+    expect(response.status).toBe(200);
+    const wallet = Ledger.parseState(await (await get(handler, "/api/machines/billing-ledger", tokenA)).json());
+    const keys = decodeKeySpend(await (await get(handler, "/api/machines/workspace-keys", tokenA)).json());
+    const teams = decodeProjectSpend(await (await get(handler, "/api/machines/teams", tokenA)).json());
+    const use = Usage.parseState(await (await get(handler, "/api/machines/usage", tokenA)).json());
+    expect({
+      balance: wallet?.balance,
+      key: keys.keys[0]?.spent,
+      project: teams.teams[0]?.projects[0]?.spent,
+      usage: use?.rows.map(row => ({ id: row.id, status: row.status, cost: row.cost })),
+    }).toEqual({
+      balance: 5000,
+      key: 150,
+      project: 150,
+      usage: [{ id: reviewId, status: "Failed", cost: 0 }],
     });
   });
 
