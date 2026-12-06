@@ -45,18 +45,6 @@ jobs:
             const manifest = createRequire(require.resolve("vibestack/package.json")).resolve("@informalsystems/quint/package.json");
             resolve(dirname(manifest), require(manifest).bin.quint)
           ')
-          version=$(node -p '
-            const { createRequire } = require("node:module");
-            const { dirname, resolve } = require("node:path");
-            const manifest = createRequire(require.resolve("vibestack/package.json")).resolve("@informalsystems/quint/package.json");
-            require(resolve(dirname(manifest), "dist/src/rust/binaryManager.js")).QUINT_EVALUATOR_VERSION
-          ')
-          evaluator="$HOME/.quint/rust-evaluator-$version/quint_evaluator"
-          if [ ! -x "$evaluator" ]; then
-            mkdir -p "$(dirname "$evaluator")"
-            curl --fail --silent --show-error --location "https://github.com/quint-co/quint/releases/download/evaluator/$version/quint_evaluator-x86_64-unknown-linux-gnu.tar.gz" | tar -xz -C "$(dirname "$evaluator")"
-            chmod +x "$evaluator"
-          fi
           probe=$(mktemp -d)/evaluator_probe.qnt
           cat > "$probe" <<'QUINT'
           module evaluator_probe {
