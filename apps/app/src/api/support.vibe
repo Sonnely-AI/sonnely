@@ -1,4 +1,5 @@
 // spec/app/support.md, "Story: Open a request"
+import { browserErrorResponse } from "./errors.vibe"
 import * as Result from "effect/Result"
 import { Machine, stored } from "../../gen/app__support.effect.vibe"
 import * as Admin from "../../gen/app__admin.effect.vibe"
@@ -21,7 +22,7 @@ function project(state: Tickets, wallet: string): Tickets {
 
 effect function getState(admin: Admin.Machine.Shape, m: Machine.Shape) {
   const wallet = try authenticatedWallet()
-  if (wallet == "") return try HttpServerResponse.json({ error: "sign in required" }, { status: 401, headers: noStore })
+  if (wallet == "") return try browserErrorResponse({ error: "sign in required" }, 401, noStore)
   const state = try m.get()
   const operator = try operatorWithRoles(admin, ["support", "admin"])
   return try HttpServerResponse.json(operator != "" ? state : project(state, wallet), { headers: noStore })
@@ -30,7 +31,7 @@ effect function getState(admin: Admin.Machine.Shape, m: Machine.Shape) {
 // spec/app/session.md, "Only an active session can sign out"; spec/app/admin/operators.md, "Operator roles"
 effect function getStream(admin: Admin.Machine.Shape, m: Machine.Shape) {
   const { wallet, digest } = try authenticatedSession()
-  if (wallet == "") return try HttpServerResponse.json({ error: "sign in required" }, { status: 401, headers: noStore })
+  if (wallet == "") return try browserErrorResponse({ error: "sign in required" }, 401, noStore)
   return try sessionBoundSse(roleScopedChanges(admin, m, wallet, mayReadSupportWorkspace, project), wallet, digest)
 }
 
@@ -40,20 +41,20 @@ const staffEvents = ["staffReply", "setState", "assignOwner"]
 effect function postEvent(admin: Admin.Machine.Shape, m: Machine.Shape) {
   const request = try HttpServerRequest.HttpServerRequest
   if (!request.headers["content-type"]?.startsWith("application/json")) {
-    return try HttpServerResponse.json({ error: "send application/json" }, { status: 415, headers: noStore })
+    return try browserErrorResponse({ error: "send application/json" }, 415, noStore)
   }
   const wallet = try authenticatedWallet()
-  if (wallet == "") return try HttpServerResponse.json({ ok: false, error: "sign in required" }, { status: 401, headers: noStore })
+  if (wallet == "") return try browserErrorResponse({ ok: false, error: "sign in required" }, 401, noStore)
   const input = (request.json catch () => undefined) as { type?: unknown; id?: unknown } | undefined
   if (input == undefined || typeof input.type != "string" || (!customerEvents.includes(input.type as string) && !staffEvents.includes(input.type as string))) {
-    return try HttpServerResponse.json({ ok: false, error: "This event is not yours to send." }, { status: 403, headers: noStore })
+    return try browserErrorResponse({ ok: false, error: "This event is not yours to send." }, 403, noStore)
   }
   const bound = input as Record<string, unknown>
   bound["now"] = try Clock.currentTimeMillis
   let operator = try operatorWithRoles(admin, ["support", "admin"])
   if (staffEvents.includes(input.type as string)) {
     const staff = try operatorWithRoles(admin, ["support", "admin"])
-    if (staff == "") return try HttpServerResponse.json({ ok: false, error: "support or administrator access required" }, { status: 403, headers: noStore })
+    if (staff == "") return try browserErrorResponse({ ok: false, error: "support or administrator access required" }, 403, noStore)
     operator = staff
     if ("author" in bound) bound["author"] = staff
   } else if ("wallet" in bound) {
@@ -63,14 +64,14 @@ effect function postEvent(admin: Admin.Machine.Shape, m: Machine.Shape) {
     const tickets = try m.get()
     const ticket = tickets.tickets.find((row) => row.id == (input.id as string))
     if (ticket == undefined || ticket.wallet == "" || ticket.wallet != wallet) {
-      return try HttpServerResponse.json({ ok: false, error: "This request is not yours to reply on." }, { status: 403, headers: noStore })
+      return try browserErrorResponse({ ok: false, error: "This request is not yours to reply on." }, 403, noStore)
     }
   }
   const sent = try Effect.result(m.receive(bound))
   if (Result.isFailure(sent)) {
     const tag = sent.failure._tag
     const status = tag == "NotAnEvent" ? 400 : 409
-    return try HttpServerResponse.json({ ok: false, error: tag }, { status, headers: noStore })
+    return try browserErrorResponse({ ok: false, error: tag }, status, noStore)
   }
   return try HttpServerResponse.json({ ok: true, state: operator != "" ? sent.success : project(sent.success, wallet) }, { headers: noStore })
 }

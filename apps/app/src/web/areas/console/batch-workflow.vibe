@@ -3,6 +3,7 @@
 import { checkpointUsable, recoverable, retryable } from "../../../../gen/app__console__batch.effect.vibe"
 import type { Batch } from "../../../../gen/app__gateway__batch.ts"
 import { waitUnlessAborted } from "../../schedule.vibe"
+import { apiErrorMessage } from "../../api-error.ts"
 import { webResponse } from "../../browser-transport.vibe"
 import { readRemoteState } from "../../remote.ts"
 import { type BatchStorageFailure, loadBatchCheckpoint, saveBatchCheckpoint, withBatchWallet } from "./batch-storage.vibe"
@@ -136,11 +137,7 @@ effect function sendBatchRow(wallet: string, jobId: string, index: number, row: 
     const reference = response.headers.get("x-sonnely-request-id") ?? undefined
     const validReference = reference && /^[a-z0-9]{20,80}$/.test(reference) ? reference : undefined
     const output: unknown = tryPromise(() => response.json()) catch () => undefined
-    const detail = try Effect.try(() => {
-      if (record(output) && typeof output.error === "string") return output.error.slice(0, 240)
-      if (record(output) && record(output.error) && typeof output.error.message === "string") return output.error.message.slice(0, 240)
-      return ""
-    })
+    const detail = try Effect.try(() => apiErrorMessage(output)?.slice(0, 240) ?? "")
     const completion = try Effect.try(() => record(output) && Array.isArray(output.choices))
     if (response.ok && validReference && completion) return { ...row, status: "succeeded" as const, reference: validReference, httpStatus: response.status, output, detail: undefined }
     if (response.status === 409 && validReference) return { ...row, status: "review" as const, reference: row.output === undefined ? validReference : row.reference, httpStatus: response.status, detail: detail || "This request may already have been accepted. Check settlement in Request logs." }
