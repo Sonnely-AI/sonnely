@@ -352,7 +352,7 @@ export effect function realtime() {
   }
   const meter = opened.meter
   const providerAt = try Clock.currentTimeMillis
-  try markMeteringProviderSubmitted(ref)
+  if (!(try markMeteringProviderSubmitted(ref))) return try oops("The realtime reservation is no longer available. Check Request logs.", 409)
   const upstreamWebSocket = openRealtimeUpstream(selection) catch () => undefined
   if (upstreamWebSocket == undefined) {
     try failMeter(meter, false)

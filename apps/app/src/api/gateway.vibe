@@ -20,6 +20,7 @@ import { providerConfiguration } from "./gateway/provider-config.vibe"
 import { callChatCandidates, callSpecialized, multipartForm, nearEvidence, phalaEvidence, readChatCompletion } from "./gateway/provider-io.vibe"
 import { chatStream } from "./gateway/chat-stream.vibe"
 import { bindNearBillingId } from "./billing/reconciliation.vibe"
+import { type MeteringClaim, withMeteringClaim } from "./billing/metering.vibe"
 import { termsAccepted, termsRequiredMessage } from "./terms.vibe"
 
 module node {
@@ -109,11 +110,13 @@ function providerOfModel(model: string): Usage.Provider {
 
 effect function markMetering(ref: string, marker: Reconciliation.MeteringStep) {
   const operations = try Reconciliation.Machine
-  operations.send({ type: "markMetering", reference: ref, marker }) catch () => undefined
+  const marked = operations.send({ type: "markMetering", reference: ref, marker }) catch () => undefined
+  return marked != undefined
 }
 
 export effect function markMeteringProviderSubmitted(ref: string) {
-  try markMetering(ref, "MeteringProviderSubmitted")
+  const submitted = try withMeteringClaim(ref, () => markMetering(ref, "MeteringProviderSubmitted"))
+  return Option.getOrElse(submitted, () => false)
 }
 
 effect function unwindMeter(ref: string, wallet: string, key: WorkspaceKeys.Key | undefined, cost: number, day: string, projectHeld: boolean, keyHeld: boolean, usageRecorded: boolean, opened: boolean) {
@@ -162,7 +165,14 @@ function meterProvider(provider: string): Usage.Provider {
   return "NearAI"
 }
 
+const meteringConflict = { refused: { error: { message: "A request with this reference is already open.", type: "invalid_request_error" }, status: 409 } }
+
 export effect function openMeter(ref: string, wallet: string, key: WorkspaceKeys.Key | undefined, endpoint: Requests.Endpoint, model: string, stream: boolean, cost: number, providerOverride: Usage.Provider | undefined = undefined) {
+  const opened = try withMeteringClaim(ref, (claim) => openClaimedMeter(claim, ref, wallet, key, endpoint, model, stream, cost, providerOverride))
+  return Option.getOrElse(opened, () => meteringConflict)
+}
+
+effect function openClaimedMeter(claim: MeteringClaim, ref: string, wallet: string, key: WorkspaceKeys.Key | undefined, endpoint: Requests.Endpoint, model: string, stream: boolean, cost: number, providerOverride: Usage.Provider | undefined) {
   const now = try Clock.currentTimeMillis
   const day = new Date(now).toISOString().slice(0, 10)
   const keys = try WorkspaceKeys.Machine
@@ -175,7 +185,7 @@ export effect function openMeter(ref: string, wallet: string, key: WorkspaceKeys
   }
   const requestLedger = try Requests.Machine
   if ((try requestLedger.get()).requests.some((served) => served.ref == ref)) {
-    return { refused: { error: { message: "A request with this reference is already open.", type: "invalid_request_error" }, status: 409 } }
+    return meteringConflict
   }
   const ledger = try Ledger.Machine
   if (!Ledger.canReserve(try ledger.get(), wallet, ref, cost)) {
@@ -183,7 +193,7 @@ export effect function openMeter(ref: string, wallet: string, key: WorkspaceKeys
   }
   const operations = try Reconciliation.Machine
   if ((try operations.get()).metering.some((metering) => metering.reference == ref)) {
-    return { refused: { error: { message: "A request with this reference is already open.", type: "invalid_request_error" }, status: 409 } }
+    return meteringConflict
   }
   const provider = providerOverride ?? providerOfModel(model)
   const recorded = operations.send({
@@ -202,11 +212,11 @@ export effect function openMeter(ref: string, wallet: string, key: WorkspaceKeys
     createdAt: now,
   }) catch (e) => e
   if (recorded instanceof Reconciliation.Rejected) {
-    return { refused: { error: { message: "A request with this reference is already open.", type: "invalid_request_error" }, status: 409 } }
+    return meteringConflict
   }
   const reserved = ledger.send({ type: "reserve", wallet, detail: ref, amount: cost }) catch (e) => e
   if (reserved instanceof Ledger.Rejected) {
-    try markMetering(ref, "MeteringClosed")
+    try claim.discardUnreserved(now)
     return { refused: { error: { message: "Insufficient compute credits.", type: "insufficient_quota" }, status: 402 } }
   }
   try markMetering(ref, "MeteringLedgerReserved")
@@ -231,7 +241,7 @@ export effect function openMeter(ref: string, wallet: string, key: WorkspaceKeys
   const openedRequest = requests.send({ type: "open", ref, key: servedKey(key, wallet), endpoint, model, stream }) catch (e) => e
   if (openedRequest instanceof Requests.Rejected) {
     try unwindMeter(ref, wallet, key, cost, day, false, false, true, false)
-    return { refused: { error: { message: "A request with this reference is already open.", type: "invalid_request_error" }, status: 409 } }
+    return meteringConflict
   }
   try markMetering(ref, "MeteringRequestOpened")
   let projectHeld = false
@@ -435,7 +445,7 @@ export effect function inferChat(raw: unknown, key: WorkspaceKeys.Key | undefine
   const meter = opened.meter
   const cacheSecret = key?.hash ?? wallet
   const providerAt = try Clock.currentTimeMillis
-  try markMeteringProviderSubmitted(ref)
+  if (!(try markMeteringProviderSubmitted(ref))) return try inferenceFailure("The inference reservation is no longer available. Check Request logs.", 409, ref)
   const upstream = callChatCandidates(selection.input, selection.candidates, cacheSecret) catch () => undefined
   const providerMs = try Clock.currentTimeMillis - providerAt
   if (upstream == undefined) {
@@ -722,7 +732,7 @@ export effect function inferSpecialized(path: string, endpoint: Requests.Endpoin
   const keepImage = path == "images/generations" && key == undefined && wallet != ""
     ? (galleryHistoryOn(wallet) catch () => false)
     : false
-  try markMeteringProviderSubmitted(servingRef)
+  if (!(try markMeteringProviderSubmitted(servingRef))) return try inferenceFailure("The inference reservation is no longer available. Check Request logs.", 409, servingRef)
   const upstream = callSpecialized(path, selected, form ?? fields) catch () => undefined
   const providerMs = try Clock.currentTimeMillis - providerAt
   if (upstream == undefined) {

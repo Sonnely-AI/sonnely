@@ -14,6 +14,7 @@ import * as quotes from "./billing/quotes.vibe"
 import * as solana from "./billing/solana.ts"
 import * as paymentRpc from "./billing/solana-rpc.vibe"
 import { ReviewLock, billingOperations, resumeHeldReviews, reviewLock } from "./billing/reviews.vibe"
+import { type MeteringClaim, withMeteringClaim } from "./billing/metering.vibe"
 import { machineRegistration, sessionBoundSse } from "../machines.vibe"
 import { authenticatedSession, authenticatedWallet } from "./session.vibe"
 import { termsAccepted, termsRequiredMessage } from "./terms.vibe"
@@ -502,8 +503,9 @@ effect function closeMeteringRecovery(operations: Operations.Machine.Shape, refe
 }
 
 // spec/app/billing/index.md, "Story: Recover metered inference after a crash"
-effect function recoverMeteringReservation(metering: Operations.MeteringReservation, operations: Operations.Machine.Shape, now: number) {
-  if (now - metering.createdAt < Usage.pendingReviewMs) return false
+effect function recoverMeteringReservation(reference: string, operations: Operations.Machine.Shape, now: number, claim: MeteringClaim) {
+  const metering = (try operations.get()).metering.find((row) => row.reference == reference && !row.closed)
+  if (metering == undefined || now - metering.createdAt < Usage.pendingReviewMs) return false
   const ledger = try Ledger.Machine
   let money = try ledger.get()
   const initialReserve = Ledger.entrySum(money, metering.wallet, metering.reference, "Reserve")
@@ -512,8 +514,7 @@ effect function recoverMeteringReservation(metering: Operations.MeteringReservat
   const usageMachine = try Usage.Machine
   const existingRow = (try usageMachine.get()).rows.find((candidate) => candidate.id == metering.reference)
   if (initialReserve == 0 && initialCharge == 0 && initialRelease == 0 && existingRow == undefined) {
-    try closeMeteringRecovery(operations, metering.reference)
-    return true
+    return try claim.discardUnreserved(metering.createdAt)
   }
   const projectHeld = metering.project != "" && (metering.projectHeld || metering.keyHeld || metering.providerSubmitted)
   const keyHeld = metering.keyId != "" && (metering.keyHeld || metering.providerSubmitted)
@@ -627,7 +628,8 @@ export effect function sweepOrphanedReservations(reviewed: ReadonlySet<string> =
     }
   }
   for (const metering of candidates) {
-    if (try recoverMeteringReservation(metering, operations, now)) recovered += 1
+    const result = try withMeteringClaim(metering.reference, (claim) => recoverMeteringReservation(metering.reference, operations, now, claim))
+    if (Option.getOrElse(result, () => false)) recovered += 1
   }
   return { orphans: orphans.length, released, metering: candidates.length, recovered }
 }

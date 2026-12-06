@@ -180,10 +180,11 @@ The ledger owns money, usage owns customer-visible rows, requests own their
 lifecycle, and key and project machines own budget counters. The provider
 reconciliation machine owns only the recovery facts needed to put those
 machines back into one terminal state. It records the request before money
-moves; each later marker is written after the machine it names accepts the
-step. A missing marker means that step is uncertain and recovery either
-derives the machine's own state directly or leaves the evidenced request for
-operator review.
+moves. Each local progress marker is written after its step is accepted. The
+gateway records its intent once before contacting a provider, and recovery
+treats that intent as possible submission. With a missing local marker,
+recovery derives the owning machine's state or leaves the evidenced request
+for operator review.
 
 ```quint
 pure val keyIdValues = Set("", "key-a")
@@ -211,9 +212,10 @@ pure def recordMetering(s: ProviderReconciliation, reference: str, wallet: str, 
 
 ### Recovery markers are monotonic and close once
 
-A marker only moves false to true. Closing is terminal. The shell starts
-recovery from ledger reserve entries and these facts, not from customer usage
-rows, so a crash before row creation is still visible exactly once.
+A marker only moves false to true. Provider submission intent can be recorded
+once. Closing is terminal. The shell starts recovery from ledger reserve
+entries and the recovery facts, so a crash before row creation is still
+visible exactly once.
 
 ```quint
 pure def meteringMarked(row: MeteringReservation, marker: MeteringStep): MeteringReservation =
@@ -226,7 +228,8 @@ pure def meteringMarked(row: MeteringReservation, marker: MeteringStep): Meterin
   else { ...row, closed: true }
 
 pure def canMarkMetering(s: ProviderReconciliation, reference: str, marker: MeteringStep): bool =
-  reference != "" and s.metering.some(row => row.reference == reference and not(row.closed))
+  reference != "" and s.metering.some(row => row.reference == reference and not(row.closed)
+    and (marker != MeteringProviderSubmitted or not(row.providerSubmitted)))
 
 pure def markMetering(s: ProviderReconciliation, reference: str, marker: MeteringStep): ProviderReconciliation =
   { ...s, metering: s.metering.listMap(row => if (row.reference == reference) meteringMarked(row, marker) else row) }
@@ -244,4 +247,28 @@ pure val eval_witness_sometimesMeteringIsOpen =
 pure val eval_witness_sometimesMeteringIsClosed =
   (("recordMetering", "request-a", "customer", "key-a", "Console", "project-a", "Chat", "z-ai/glm-5.3-flash", "NearAI", true, 10, "2026-01-01", 900000),
    ("markMetering", "request-a", MeteringClosed))
+```
+
+### A claim with no request effects can be retried
+
+The shell may discard an open claim for its exact start time only while it
+owns the reference exclusively and the ledger, usage and request machines
+show no reservation, release, charge, row or request. A stale claim is
+checked during recovery. A definite refusal to reserve is checked immediately.
+Any recovery marker, provider binding or held-credit review keeps the claim
+for reconciliation. After discard, the original reference may be used again.
+
+```quint
+pure def isUnreservedMetering(row: MeteringReservation): bool =
+  not(row.closed or row.ledgerReserved or row.usageRecorded or row.requestOpened
+    or row.projectHeld or row.keyHeld or row.providerSubmitted)
+
+pure def canDiscardUnreservedMetering(s: ProviderReconciliation, reference: str, createdAt: int): bool =
+  s.metering.some(row => row.reference == reference and row.createdAt == createdAt and isUnreservedMetering(row))
+  and s.bindings.every(binding => binding.reference != reference)
+  and s.reviews.every(review => review.reference != reference)
+
+pure def discardUnreservedMetering(s: ProviderReconciliation, reference: str, createdAt: int): ProviderReconciliation =
+  { ...s, metering: s.metering.select(row =>
+    row.reference != reference or row.createdAt != createdAt or not(isUnreservedMetering(row))) }
 ```

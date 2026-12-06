@@ -10,11 +10,14 @@ import * as Usage from "../gen/app__usage.effect.vibe";
 import * as WorkspaceKeys from "../gen/app__keys.effect.vibe";
 import * as Teams from "../gen/app__teams.effect.vibe";
 import * as Requests from "../gen/app__gateway__requests.effect.vibe";
+import * as Referrals from "../gen/app__admin__referrals.effect.vibe";
 import { sweepOrphanedReservations } from "../src/api/billing.vibe";
+import { openMeter, settleMeter } from "../src/api/gateway.vibe";
 import { store } from "../src/serve.vibe";
 import { applicationState } from "../src/main.vibe";
 
 const wallet = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
+const model = "deepseek-ai/DeepSeek-V4.1-Flash-1017";
 const cleanups: Array<() => void | Promise<void>> = [];
 
 function meteringRecord(reference: string, createdAt: number, overrides: Partial<Operations.MeteringReservation> = {}): Operations.MeteringReservation {
@@ -25,7 +28,7 @@ function meteringRecord(reference: string, createdAt: number, overrides: Partial
     keyName: "Console",
     project: "",
     endpoint: "ChatCompletions",
-    model: "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    model,
     provider: "NearAI",
     stream: false,
     reserve: 100,
@@ -62,6 +65,7 @@ function makeLayer(dir: string) {
       WorkspaceKeys.stored("workspace-keys"),
       Teams.stored("teams"),
       Requests.stored("gateway-requests"),
+      Referrals.stored("admin-referrals"),
     ),
     store(dir),
   ).pipe(Layer.provideMerge(scheduler));
@@ -199,6 +203,50 @@ describe("orphan reconciliation", () => {
     expect(result).toEqual({ held: 100, balance: 4900 });
   });
 
+  // spec/app/billing/index.md, "A claim with no request effects can be retried"
+  it("accepts one legitimate retry after restarting before any request effects", async () => {
+    const dir = mkdtempSync(join(process.cwd(), ".tmp-orphan-"));
+    cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
+    const reference = "ref-before-reserve";
+    const old = Date.now() - 20 * 60 * 1000;
+    writeFileSync(join(dir, "billing-ledger"), JSON.stringify({
+      balance: 5000,
+      entries: [{ wallet, kind: "Credit", detail: "deposit", amount: 5000 }],
+    }));
+    writeOperations(dir, [meteringRecord(reference, old, { ledgerReserved: false })]);
+    const program = Effect.gen(function* () {
+      const firstRecovery = yield* sweepOrphanedReservations();
+      const secondRecovery = yield* sweepOrphanedReservations();
+      const usage = yield* Usage.Machine;
+      const rowsBeforeRetry = (yield* usage.get()).rows;
+      const send = () => openMeter(reference, wallet, undefined, "ChatCompletions", model, false, 100);
+      const attempts = yield* Effect.all([send(), send()], { concurrency: 2 });
+      const accepted = attempts.find((result) => "meter" in result);
+      const settlement = accepted?.meter === undefined ? undefined : yield* settleMeter(accepted.meter, 2, 3, -1, 40, 20);
+      const ledger = yield* Ledger.Machine;
+      const money = yield* ledger.get();
+      return {
+        recovery: [firstRecovery.recovered, secondRecovery.recovered],
+        rowsBeforeRetry,
+        attempts: attempts.map((result) => "refused" in result ? result.refused.status : 200).sort(),
+        settlement,
+        balance: balanceOf(money, wallet),
+        entries: money.entries.filter((entry) => entry.detail === reference).map((entry) => [entry.kind, entry.amount]),
+        rows: (yield* usage.get()).rows.map((row) => [row.id, row.status, row.cost]),
+      };
+    });
+    const result = await Effect.runPromise(Effect.provide(program, makeLayer(dir)));
+    expect(result).toEqual({
+      recovery: [1, 0],
+      rowsBeforeRetry: [],
+      attempts: [200, 409],
+      settlement: { served: true, charged: 40 },
+      balance: 4960,
+      entries: [["Reserve", 100], ["Release", 100], ["Charge", 40]],
+      rows: [[reference, "Complete", 40]],
+    });
+  });
+
   // spec/app/billing/index.md, "Story: Recover metered inference after a crash"
   it("reconstructs and releases a crash after reserve before the usage row", async () => {
     const dir = mkdtempSync(join(process.cwd(), ".tmp-orphan-"));
@@ -211,17 +259,19 @@ describe("orphan reconciliation", () => {
         { wallet, kind: "Reserve", detail: "ref-before-usage", amount: 100 },
       ],
     }));
-    writeOperations(dir, [meteringRecord("ref-before-usage", old)]);
+    writeOperations(dir, [meteringRecord("ref-before-usage", old, { ledgerReserved: false })]);
     const program = Effect.gen(function* () {
       const recovery = yield* sweepOrphanedReservations();
       const ledger = yield* Ledger.Machine;
-      const money = yield* ledger.get();
       const usage = yield* Usage.Machine;
       const rows = (yield* usage.get()).rows;
       const operations = yield* Operations.Machine;
       const metering = (yield* operations.get()).metering;
+      const retry = yield* openMeter("ref-before-usage", wallet, undefined, "ChatCompletions", model, false, 100);
+      const money = yield* ledger.get();
       return {
         recovery,
+        retry: "refused" in retry ? retry.refused.status : 200,
         held: heldOf(money, wallet, "ref-before-usage"),
         balance: balanceOf(money, wallet),
         charges: money.entries.filter((entry) => entry.detail === "ref-before-usage" && entry.kind === "Charge").length,
@@ -232,6 +282,7 @@ describe("orphan reconciliation", () => {
     const result = await Effect.runPromise(Effect.provide(program, makeLayer(dir)));
     expect(result.recovery).toMatchObject({ metering: 1, recovered: 1 });
     expect(result).toMatchObject({ held: 0, balance: 5000, charges: 0 });
+    expect(result.retry).not.toBe(200);
     expect(result.rows).toHaveLength(1);
     expect(result.rows[0]).toMatchObject({ id: "ref-before-usage", status: "Failed", cost: 0 });
     expect(result.metering[0]?.closed).toBe(true);
