@@ -1,9 +1,19 @@
 // spec/app/teams.md, "Story: Form a team"; spec/app/teams.md, "Story: Manage members"
+import "../teams-model.ts"
 import { Machine, initial, decodeState, machineOver, manages, NotAState } from "../../gen/app__teams.effect.vibe"
 import * as Keys from "../../gen/app__keys.effect.vibe"
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import type { Teams } from "../../gen/app__teams.ts"
 import { machineApi } from "../machines.vibe"
+import { isSolanaWalletAddress, solanaWalletAddressError } from "../solana-wallet.ts"
+
+error InvalidWallet { detail: string }
+
+function invalidInviteWallet(input: unknown) {
+  if (input == undefined || typeof input != "object") return false
+  const event = input as { type?: unknown; wallet?: unknown }
+  return event.type == "invite" && typeof event.wallet == "string" && !isSolanaWalletAddress(event.wallet)
+}
 
 function project(state: Teams, wallet: string) {
   return { teams: state.teams.filter((team) => team.members.some((m) => m.wallet == wallet) || team.invites.some((i) => i.wallet == wallet)) }
@@ -68,6 +78,7 @@ effect function revokeCreatorProjectKeys(before: Teams, after: Teams, input: unk
 export const teamsApi = Layer.unwrap(effect {
   const directory = try Machine
   effect function receive(input: unknown) {
+    if (invalidInviteWallet(input)) throw new InvalidWallet({ detail: solanaWalletAddressError })
     const before = try directory.get()
     const next = try directory.receive(input)
     try revokeCreatorProjectKeys(before, next, input)
@@ -93,6 +104,7 @@ export const teams = Layer.effect(Machine, effect {
 })
 
 export effect function dispatch(input: unknown) {
+  if (invalidInviteWallet(input)) throw new InvalidWallet({ detail: solanaWalletAddressError })
   const machine = try Machine
   return try machine.receive(input)
 }

@@ -14,6 +14,7 @@ export const meta: ComponentMeta<ComponentProps<typeof CreditRecovery>> = {
         cost: 42_000,
         status: "unreported",
         providerRequest: "provider-081",
+        kind: "usage",
       }],
       recent: [],
     },
@@ -21,5 +22,19 @@ export const meta: ComponentMeta<ComponentProps<typeof CreditRecovery>> = {
   examples: {
     "Queue unavailable": { data: null },
     "Queue empty": { data: { held: [], recent: [] } },
+    "Video review": {
+      data: {
+        held: [{
+          id: "video-081",
+          wallet: "11111111111111111111111111111111",
+          videoRef: "video-081",
+          created: 1795564800000,
+          cost: 42_000,
+          status: "pending",
+          kind: "video",
+        }],
+        recent: [],
+      },
+    },
   },
 };

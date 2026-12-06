@@ -5,7 +5,7 @@ import { useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 
 import { Table, Select, Alert, Button, Card, Dialog, DialogContent, DialogTitle, Input, Label, cn } from "@repo/ui";
 import type { LogEntry, Logs, LogStatus, Window } from "../../../../gen/app__console__logs.ts";
 import { catalog } from "../../../../gen/app__console__catalog.ts";
-import { visible } from "../../../../gen/app__console__logs.ts";
+import { sampleEntries, visible } from "../../../../gen/app__console__logs.ts";
 import { useRemote, type Remote } from "../../remote.ts";
 import { SearchField } from "../../search.tsx";
 import { useSession } from "../../session.ts";
@@ -14,11 +14,10 @@ import {
   WorkspaceHeading,
   amount,
   creditBalance,
-  creditDecimal,
   milliseconds,
   mobileCardTable,
 } from "./bits.tsx";
-import { providerIds, providerNames } from "./logs-shared.tsx";
+import { machineStatus, providerIds, providerNames, requestLogCsv, rowTime } from "./logs-shared.tsx";
 
 type LogFilters = Pick<Logs, "provider" | "model" | "keyName"> & { days: string; status: string };
 const statusLabels: Record<LogStatus, string> = {
@@ -32,12 +31,6 @@ const lowerStatus: Record<string, LogStatus> = {
   complete: "Complete",
   failed: "Failed",
   unreported: "Unreported",
-};
-const machineStatus: Record<LogStatus, string> = {
-  Pending: "pending",
-  Complete: "complete",
-  Failed: "failed",
-  Unreported: "unreported",
 };
 const statusTones: Record<LogStatus, string> = {
   Pending: "border-info/40 bg-info/10 text-info",
@@ -65,7 +58,7 @@ const windowDays: Record<Window, string> = { Week: "7", Month: "30", Quarter: "9
 const logPath = "/console/logs";
 const pageSize = 50;
 
-const sampleHistoryIds = new Set(["req-4f8c2a1b9d0e6f5a2b3c", "req-77aa10bc9d2f4e6a8c0d", "req-1b2c3d4e5f6a7b8c9d0e"]);
+const sampleHistoryIds = new Set(sampleEntries.map((entry) => entry.id));
 
 type LogRow = LogEntry & {
   providerRejections?: { provider: string; model: string; startedAt: number; endedAt: number; httpStatus: 429 }[];
@@ -113,65 +106,9 @@ function detailPath(id: string) {
   return logPath + "?" + new URLSearchParams({ request: id }).toString();
 }
 
-function rowTime(row: LogRow) {
-  return row.time > 0 ? row.time : Date.now() - row.ageDays * 86_400_000;
-}
-
 function billing(row: LogRow) {
   if (row.status === "Failed") return "Released";
   return (row.status === "Complete" ? "Charged " : "Reserved ") + creditBalance(row.cost);
-}
-
-function csvCell(value: string | number) {
-  let text = String(value);
-  if (typeof value === "string" && /^[\s\uFEFF]*[=+\-@\t\r\n]/.test(text)) text = "'" + text;
-  return /[",\r\n]/.test(text) ? '"' + text.replaceAll('"', '""') + '"' : text;
-}
-
-function requestLogCsv(rows: readonly LogRow[]) {
-  const header = [
-    "request_id",
-    "time_utc",
-    "model",
-    "provider",
-    "endpoint",
-    "key_name",
-    "status",
-    "input_tokens",
-    "output_tokens",
-    "cached_tokens",
-    "reasoning_tokens",
-    "duration_ms",
-    "charged_usd",
-    "reserved_usd",
-    "provider_status",
-  ];
-  return (
-    [
-      header.join(","),
-      ...rows.map((row) =>
-        [
-          row.id,
-          new Date(rowTime(row)).toISOString(),
-          row.model,
-          row.provider,
-          row.endpoint ?? "",
-          row.keyName,
-          machineStatus[row.status],
-          row.input,
-          row.output,
-          row.cachedTokens ?? "",
-          row.reasoningTokens ?? "",
-          row.durationMs ?? "",
-          row.status === "Complete" ? creditDecimal(row.cost) : "",
-          row.status === "Pending" || row.status === "Unreported" ? creditDecimal(row.cost) : "",
-          row.providerStatus ?? "",
-        ]
-          .map(csvCell)
-          .join(","),
-      ),
-    ].join("\r\n") + "\r\n"
-  );
 }
 
 function DetailList({ fields }: { fields: [string, string | number | undefined][] }) {

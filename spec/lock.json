@@ -672,52 +672,57 @@
       ],
       "Story: Generate a private video with credits / A video job begins empty and keeps only submission and delivery metadata": [
         "4a472fc6d5ee",
-        "a3136b08d1ba"
+        "f7923fa209ab"
       ],
       "Story: Generate a private video with credits / A job can be claimed for submission only once with the wallet's quoted ceiling": [
         "69a3198346c7",
         "80a8f3054801",
-        "349e4608d3ec"
+        "f79927ee2818"
       ],
       "Story: Generate a private video with credits / A provider's acknowledgement makes a submitted job available for polling": [
         "100dd77be885",
         "dbc59f10de4b",
-        "349e4608d3ec"
+        "f79927ee2818"
       ],
       "Story: Generate a private video with credits / An uncertain submission or delivery goes to review": [
         "0fedb80da6b7",
         "da3977451b94",
-        "349e4608d3ec"
+        "f79927ee2818"
       ],
       "Story: Generate a private video with credits / A confirmed no-charge failure ends the job": [
         "f6cb21550534",
         "008df1eaecbd",
-        "b5bdd23aafe1"
+        "964081a8f499"
       ],
       "Story: Generate a private video with credits / A verified result settles once at or below the quoted ceiling": [
         "1626a70a327b",
         "4150a3458e27",
-        "349e4608d3ec"
+        "f79927ee2818"
       ],
       "Story: Generate a private video with credits / An artifact expires without changing the paid amount": [
         "81d1528b62a5",
         "d532eb0ddfb5",
-        "349e4608d3ec"
+        "f79927ee2818"
+      ],
+      "Story: Generate a private video with credits / Artifact bytes have one owning job and a bounded lifetime": [
+        "4924ddaa3eb8",
+        "b139c518f86b",
+        "f79927ee2818"
       ],
       "Story: Generate a private video with credits / Every recorded charge stays within the accepted quote": [
         "e3b0c44298fc",
         "237d8bf1ba6a",
-        "349e4608d3ec"
+        "f79927ee2818"
       ],
       "Story: Generate a private video with credits / A claimed job keeps its identity and quote": [
         "e3b0c44298fc",
         "1ddb80e6feda",
-        "349e4608d3ec"
+        "f79927ee2818"
       ],
       "Story: Generate a private video with credits / A video can become ready, expire, fail without a charge, or require review": [
         "e3b0c44298fc",
         "e3a1d9935bc7",
-        "ca5b2b364678"
+        "1082a96196a9"
       ]
     },
     "spec/app/models.md": {
@@ -1020,7 +1025,7 @@
     },
     "spec/app/console/logs.md": {
       "@document": [
-        "8840db2cc96b"
+        "5c2fbd139e69"
       ],
       "## Domain": [
         "e3b0c44298fc"
@@ -1034,9 +1039,9 @@
         "cc59bd73983b",
         "ef143ce39647"
       ],
-      "Domain / The workspace opens with a sample history": [
-        "e3b0c44298fc",
-        "b583076f0363",
+      "Domain / Real history starts empty; sample rows are non-production seeds": [
+        "26f0a1447436",
+        "a545f0df0c86",
         "f9f8c7a7e118"
       ],
       "Domain / What the page shows is the history the filters pass": [
@@ -1084,7 +1089,7 @@
       ],
       "Story: Review request activity / A row can be recorded": [
         "e3b0c44298fc",
-        "1e0618f05e91",
+        "d24480ba3c45",
         "f9f8c7a7e118"
       ],
       "Story: Review request activity / A filter can rule everything out": [
@@ -1106,13 +1111,13 @@
       ],
       "Domain / The catalog lists every guide in sidebar order": [
         "5f4c949f216c",
-        "fbfc5de35120",
+        "c5d1761c9e42",
         "b2644373e008"
       ],
       "Domain / The docs a slug names are found in the catalog": [
         "aa5491904f24",
         "6414ed7141e9",
-        "ec9a62944578"
+        "1609c7ca270b"
       ],
       "## Story: Read the documentation": [
         "857732ca033e"
@@ -1120,27 +1125,27 @@
       "Story: Read the documentation / Every guide is listed once": [
         "1deed32c5101",
         "07cdc09c1c1a",
-        "c62026ad5aee"
+        "e9f317612cc2"
       ],
       "Story: Read the documentation / The sidebar leads with the overview": [
         "cf68d9a5bde6",
         "b774c2bf3a71",
-        "c62026ad5aee"
+        "e9f317612cc2"
       ],
       "Story: Read the documentation / Every guide sits in a named section": [
         "0baaf63e6497",
         "068e26040bf6",
-        "c62026ad5aee"
+        "e9f317612cc2"
       ],
       "Story: Read the documentation / Each section lists its guides": [
         "da640dd0906a",
         "2164593c4d2c",
-        "c62026ad5aee"
+        "e9f317612cc2"
       ],
       "Story: Read the documentation / A guide is found by its slug": [
         "e3b0c44298fc",
         "1fc12c476627",
-        "c62026ad5aee"
+        "e9f317612cc2"
       ],
       "## Story: Move between guides": [
         "7e59cb118b33"
@@ -1148,17 +1153,17 @@
       "Story: Move between guides / Previous and next follow the catalog order": [
         "dd17af011d87",
         "70aa77234e30",
-        "c62026ad5aee"
+        "e9f317612cc2"
       ],
       "Story: Move between guides / The ends of the catalog have no neighbour": [
         "e3b0c44298fc",
         "9f64180365d3",
-        "ec9a62944578"
+        "1609c7ca270b"
       ],
       "Story: Move between guides / A guide's neighbours are guides": [
         "e3b0c44298fc",
         "db17aa7f1252",
-        "c62026ad5aee"
+        "e9f317612cc2"
       ],
       "## Story: Serve the documentation as markdown": [
         "ecd86e492de8"
@@ -1166,17 +1171,17 @@
       "Story: Serve the documentation as markdown / The catalog holds the guides the product ships": [
         "8533fbbc85bc",
         "76873d6b2826",
-        "ec9a62944578"
+        "1609c7ca270b"
       ],
       "Story: Serve the documentation as markdown / Every doc a feed serves is readable": [
         "9b5bc8b27cbd",
         "75575e7bfa1c",
-        "c62026ad5aee"
+        "e9f317612cc2"
       ],
       "Story: Serve the documentation as markdown / Every endpoint the reference lists is documented": [
         "9315137d3e66",
         "da9dc41d0c1b",
-        "c62026ad5aee"
+        "e9f317612cc2"
       ]
     },
     "spec/app/gateway/batch.md": {
@@ -1368,14 +1373,14 @@
         "e3b0c44298fc"
       ],
       "Domain / The endpoints and the model registry": [
-        "140690771828",
-        "3a6aa6dc5f78",
+        "4e9dce989168",
+        "40674e0f3769",
         "54d7be7ea13f"
       ],
       "Domain / A served request": [
         "17fbd6e0b817",
         "6abb65b663a6",
-        "3fcd7229c206"
+        "664a65db5bad"
       ],
       "Domain / Values the checks sample": [
         "e3b0c44298fc",
@@ -1388,77 +1393,77 @@
       "Story: Serve a metered completion / A request opens only for a serving key and a registered model": [
         "a95c4f3776dc",
         "c027fff231de",
-        "887f6922f9d8"
+        "7cbbf2d6b267"
       ],
       "Story: Serve a metered completion / A streamed request emits tokens while it is open": [
         "d96cfd273fa1",
         "d688c2fae567",
-        "887f6922f9d8"
+        "7cbbf2d6b267"
       ],
       "Story: Serve a metered completion / Finishing records the request's spend exactly once": [
         "5986a8542799",
         "0e48ef24b941",
-        "887f6922f9d8"
+        "7cbbf2d6b267"
       ],
       "Story: Serve a metered completion / A request that cannot be served fails without a charge": [
         "e3b0c44298fc",
         "157b8dc7510b",
-        "887f6922f9d8"
+        "7cbbf2d6b267"
       ],
       "Story: Serve a metered completion / Every request reference is unique": [
         "57729515808e",
         "9ada0bdbfeb5",
-        "887f6922f9d8"
+        "7cbbf2d6b267"
       ],
       "Story: Serve a metered completion / Unauthorized keys never serve": [
         "516d43fcd5b5",
         "d7c83a682903",
-        "887f6922f9d8"
+        "7cbbf2d6b267"
       ],
       "Story: Serve a metered completion / Every request names a registered model": [
         "e3b0c44298fc",
         "e4a9093f9fb5",
-        "887f6922f9d8"
+        "7cbbf2d6b267"
       ],
       "Story: Serve a metered completion / Charge is recorded exactly on completion": [
         "4f728734005b",
         "ac446a7cc143",
-        "887f6922f9d8"
+        "7cbbf2d6b267"
       ],
       "Story: Serve a metered completion / Emitted tokens never go back": [
         "e3b0c44298fc",
         "e3956d3b7f91",
-        "887f6922f9d8"
+        "7cbbf2d6b267"
       ],
       "Story: Serve a metered completion / A recorded charge never changes": [
         "7d31fd3a3eb8",
         "10595b4256b0",
-        "887f6922f9d8"
+        "7cbbf2d6b267"
       ],
       "Story: Serve a metered completion / A closed request never reopens": [
         "e2acc54fefa2",
         "3ea8d70dff70",
-        "887f6922f9d8"
+        "7cbbf2d6b267"
       ],
       "Story: Serve a metered completion / A settled request cannot emit, settle or fail again": [
         "e3b0c44298fc",
         "7d714a20bc31",
-        "2d2df54af7bf"
+        "d8e44d26887b"
       ],
       "Story: Serve a metered completion / A request can complete": [
         "e3b0c44298fc",
         "b5a903f25bbd",
-        "887f6922f9d8"
+        "7cbbf2d6b267"
       ],
       "Story: Serve a metered completion / A request can fail": [
         "e3b0c44298fc",
         "582739e0b3e8",
-        "887f6922f9d8"
+        "7cbbf2d6b267"
       ],
       "Story: Serve a metered completion / A stream can emit tokens and terminate": [
         "e3b0c44298fc",
         "5c78ee32020f",
-        "887f6922f9d8"
+        "7cbbf2d6b267"
       ]
     },
     "spec/app/index.md": {
@@ -1699,6 +1704,14 @@
         "e3b0c44298fc",
         "c460401422d0",
         "a08cb38c574e"
+      ],
+      "## Story: Control active sessions": [
+        "a8ea1ed3b1eb"
+      ],
+      "Story: Control active sessions / A wallet can end only another active session it owns": [
+        "02f279ff9cd5",
+        "207ef39ec4ba",
+        "4294562fd7b5"
       ]
     },
     "spec/app/site/index.md": {
@@ -1885,6 +1898,10 @@
         "2077b5228406",
         "85ad60857b1c"
       ],
+      "Domain / Solana wallet syntax is parsed outside the model": [
+        "620fe4648656",
+        "bf8e7ff7636a"
+      ],
       "Domain / The directory starts empty": [
         "e3b0c44298fc",
         "37f3fce64e9e",
@@ -1907,9 +1924,9 @@
         "a60969c792ae"
       ],
       "Story: Invite and join / An owner or admin can invite; only an owner may offer admin": [
-        "fafc4c24170d",
-        "d0ec1702b97a",
-        "d26024d36fdf"
+        "8d058d48b957",
+        "a8c42cb2d0e0",
+        "dbc105c7f1a1"
       ],
       "Story: Invite and join / An invite is answered once — accept joins, decline voids": [
         "b24809a34104",
@@ -1934,12 +1951,12 @@
       "Story: Invite and join / An invite can be used only once": [
         "e3b0c44298fc",
         "e1e146669069",
-        "0781220a8189"
+        "a0d4661ccccb"
       ],
       "Story: Invite and join / A member cannot invite": [
         "e3b0c44298fc",
         "67b3cf03a135",
-        "0781220a8189"
+        "a0d4661ccccb"
       ],
       "## Story: Manage members": [
         "09c1f3a94aa9"
