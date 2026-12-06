@@ -130,11 +130,13 @@ describe("rate limiting", () => {
     const negotiatedRequest = post("/api/session/challenge", ip);
     negotiatedRequest.headers.set("accept", apiErrorMediaType);
     const negotiated = await handler(negotiatedRequest);
+    const legacy: unknown = await refused.json();
+    const normalized: unknown = await negotiated.json();
     expect({
       status: refused.status,
-      legacy: await refused.json(),
+      legacy,
       normalizedStatus: negotiated.status,
-      normalized: await negotiated.json(),
+      normalized,
       retryAfter: [refused.headers.get("retry-after"), negotiated.headers.get("retry-after")].every((value) => Number(value) > 0),
     }).toEqual({
       status: 429,
