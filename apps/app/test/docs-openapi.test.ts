@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { docsApi } from "../src/api/docs.vibe";
 import { apiEndpoints } from "../gen/app__docs.ts";
-import { batchEndpointRoutes, inferenceEndpointRoutes } from "../gen/app__keys.ts";
+import { batchEndpointRoutes, inferenceEndpointRoutes, usageEndpointRoutes } from "../gen/app__keys.ts";
 import {
   browserRouteReferences,
   duplicateInventoryRoutes,
@@ -115,16 +115,17 @@ describe("GET /api/openapi", () => {
       expect(referenceRows.filter((row) => !openApiRows.has(row))).toEqual([]);
 
       const publicPaths = new Set(routeInventory.filter(({ surface }) => surface === "public-api").map(({ path }) => path));
-      const inferenceRoutes = [...publicPaths]
+      const v1Routes = [...publicPaths]
         .filter((path) => path.startsWith("/api/sonnely/v1/"))
-        .map((path) => path.slice("/api/sonnely/v1/".length))
-        .filter((path) => !["models", "provider-models", "key"].includes(path))
-        .sort();
+        .map((path) => path.slice("/api/sonnely/v1/".length));
+      const usageRoutes = v1Routes.filter((path) => path === "usage" || path.startsWith("usage/"));
+      const inferenceRoutes = v1Routes.filter((path) => !["models", "provider-models", "key", ...usageRoutes].includes(path));
       const batchRoutes = [...new Set([...publicPaths]
         .filter((path) => path.startsWith("/api/sonnely/batch"))
         .map((path) => path.slice("/api/sonnely/".length)))].sort();
-      expect(inferenceRoutes).toEqual([...inferenceEndpointRoutes].sort());
+      expect(inferenceRoutes.sort()).toEqual([...inferenceEndpointRoutes].sort());
       expect(batchRoutes).toEqual([...batchEndpointRoutes].sort());
+      expect(usageRoutes.sort()).toEqual([...usageEndpointRoutes].sort());
     } finally {
       await app.dispose();
     }

@@ -563,6 +563,112 @@ const costField = { max_cost_microusd: costCeiling };
 const specializedSecurity = [{ bearerAuth: [] }];
 const batchSecurity = [{ bearerAuth: [] }, { cookieAuth: [] }];
 
+const nullableInteger = { type: ["integer", "null"] };
+
+const ledgerEntry = {
+  type: "object",
+  properties: {
+    kind: { type: "string", enum: ["reserve", "release", "charge", "refund"] },
+    amount_microusd: microUsd,
+  },
+  required: ["kind", "amount_microusd"],
+};
+
+const usageSettlement = {
+  type: "object",
+  description: "Append-only ledger facts for this request reference. held_microusd is reserved minus released; net_charged_microusd is charged minus refunded.",
+  properties: {
+    reserved_microusd: microUsd,
+    released_microusd: microUsd,
+    charged_microusd: microUsd,
+    refunded_microusd: microUsd,
+    net_charged_microusd: microUsd,
+    held_microusd: microUsd,
+    entries: { type: "array", items: ledgerEntry },
+  },
+  required: ["reserved_microusd", "released_microusd", "charged_microusd", "refunded_microusd", "net_charged_microusd", "held_microusd", "entries"],
+};
+
+const usageRow = {
+  type: "object",
+  description: "Metered request metadata visible to the authenticated usage-scoped key. Wallet addresses are never exposed.",
+  properties: {
+    id: { type: "string", description: "The X-Sonnely-Request-Id reference." },
+    object: { type: "string", const: "usage_row" },
+    time_ms: { type: "integer" },
+    created_at: { type: "string", format: "date-time" },
+    status: { type: "string", enum: ["complete", "failed", "pending", "unreported"] },
+    model: { type: "string" },
+    provider,
+    key_id: { type: ["string", "null"] },
+    key_name: { type: "string" },
+    project_id: { type: ["string", "null"] },
+    input_tokens: { type: "integer" },
+    cached_input_tokens: nullableInteger,
+    output_tokens: { type: "integer" },
+    cost_microusd: microUsd,
+    provider_duration_ms: nullableInteger,
+    settlement: usageSettlement,
+  },
+  required: ["id", "object", "time_ms", "created_at", "status", "model", "provider", "key_id", "key_name", "project_id", "input_tokens", "cached_input_tokens", "output_tokens", "cost_microusd", "provider_duration_ms", "settlement"],
+};
+
+const usageTotals = {
+  type: "object",
+  description: "Totals for every matching row before pagination. Spend is net ledger charges after refunds. Held credit is outstanding ledger reserves.",
+  properties: {
+    requests: { type: "integer" },
+    input_tokens: { type: "integer" },
+    cached_input_tokens: { type: "integer" },
+    output_tokens: { type: "integer" },
+    spend_microusd: microUsd,
+    held_microusd: microUsd,
+  },
+  required: ["requests", "input_tokens", "cached_input_tokens", "output_tokens", "spend_microusd", "held_microusd"],
+};
+
+const usageWindow = {
+  type: "object",
+  properties: {
+    start_ms: { type: "integer", description: "Inclusive window start in Unix milliseconds. Defaults to 30 days before end_ms." },
+    end_ms: { type: "integer", description: "Exclusive window end in Unix milliseconds. Defaults to the response time." },
+    inclusive_end: { type: "boolean", const: false },
+  },
+  required: ["start_ms", "end_ms", "inclusive_end"],
+};
+
+const usageList = {
+  type: "object",
+  properties: {
+    object: { type: "string", const: "list" },
+    data: { type: "array", items: usageRow },
+    has_more: { type: "boolean" },
+    next_cursor: { type: ["string", "null"] },
+    window: usageWindow,
+    totals: usageTotals,
+  },
+  required: ["object", "data", "has_more", "next_cursor", "window", "totals"],
+};
+
+const usageExportDocument = {
+  type: "object",
+  properties: {
+    object: { type: "string", const: "usage_export" },
+    data: { type: "array", items: usageRow, description: "Every matching row in the complete window; there is no row cap." },
+    window: usageWindow,
+    totals: usageTotals,
+  },
+  required: ["object", "data", "window", "totals"],
+};
+
+const usageParameters = [
+  { name: "start_ms", in: "query", schema: { type: "integer", minimum: 0 }, description: "Inclusive Unix-millisecond window start. Defaults to 30 days before end_ms." },
+  { name: "end_ms", in: "query", schema: { type: "integer", minimum: 0 }, description: "Exclusive Unix-millisecond window end. Defaults to the response time." },
+  { name: "key_id", in: "query", schema: { type: "string" }, description: "Narrow results to one visible key." },
+  { name: "project", in: "query", schema: { type: "string" }, description: "Narrow results to one visible project ID." },
+  { name: "status", in: "query", schema: { type: "string", enum: ["complete", "failed", "pending", "unreported"] } },
+];
+
 const specializedOperation = (summary: string, schema: unknown, response: unknown): Record<string, unknown> => ({
   post: {
     summary,
@@ -710,6 +816,9 @@ export const openApiDocument = {
       ModelList: modelList,
       ProviderModels: providerModels,
       KeyStatus: keyStatus,
+      UsageRow: usageRow,
+      UsageList: usageList,
+      UsageExport: usageExportDocument,
       BatchState: batchState,
     },
   },
@@ -739,6 +848,44 @@ export const openApiDocument = {
         responses: {
           "200": { description: "The key status.", content: jsonContent({ $ref: "#/components/schemas/KeyStatus" }) },
           "401": errorResponse("A valid bearer key is required."),
+        },
+      },
+    },
+    "/api/sonnely/v1/usage": {
+      get: {
+        summary: "List metered usage visible to a usage-scoped bearer key.",
+        description: "Requires a key with the usage scope. A project key reads only its project; a workspace key reads rows charged to its wallet plus rows in projects where that wallet is a member. start_ms is inclusive and end_ms is exclusive. Totals cover the complete filtered window before cursor pagination.",
+        security: specializedSecurity,
+        parameters: [
+          ...usageParameters,
+          { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 500, default: 100 } },
+          { name: "cursor", in: "query", schema: { type: "string" }, description: "The next_cursor value from the previous page, with unchanged filters and window." },
+        ],
+        responses: {
+          "200": { description: "One page of usage rows.", content: jsonContent({ $ref: "#/components/schemas/UsageList" }) },
+          "400": errorResponse("The window, status, limit or cursor is invalid."),
+          "401": errorResponse("The bearer key is missing, revoked or expired."),
+          "402": errorResponse("The key does not have the usage scope."),
+          "403": errorResponse("The key owner's API access is suspended."),
+        },
+      },
+    },
+    "/api/sonnely/v1/usage/export": {
+      get: {
+        summary: "Download every visible usage row in a complete reconciliation window.",
+        description: "The same authorization, filters and row shape as GET /api/sonnely/v1/usage, without cursor pagination or an arbitrary row cap. Each row carries its reserve, release, charge and refund ledger facts.",
+        security: specializedSecurity,
+        parameters: usageParameters,
+        responses: {
+          "200": {
+            description: "The complete usage export as a JSON attachment.",
+            content: jsonContent({ $ref: "#/components/schemas/UsageExport" }),
+            headers: { "Content-Disposition": { description: "attachment; filename=sonnely-usage-export-<date>.json", schema: { type: "string" } } },
+          },
+          "400": errorResponse("The window or status is invalid."),
+          "401": errorResponse("The bearer key is missing, revoked or expired."),
+          "402": errorResponse("The key does not have the usage scope."),
+          "403": errorResponse("The key owner's API access is suspended."),
         },
       },
     },

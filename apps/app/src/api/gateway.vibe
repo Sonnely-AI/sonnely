@@ -81,7 +81,7 @@ export effect function bearerKey(route: string) {
     return { refused: apiRefusal("The key cannot use this endpoint.", 402, "insufficient_quota") }
   }
   if (try suspendedAccount(key.wallet)) {
-    return { refused: apiRefusal("This account's inference access is suspended.", 403, "invalid_request_error") }
+    return { refused: apiRefusal("This account's API access is suspended.", 403) }
   }
   return { key }
 }

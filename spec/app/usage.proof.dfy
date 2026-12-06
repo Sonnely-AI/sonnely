@@ -582,3 +582,9 @@ lemma resolveHeld_ensures(u: Usage, by_: string, id: string, cost: int, now: int
     assert stepPendingSettles(u, after);
   }
 }
+
+lemma lawWindowTotalsCountEveryMatch_ensures(rows: seq<Row>, start: int, end: int)
+  ensures (lawWindowTotalsCountEveryMatch(rows, start, end) == true)
+{
+  lawRequestsCountRows_ensures(window(rows, start, end));
+}

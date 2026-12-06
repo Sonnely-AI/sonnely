@@ -1,7 +1,7 @@
 import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { ChevronDown, LayoutGrid, SlidersHorizontal } from "lucide-react";
-import { Button, EmptyState, cn } from "@repo/ui";
+import { Button, Checkbox, EmptyState, cn } from "@repo/ui";
 
 export const mobileCardTable = cn(
   "max-[721px]:overflow-x-visible max-[721px]:border-0",
@@ -11,6 +11,19 @@ export const mobileCardTable = cn(
   "max-[721px]:[&_th[scope=row]]:col-span-full max-[721px]:[&_td[data-span]]:col-span-full max-[721px]:[&_td[data-label]]:grid max-[721px]:[&_td[data-label]]:content-start max-[721px]:[&_td[data-label]]:justify-items-start max-[721px]:[&_td[data-label]]:gap-1",
   "max-[721px]:[&_td[data-label]]:before:font-mono max-[721px]:[&_td[data-label]]:before:text-xs max-[721px]:[&_td[data-label]]:before:tracking-table-heading max-[721px]:[&_td[data-label]]:before:text-muted-foreground max-[721px]:[&_td[data-label]]:before:uppercase max-[721px]:[&_td[data-label]]:before:content-[attr(data-label)]",
 );
+
+export function KeyScopeFields() {
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="text-sm font-medium">Endpoint access</legend>
+      <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+        <label className="flex items-center gap-2"><Checkbox name="scopes" value="inference" defaultChecked /> Inference</label>
+        <label className="flex items-center gap-2"><Checkbox name="scopes" value="batch" /> Batch</label>
+        <label className="flex items-center gap-2"><Checkbox name="scopes" value="usage" /> Usage reconciliation</label>
+      </div>
+    </fieldset>
+  );
+}
 
 export const shorten = (wallet: string) => wallet.slice(0, 4) + "…" + wallet.slice(-4);
 
