@@ -807,7 +807,7 @@ effect function submitPublic(work: VideoWork, backend: Provider.VideoBackend | u
       const claimed = try machine.send({ type: "claimVideo", ref, wallet, maxCharge: quote.charge, claimUntil: now + claimMs })
       if (claimed.tag != "VideoStarted") return try publicUnavailable()
       const opened = try openMeter(ref, wallet, current.key, "VideoGenerations", model.id, false, quote.charge, "Nureta")
-      if (opened.refused != undefined) {
+      if ("refused" in opened) {
         const ledger = try Ledger.Machine
         if (Ledger.entrySum(try ledger.get(), wallet, ref, "Reserve") == 0) {
           try store.remove(key)
