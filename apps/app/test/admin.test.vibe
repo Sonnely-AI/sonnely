@@ -25,8 +25,8 @@ layer(KeyValueStore.layerMemory)((it) => {
     }
   })
 
-  // spec/app/admin/index.md, "The last operator cannot be revoked"
-  it.effect("The last operator cannot be revoked", () => effect {
+  // spec/app/admin/index.md, "The last administrator cannot lose access"
+  it.effect("The last administrator cannot lose access", () => effect {
     provide stored("admin-j2") {
       try dispatch({ type: "grant", wallet: aster, role: "Admin", at: 1 }, aster)
       const outcome = dispatch({ type: "revoke", wallet: aster, at: 2 }, aster) catch (error) => (error as { _tag: string })._tag

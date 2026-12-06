@@ -1,6 +1,168 @@
 {
   "version": 1,
   "specs": {
+    "spec/app/usage.md": {
+      "@document": [
+        "4216aea8b4b4"
+      ],
+      "## Domain": [
+        "e3b0c44298fc"
+      ],
+      "Domain / A metered request": [
+        "ec8dcc3874e1",
+        "5eb6cab7e4e9"
+      ],
+      "Domain / The meter starts empty": [
+        "e3b0c44298fc",
+        "32ede04b7c4b",
+        "847b7c273122"
+      ],
+      "## Story: Meter a request": [
+        "6e85859f11b6"
+      ],
+      "Story: Meter a request / A request is recorded with a reserved cost": [
+        "c624adfdd311",
+        "76c550a54172",
+        "847b7c273122"
+      ],
+      "Story: Meter a request / A pending request settles with its real usage": [
+        "39b256228828",
+        "0aa50ecb6612",
+        "67c9dc5e6a0b"
+      ],
+      "Story: Meter a request / A pending request can fail or go under review": [
+        "9bf8c4debc0d",
+        "74f000d36c15",
+        "67c9dc5e6a0b"
+      ],
+      "Story: Meter a request / Every usage row belongs to the wallet that metered it": [
+        "7a79a840dfe3",
+        "9d7689962ed0",
+        "67c9dc5e6a0b"
+      ],
+      "Story: Meter a request / A pending row carries no measurements yet": [
+        "e3b0c44298fc",
+        "c15dca7b008a",
+        "847b7c273122"
+      ],
+      "Story: Meter a request / Every row is well formed and uniquely identified": [
+        "e3b0c44298fc",
+        "36c7cd649bb6",
+        "847b7c273122"
+      ],
+      "Story: Meter a request / Rows are never removed and settled rows never change": [
+        "d3e6630e10a6",
+        "5f8ec7c73187",
+        "67c9dc5e6a0b"
+      ],
+      "Story: Meter a request / A pending row can only settle, fail or go under review": [
+        "ccb003c0e1e4",
+        "7da5d2fafccc",
+        "67c9dc5e6a0b"
+      ],
+      "Story: Meter a request / A request can complete and one can be held": [
+        "e3b0c44298fc",
+        "edd4d073fda1",
+        "847b7c273122"
+      ],
+      "## Story: Resolve held credit": [
+        "3c5aa9c88995"
+      ],
+      "Story: Resolve held credit / A held amount can only be resolved within the amount under review": [
+        "994a768c841f",
+        "94ea1f362853",
+        "67c9dc5e6a0b"
+      ],
+      "## Story: Roll usage up": [
+        "35b27cced6e2"
+      ],
+      "Story: Roll usage up / Totals are the sum of their rows": [
+        "f7b66eab4edd",
+        "646595fe9801",
+        "847b7c273122"
+      ],
+      "Story: Roll usage up / Period filters keep only what is inside the window": [
+        "e3b0c44298fc",
+        "3f2adaaa9217",
+        "847b7c273122"
+      ]
+    },
+    "spec/app/billing/deposits.md": {
+      "@document": [
+        "560aed22b3f0"
+      ],
+      "## Domain": [
+        "e3b0c44298fc"
+      ],
+      "Domain / An intent binds a transfer to the credit it buys": [
+        "cc58df745bbb",
+        "0a089791f764"
+      ],
+      "## Story: Open a payment intent": [
+        "70b5021559ef"
+      ],
+      "Story: Open a payment intent / Every intent's reference is unique": [
+        "2d35b3efaf84",
+        "b7240ea3fb2c",
+        "3d3acd9e7941"
+      ],
+      "Story: Open a payment intent / References are never reused": [
+        "e3b0c44298fc",
+        "d7ae2ccf48ac",
+        "3d3acd9e7941"
+      ],
+      "Story: Open a payment intent / Every open intent names a wallet and positive amounts": [
+        "e3b0c44298fc",
+        "2529919f130e",
+        "3d3acd9e7941"
+      ],
+      "## Story: Finalize a paid intent": [
+        "ff2e86621bc4"
+      ],
+      "Story: Finalize a paid intent / A finalized transfer is bound to wallet, asset, exact amounts and reference": [
+        "2f49e2488fa4",
+        "eb5299674c3b",
+        "3d3acd9e7941"
+      ],
+      "Story: Finalize a paid intent / A signature finalizes at most one intent": [
+        "e3b0c44298fc",
+        "e40b866a6276",
+        "3d3acd9e7941"
+      ],
+      "Story: Finalize a paid intent / Once opened, an intent's terms never change and it never reopens": [
+        "e3b0c44298fc",
+        "56a17f7d267b",
+        "3d3acd9e7941"
+      ],
+      "Story: Finalize a paid intent / An intent can be finalized": [
+        "e3b0c44298fc",
+        "3c536589e501",
+        "3d3acd9e7941"
+      ],
+      "## Story: Watch an intent expire": [
+        "6cb74813988a"
+      ],
+      "Story: Watch an intent expire / An expired intent is closed to new payments, not to timely ones": [
+        "d5c280807ba2",
+        "9905e8d86856",
+        "3d3acd9e7941"
+      ],
+      "Story: Watch an intent expire / An intent can expire": [
+        "e3b0c44298fc",
+        "f42805006275",
+        "3d3acd9e7941"
+      ],
+      "Story: Watch an intent expire / Finalizing is idempotent": [
+        "e3b0c44298fc",
+        "18c5fa22a560",
+        "03c66b54e8a2"
+      ],
+      "Story: Watch an intent expire / Expiring is idempotent": [
+        "e3b0c44298fc",
+        "cd61ad6d0a6f",
+        "259fba460478"
+      ]
+    },
     "spec/app/admin/crm.md": {
       "@document": [
         "5545fdfb0acf"
@@ -84,6 +246,14 @@
         "e3b0c44298fc",
         "460b08d290b0",
         "e3f0c9483fd0"
+      ],
+      "## Story: Measure workspace activation": [
+        "16013c734d5b"
+      ],
+      "Story: Measure workspace activation / Activation counts each new wallet at most once per milestone": [
+        "083eedc64d65",
+        "fe3b1799461f",
+        "8b91cd64248d"
       ]
     },
     "spec/app/admin/operators.md": {
@@ -101,34 +271,34 @@
         "1fa29cd043a2"
       ],
       "Story: Grant and revoke access / Only an operator can grant access": [
-        "edc613559230",
-        "2ee6d887b893",
+        "9ffe1a5511b1",
+        "e7022e4a781c",
         "165d58aa8bc1"
       ],
-      "Story: Grant and revoke access / The last operator cannot be revoked": [
-        "d2224ebcb954",
-        "21f27ac75ff9",
-        "165d58aa8bc1"
+      "Story: Grant and revoke access / The last administrator cannot lose access": [
+        "2229e69edfd5",
+        "eb03a4920377",
+        "990d2073946f"
       ],
       "Story: Grant and revoke access / Granting keeps each wallet listed once": [
         "a74687cac4d7",
         "d68bbc3e6a1f",
-        "607aebeca027"
+        "990d2073946f"
       ],
       "Story: Grant and revoke access / Every grant and revoke checks the sender": [
-        "effb43d5bb2c",
-        "f72d8e098c1b",
-        "689d10aec2e8"
+        "916f5316fd5a",
+        "6c1eb0f8cad9",
+        "a7ec12c7169f"
       ],
       "Story: Grant and revoke access / A revoke removes exactly that wallet": [
         "e3b0c44298fc",
         "ad8b0c0b2704",
-        "cbb71b5d0612"
+        "3615df065352"
       ]
     },
     "spec/app/admin/index.md": {
       "@document": [
-        "c9c3e3e375a1"
+        "16af10aa8557"
       ],
       "## Domain": [
         "e3b0c44298fc"
@@ -139,8 +309,8 @@
         "165d58aa8bc1"
       ],
       "Domain / What the admin reads elsewhere": [
-        "2d5de7a32078",
-        "fce9f6cdd157"
+        "58464ae9c54f",
+        "9b92c6966faf"
       ],
       "## Story: Read provider credit balances": [
         "3b0b8cac0e21"
@@ -158,14 +328,14 @@
         "aecf7a50af58"
       ],
       "Story: Grant and revoke access / Only an operator can grant access": [
-        "d36a68b7f9d9",
+        "82ea8668e47d",
         "b1cebd354e7b",
-        "dbbfcbb2b773"
+        "8de4f9c59c00"
       ],
-      "Story: Grant and revoke access / The last operator cannot be revoked": [
-        "e3b0c44298fc",
+      "Story: Grant and revoke access / The last administrator cannot lose access": [
+        "2229e69edfd5",
         "ea4708073bb2",
-        "981d45cdf4fb"
+        "d6a00926f3e0"
       ],
       "## Story: Moderate accounts": [
         "b372039659b3"
@@ -254,82 +424,6 @@
         "e3b0c44298fc",
         "08d075998513",
         "e88bca810c89"
-      ]
-    },
-    "spec/app/billing/deposits.md": {
-      "@document": [
-        "560aed22b3f0"
-      ],
-      "## Domain": [
-        "e3b0c44298fc"
-      ],
-      "Domain / An intent binds a transfer to the credit it buys": [
-        "cc58df745bbb",
-        "0a089791f764"
-      ],
-      "## Story: Open a payment intent": [
-        "70b5021559ef"
-      ],
-      "Story: Open a payment intent / Every intent's reference is unique": [
-        "2d35b3efaf84",
-        "b7240ea3fb2c",
-        "3d3acd9e7941"
-      ],
-      "Story: Open a payment intent / References are never reused": [
-        "e3b0c44298fc",
-        "d7ae2ccf48ac",
-        "3d3acd9e7941"
-      ],
-      "Story: Open a payment intent / Every open intent names a wallet and positive amounts": [
-        "e3b0c44298fc",
-        "2529919f130e",
-        "3d3acd9e7941"
-      ],
-      "## Story: Finalize a paid intent": [
-        "ff2e86621bc4"
-      ],
-      "Story: Finalize a paid intent / A finalized transfer is bound to wallet, asset, exact amounts and reference": [
-        "2f49e2488fa4",
-        "eb5299674c3b",
-        "3d3acd9e7941"
-      ],
-      "Story: Finalize a paid intent / A signature finalizes at most one intent": [
-        "e3b0c44298fc",
-        "e40b866a6276",
-        "3d3acd9e7941"
-      ],
-      "Story: Finalize a paid intent / Once opened, an intent's terms never change and it never reopens": [
-        "e3b0c44298fc",
-        "56a17f7d267b",
-        "3d3acd9e7941"
-      ],
-      "Story: Finalize a paid intent / An intent can be finalized": [
-        "e3b0c44298fc",
-        "3c536589e501",
-        "3d3acd9e7941"
-      ],
-      "## Story: Watch an intent expire": [
-        "6cb74813988a"
-      ],
-      "Story: Watch an intent expire / An expired intent is closed to new payments, not to timely ones": [
-        "d5c280807ba2",
-        "9905e8d86856",
-        "3d3acd9e7941"
-      ],
-      "Story: Watch an intent expire / An intent can expire": [
-        "e3b0c44298fc",
-        "f42805006275",
-        "3d3acd9e7941"
-      ],
-      "Story: Watch an intent expire / Finalizing is idempotent": [
-        "e3b0c44298fc",
-        "18c5fa22a560",
-        "03c66b54e8a2"
-      ],
-      "Story: Watch an intent expire / Expiring is idempotent": [
-        "e3b0c44298fc",
-        "cd61ad6d0a6f",
-        "259fba460478"
       ]
     },
     "spec/app/billing/index.md": {

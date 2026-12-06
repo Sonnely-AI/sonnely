@@ -7,8 +7,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as Admin from "../gen/app__admin.effect.vibe";
 import * as Crm from "../gen/app__admin__crm.effect.vibe";
 import * as Referrals from "../gen/app__admin__referrals.effect.vibe";
+import type * as Deposits from "../gen/app__billing__deposits.ts";
 import * as Ledger from "../gen/app__billing__ledger.effect.vibe";
 import * as Session from "../gen/app__session.effect.vibe";
+import type * as Usage from "../gen/app__usage.ts";
 import * as WorkspaceKeys from "../gen/app__keys.effect.vibe";
 import { adminApi } from "../src/api/admin.vibe";
 import { sessionDigest } from "../src/api/session/signin.ts";
@@ -195,6 +197,49 @@ describe("admin API", () => {
     }
   });
 
+  // spec/app/admin/operators.md, "Only an operator can grant access"
+  it("requires the bootstrap operator to be an administrator", async () => {
+    const { handler } = makeAdminApi();
+    const narrow = await post(handler, "/api/machines/admin", { type: "grant", wallet: operator, role: "Support", at: 1 });
+    const empty = await handler(new Request("http://localhost/api/machines/admin", { headers: { cookie: "sonnely_session=" + token } }));
+    await grantOperator(handler);
+    const granted = await handler(new Request("http://localhost/api/machines/admin", { headers: { cookie: "sonnely_session=" + token } }));
+    expect({
+      narrowStatus: narrow.status,
+      emptyResponse: (await empty.json()) as { error: string },
+      roster: (await granted.json() as Admin.Registry).ops.roster,
+    }).toEqual({
+      narrowStatus: 409,
+      emptyResponse: { error: "administrator access required" },
+      roster: [{ wallet: operator, role: "Admin" }],
+    });
+  });
+
+  // spec/app/admin/operators.md, "The last administrator cannot lose access"
+  it("keeps an administrator while support or finance operators remain", async () => {
+    const { handler, dir } = makeAdminApi();
+    const support = account;
+    const secondAdmin = "8vMsoUT2BWatFweudnQM1xedRLKEJgM8v4z2o2o9c2f";
+    await grantOperator(handler);
+    const addSupport = await post(handler, "/api/machines/admin", { type: "grant", wallet: support, role: "Support", at: 2 });
+    const demoteLast = await post(handler, "/api/machines/admin", { type: "grant", wallet: operator, role: "Support", at: 3 });
+    const revokeLast = await post(handler, "/api/machines/admin", { type: "revoke", wallet: operator, at: 4 });
+    const addSecond = await post(handler, "/api/machines/admin", { type: "grant", wallet: secondAdmin, role: "Admin", at: 5 });
+    const demoteFirst = await post(handler, "/api/machines/admin", { type: "grant", wallet: operator, role: "Support", at: 6 });
+    const registry = JSON.parse(readFileSync(join(dir, "admin"), "utf8")) as Admin.Registry;
+    expect({
+      statuses: [addSupport.status, demoteLast.status, revokeLast.status, addSecond.status, demoteFirst.status],
+      roster: registry.ops.roster,
+    }).toEqual({
+      statuses: [200, 409, 409, 200, 200],
+      roster: [
+        { wallet: operator, role: "Support" },
+        { wallet: support, role: "Support" },
+        { wallet: secondAdmin, role: "Admin" },
+      ],
+    });
+  });
+
   // spec/app/admin/index.md, "What the admin reads elsewhere"
   it("joins the keys and billing states the machines persist", async () => {
     const { handler, dir } = makeAdminApi();
@@ -207,6 +252,60 @@ describe("admin API", () => {
       status: 200,
       keys: { keys: [], refundRefs: [] },
       billing: { balance: 0, entries: [] },
+    });
+  });
+
+  // spec/app/admin/crm.md, "Story: Measure workspace activation"
+  it("measures activation only for wallets in the new workspace cohort", async () => {
+    const { handler, dir } = makeAdminApi();
+    const now = Date.now();
+    const day = 86_400_000;
+    const free = "4vMsoUT2BWatFweudnQM1xedRLKEJgM8v4z2o2o9c2d";
+    const alreadyPaid = "7vMsoUT2BWatFweudnQM1xedRLKEJgM8v4z2o2o9c2e";
+    const old = "8vMsoUT2BWatFweudnQM1xedRLKEJgM8v4z2o2o9c2f";
+    const profile = (wallet: string, joined: number, onboarding: string, accepted: boolean): Crm.CustomerProfile => ({
+      wallet, name: "", username: "", joined, onboarding, termsVersion: accepted ? "v1" : "",
+      termsAcceptedAt: accepted ? joined : 0, inviter: "", updatedAt: now,
+    });
+    const request = (id: string, wallet: string, time: number, cost: number, status: Usage.Status = "Complete"): Usage.Row => ({
+      id, wallet, time, cost, status, provider: "NearAI", keyName: "Console", keyId: "", project: "",
+      model: "test", input: status === "Pending" ? 0 : 1, output: status === "Pending" ? 0 : 1, cached: -1, providerMs: -1,
+    });
+    const intent = (reference: string, wallet: string, createdAt: number, status: Deposits.DepositStatus): Deposits.Intent => ({
+      reference, wallet, asset: "USDC", amount: 100, atomic: 100, createdAt, expiresAt: createdAt + day, status,
+    });
+    writeFileSync(join(dir, "admin-crm"), JSON.stringify({
+      ...Crm.initial, profiles: [
+        profile(account, now - 4 * day, "fund", true),
+        profile(free, now - 3 * day, "later", true),
+        profile(alreadyPaid, now - 2 * day, "pending", false),
+        profile(old, now - 20 * day, "fund", true),
+      ],
+    }));
+    writeFileSync(join(dir, "billing-deposits"), JSON.stringify({
+      intents: [
+        intent("funded", account, now - 3 * day, { tag: "Finalized", signature: "confirmed" }),
+        intent("open", free, now - day, { tag: "Pending" }),
+        intent("old", alreadyPaid, now - 5 * day, { tag: "Finalized", signature: "paid-before-joining" }),
+      ],
+    }));
+    writeFileSync(join(dir, "usage"), JSON.stringify({
+      rows: [
+        request("first", account, now - 2 * day, 12),
+        request("repeat", account, now - day, 13),
+        request("free", free, now - day, 0),
+        request("unsettled", free, now - day, 30, "Pending"),
+        request("before-join", alreadyPaid, now - 6 * day, 2),
+        request("after-join", alreadyPaid, now - day, 3),
+        request("old-wallet", old, now - day, 15),
+      ],
+    }));
+    await grantOperator(handler);
+    const response = await handler(new Request("http://localhost/api/admin/overview", { headers: { cookie: "sonnely_session=" + token } }));
+    const body = await response.json() as { activation: unknown };
+    expect({ status: response.status, activation: body.activation }).toEqual({
+      status: 200,
+      activation: { joined: 3, accepted: 2, finishedSetup: 2, startedFunding: 2, funded: 1, firstPaid: 1 },
     });
   });
 

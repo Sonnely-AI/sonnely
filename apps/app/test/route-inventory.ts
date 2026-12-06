@@ -71,6 +71,7 @@ export const routeInventory: readonly RouteInventoryEntry[] = [
   entry("POST", "/api/consumer/video/jobs", "browser", "consumer-video"),
   entry("GET", "/api/consumer/video/jobs/:ref", "browser", "consumer-video"),
   entry("GET", "/api/consumer/video/jobs/:ref/media", "browser", "consumer-video"),
+  entry("GET", "/api/admin/consumer-video/reviews", "operator", "consumer-video"),
   entry("POST", "/api/admin/consumer-video/review", "operator", "consumer-video"),
   entry("POST", "/api/admin/reset-sessions", "operator", "admin"),
   entry("POST", "/api/admin/adjust", "operator", "admin"),
