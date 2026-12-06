@@ -198,16 +198,18 @@ export effect function runBatch(input: RunRequest): string!(BatchWorkflowFailed 
   return try withBatchWallet(input.wallet, () => runPromise(runLocked(input)))
 }
 
-effect function clearLocked(workflow: Workflow, jobId: string, signal: AbortSignal) {
+effect function clearLocked(workflow: Workflow, jobId: string, deviceOnly: boolean, signal: AbortSignal) {
   const job = try readBatch(workflow.wallet)
-  if (!job || job.id !== jobId) throw new BatchWorkflowFailed({ message: "This batch changed in another tab. Refresh the saved batch." })
+  if (job && job.id !== jobId) throw new BatchWorkflowFailed({ message: "This batch changed in another tab. Refresh the saved batch." })
   if (signal.aborted) return false
-  const response = try webResponse("/api/sonnely/batch?job_id=" + encodeURIComponent(jobId), { method: "DELETE" })
-  if (!response.ok && response.status !== 409) throw new BatchWorkflowFailed({ message: "The server refused to clear this batch job." })
-  try writeBatch(workflow)
+  if (!deviceOnly) {
+    const response = try webResponse("/api/sonnely/batch?job_id=" + encodeURIComponent(jobId), { method: "DELETE" })
+    if (!response.ok && !(job && response.status === 409)) throw new BatchWorkflowFailed({ message: "The server refused to clear this batch job." })
+  }
+  if (job) try writeBatch(workflow)
   return true
 }
 
-export effect function clearBatch(workflow: Workflow, jobId: string, signal: AbortSignal): boolean!BatchStorageFailure {
-  return try withBatchWallet(workflow.wallet, () => runPromise(clearLocked(workflow, jobId, signal)))
+export effect function clearBatch(workflow: Workflow, jobId: string, deviceOnly: boolean, signal: AbortSignal): boolean!BatchStorageFailure {
+  return try withBatchWallet(workflow.wallet, () => runPromise(clearLocked(workflow, jobId, deviceOnly, signal)))
 }
