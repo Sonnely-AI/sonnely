@@ -4,6 +4,7 @@ export const adminAreas = [
   "support",
   "traces",
   "operators",
+  "incidents",
   "keys",
   "payouts",
   "analytics",

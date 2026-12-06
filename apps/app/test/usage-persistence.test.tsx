@@ -68,7 +68,44 @@ describe("usage machine persistence", () => {
     const exits = await Promise.all([run(1), run(2)]);
     expect(exits).toEqual([0, 0]);
     const content = readFileSync(join(dir, "usage"), "utf8");
-    const parsed = JSON.parse(content) as { rows: unknown[] };
-    expect(parsed.rows.length).toBeGreaterThan(0);
+    const parsed = JSON.parse(content) as { rows: Array<{ writer: number; seq: number }> };
+    const writers = parsed.rows.map((row) => row.writer);
+    expect({
+      rows: parsed.rows.length,
+      writer1: parsed.rows.filter((row) => row.writer === 1).length,
+      writer2: parsed.rows.filter((row) => row.writer === 2).length,
+      batches: [new Set(writers.slice(0, 80)).size, new Set(writers.slice(80)).size, new Set(writers).size],
+    }).toEqual({ rows: 160, writer1: 80, writer2: 80, batches: [1, 1, 2] });
   }, 60_000);
+
+  // spec/app/usage.md, "Rows are never removed and settled rows never change"
+  it("recovers committed rows and writer ownership after a crashed writer", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "usage-crash-"));
+    const writer = fileURLToPath(new URL("./usage-store-writer.ts", import.meta.url));
+    const run = (id: number, iterations: string) => {
+      const child = spawn(process.execPath, ["--import", "vibelang/register", writer, dir, String(id), iterations], { stdio: "ignore" });
+      return new Promise<number>((resolve, reject) => {
+        child.on("exit", (code) => resolve(code ?? 1));
+        child.on("error", reject);
+      });
+    };
+    expect(await run(1, "1")).toBe(0);
+
+    const holder = spawn(process.execPath, ["--import", "vibelang/register", writer, dir, "holder", "hold"], { stdio: ["pipe", "pipe", "ignore"] });
+    await new Promise<void>((resolve, reject) => {
+      holder.once("error", reject);
+      holder.once("exit", () => reject(new Error("writer holder exited before locking")));
+      holder.stdout?.once("data", () => resolve());
+    });
+    const stopped = new Promise<void>((resolve, reject) => {
+      holder.once("error", reject);
+      holder.once("exit", () => resolve());
+    });
+    holder.kill("SIGKILL");
+    await stopped;
+
+    expect(await run(2, "1")).toBe(0);
+    const parsed = JSON.parse(readFileSync(join(dir, "usage"), "utf8")) as { rows: Array<{ writer: number; seq: number }> };
+    expect(parsed.rows.map((row) => [row.writer, row.seq])).toEqual([[1, 0], [2, 0]]);
+  }, 30_000);
 });
