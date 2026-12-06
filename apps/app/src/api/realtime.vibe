@@ -11,6 +11,7 @@ import { providerConfiguration } from "./gateway/provider-config.vibe"
 import { openRealtimeUpstream } from "./gateway/provider-io.vibe"
 import { realtimeRoute } from "./gateway/providers.ts"
 import { parseRealtimeClientFrame, parseRealtimeProviderFrame, realtimeClientMessage } from "./gateway/realtime.ts"
+import { termsAccepted, termsRequiredMessage } from "./terms.vibe"
 
 const noStore = { "cache-control": "no-store" }
 
@@ -338,6 +339,7 @@ export effect function realtime() {
   }
 
   const owner = key?.wallet ?? session?.wallet ?? ""
+  if (!(try termsAccepted(owner))) return try oops(termsRequiredMessage, 403)
   const config = try providerConfiguration()
   const selectedResult = try Effect.try(() => realtimeRoute(model, config))
   if (!selectedResult.ok) return try oops(selectedResult.message, selectedResult.status)
