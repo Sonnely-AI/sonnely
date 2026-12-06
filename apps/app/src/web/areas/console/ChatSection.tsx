@@ -1169,7 +1169,7 @@ function ChatPlayground({ local, notices, surface, composer, workspaceLayout }: 
           text={text}
         >
           {ready && !consumer && (
-            <Label data-chat-part="receipt-opt-in" className={cn(chatControlClass, "flex w-fit items-center gap-1.5 px-1 text-sm font-normal text-muted-foreground")}>
+            <Label data-chat-part="receipt-opt-in" className={cn(chatControlClass, "flex w-fit items-center gap-1.5 px-1 text-sm font-normal")}>
               <Checkbox
                 checked={selection.receipt}
                 disabled={busy}

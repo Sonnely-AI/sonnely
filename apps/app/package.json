@@ -62,6 +62,7 @@
     "@types/ws": "^8.18.1",
     "@vitejs/plugin-react": "catalog:",
     "@vitest/browser-playwright": "catalog:",
+    "axe-core": "4.14.1",
     "happy-dom": "catalog:",
     "playwright": "catalog:",
     "storybook": "catalog:",

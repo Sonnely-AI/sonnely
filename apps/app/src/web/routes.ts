@@ -1,7 +1,7 @@
 // spec/app/nav.md, "Pages and console sections"
 import { modeFromSlug, modeSlug, type ComposerMode, type Page, type Section } from "../../gen/app__nav.ts";
 
-const sections: Record<string, Section> = {
+export const sections: Record<string, Section> = {
   chat: "Chat",
   models: "Catalog",
   keys: "Keys",
