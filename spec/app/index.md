@@ -12,7 +12,11 @@ recovers it when a crashed owner's process exits, and fails boot rather than
 splitting writes when ownership is not handed over. Committed file state is
 written by same-directory atomic rename. With `DATABASE_URL`, the PostgreSQL
 schema is the persistence boundary and its advisory writer lock has the same
-single-active-writer meaning.
+single-active-writer meaning. PostgreSQL takes the same directory lock before
+importing committed files. It places a marker under that lock before
+the import to prevent a production file-backed boot during or after cutover.
+If the import fails, PostgreSQL can retry against the original files. The
+production file fallback requires an explicit operator rollback.
 
 - [Navigation](./nav.md): where the visitor is and where they can go.
 - [Session](./session.md): a Solana wallet's claim on a workspace.

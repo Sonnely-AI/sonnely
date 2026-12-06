@@ -1,6 +1,6 @@
 // spec/app/usage.md, "Story: Meter a request"
 import { execFile } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -9,7 +9,8 @@ import { ConfigProvider, Effect, Exit, Layer, Scope } from "effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import postgres from "postgres";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { cutoverMarkerName, postgresStore } from "../src/postgres-store.vibe";
+import { cutoverMarkerName } from "../src/file-writer.vibe";
+import { postgresStore } from "../src/postgres-store.vibe";
 import { stateStore, store } from "../src/store.vibe";
 
 const cleanups: Array<() => void | Promise<void>> = [];
@@ -191,13 +192,17 @@ describe("machine state persistence (spec/app/usage.md, \"Story: Meter a request
     expect(readFileSync(join(dir, "fallback-key"), "utf8")).toBe("file-value");
   });
 
+  async function openWriter(dir: string) {
+    const scope = Scope.makeUnsafe();
+    const close = () => Effect.runPromise(Scope.close(scope, Exit.void));
+    cleanups.push(close);
+    const context = await Effect.runPromise(Layer.build(store(dir)).pipe(Effect.provideService(Scope.Scope, scope)));
+    return { writer: Effect.provide(KeyValueStore.KeyValueStore, context), close };
+  }
+
   it("waits for the file writer lock and hands it to a second instance after release", async () => {
     const dir = tempDir("sonnely-file-writer-");
-    const firstScope = Scope.makeUnsafe();
-    cleanups.push(async () => {
-      if (firstScope.state._tag !== "Closed") await Effect.runPromise(Scope.close(firstScope, Exit.void));
-    });
-    await Effect.runPromise(Layer.build(store(dir)).pipe(Effect.provideService(Scope.Scope, firstScope)));
+    const first = await openWriter(dir);
     let secondFinished = false;
     const secondOutcome = Effect.runPromise(Effect.scoped(Layer.build(store(dir)))).then(
       () => {
@@ -211,7 +216,7 @@ describe("machine state persistence (spec/app/usage.md, \"Story: Meter a request
     );
     await Effect.runPromise(Effect.sleep("100 millis"));
     const waiting = !secondFinished;
-    await Effect.runPromise(Scope.close(firstScope, Exit.void));
+    await first.close();
     const handover = await secondOutcome;
     expect({ waiting, handover }).toEqual({ waiting: true, handover: "acquired" });
   });
@@ -219,7 +224,11 @@ describe("machine state persistence (spec/app/usage.md, \"Story: Meter a request
   it("recovers committed file state without exposing an interrupted write", async () => {
     const dir = tempDir("sonnely-interrupted-write-");
     writeFileSync(join(dir, "usage"), "committed");
-    writeFileSync(join(dir, ".write-interrupted"), "partial");
+    const staging = join(dir, ".write-interrupted");
+    mkdirSync(staging);
+    await expect(Effect.runPromise(Effect.scoped(Layer.build(store(dir))))).rejects.toThrow();
+    rmSync(staging, { recursive: true });
+    writeFileSync(staging, "partial");
     const recovered = await Effect.runPromise(
       Effect.gen(function* () {
         const kv = yield* KeyValueStore.KeyValueStore;
@@ -234,8 +243,13 @@ describe("machine state persistence (spec/app/usage.md, \"Story: Meter a request
 
   it("refuses the file fallback in production once PostgreSQL holds the state", async () => {
     const dir = tempDir("sonnely-cutover-refused-");
+    const first = await openWriter(dir);
+    const fallback = Effect.runPromise(KeyValueStore.KeyValueStore.pipe(Effect.provide(fileState(dir, "production"))));
+    const refused = expect(fallback).rejects.toThrow(/stale pre-migration state/);
+    await Effect.runPromise(Effect.sleep("100 millis"));
     writeFileSync(join(dir, cutoverMarkerName), "migrated");
-    await expect(Effect.runPromise(KeyValueStore.KeyValueStore.pipe(Effect.provide(fileState(dir, "production"))))).rejects.toThrow(/stale pre-migration state/);
+    await first.close();
+    await refused;
   });
 
   it("still boots the file store outside production with the marker present", async () => {
@@ -273,7 +287,7 @@ describe("machine state persistence (spec/app/usage.md, \"Story: Meter a request
       writeFileSync(join(dir, "usage"), JSON.stringify({ rows: [{ id: "file-row" }] }));
       writeFileSync(join(dir, "console%3Awallet"), JSON.stringify({ owner: "wallet" }));
       writeFileSync(join(dir, ".write-stale"), JSON.stringify({ stale: true }));
-      writeFileSync(join(dir, ".writer.sqlite"), "writer-lock");
+      writeFileSync(join(dir, ".writer-notes"), "application-value");
       const setup = postgres(url, { max: 1, onnotice: false });
       try {
         await setup`create schema if not exists ${setup.identifier(schema)}`;
@@ -288,22 +302,41 @@ describe("machine state persistence (spec/app/usage.md, \"Story: Meter a request
       } finally {
         await setup.end();
       }
-      const migrated = await Effect.runPromise(
+      const first = await openWriter(dir);
+      const artifactKey = "video-job/wallet/ref/mp4";
+      const artifact = new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112, 105, 115, 111, 109, 250]);
+      const migrated = Effect.runPromise(
         Effect.gen(function* () {
           const kv = yield* KeyValueStore.KeyValueStore;
           return {
             usage: yield* kv.get("usage"),
             console: yield* kv.get("console:wallet"),
+            artifact: yield* kv.getUint8Array(artifactKey),
             staging: yield* kv.get(".write-stale"),
             writer: yield* kv.get(".writer.sqlite"),
+            notes: yield* kv.get(".writer-notes"),
+            finalWrite: yield* kv.get("settled-before-cutover"),
           };
         }).pipe(Effect.provide(postgresStore({ databaseUrl: url, migrationDir: dir, schema }))),
       );
-      expect(migrated).toEqual({
-        usage: JSON.stringify({ rows: [{ id: "database-row" }] }),
-        console: JSON.stringify({ owner: "wallet" }),
-        staging: undefined,
-        writer: undefined,
+      await Effect.runPromise(Effect.sleep("100 millis"));
+      const markerWhileOwned = existsSync(join(dir, cutoverMarkerName));
+      await Effect.runPromise(first.writer.pipe(Effect.flatMap((kv) => Effect.gen(function* () {
+        yield* kv.set("settled-before-cutover", "committed");
+        yield* kv.set(artifactKey, artifact);
+      }))));
+      await first.close();
+      expect({ markerWhileOwned, rows: await migrated }).toEqual({
+        markerWhileOwned: false,
+        rows: {
+          usage: JSON.stringify({ rows: [{ id: "database-row" }] }),
+          console: JSON.stringify({ owner: "wallet" }),
+          artifact,
+          staging: undefined,
+          writer: undefined,
+          notes: "application-value",
+          finalWrite: "committed",
+        },
       });
     });
 
