@@ -52,6 +52,8 @@ export const routeInventory: readonly RouteInventoryEntry[] = [
   entry("POST", "/api/billing/deposits/prepare", "browser", "billing"),
   entry("POST", "/api/billing/deposits/confirm", "browser", "billing"),
   entry("POST", "/api/billing/intents/quote", "browser", "billing"),
+  entry("GET", "/api/sonnely/v1/usage", "public-api", "usage"),
+  entry("GET", "/api/sonnely/v1/usage/export", "public-api", "usage"),
   entry("GET", "/api/sonnely/usage-max", "browser", "usage"),
   entry("POST", "/api/sonnely/usage-max", "browser", "usage"),
   entry("GET", "/api/console/catalog", "browser", "console"),

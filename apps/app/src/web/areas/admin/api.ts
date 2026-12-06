@@ -10,13 +10,14 @@ import type * as Support from "../../../../gen/app__support.ts";
 import * as Usage from "../../../../gen/app__usage.ts";
 import type { AdminOverviewData } from "./overview.tsx";
 import { parseSupportState } from "../../../support-model.ts";
+import { apiErrorMessageSchema } from "../../api-error.ts";
 
 const pageSize = 25;
 const OverviewPayload = z.object({
   registry: z.unknown(), crm: z.unknown(), usage: z.unknown(), support: z.unknown(),
   keys: z.unknown(), billing: z.unknown(), deposits: z.unknown(),
 });
-const MachineReply = z.object({ ok: z.boolean().optional(), error: z.string().optional(), state: z.unknown().optional() }).passthrough();
+const MachineReply = z.object({ ok: z.boolean().optional(), error: apiErrorMessageSchema.optional(), state: z.unknown().optional() }).passthrough();
 const ProviderCosts = z.object({
   reconciled: z.number(), customerMicros: z.number(), providerNano: z.number(),
   pending: z.number(), canReconcile: z.boolean(),

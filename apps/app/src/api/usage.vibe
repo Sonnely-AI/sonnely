@@ -1,8 +1,12 @@
 // spec/app/usage.md, "Story: Meter a request"
+import * as Ledger from "../../gen/app__billing__ledger.effect.vibe"
+import { apiErrorResponse, apiRefusalResponse, browserErrorResponse } from "./errors.vibe"
 import * as Usage from "../../gen/app__usage.effect.vibe"
 import { sessionBoundSse } from "../machines.vibe"
+import { bearerKey } from "./gateway.vibe"
 import { authenticatedSession, authenticatedWallet } from "./session.vibe"
 import { memberProjectsFor } from "./teams.vibe"
+import { parseUsageQuery, usageExport, usagePage } from "./usage-public.ts"
 
 const noStore = { "cache-control": "no-store" }
 
@@ -16,14 +20,14 @@ effect function projectState(state: Usage.Usage, wallet: string) {
 
 effect function getState(usage: Usage.Machine.Shape) {
   const wallet = try authenticatedWallet()
-  if (wallet == "") return try reply({ error: "sign in required" }, 401)
+  if (wallet == "") return try browserErrorResponse({ error: "sign in required" }, 401, noStore)
   return try reply(try projectState(try usage.get(), wallet))
 }
 
 effect function getStream(usage: Usage.Machine.Shape) {
   const session = try authenticatedSession()
   const wallet = session.wallet
-  if (wallet == "") return try reply({ error: "sign in required" }, 401)
+  if (wallet == "") return try browserErrorResponse({ error: "sign in required" }, 401, noStore)
   const states = Stream.mapEffect(usage.changes, (state) => projectState(state, wallet))
   return try sessionBoundSse(states, wallet, session.digest)
 }
@@ -41,7 +45,7 @@ function usageMaxJson(rows: Usage.Row[]) {
 
 effect function exportDownload(usage: Usage.Machine.Shape, days: number) {
   const wallet = try authenticatedWallet()
-  if (wallet == "") return try reply({ error: "sign in required" }, 401)
+  if (wallet == "") return try browserErrorResponse({ error: "sign in required" }, 401, noStore)
   const now = try Clock.currentTimeMillis
   const since = now - days * 86_400_000
   const visible = (try projectState(try usage.get(), wallet)).rows
@@ -58,6 +62,33 @@ effect function getUsageMax(usage: Usage.Machine.Shape) {
   return try exportDownload(usage, exportDays(new URL(request.url, "http://usage").searchParams.get("days") ?? undefined))
 }
 
+effect function usageRead(usage: Usage.Machine.Shape, exportRows: boolean) {
+  const route = exportRows ? "usage/export" : "usage"
+  const auth = try bearerKey(route)
+  if (auth.refused != undefined) return try apiRefusalResponse(auth.refused, noStore)
+  const now = try Clock.currentTimeMillis
+  const request = try HttpServerRequest.HttpServerRequest
+  const parsed = try Effect.try(() => parseUsageQuery(new URL(request.url, "http://usage").searchParams, now, exportRows))
+  if (!parsed.ok) return try apiErrorResponse(parsed.message, 400, noStore)
+  const ledger = try Ledger.Machine
+  const memberProjects = try memberProjectsFor(auth.key.wallet)
+  const rows = (try usage.get()).rows
+  const entries = (try ledger.get()).entries
+  if (!exportRows) return try reply(try Effect.try(() => usagePage(rows, entries, auth.key, memberProjects, parsed.query)))
+  const filename = "sonnely-usage-export-" + new Date(now).toISOString().slice(0, 10) + ".json"
+  return try HttpServerResponse.json(try Effect.try(() => usageExport(rows, entries, auth.key, memberProjects, parsed.query)), {
+    headers: { ...noStore, "content-disposition": "attachment; filename=\"" + filename + "\"" },
+  })
+}
+
+effect function usageLookup(usage: Usage.Machine.Shape) {
+  return try usageRead(usage, false)
+}
+
+effect function usageDownload(usage: Usage.Machine.Shape) {
+  return try usageRead(usage, true)
+}
+
 effect function postUsageMax(usage: Usage.Machine.Shape) {
   const request = try HttpServerRequest.HttpServerRequest
   const input = (request.json catch () => undefined) as { days?: unknown } | undefined
@@ -69,6 +100,8 @@ export const usageApi = Layer.unwrap(effect {
   return Layer.mergeAll(
     HttpRouter.add("GET", "/api/machines/usage", getState(usage)),
     HttpRouter.add("GET", "/api/machines/usage/stream", getStream(usage)),
+    HttpRouter.add("GET", "/api/sonnely/v1/usage", usageLookup(usage)),
+    HttpRouter.add("GET", "/api/sonnely/v1/usage/export", usageDownload(usage)),
     HttpRouter.add("GET", "/api/sonnely/usage-max", getUsageMax(usage)),
     HttpRouter.add("POST", "/api/sonnely/usage-max", provideService(postUsageMax(usage), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(16))),
   )

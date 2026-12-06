@@ -10,7 +10,7 @@ import type { Key } from "../../../../gen/app__keys.ts";
 import type { Row, Status } from "../../../../gen/app__usage.ts";
 import { reconnectMachine, useRemote } from "../../remote.ts";
 import { ConsoleFrame } from "../console/frame.tsx";
-import { WorkspaceHeading, creditBalance, creditDecimal, date, dateTime, day, parseCreditAmount, shorten } from "../console/bits.tsx";
+import { KeyScopeFields, WorkspaceHeading, creditBalance, creditDecimal, date, dateTime, day, parseCreditAmount, shorten } from "../console/bits.tsx";
 import { isSolanaWalletAddress, solanaWalletAddressError } from "../../../solana-wallet.ts";
 
 const roles: Record<Role, string> = { Owner: "Owner", Admin: "Admin", Member: "Member" };
@@ -230,6 +230,24 @@ function ProjectBudgetFields({ project }: { project?: Project }) {
   );
 }
 
+function ProjectKeyFields({ now }: { now: number }) {
+  return (
+    <>
+      <label className={teamLabel}>
+        Key name
+        <Input name="name" maxLength={60} required />
+      </label>
+      <MoneyInput label="Lifetime key cap in USD" name="cap" />
+      <MoneyInput label="Daily key cap in USD" name="dailyCap" />
+      <label className={teamLabel}>
+        Expires at end of day UTC
+        <Input name="expiresOn" type="date" min={day(now)} />
+      </label>
+      <KeyScopeFields />
+    </>
+  );
+}
+
 function ProjectWorkspace({
   project,
   actor,
@@ -254,6 +272,8 @@ function ProjectWorkspace({
   run: RunAction;
 }) {
   const [newKey, setNewKey] = useState<string>();
+  const [keyFailure, setKeyFailure] = useState("");
+  const [keyFormVersion, setKeyFormVersion] = useState(0);
   const canManage = role !== "Member" && !project.archived;
   const projectKeys = keys.filter((key) => key.project === project.id && key.status === "Active");
   const requests = entries.filter((entry) => entry.project === project.id).slice(0, 30);
@@ -266,7 +286,13 @@ function ProjectWorkspace({
     const cap = money(fields, "cap");
     const dailyCap = money(fields, "dailyCap");
     const expiresOn = field(fields, "expiresOn");
+    const scopes = fields.getAll("scopes").filter((value): value is string => typeof value === "string");
     if (!name || cap === null || dailyCap === null) return;
+    if (scopes.length === 0) {
+      setKeyFailure("Choose at least one endpoint scope.");
+      return;
+    }
+    setKeyFailure("");
     const full = secret();
     const hash = await sha256(full);
     run(
@@ -279,13 +305,16 @@ function ProjectWorkspace({
         hash,
         wallet: actor,
         project: project.id,
-        scopes: ["inference"],
+        scopes,
         cap,
         dailyCap,
         expiresAt: expiresOn ? Date.parse(expiresOn + "T23:59:59Z") : 0,
         now: Date.now(),
       },
-      () => setNewKey(full),
+      () => {
+        setNewKey(full);
+        setKeyFormVersion((version) => version + 1);
+      },
       "Could not create the project key.",
     );
   }
@@ -358,21 +387,13 @@ function ProjectWorkspace({
       </Section>
       {role !== "Member" && (
         <Section title="Project API keys">
+          {keyFailure && <Alert variant="destructive">{keyFailure}</Alert>}
           {canManage && (
-            <details data-teams-part="disclosure" className={teamDisclosure}>
+            <details key={keyFormVersion} data-teams-part="disclosure" className={teamDisclosure}>
               <summary className={teamSummary}>New project key</summary>
               <div data-teams-part="disclosure-body" className="grid gap-[0.85rem] p-[0.9rem] [&>button]:justify-self-start">
                 <FieldForm label="Create project key" pending={pending} submit={(fields) => void createKey(fields)}>
-                  <label className={teamLabel}>
-                    Key name
-                    <Input name="name" maxLength={60} required />
-                  </label>
-                  <MoneyInput label="Lifetime key cap in USD" name="cap" />
-                  <MoneyInput label="Daily key cap in USD" name="dailyCap" />
-                  <label className={teamLabel}>
-                    Expires at end of day UTC
-                    <Input name="expiresOn" type="date" min={day(now)} />
-                  </label>
+                  <ProjectKeyFields now={now} />
                 </FieldForm>
               </div>
             </details>
