@@ -1,6 +1,7 @@
 // spec/app/site/index.md, "Story: Check the service status"
 import { assert, layer } from "@effect/vitest"
-import { Effect, Layer } from "effect"
+import { Effect } from "effect"
+import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import type { Checks } from "../gen/app__site.ts"
 import { board, dispatch, site } from "../src/api/site.vibe"
 
@@ -10,14 +11,14 @@ const okReport: Checks = {
   probes: [{ provider: "near-ai", label: "NEAR AI", state: "Ok" }],
 }
 
-layer(Layer.empty)((it) => {
+layer(KeyValueStore.layerMemory)((it) => {
   // spec/app/site/index.md, "A report can come in"
   it.effect("The board waits, then stands on a report", () => effect {
     provide site {
-      const before = try board()
+      const before = (try board()).status
       try Effect.try(() => assert.strictEqual(before.tag, "Waiting"))
       try dispatch({ type: "report", found: okReport })
-      const after = try board()
+      const after = (try board()).status
       try Effect.try(() => assert.strictEqual(after.tag, "Live"))
       try Effect.try(() => assert.strictEqual(after.tag === "Live" ? after.report.accountUp : false, true))
     }
@@ -34,7 +35,7 @@ layer(Layer.empty)((it) => {
       const outcome = dispatch({ type: "report", found: bad }) catch (error) => (error as { _tag: string })._tag
       const failed = typeof outcome === "string" ? outcome : "accepted"
       try Effect.try(() => assert.strictEqual(failed, "Rejected"))
-      const after = try board()
+      const after = (try board()).status
       try Effect.try(() => assert.strictEqual(after.tag, "Waiting"))
     }
   })
