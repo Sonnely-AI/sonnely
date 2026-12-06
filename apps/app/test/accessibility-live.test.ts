@@ -34,7 +34,7 @@ import { teamsApi } from "../src/api/teams.vibe";
 import { usageApi } from "../src/api/usage.vibe";
 import { applicationState } from "../src/main.vibe";
 import { listening, serve } from "../src/serve.vibe";
-import { consoleSectionSlugs } from "../src/web/routes.ts";
+import { chatPath, consoleSectionSlugs } from "../src/web/routes.ts";
 
 type Theme = "light" | "dark";
 type Viewport = { width: number; height: number; mobile: boolean };
@@ -61,7 +61,7 @@ function modelDetailPath() {
 const publicPaths = [
   ["home", "/"],
   ["composer-text", "/chat"],
-  ["composer-image", "/image"],
+  ["composer-image", chatPath("Image")],
   ["composer-video", "/video"],
   ["models", "/models"],
   ["model-detail", modelDetailPath()],
@@ -222,7 +222,8 @@ async function auditPage(browser: Browser, origin: string, sessionCookie: string
     await context.addCookies([{ name, value, url: origin }]);
   }
   const page = await context.newPage();
-  await page.goto(`${origin}${route.path}`, { waitUntil: "domcontentloaded", timeout: 30_000 });
+  const response = await page.goto(`${origin}${route.path}`, { waitUntil: "domcontentloaded", timeout: 30_000 });
+  expect(response?.status(), `HTTP status for ${route.path}`).toBe(route.path === "/404" ? 404 : 200);
   await page.locator("main").first().waitFor({ timeout: 10_000 });
   await page.waitForTimeout(350);
   await page.evaluate(axeSource);
