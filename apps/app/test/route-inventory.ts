@@ -112,7 +112,8 @@ export const routeInventory: readonly RouteInventoryEntry[] = [
   ...machine("console", "console"),
   ...machine("console__chat", "console-chat"),
   ...machine("console__logs", "console-logs"),
-  ...machine("console__batch", "console-batch"),
+  entry("GET", "/api/machines/gateway-batch", "machine", "gateway-batch"),
+  entry("GET", "/api/machines/gateway-batch/stream", "machine", "gateway-batch"),
   entry("GET", "/api/machines/stream", "machine", "machines"),
 ];
 
@@ -203,7 +204,7 @@ function expandRoutes(routes: { method: string; path: string }[]) {
         { method: "GET", path: `/api/machines/${match[1]}/stream` },
       );
     }
-    for (const match of text.matchAll(/machineReadApi\("([^"]+)"/g)) {
+    for (const match of text.matchAll(/(?:fleetMachineReadApi|machineReadApi)\("([^"]+)"/g)) {
       routes.push(
         { method: "GET", path: `/api/machines/${match[1]}` },
         { method: "GET", path: `/api/machines/${match[1]}/stream` },

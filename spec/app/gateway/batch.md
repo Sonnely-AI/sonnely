@@ -1,11 +1,12 @@
 # Batch jobs
 
-A batch is a resumable, client-owned list of chat rows. The console uploads
-a JSONL file of non-streaming chat requests, keeps the job on the device per
-wallet, and sends one row at a time to `/api/sonnely/batch/chat` with the
-job's checkpoint `Idempotency-Key` (`batch:<job id>:<row index>`) and the
-workspace wallet. A row sent twice asks for review rather than a second
-charge.
+A batch is a resumable, server-owned list of chat rows. A bearer client or
+the console creates one job per wallet through `/api/sonnely/batch`, then
+sends one row at a time to `/api/sonnely/batch/chat` with the job's
+`Idempotency-Key` (`batch:<job id>:<row index>`). The server begins and
+settles the row in this job before answering. Browser and device checkpoints
+are client progress and resume evidence only, never the batch's source of
+truth. A row sent twice asks for review rather than a second charge.
 
 ## Domain
 
@@ -13,24 +14,29 @@ charge.
 
 One job per wallet at a time. Each row is identified by its `custom_id` from
 the input file and moves through `Queued`, `Sending`, `Interrupted`, then
-one of the terminal verdicts `Succeeded`, `Failed`, `Blocked` or `Review`.
-`Blocked` is a workspace refusal (sign-in, budget or limit); `Review` means
+one of the terminal verdicts `Succeeded`, `Failed` or `Review`.
+`Blocked` is a retryable workspace refusal (sign-in, budget or limit); `Review` means
 the gateway may already hold the request and its settlement must be checked
-before resending. `inFlight` remembers the one row being sent.
+before resending. `inFlight` and `attempt` identify the current send, and
+each row keeps its latest request reference when one is known. Older stored
+jobs may need their previous credential references checked before sending.
 
 ```quint
 type RowStatus = Queued | Sending | Interrupted | Succeeded | Failed | Blocked | Review
 
-type BatchRow = { customId: str, status: RowStatus }
+type BatchRow = { customId: str, status: RowStatus, reference: str }
 
-type Job = { id: str, filename: str, createdAt: int, lastSentAt: int, inFlight: str, rows: List[BatchRow] }
+type Job = { id: str, filename: str, createdAt: int, lastSentAt: int, inFlight: str, attempt: str, legacy: bool, rows: List[BatchRow] }
 
 type Batch = Empty | Running({ job: Job })
 
 pure val initial: Batch = Empty
 
 pure def terminal(s: RowStatus): bool =
-  s == Succeeded or s == Failed or s == Blocked or s == Review
+  s == Succeeded or s == Failed or s == Review
+
+pure def resolution(s: RowStatus): bool =
+  terminal(s) or s == Blocked
 
 pure def jobId(b: Batch): str =
   match b { | Empty => "" | Running(j) => j.job.id }
@@ -41,6 +47,9 @@ pure def rows(b: Batch): List[BatchRow] =
 pure def inFlight(b: Batch): str =
   match b { | Empty => "" | Running(j) => j.job.inFlight }
 
+pure def matchesAttempt(b: Batch, id: str, customId: str, attempt: str): bool =
+  match b { | Empty => false | Running(j) =>
+    attempt != "" and j.job.id == id and j.job.inFlight == customId and j.job.attempt == attempt }
 ```
 
 ### Values the checks sample
@@ -58,6 +67,10 @@ pure val createdAtValues = Set(0, 1, 5000)
 
 pure val atValues = Set(0, 1, 6000)
 
+pure val attemptValues = Set("", "attempt-one", "attempt-two")
+
+pure val referenceValues = Set("", "request-one", "request-two")
+
 pure val verdictValues = Set(Succeeded, Failed, Blocked, Review)
 ```
 
@@ -69,20 +82,19 @@ pure val verdictValues = Set(Succeeded, Failed, Blocked, Review)
 
 ### A new batch starts all of its rows queued
 
-Creating replaces whatever was stored only under a different job id — a job
-in progress is cleared first, never silently overwritten under the same id.
-A `custom_id` repeated in the file keeps its first row, and an empty
-`custom_id` is refused.
+A different job id may replace the current job. Creating with the current
+id cannot clear it or start its rows over. A `custom_id` repeated in the file
+keeps its first row, and an empty `custom_id` is refused.
 
 ```quint
 pure def canCreate(b: Batch, id: str, customIds: List[str]): bool =
-  jobId(b) != id and customIds.length() >= 1 and customIds.length() <= 200 and
+  id != "" and jobId(b) != id and customIds.length() >= 1 and customIds.length() <= 200 and
   customIds.every((c) => c != "")
 
 pure def create(b: Batch, id: str, filename: str, customIds: List[str], createdAt: int): Batch =
   val rs = customIds.foldl(
     List(),
-    (acc, c) => if (acc.some((r) => r.customId == c)) acc else acc.concat(List({ customId: c, status: Queued }))
+    (acc, c) => if (acc.some((r) => r.customId == c)) acc else acc.concat(List({ customId: c, status: Queued, reference: "" }))
   )
   Running({ job: {
     id: id,
@@ -90,66 +102,83 @@ pure def create(b: Batch, id: str, filename: str, customIds: List[str], createdA
     createdAt: createdAt,
     lastSentAt: -1,
     inFlight: "",
+    attempt: "",
+    legacy: false,
     rows: rs
   } })
 ```
 
 ### Rows are sent one at a time
 
-A queued or interrupted row may be sent next; nothing else may be in flight.
+A queued, interrupted or blocked row may be sent next if no row is in flight.
+The server records a fresh attempt and the chosen request reference before
+inference starts. It checks known legacy credential references before sending
+under the current wallet reference.
 
 ```quint
-pure def canBegin(b: Batch, customId: str, at: int): bool =
-  at >= 0 and
+pure def canBegin(b: Batch, id: str, customId: str, at: int, attempt: str, reference: str): bool =
+  jobId(b) == id and at >= 0 and attempt != "" and reference != "" and
   inFlight(b) == "" and
-  rows(b).some((r) => r.customId == customId and (r.status == Queued or r.status == Interrupted))
+  rows(b).some((r) => r.customId == customId and (r.status == Queued or r.status == Interrupted or r.status == Blocked))
 
-pure def begin(b: Batch, customId: str, at: int): Batch =
+pure def begin(b: Batch, id: str, customId: str, at: int, attempt: str, reference: str): Batch =
   match b {
   | Empty => b
   | Running(j) =>
-      Running({ job: { ...j.job, inFlight: customId, lastSentAt: at, rows: j.job.rows.listMap((r) => if (r.customId == customId) { ...r, status: Sending } else r) } })
+      Running({ job: { ...j.job, inFlight: customId, attempt: attempt, lastSentAt: at,
+        rows: j.job.rows.listMap((r) => if (r.customId == customId) { ...r, status: Sending, reference: reference } else r) } })
   }
 ```
 
-### A sent row reaches a terminal verdict
+### A sent row reaches a verdict
+
+The gateway resolves a row only while the job, row and attempt still match
+the send that produced the outcome. A late response cannot change a newer
+attempt or a replacement job.
 
 ```quint
-pure def canResolve(b: Batch, customId: str, verdict: RowStatus): bool =
-  terminal(verdict) and
-  inFlight(b) == customId and
+pure def canResolve(b: Batch, id: str, customId: str, attempt: str, verdict: RowStatus): bool =
+  resolution(verdict) and
+  matchesAttempt(b, id, customId, attempt) and
   rows(b).some((r) => r.customId == customId and r.status == Sending)
 
-pure def resolve(b: Batch, customId: str, verdict: RowStatus): Batch =
+pure def resolve(b: Batch, id: str, customId: str, attempt: str, verdict: RowStatus): Batch =
   match b {
   | Empty => b
-  | Running(j) => Running({ job: { ...j.job, inFlight: "", rows: j.job.rows.listMap((r) => if (r.customId == customId) { ...r, status: verdict } else r) } })
+  | Running(j) => Running({ job: { ...j.job, inFlight: "", attempt: "", rows: j.job.rows.listMap((r) => if (r.customId == customId) { ...r, status: verdict } else r) } })
   }
 ```
 
 ### A row in flight can be interrupted and sent again
 
-A dropped connection or a closed tab leaves the row `Interrupted`, not
-charged and resumable.
+An explicit interrupt leaves the row `Interrupted` and resumable. After a
+restart or disconnected sender, a retry checks the exact prior attempt under
+the server's dispatch lock. A live send stays in flight and a previous
+request with durable effects goes to `Review`. A claim with unresolved
+recovery can be checked again once recovery runs. Only a row whose former
+request has no effects may be sent again.
 
 ```quint
-pure def canInterrupt(b: Batch, customId: str): bool =
-  inFlight(b) == customId and
+pure def canInterrupt(b: Batch, id: str, customId: str, attempt: str): bool =
+  matchesAttempt(b, id, customId, attempt) and
   rows(b).some((r) => r.customId == customId and r.status == Sending)
 
-pure def interrupt(b: Batch, customId: str): Batch =
+pure def interrupt(b: Batch, id: str, customId: str, attempt: str): Batch =
   match b {
   | Empty => b
-  | Running(j) => Running({ job: { ...j.job, inFlight: "", rows: j.job.rows.listMap((r) => if (r.customId == customId) { ...r, status: Interrupted } else r) } })
+  | Running(j) => Running({ job: { ...j.job, inFlight: "", attempt: "", rows: j.job.rows.listMap((r) => if (r.customId == customId) { ...r, status: Interrupted } else r) } })
   }
 ```
 
 ### Clearing removes the stored job
 
-```quint
-pure def canClear(b: Batch): bool = b != Empty
+A clear names the job the caller selected. The transition checks that it
+still names the current job before clearing it.
 
-pure def clear(b: Batch): Batch = Empty
+```quint
+pure def canClear(b: Batch, id: str): bool = b != Empty and jobId(b) == id
+
+pure def clear(b: Batch, id: str): Batch = Empty
 ```
 
 ### A job holds between one and two hundred rows
@@ -192,8 +221,8 @@ pure def alwaysSingleFlight(b: Batch): bool =
 
 ### A terminal row never moves
 
-While the same job stays open, a row that reached `Succeeded`, `Failed`,
-`Blocked` or `Review` keeps its verdict — it is never sent again.
+While the same job stays open, a row that reached `Succeeded`, `Failed` or
+`Review` keeps its verdict — it is never sent again.
 
 ```quint
 pure def stepTerminalRowsStay(before: Batch, after: Batch): bool =
@@ -211,7 +240,7 @@ pure def stepTerminalRowsStay(before: Batch, after: Batch): bool =
 ### Rows are never added to or removed from an open job
 
 While the same job stays open it keeps its rows, one `custom_id` apiece;
-only row statuses change.
+only row progress and request references change.
 
 ```quint
 pure def stepRowsAreStable(before: Batch, after: Batch): bool =
@@ -227,13 +256,13 @@ pure def stepRowsAreStable(before: Batch, after: Batch): bool =
   }
 ```
 
-### An interrupted row can be sent again
+### An interrupted or blocked row can be sent again
 
 ```quint
-pure def lawInterruptedResends(b: Batch, customId: str, at: int): bool =
-  at < 0 or
-  not(rows(b).some((r) => r.customId == customId and r.status == Interrupted) and inFlight(b) == "") or
-  canBegin(b, customId, at)
+pure def lawInterruptedResends(b: Batch, customId: str, at: int, attempt: str, reference: str): bool =
+  at < 0 or attempt == "" or reference == "" or
+  not(rows(b).some((r) => r.customId == customId and (r.status == Interrupted or r.status == Blocked)) and inFlight(b) == "") or
+  canBegin(b, jobId(b), customId, at, attempt, reference)
 ```
 
 ### Every row of a batch can settle

@@ -3,22 +3,22 @@
 // interrupt a row keep its row list and its uniqueness.
 
 lemma DedupNonShrink(acc: seq<BatchRow>, ids: seq<string>)
-  ensures |Std.Collections.Seq.FoldLeft((a: seq<BatchRow>, c: string) => (if (exists r :: r in a && (r.customId == c)) then a else (a + [BatchRow(c, RowStatus.Queued)])), acc, ids)| >= |acc|
+  ensures |Std.Collections.Seq.FoldLeft((a: seq<BatchRow>, c: string) => (if (exists r :: r in a && (r.customId == c)) then a else (a + [BatchRow(c, RowStatus.Queued, "")])), acc, ids)| >= |acc|
   decreases |ids|
 {
   if |ids| > 0 {
-    var next := (if (exists r :: r in acc && (r.customId == ids[0])) then acc else (acc + [BatchRow(ids[0], RowStatus.Queued)]));
+    var next := (if (exists r :: r in acc && (r.customId == ids[0])) then acc else (acc + [BatchRow(ids[0], RowStatus.Queued, "")]));
     assert |next| >= |acc|;
     DedupNonShrink(next, ids[1..]);
   }
 }
 
 lemma DedupBounded(acc: seq<BatchRow>, ids: seq<string>)
-  ensures |Std.Collections.Seq.FoldLeft((a: seq<BatchRow>, c: string) => (if (exists r :: r in a && (r.customId == c)) then a else (a + [BatchRow(c, RowStatus.Queued)])), acc, ids)| <= |acc| + |ids|
+  ensures |Std.Collections.Seq.FoldLeft((a: seq<BatchRow>, c: string) => (if (exists r :: r in a && (r.customId == c)) then a else (a + [BatchRow(c, RowStatus.Queued, "")])), acc, ids)| <= |acc| + |ids|
   decreases |ids|
 {
   if |ids| > 0 {
-    var next := (if (exists r :: r in acc && (r.customId == ids[0])) then acc else (acc + [BatchRow(ids[0], RowStatus.Queued)]));
+    var next := (if (exists r :: r in acc && (r.customId == ids[0])) then acc else (acc + [BatchRow(ids[0], RowStatus.Queued, "")]));
     assert |next| <= |acc| + 1;
     DedupBounded(next, ids[1..]);
   }
@@ -26,18 +26,18 @@ lemma DedupBounded(acc: seq<BatchRow>, ids: seq<string>)
 
 lemma DedupAllQueued(acc: seq<BatchRow>, ids: seq<string>)
   requires forall r :: r in acc ==> r.status.Queued?
-  ensures forall r :: r in Std.Collections.Seq.FoldLeft((a: seq<BatchRow>, c: string) => (if (exists r :: r in a && (r.customId == c)) then a else (a + [BatchRow(c, RowStatus.Queued)])), acc, ids) ==> r.status.Queued?
+  ensures forall r :: r in Std.Collections.Seq.FoldLeft((a: seq<BatchRow>, c: string) => (if (exists r :: r in a && (r.customId == c)) then a else (a + [BatchRow(c, RowStatus.Queued, "")])), acc, ids) ==> r.status.Queued?
   decreases |ids|
 {
   if |ids| > 0 {
-    var next := (if (exists r :: r in acc && (r.customId == ids[0])) then acc else (acc + [BatchRow(ids[0], RowStatus.Queued)]));
+    var next := (if (exists r :: r in acc && (r.customId == ids[0])) then acc else (acc + [BatchRow(ids[0], RowStatus.Queued, "")]));
     assert forall r :: r in next ==> r.status.Queued? by {
       forall r | r in next
         ensures r.status.Queued?
       {
         if !(r in acc) {
-          assert next == acc + [BatchRow(ids[0], RowStatus.Queued)];
-          assert r == BatchRow(ids[0], RowStatus.Queued);
+          assert next == acc + [BatchRow(ids[0], RowStatus.Queued, "")];
+          assert r == BatchRow(ids[0], RowStatus.Queued, "");
         }
       }
     }
@@ -47,11 +47,11 @@ lemma DedupAllQueued(acc: seq<BatchRow>, ids: seq<string>)
 
 lemma DedupUnique(acc: seq<BatchRow>, ids: seq<string>)
   requires forall x :: x in acc ==> forall y :: y in acc ==> x.customId != y.customId || x.status == y.status
-  ensures forall x :: x in Std.Collections.Seq.FoldLeft((a: seq<BatchRow>, c: string) => (if (exists r :: r in a && (r.customId == c)) then a else (a + [BatchRow(c, RowStatus.Queued)])), acc, ids) ==> forall y :: y in Std.Collections.Seq.FoldLeft((a: seq<BatchRow>, c: string) => (if (exists r :: r in a && (r.customId == c)) then a else (a + [BatchRow(c, RowStatus.Queued)])), acc, ids) ==> x.customId != y.customId || x.status == y.status
+  ensures forall x :: x in Std.Collections.Seq.FoldLeft((a: seq<BatchRow>, c: string) => (if (exists r :: r in a && (r.customId == c)) then a else (a + [BatchRow(c, RowStatus.Queued, "")])), acc, ids) ==> forall y :: y in Std.Collections.Seq.FoldLeft((a: seq<BatchRow>, c: string) => (if (exists r :: r in a && (r.customId == c)) then a else (a + [BatchRow(c, RowStatus.Queued, "")])), acc, ids) ==> x.customId != y.customId || x.status == y.status
   decreases |ids|
 {
   if |ids| > 0 {
-    var next := (if (exists r :: r in acc && (r.customId == ids[0])) then acc else (acc + [BatchRow(ids[0], RowStatus.Queued)]));
+    var next := (if (exists r :: r in acc && (r.customId == ids[0])) then acc else (acc + [BatchRow(ids[0], RowStatus.Queued, "")]));
     assert forall x :: x in next ==> forall y :: y in next ==> x.customId != y.customId || x.status == y.status by {
       forall x | x in next
         ensures forall y :: y in next ==> x.customId != y.customId || x.status == y.status
@@ -66,12 +66,12 @@ lemma DedupUnique(acc: seq<BatchRow>, ids: seq<string>)
               assert y in acc;
               assert false;
             } else {
-              assert next == acc + [BatchRow(ids[0], RowStatus.Queued)];
+              assert next == acc + [BatchRow(ids[0], RowStatus.Queued, "")];
               if x in acc {
-                assert y == BatchRow(ids[0], RowStatus.Queued);
+                assert y == BatchRow(ids[0], RowStatus.Queued, "");
                 assert x.customId != y.customId;
               } else if y in acc {
-                assert x == BatchRow(ids[0], RowStatus.Queued);
+                assert x == BatchRow(ids[0], RowStatus.Queued, "");
                 assert x.customId != y.customId;
               } else {
                 assert x == y;
@@ -89,20 +89,20 @@ lemma DedupUnique(acc: seq<BatchRow>, ids: seq<string>)
 lemma DedupNonempty(acc: seq<BatchRow>, ids: seq<string>)
   requires forall r :: r in acc ==> r.customId != ""
   requires forall c :: c in ids ==> c != ""
-  ensures forall r :: r in Std.Collections.Seq.FoldLeft((a: seq<BatchRow>, c: string) => (if (exists r :: r in a && (r.customId == c)) then a else (a + [BatchRow(c, RowStatus.Queued)])), acc, ids) ==> r.customId != ""
+  ensures forall r :: r in Std.Collections.Seq.FoldLeft((a: seq<BatchRow>, c: string) => (if (exists r :: r in a && (r.customId == c)) then a else (a + [BatchRow(c, RowStatus.Queued, "")])), acc, ids) ==> r.customId != ""
   decreases |ids|
 {
   if |ids| > 0 {
     assert ids[0] in ids;
     assert ids[0] != "";
-    var next := (if (exists r :: r in acc && (r.customId == ids[0])) then acc else (acc + [BatchRow(ids[0], RowStatus.Queued)]));
+    var next := (if (exists r :: r in acc && (r.customId == ids[0])) then acc else (acc + [BatchRow(ids[0], RowStatus.Queued, "")]));
     assert forall r :: r in next ==> r.customId != "" by {
       forall r | r in next
         ensures r.customId != ""
       {
         if !(r in acc) {
-          assert next == acc + [BatchRow(ids[0], RowStatus.Queued)];
-          assert r == BatchRow(ids[0], RowStatus.Queued);
+          assert next == acc + [BatchRow(ids[0], RowStatus.Queued, "")];
+          assert r == BatchRow(ids[0], RowStatus.Queued, "");
         }
       }
     }
@@ -120,7 +120,8 @@ lemma DedupNonempty(acc: seq<BatchRow>, ids: seq<string>)
 }
 
 lemma StatusMapUnique(rs: seq<BatchRow>, customId: string, s: RowStatus, m: seq<BatchRow>)
-  requires m == seq(|rs|, i_map requires 0 <= i_map < |rs| => var r := rs[i_map]; (if (r.customId == customId) then r.(status := s) else r))
+  requires |m| == |rs|
+  requires forall i :: 0 <= i < |rs| ==> (m[i].customId == rs[i].customId && m[i].status == (if rs[i].customId == customId then s else rs[i].status))
   requires forall x :: x in rs ==> forall y :: y in rs ==> x.customId != y.customId || x.status == y.status
   ensures forall x :: x in m ==> forall y :: y in m ==> x.customId != y.customId || x.status == y.status
 {
@@ -177,14 +178,14 @@ lemma create_ensures(b: Batch, id: string, filename: string, customIds: seq<stri
   ensures (inv(b) ==> canCreate(b, id, customIds) ==> stepRowsAreStable(b, create(b, id, filename, customIds, createdAt)))
 {
   if inv(b) && canCreate(b, id, customIds) {
-    var rs := Std.Collections.Seq.FoldLeft((a: seq<BatchRow>, c: string) => (if (exists r :: r in a && (r.customId == c)) then a else (a + [BatchRow(c, RowStatus.Queued)])), [], customIds);
+    var rs := Std.Collections.Seq.FoldLeft((a: seq<BatchRow>, c: string) => (if (exists r :: r in a && (r.customId == c)) then a else (a + [BatchRow(c, RowStatus.Queued, "")])), [], customIds);
     assert create(b, id, filename, customIds, createdAt).job.rows == rs;
     assert customIds == [customIds[0]] + customIds[1..];
     var empty: seq<BatchRow> := [];
-    var first := (if (exists r :: r in empty && (r.customId == customIds[0])) then empty else (empty + [BatchRow(customIds[0], RowStatus.Queued)]));
-    assert first == [BatchRow(customIds[0], RowStatus.Queued)];
-    assert rs == Std.Collections.Seq.FoldLeft((a: seq<BatchRow>, c: string) => (if (exists r :: r in a && (r.customId == c)) then a else (a + [BatchRow(c, RowStatus.Queued)])), first, customIds[1..]);
-    DedupNonShrink([BatchRow(customIds[0], RowStatus.Queued)], customIds[1..]);
+    var first := (if (exists r :: r in empty && (r.customId == customIds[0])) then empty else (empty + [BatchRow(customIds[0], RowStatus.Queued, "")]));
+    assert first == [BatchRow(customIds[0], RowStatus.Queued, "")];
+    assert rs == Std.Collections.Seq.FoldLeft((a: seq<BatchRow>, c: string) => (if (exists r :: r in a && (r.customId == c)) then a else (a + [BatchRow(c, RowStatus.Queued, "")])), first, customIds[1..]);
+    DedupNonShrink([BatchRow(customIds[0], RowStatus.Queued, "")], customIds[1..]);
     DedupBounded([], customIds);
     DedupUnique([], customIds);
     DedupAllQueued([], customIds);
@@ -192,17 +193,17 @@ lemma create_ensures(b: Batch, id: string, filename: string, customIds: seq<stri
   }
 }
 
-lemma begin_ensures(b: Batch, customId: string, at: int)
-  ensures (inv(b) ==> canBegin(b, customId, at) ==> alwaysBoundedRows(begin(b, customId, at)))
-  ensures (inv(b) ==> canBegin(b, customId, at) ==> alwaysNonemptyIds(begin(b, customId, at)))
-  ensures (inv(b) ==> canBegin(b, customId, at) ==> alwaysUniqueCustomIds(begin(b, customId, at)))
-  ensures (inv(b) ==> canBegin(b, customId, at) ==> alwaysSingleFlight(begin(b, customId, at)))
-  ensures (inv(b) ==> canBegin(b, customId, at) ==> stepTerminalRowsStay(b, begin(b, customId, at)))
-  ensures (inv(b) ==> canBegin(b, customId, at) ==> stepRowsAreStable(b, begin(b, customId, at)))
+lemma begin_ensures(b: Batch, id: string, customId: string, at: int, attempt: string, reference: string)
+  ensures (inv(b) ==> canBegin(b, id, customId, at, attempt, reference) ==> alwaysBoundedRows(begin(b, id, customId, at, attempt, reference)))
+  ensures (inv(b) ==> canBegin(b, id, customId, at, attempt, reference) ==> alwaysNonemptyIds(begin(b, id, customId, at, attempt, reference)))
+  ensures (inv(b) ==> canBegin(b, id, customId, at, attempt, reference) ==> alwaysUniqueCustomIds(begin(b, id, customId, at, attempt, reference)))
+  ensures (inv(b) ==> canBegin(b, id, customId, at, attempt, reference) ==> alwaysSingleFlight(begin(b, id, customId, at, attempt, reference)))
+  ensures (inv(b) ==> canBegin(b, id, customId, at, attempt, reference) ==> stepTerminalRowsStay(b, begin(b, id, customId, at, attempt, reference)))
+  ensures (inv(b) ==> canBegin(b, id, customId, at, attempt, reference) ==> stepRowsAreStable(b, begin(b, id, customId, at, attempt, reference)))
 {
-  if inv(b) && canBegin(b, customId, at) && b.Running? {
-    var ms := seq(|b.job.rows|, i_map requires 0 <= i_map < |b.job.rows| => var r := b.job.rows[i_map]; (if (r.customId == customId) then r.(status := RowStatus.Sending) else r));
-    var after := begin(b, customId, at);
+  if inv(b) && canBegin(b, id, customId, at, attempt, reference) && b.Running? {
+    var ms := seq(|b.job.rows|, i_map requires 0 <= i_map < |b.job.rows| => var r := b.job.rows[i_map]; (if (r.customId == customId) then r.(status := RowStatus.Sending, reference := reference) else r));
+    var after := begin(b, id, customId, at, attempt, reference);
     assert after.job.rows == ms;
     assert after.job.inFlight == customId;
     StatusMapUnique(b.job.rows, customId, RowStatus.Sending, ms);
@@ -210,7 +211,7 @@ lemma begin_ensures(b: Batch, customId: string, at: int)
     assert forall i :: 0 <= i < |b.job.rows| ==> ms[i].customId == b.job.rows[i].customId;
     StableRows(b.job.rows, ms);
     assert customId != "" by {
-      var r :| (r in b.job.rows) && (r.customId == customId) && (r.status.Queued? || r.status.Interrupted?);
+      var r :| (r in b.job.rows) && (r.customId == customId) && (r.status.Queued? || r.status.Interrupted? || r.status.Blocked?);
       assert r.customId != "";
     }
     forall x | x in ms
@@ -222,17 +223,17 @@ lemma begin_ensures(b: Batch, customId: string, at: int)
   }
 }
 
-lemma resolve_ensures(b: Batch, customId: string, verdict: RowStatus)
-  ensures (inv(b) ==> canResolve(b, customId, verdict) ==> alwaysBoundedRows(resolve(b, customId, verdict)))
-  ensures (inv(b) ==> canResolve(b, customId, verdict) ==> alwaysNonemptyIds(resolve(b, customId, verdict)))
-  ensures (inv(b) ==> canResolve(b, customId, verdict) ==> alwaysUniqueCustomIds(resolve(b, customId, verdict)))
-  ensures (inv(b) ==> canResolve(b, customId, verdict) ==> alwaysSingleFlight(resolve(b, customId, verdict)))
-  ensures (inv(b) ==> canResolve(b, customId, verdict) ==> stepTerminalRowsStay(b, resolve(b, customId, verdict)))
-  ensures (inv(b) ==> canResolve(b, customId, verdict) ==> stepRowsAreStable(b, resolve(b, customId, verdict)))
+lemma resolve_ensures(b: Batch, id: string, customId: string, attempt: string, verdict: RowStatus)
+  ensures (inv(b) ==> canResolve(b, id, customId, attempt, verdict) ==> alwaysBoundedRows(resolve(b, id, customId, attempt, verdict)))
+  ensures (inv(b) ==> canResolve(b, id, customId, attempt, verdict) ==> alwaysNonemptyIds(resolve(b, id, customId, attempt, verdict)))
+  ensures (inv(b) ==> canResolve(b, id, customId, attempt, verdict) ==> alwaysUniqueCustomIds(resolve(b, id, customId, attempt, verdict)))
+  ensures (inv(b) ==> canResolve(b, id, customId, attempt, verdict) ==> alwaysSingleFlight(resolve(b, id, customId, attempt, verdict)))
+  ensures (inv(b) ==> canResolve(b, id, customId, attempt, verdict) ==> stepTerminalRowsStay(b, resolve(b, id, customId, attempt, verdict)))
+  ensures (inv(b) ==> canResolve(b, id, customId, attempt, verdict) ==> stepRowsAreStable(b, resolve(b, id, customId, attempt, verdict)))
 {
-  if inv(b) && canResolve(b, customId, verdict) && b.Running? {
+  if inv(b) && canResolve(b, id, customId, attempt, verdict) && b.Running? {
     var ms := seq(|b.job.rows|, i_map requires 0 <= i_map < |b.job.rows| => var r := b.job.rows[i_map]; (if (r.customId == customId) then r.(status := verdict) else r));
-    assert resolve(b, customId, verdict).job.rows == ms;
+    assert resolve(b, id, customId, attempt, verdict).job.rows == ms;
     StatusMapUnique(b.job.rows, customId, verdict, ms);
     assert |ms| == |b.job.rows|;
     assert forall i :: 0 <= i < |b.job.rows| ==> ms[i].customId == b.job.rows[i].customId;
@@ -248,17 +249,17 @@ lemma resolve_ensures(b: Batch, customId: string, verdict: RowStatus)
   }
 }
 
-lemma interrupt_ensures(b: Batch, customId: string)
-  ensures (inv(b) ==> canInterrupt(b, customId) ==> alwaysBoundedRows(interrupt(b, customId)))
-  ensures (inv(b) ==> canInterrupt(b, customId) ==> alwaysNonemptyIds(interrupt(b, customId)))
-  ensures (inv(b) ==> canInterrupt(b, customId) ==> alwaysUniqueCustomIds(interrupt(b, customId)))
-  ensures (inv(b) ==> canInterrupt(b, customId) ==> alwaysSingleFlight(interrupt(b, customId)))
-  ensures (inv(b) ==> canInterrupt(b, customId) ==> stepTerminalRowsStay(b, interrupt(b, customId)))
-  ensures (inv(b) ==> canInterrupt(b, customId) ==> stepRowsAreStable(b, interrupt(b, customId)))
+lemma interrupt_ensures(b: Batch, id: string, customId: string, attempt: string)
+  ensures (inv(b) ==> canInterrupt(b, id, customId, attempt) ==> alwaysBoundedRows(interrupt(b, id, customId, attempt)))
+  ensures (inv(b) ==> canInterrupt(b, id, customId, attempt) ==> alwaysNonemptyIds(interrupt(b, id, customId, attempt)))
+  ensures (inv(b) ==> canInterrupt(b, id, customId, attempt) ==> alwaysUniqueCustomIds(interrupt(b, id, customId, attempt)))
+  ensures (inv(b) ==> canInterrupt(b, id, customId, attempt) ==> alwaysSingleFlight(interrupt(b, id, customId, attempt)))
+  ensures (inv(b) ==> canInterrupt(b, id, customId, attempt) ==> stepTerminalRowsStay(b, interrupt(b, id, customId, attempt)))
+  ensures (inv(b) ==> canInterrupt(b, id, customId, attempt) ==> stepRowsAreStable(b, interrupt(b, id, customId, attempt)))
 {
-  if inv(b) && canInterrupt(b, customId) && b.Running? {
+  if inv(b) && canInterrupt(b, id, customId, attempt) && b.Running? {
     var ms := seq(|b.job.rows|, i_map requires 0 <= i_map < |b.job.rows| => var r := b.job.rows[i_map]; (if (r.customId == customId) then r.(status := RowStatus.Interrupted) else r));
-    assert interrupt(b, customId).job.rows == ms;
+    assert interrupt(b, id, customId, attempt).job.rows == ms;
     StatusMapUnique(b.job.rows, customId, RowStatus.Interrupted, ms);
     assert |ms| == |b.job.rows|;
     assert forall i :: 0 <= i < |b.job.rows| ==> ms[i].customId == b.job.rows[i].customId;

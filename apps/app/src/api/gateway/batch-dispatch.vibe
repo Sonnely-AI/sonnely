@@ -1,0 +1,56 @@
+// spec/app/gateway/batch.md, "Story: Run a resumable batch"
+import type * as Batch from "../../../gen/app__gateway__batch.effect.vibe"
+import * as Operations from "../../../gen/app__billing.effect.vibe"
+import * as Ledger from "../../../gen/app__billing__ledger.effect.vibe"
+import * as Requests from "../../../gen/app__gateway__requests.effect.vibe"
+import * as Keys from "../../../gen/app__keys.effect.vibe"
+import * as Usage from "../../../gen/app__usage.effect.vibe"
+import { idempotentRef } from "./providers.ts"
+
+const dispatches = new WeakMap<Batch.Machine.Shape, Set<string>>()
+
+export effect function withBatchDispatch<A, E, R>(batch: Batch.Machine.Shape, ref: string, run: A!E!R) {
+  const active = dispatches.get(batch) ?? new Set<string>()
+  dispatches.set(batch, active)
+  return try acquireUseRelease(
+    sync(() => {
+      if (active.has(ref)) return false
+      active.add(ref)
+      return true
+    }),
+    (acquired) => acquired ? Effect.map(run, Option.some) : Effect.succeed(Option.none()),
+    (acquired) => sync(() => { if (acquired) active.delete(ref) }),
+  )
+}
+
+export effect function batchRequestEvidence(input: { wallet: string; current: string; previous: string; legacyKeys: readonly string[] }) {
+  const candidates = new Set([input.current])
+  if (input.previous != "") candidates.add(input.previous)
+  if (input.legacyKeys.length > 0) {
+    const keys = try Keys.Machine
+    const priorOwners = ["console", ...(try keys.get()).keys.filter((key) => key.wallet == input.wallet).map((key) => key.id)]
+    for (const key of input.legacyKeys) {
+      for (const owner of priorOwners) candidates.add(try Effect.try(() => idempotentRef(input.wallet, owner, key)))
+    }
+  }
+  const usage = try Usage.Machine
+  const usageRow = (try usage.get()).rows.find((row) => row.wallet == input.wallet && candidates.has(row.id))
+  if (usageRow != undefined) return { kind: "recorded" as const, reference: usageRow.id }
+  const ledger = try Ledger.Machine
+  const entry = (try ledger.get()).entries.find((row) => row.wallet == input.wallet && candidates.has(row.detail) &&
+    (row.kind == "Reserve" || row.kind == "Release" || row.kind == "Charge"))
+  if (entry != undefined) return { kind: "recorded" as const, reference: entry.detail }
+  const requests = try Requests.Machine
+  const request = (try requests.get()).requests.find((row) => candidates.has(row.ref))
+  if (request != undefined) return { kind: "recorded" as const, reference: request.ref }
+  const operations = try Operations.Machine
+  const journal = try operations.get()
+  const binding = journal.bindings.find((row) => candidates.has(row.reference))
+  if (binding != undefined) return { kind: "recorded" as const, reference: binding.reference }
+  const review = journal.reviews.find((row) => row.wallet == input.wallet && candidates.has(row.reference))
+  if (review != undefined) return { kind: "recorded" as const, reference: review.reference }
+  const pending = journal.metering.filter((row) => row.wallet == input.wallet && candidates.has(row.reference))
+  const metered = pending.find((row) => !Operations.isUnreservedMetering(row))
+  if (metered != undefined) return { kind: "recorded" as const, reference: metered.reference }
+  return pending.length > 0 ? { kind: "pending" as const } : { kind: "absent" as const }
+}

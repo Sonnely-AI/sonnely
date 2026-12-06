@@ -13,10 +13,11 @@ import { mayReadAdminWorkspace } from "./operator-access.vibe"
 import { authenticatedWallet } from "./session.vibe"
 import { bearerTokenHash } from "./credentials.ts"
 import { Fleet } from "../fleet.vibe"
-import { operatorBoundSse } from "../machines.vibe"
+import { fleetMachineReadApi, operatorBoundSse } from "../machines.vibe"
 import { galleryHistoryOn, keepGalleryImage } from "./consumer/gallery-store.vibe"
 import { type StreamFinal, cachedTokens, settleUsageCost, sliceTopResults, multipartInput, validateMultipart, parseSpecialized, specializedInputTokens, specializedRoute, keyStatusPayload, idempotentRef, validIdempotencyKey, modelsPayload, parseChatInput, providerModelsPayload, providerRequestReference, publicUsage, selectChat, sha256, tokenCharge } from "./gateway/providers.ts"
 import { providerConfiguration } from "./gateway/provider-config.vibe"
+import { batchRequestEvidence, withBatchDispatch } from "./gateway/batch-dispatch.vibe"
 import { callChatCandidates, callSpecialized, multipartForm, nearEvidence, phalaEvidence, readChatCompletion } from "./gateway/provider-io.vibe"
 import { chatStream } from "./gateway/chat-stream.vibe"
 import { bindNearBillingId } from "./billing/reconciliation.vibe"
@@ -842,12 +843,6 @@ effect function keyStatus() {
   return try reply({ data: try Effect.try(() => keyStatusPayload(key, now)) })
 }
 
-// spec/app/gateway/batch.md, "Story: Run a resumable batch"
-interface BatchMachine {
-  get(): unknown!!
-  send(event: unknown): unknown!unknown
-}
-
 effect function batchWallet(route: string) {
   const request = try HttpServerRequest.HttpServerRequest
   if (bearerId(request) != "") {
@@ -862,7 +857,7 @@ effect function batchWallet(route: string) {
 
 effect function batchInstance(wallet: string) {
   const fleet = try Fleet
-  return (try fleet.machine("gateway-batch", wallet)) as unknown as BatchMachine
+  return (try fleet.machine("gateway-batch", wallet)) as Batch.Machine.Shape
 }
 
 effect function batchCreate() {
@@ -896,14 +891,18 @@ effect function batchShow() {
 }
 
 effect function batchClear() {
+  const request = try HttpServerRequest.HttpServerRequest
   const owner = try batchWallet("batch")
   if ("refused" in owner) {
     const r = owner.refused as { error: unknown; status: number }
     return try refusalReply(r, "")
   }
   const batch = try batchInstance(owner.wallet)
-  const cleared = batch.send({ type: "clear" }) catch (e) => e
-  if (cleared instanceof Batch.Rejected) return try oops("No batch job is running.", 409)
+  const selection = try Effect.try(() => new URL(request.url, "http://sonnely.local").searchParams.get("job_id"))
+  if (owner.key == undefined && !selection) return try oops("Choose the batch job to clear.", 400)
+  const expected = selection ?? Batch.jobId(try batch.get())
+  const cleared = batch.send({ type: "clear", id: expected }) catch (e) => e
+  if (cleared instanceof Batch.Rejected) return try oops("That batch job is no longer running.", 409)
   return try reply({ ok: true })
 }
 
@@ -916,11 +915,67 @@ effect function batchInterrupt() {
     return try refusalReply(r, "")
   }
   const raw = request.json catch () => undefined
-  const customId = typeof raw == "object" && raw != null && "customId" in raw && typeof raw.customId == "string" ? raw.customId : ""
+  const selected = typeof raw == "object" && raw != null ? raw as { customId?: unknown; jobId?: unknown; attempt?: unknown } : undefined
+  const customId = typeof selected?.customId == "string" ? selected.customId : ""
   const batch = try batchInstance(owner.wallet)
-  const cut = batch.send({ type: "interrupt", customId }) catch (e) => e
+  const state = try batch.get()
+  const jobId = typeof selected?.jobId == "string" ? selected.jobId : Batch.jobId(state)
+  const attempt = typeof selected?.attempt == "string" ? selected.attempt : state.tag == "Running" ? state.job.attempt : ""
+  const cut = batch.send({ type: "interrupt", id: jobId, customId, attempt }) catch (e) => e
   if (cut instanceof Batch.Rejected) return try oops("That row is not in flight.", 409)
   return try reply({ ok: true })
+}
+
+function batchVerdict(status: number, hasReference: boolean): Batch.RowStatus {
+  if (status == 200) return "Succeeded"
+  if (hasReference) return "Review"
+  if ([401, 402, 403, 429].includes(status)) return "Blocked"
+  if (status == 409) return "Review"
+  if ([400, 404, 413, 415, 422, 503].includes(status)) return "Failed"
+  return status >= 500 ? "Review" : "Failed"
+}
+
+interface BatchDispatch {
+  batch: Batch.Machine.Shape
+  wallet: string
+  key: WorkspaceKeys.Key | undefined
+  jobId: string
+  rowIndex: number
+  checkpoint: string
+  idempotency: string
+  reference: string
+  raw: unknown
+}
+
+effect function dispatchBatchRow(input: BatchDispatch) {
+  const { batch, wallet, jobId, rowIndex, reference } = input
+  const state = try batch.get()
+  if (state.tag != "Running" || state.job.id != jobId) return try inferenceFailure("The batch job has changed.", 409, "")
+  const row = state.job.rows[rowIndex]
+  if (row == undefined) return try inferenceFailure("The batch checkpoint does not name a row of the server-owned job.", 409, "")
+  const { customId } = row
+  if (state.job.inFlight != "" && state.job.inFlight != customId) return try inferenceFailure("Another batch row is still in flight.", 409, "")
+  const evidence = try batchRequestEvidence({
+    wallet, current: reference, previous: row.reference,
+    legacyKeys: state.job.legacy ? [input.checkpoint, input.idempotency] : [],
+  })
+  const known = evidence.kind == "recorded" ? evidence.reference : ""
+  if (Batch.terminal(row.status)) return try inferenceFailure("The batch row has already reached a verdict.", 409, known)
+  if (evidence.kind == "pending") return try inferenceFailure("An earlier batch attempt is waiting for recovery.", 409, "")
+  if (row.status == "Sending") {
+    const cut = batch.send({ type: "interrupt", id: jobId, customId, attempt: state.job.attempt }) catch (e) => e
+    if (cut instanceof Batch.Rejected) return try inferenceFailure("The batch attempt has changed.", 409, "")
+  }
+  const attempt = try Effect.try(newRef)
+  const at = try Clock.currentTimeMillis
+  const started = batch.send({ type: "begin", id: jobId, customId, at, attempt, reference: known || reference }) catch (e) => e
+  if (started instanceof Batch.Rejected) return try inferenceFailure("The batch row is not ready to send.", 409, "")
+  const served = known == ""
+    ? try inferChat(input.raw, input.key, wallet, reference, false, "BatchChatCompletions")
+    : try inferenceFailure("An earlier batch attempt recorded this request. Check Request logs.", 409, known)
+  const verdict = batchVerdict(served.status, served.headers["x-sonnely-request-id"] != undefined)
+  batch.send({ type: "resolve", id: jobId, customId, attempt, verdict }) catch () => undefined
+  return served
 }
 
 effect function batchChat() {
@@ -944,8 +999,18 @@ effect function batchChat() {
   if (!/^batch:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}:\d+$/i.test(idempotency)) {
     return try inferenceFailure("Use Idempotency-Key batch:<uuidv4>:<row index>.", 400, "")
   }
-  const ref = try Effect.try(() => idempotentRef(owner.wallet, owner.key?.id ?? "console", idempotency))
-  return try inferChat(raw, owner.key, owner.wallet, ref, false, "BatchChatCompletions")
+  const parts = idempotency.split(":")
+  const jobId = parts[1] ?? ""
+  const rowIndex = Number(parts[2] ?? "-1")
+  if (!Number.isSafeInteger(rowIndex) || rowIndex < 0) return try oops("The batch row index is invalid.", 400)
+  const checkpoint = "batch:" + jobId + ":" + rowIndex
+  const reference = try Effect.try(() => idempotentRef(owner.wallet, "batch", checkpoint))
+  const batch = try batchInstance(owner.wallet)
+  const served = try withBatchDispatch(batch, reference, dispatchBatchRow({
+    batch, wallet: owner.wallet, key: owner.key, jobId, rowIndex, checkpoint, idempotency, reference, raw,
+  }))
+  if (Option.isSome(served)) return served.value
+  return try inferenceFailure("That batch row is still in flight.", 409, "")
 }
 
 effect function gone() {
@@ -984,6 +1049,7 @@ export const gatewayApi = Layer.unwrap(effect {
     HttpRouter.add("GET", "/api/sonnely/batch", batchShow()),
     HttpRouter.add("DELETE", "/api/sonnely/batch", batchClear()),
     HttpRouter.add("POST", "/api/sonnely/batch/interrupt", provideService(batchInterrupt(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
+    fleetMachineReadApi("gateway-batch"),
     HttpRouter.add("POST", "/api/sonnely/batch/chat", provideService(batchChat(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
     HttpRouter.add("GET", "/api/v1/*", gone()),
     HttpRouter.add("POST", "/api/v1/*", gone()),
