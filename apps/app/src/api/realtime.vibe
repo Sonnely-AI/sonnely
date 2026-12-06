@@ -11,6 +11,7 @@ import { providerConfiguration } from "./gateway/provider-config.vibe"
 import { openRealtimeUpstream } from "./gateway/provider-io.vibe"
 import { realtimeRoute } from "./gateway/providers.ts"
 import { parseRealtimeClientFrame, parseRealtimeProviderFrame, realtimeClientMessage } from "./gateway/realtime.ts"
+import { termsAccepted, termsRequiredMessage } from "./terms.vibe"
 
 const noStore = { "cache-control": "no-store" }
 
@@ -238,8 +239,8 @@ effect function serveRealtime(
   providerAt: number,
   session: ConsoleSession | undefined,
 ) {
-  provide Realtime.machine() {
-    const realtimeMachine = try Realtime.Machine
+  provide realtimeMachine {
+    const machineService = try Realtime.Machine
     let meterSettled = false
     return try ensuring(effect {
       const run = try runRealtimeBridge(clientSocket, upstreamSocket, ref, servedKey(key, wallet), model, reserve, session)
@@ -297,7 +298,7 @@ effect function serveRealtime(
       return try emptyResponse()
     }, effect {
       if (!meterSettled) {
-        const state = try realtimeMachine.get()
+        const state = try machineService.get()
         if (state.committed) {
           const providerMs = (try Clock.currentTimeMillis) - providerAt
           try settleMeter(meter, 0, 0, -1, Realtime.proportionalCost(reserve, state.audioBytes), providerMs)
@@ -338,6 +339,7 @@ export effect function realtime() {
   }
 
   const owner = key?.wallet ?? session?.wallet ?? ""
+  if (!(try termsAccepted(owner))) return try oops(termsRequiredMessage, 403)
   const config = try providerConfiguration()
   const selectedResult = try Effect.try(() => realtimeRoute(model, config))
   if (!selectedResult.ok) return try oops(selectedResult.message, selectedResult.status)
@@ -371,6 +373,18 @@ export effect function realtime() {
     (socket) => Effect.sync(() => socket.close(1000)),
   ))
   return try serveRealtime(clientSocket, upstreamSocket, ref, key, owner, model, selection.reserve, meter, providerAt, session)
+}
+
+export const realtimeMachine = Realtime.machine()
+
+export effect function dispatchRealtime(input: unknown) {
+  const machine = try Realtime.Machine
+  return try machine.receive(input)
+}
+
+export effect function observeRealtime() {
+  const machine = try Realtime.Machine
+  return try machine.get()
 }
 
 export const realtimeApi = Layer.unwrap(effect {

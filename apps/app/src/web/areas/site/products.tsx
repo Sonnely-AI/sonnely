@@ -433,8 +433,8 @@ function Inference() {
         <div className={inferenceCopy} data-inference="copy">
           <p>
             Usage groups your workspace’s settled requests by model or UTC day: spend, tokens and
-            request counts over the date range you choose. Export up to 100 settled requests as a
-            batch for your own analytics, or download the loaded rows as CSV.
+            request counts over the date range you choose. Export every settled request in that range
+            as a batch for your own analytics, or download the loaded rows as CSV.
           </p>
         </div>
         <FactCard

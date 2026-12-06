@@ -3,6 +3,18 @@ import { HttpRouter, HttpServer } from "effect/http";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { docsApi } from "../src/api/docs.vibe";
+import { apiEndpoints } from "../gen/app__docs.ts";
+import { batchEndpointRoutes, inferenceEndpointRoutes } from "../gen/app__keys.ts";
+import {
+  browserRouteReferences,
+  duplicateInventoryRoutes,
+  inventoryRoutes,
+  referenceMatchesInventory,
+  routeInventory,
+  scannedServerRouteDuplicates,
+  scannedServerRoutes,
+  unresolvedServerRouteExpressions,
+} from "./route-inventory.ts";
 
 function makeDocsApi() {
   const scheduler = Layer.succeed(Scheduler.Scheduler, new Scheduler.MixedScheduler("sync"));
@@ -23,7 +35,7 @@ describe("GET /api/openapi", () => {
       expect(response.headers.get("content-type")).toContain("application/json");
       const document = z.object({
         openapi: z.string(),
-        paths: z.record(z.string(), z.unknown()),
+        paths: z.record(z.string(), z.record(z.string(), z.unknown())),
         components: z.object({ schemas: z.record(z.string(), z.unknown()) }),
       }).parse(await response.json());
       expect(document.openapi).toBe("3.1.0");
@@ -71,8 +83,52 @@ describe("GET /api/openapi", () => {
       });
       expect(document.components.schemas.KeyStatus).toHaveProperty("properties.data.required",
         expect.arrayContaining(["name", "expires_at_ms", "daily", "lifetime"]));
+
+      const methods = new Set(["get", "post", "put", "patch", "delete"]);
+      const documentedRoutes = Object.entries(document.paths).flatMap(([path, operations]) =>
+        Object.keys(operations)
+          .filter((method) => methods.has(method))
+          .map((method) => ({ method: method.toUpperCase(), path })),
+      );
+      const publicRoutes = routeInventory
+        .filter(({ surface }) => surface === "public-api")
+        .map(({ method, path }) => ({ method, path }))
+        .sort((a, b) => `${a.method} ${a.path}`.localeCompare(`${b.method} ${b.path}`));
+      expect(documentedRoutes.sort((a, b) => `${a.method} ${a.path}`.localeCompare(`${b.method} ${b.path}`))).toEqual(publicRoutes);
+
+      const openApiRows = new Set(documentedRoutes.map(({ method, path }) => `${method} ${path}`));
+      const referenceRows = apiEndpoints.map(({ method, path }) => `${method} /api/sonnely/v1${path}`);
+      expect(new Set(referenceRows).size).toBe(referenceRows.length);
+      expect(referenceRows.filter((row) => !openApiRows.has(row))).toEqual([]);
+
+      const publicPaths = new Set(routeInventory.filter(({ surface }) => surface === "public-api").map(({ path }) => path));
+      const inferenceRoutes = [...publicPaths]
+        .filter((path) => path.startsWith("/api/sonnely/v1/"))
+        .map((path) => path.slice("/api/sonnely/v1/".length))
+        .filter((path) => !["models", "provider-models", "key"].includes(path))
+        .sort();
+      const batchRoutes = [...new Set([...publicPaths]
+        .filter((path) => path.startsWith("/api/sonnely/batch"))
+        .map((path) => path.slice("/api/sonnely/".length)))].sort();
+      expect(inferenceRoutes).toEqual([...inferenceEndpointRoutes].sort());
+      expect(batchRoutes).toEqual([...batchEndpointRoutes].sort());
     } finally {
       await app.dispose();
     }
+  });
+});
+
+describe("server route inventory", () => {
+  // spec/app/docs/index.md, "Every endpoint the reference lists is documented"
+  it("matches the registered server routes exactly", () => {
+    expect(duplicateInventoryRoutes()).toEqual([]);
+    expect(scannedServerRouteDuplicates()).toEqual([]);
+    expect(unresolvedServerRouteExpressions()).toEqual([]);
+    expect(scannedServerRoutes()).toEqual(inventoryRoutes());
+  });
+
+  // spec/app/docs/index.md, "Every endpoint the reference lists is documented"
+  it("keeps every browser API reference on a registered route", () => {
+    expect(browserRouteReferences().filter((reference) => !referenceMatchesInventory(reference))).toEqual([]);
   });
 });

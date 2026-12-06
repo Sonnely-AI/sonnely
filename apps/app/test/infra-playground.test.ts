@@ -18,9 +18,11 @@ import * as Usage from "../gen/app__usage.effect.vibe";
 import { consoleApi } from "../src/api/console.vibe";
 import { consumerVideoApi } from "../src/api/consumer/video.vibe";
 import { consumerGalleryApi } from "../src/api/consumer/gallery.vibe";
+import { heldReviewApi, reviewLock } from "../src/api/billing/reviews.vibe";
 import { fleetLive } from "../src/fleet.vibe";
 import { sessionDigest } from "../src/api/session/signin.ts";
 import { store } from "../src/serve.vibe";
+import { termsRequiredMessage } from "../src/api/terms.vibe";
 
 const wallet = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
 const token = "playground-session-token";
@@ -29,6 +31,23 @@ const anotherToken = "another-playground-session-token";
 const renewedToken = "renewed-playground-session-token";
 const chatModel = "deepseek-ai/DeepSeek-V4.1-Flash-1017";
 const cleanups: Array<() => void | Promise<void>> = [];
+
+function writeAcceptedTerms(dir: string) {
+  writeFileSync(join(dir, "playground-crm"), JSON.stringify({
+    ...Crm.initial,
+    profiles: [wallet, anotherWallet].map((address) => ({
+      wallet: address,
+      name: "",
+      username: "",
+      joined: 1,
+      onboarding: "later",
+      termsVersion: Crm.termsVersion,
+      termsAcceptedAt: 1,
+      inviter: "",
+      updatedAt: 1,
+    })),
+  }));
+}
 
 function prepareApp(seed?: (dir: string) => void) {
   const dir = mkdtempSync(join(process.cwd(), ".tmp-playground-"));
@@ -41,6 +60,7 @@ function prepareApp(seed?: (dir: string) => void) {
       { digest: sessionDigest(renewedToken), nonce: "renewed-nonce", wallet, createdAt: Date.now(), expiresAt: Date.now() + 60_000, state: "LoginActive" },
     ],
   }));
+  writeAcceptedTerms(dir);
   seed?.(dir);
   return dir;
 }
@@ -55,6 +75,7 @@ function openApp(dir: string, providerFetch: typeof fetch = globalThis.fetch) {
       Ledger.stored("playground-ledger"),
       Usage.stored("playground-usage"),
       Reconciliation.stored("billing-provider-reconciliation"),
+      reviewLock,
       Requests.stored("playground-requests"),
       Admin.stored("playground-admin"),
       Crm.stored("playground-crm"),
@@ -63,7 +84,7 @@ function openApp(dir: string, providerFetch: typeof fetch = globalThis.fetch) {
     ),
     Layer.merge(store(dir), Layer.succeed(FetchHttpClient.Fetch, providerFetch)),
   );
-  const appLayer = Layer.provideMerge(Layer.mergeAll(consoleApi, consumerVideoApi, consumerGalleryApi), state).pipe(
+  const appLayer = Layer.provideMerge(Layer.mergeAll(consoleApi, consumerVideoApi, consumerGalleryApi, heldReviewApi), state).pipe(
     Layer.provide(HttpServer.layerServices),
     Layer.provideMerge(scheduler),
     Layer.provideMerge(ConfigProvider.layer(ConfigProvider.fromEnv())),
@@ -98,8 +119,8 @@ function seedPlainChat(dir: string, plain: boolean) {
   }));
 }
 
-function postChat(handler: (request: Request) => Promise<Response>, path: "reply" | "stream") {
-  return handler(new Request("http://localhost/api/console/chat/" + path, {
+function postChat(handler: (request: Request) => Promise<Response>) {
+  return handler(new Request("http://localhost/api/console/chat/stream", {
     method: "POST",
     headers: { "content-type": "application/json", cookie: "sonnely_session=" + token, "x-sonnely-chat-session": sessionDigest(token) },
     body: JSON.stringify({ id: "thread-plain", model: chatModel }),
@@ -115,6 +136,21 @@ afterEach(async () => {
 });
 
 describe("playground inference honesty", () => {
+  it("refuses console inference until the current terms are accepted", async () => {
+    const refusedHandler = makeApp((dir) => {
+      seedPlainChat(dir, true);
+      writeFileSync(join(dir, "playground-crm"), JSON.stringify({ ...Crm.initial }));
+    });
+    const refused = await postChat(refusedHandler);
+    const refusal = await refused.json() as { error?: string };
+    expect({ status: refused.status, error: refusal.error }).toEqual({ status: 403, error: termsRequiredMessage });
+
+    const acceptedHandler = makeApp((dir) => seedPlainChat(dir, true));
+    const accepted = await postChat(acceptedHandler);
+    const body = await accepted.text();
+    expect({ status: accepted.status, served: body.includes("data:") }).toEqual({ status: 200, served: true });
+  });
+
   it("serves the deterministic staged answer outside production", async () => {
     const handler = makeApp();
     const response = await postEmbeddings(handler);
@@ -169,21 +205,17 @@ describe("playground inference honesty", () => {
     const observations = [];
     for (const plain of [true, false]) {
       const handler = makeApp((dir) => seedPlainChat(dir, plain));
-      for (const path of ["reply", "stream"] as const) {
-        calls.length = 0;
-        const response = await postChat(handler, path);
-        if (path === "stream") await response.text();
-        const sent = calls[0]?.messages ?? [];
-        observations.push({ plain, path, status: response.status, first: sent[0], count: sent.length });
-      }
+      calls.length = 0;
+      const response = await postChat(handler);
+      await response.text();
+      const sent = calls[0]?.messages ?? [];
+      observations.push({ plain, status: response.status, stream: calls[0]?.stream, first: sent[0], count: sent.length });
     }
     const system = { role: "system", content: "Answer in concise, clear language." };
     const user = { role: "user", content: "hello" };
     expect(observations).toEqual([
-      { plain: true, path: "reply", status: 200, first: system, count: 2 },
-      { plain: true, path: "stream", status: 200, first: system, count: 2 },
-      { plain: false, path: "reply", status: 200, first: user, count: 1 },
-      { plain: false, path: "stream", status: 200, first: user, count: 1 },
+      { plain: true, status: 200, stream: true, first: system, count: 2 },
+      { plain: false, status: 200, stream: true, first: user, count: 1 },
     ]);
   });
 
@@ -212,14 +244,14 @@ describe("playground inference honesty", () => {
       { role: "assistant", content: "first ephemeral answer" },
       { role: "user", content: "follow-up question" },
     ];
-    const requestChat = (route: "reply" | "stream", digest?: string) => handler(new Request("http://localhost/api/console/chat/" + route, {
+    const requestChat = (digest?: string) => handler(new Request("http://localhost/api/console/chat/stream", {
       method: "POST",
       headers: { "content-type": "application/json", cookie: "sonnely_session=" + token, ...(digest ? { "x-sonnely-chat-session": digest } : {}) },
       body: JSON.stringify({ id: "ephemeral-thread", model: chatModel, messages: inline }),
     }));
-    const stale = await requestChat("stream", sessionDigest("different-login"));
-    const missing = await requestChat("reply");
-    const response = await requestChat("stream", sessionDigest(token));
+    const stale = await requestChat(sessionDigest("different-login"));
+    const missing = await requestChat();
+    const response = await requestChat(sessionDigest(token));
     await response.text();
     const machine = await handler(new Request("http://localhost/api/machines/console__chat", {
       headers: { cookie: "sonnely_session=" + token },
@@ -244,30 +276,28 @@ describe("playground inference honesty", () => {
   it("refuses a malformed inline conversation instead of guessing at it", async () => {
     process.env.NEAR_AI_API_KEY = "test-provider-key";
     const handler = makeApp();
-    for (const route of ["reply", "stream"]) {
-      const post = (body: unknown) => handler(new Request("http://localhost/api/console/chat/" + route, {
-        method: "POST",
-        headers: { "content-type": "application/json", cookie: "sonnely_session=" + token, "x-sonnely-chat-session": sessionDigest(token) },
-        body: JSON.stringify(body),
-      }));
-      const wrongId = await post({ id: 123, model: chatModel });
-      const malformed = await post({ id: "ephemeral-thread", model: chatModel, messages: [{ role: "user", content: "" }] });
-      const unanswered = await post({
-        id: "ephemeral-thread", model: chatModel,
-        messages: [{ role: "user", content: "hi" }, { role: "assistant", content: "answered" }],
-      });
-      expect({
-        status: [wrongId.status, malformed.status, unanswered.status],
-        body: await Promise.all([wrongId.json(), malformed.json(), unanswered.json()]),
-      }).toEqual({
-        status: [400, 400, 409],
-        body: [
-          { error: "send {id, model}" },
-          { error: "send well-formed messages" },
-          { error: "There is no pending user message to answer." },
-        ],
-      });
-    }
+    const post = (body: unknown) => handler(new Request("http://localhost/api/console/chat/stream", {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: "sonnely_session=" + token, "x-sonnely-chat-session": sessionDigest(token) },
+      body: JSON.stringify(body),
+    }));
+    const wrongId = await post({ id: 123, model: chatModel });
+    const malformed = await post({ id: "ephemeral-thread", model: chatModel, messages: [{ role: "user", content: "" }] });
+    const unanswered = await post({
+      id: "ephemeral-thread", model: chatModel,
+      messages: [{ role: "user", content: "hi" }, { role: "assistant", content: "answered" }],
+    });
+    expect({
+      status: [wrongId.status, malformed.status, unanswered.status],
+      body: await Promise.all([wrongId.json(), malformed.json(), unanswered.json()]),
+    }).toEqual({
+      status: [400, 400, 409],
+      body: [
+        { error: "send {id, model}" },
+        { error: "send well-formed messages" },
+        { error: "There is no pending user message to answer." },
+      ],
+    });
   });
 });
 
@@ -311,6 +341,20 @@ const videoState = z.strictObject({
   startedAt: z.number().optional(),
 });
 
+const heldCreditQueue = z.object({
+  held: z.array(z.object({
+    id: z.string(), wallet: z.string(), model: z.string().optional(), created: z.number(), cost: z.number(),
+    status: z.enum(["pending", "unreported"]), providerRequest: z.string().optional(),
+    kind: z.enum(["usage", "video"]), videoRef: z.string().optional(),
+  })),
+});
+
+async function heldRows(handler: (request: Request) => Promise<Response>) {
+  const response = await handler(playgroundRequest("/api/admin/held-credit", { session: anotherToken }));
+  expect(response.status).toBe(200);
+  return heldCreditQueue.parse(await response.json()).held.map(({ created: _created, ...row }) => row);
+}
+
 type RequestOptions = { session?: string; body?: unknown; range?: string; idempotencyKey?: string; chatDigest?: string };
 
 function playgroundRequest(path: string, { session = token, body, range, idempotencyKey, chatDigest }: RequestOptions = {}) {
@@ -352,19 +396,14 @@ function seedPlaygroundCredit(dir: string) {
     balance: fundedBalance,
     entries: [{ wallet, kind: "Credit", detail: "seed", amount: fundedBalance }],
   }));
-  writeFileSync(join(dir, "playground-crm"), JSON.stringify({
-    ...Crm.initial,
-    profiles: [wallet, anotherWallet].map((address) => ({
-      wallet: address,
-      name: "",
-      username: "",
-      joined: 1,
-      onboarding: "completed",
-      termsVersion: Crm.termsVersion,
-      termsAcceptedAt: 1,
-      inviter: "",
-      updatedAt: 1,
-    })),
+  writeAcceptedTerms(dir);
+}
+
+function seedPlaygroundCreditAndAdmin(dir: string) {
+  seedPlaygroundCredit(dir);
+  writeFileSync(join(dir, "playground-admin"), JSON.stringify({
+    ...Admin.initial,
+    ops: { roster: [{ wallet: anotherWallet, role: "Admin" }] },
   }));
 }
 
@@ -770,7 +809,7 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
     },
   ])("preserves the wallet credit rules for $scenario", async ({ result, stage, balance, entries }) => {
     const provider = stubVideoProvider({ result });
-    const dir = prepareApp(seedPlaygroundCredit);
+    const dir = prepareApp(seedPlaygroundCreditAndAdmin);
     const app = openApp(dir, provider.fetch);
     cleanups.push(() => app.dispose());
     await confirmVideoAge(app.handler);
@@ -794,18 +833,17 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
       upstream: [nuretaQuoteCall, nuretaCreateCall, { url: provider.taskUrl, method: "GET", authorization: nuretaAuthorization }],
       ledger: { balance, entries },
     });
+    if (stage === "review") {
+      expect(await heldRows(app.handler)).toEqual([
+        { id: "consumer-video:" + wallet + ":" + ref, wallet, cost: acceptedPrice, providerRequest: "cgt-20261130-video-test", status: "pending", kind: "video", videoRef: ref },
+      ]);
+    }
   });
 
   // spec/app/billing/index.md, "Story: Record a held-credit decision"
   it("holds an uncertain submission and releases it once after an authorized review", async () => {
     const provider = stubVideoProvider({ ambiguousSubmission: true });
-    const dir = prepareApp((dir) => {
-      seedPlaygroundCredit(dir);
-      writeFileSync(join(dir, "playground-admin"), JSON.stringify({
-        ...Admin.initial,
-        ops: { roster: [{ wallet: anotherWallet, role: "Admin" }] },
-      }));
-    });
+    const dir = prepareApp(seedPlaygroundCreditAndAdmin);
     const app = openApp(dir, provider.fetch);
     cleanups.push(() => app.dispose());
     await confirmVideoAge(app.handler);
@@ -830,6 +868,10 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
       ledger: { balance: fundedBalance - acceptedPrice, entries: [{ wallet, kind: "Reserve", amount: acceptedPrice }] },
     });
 
+    expect(await heldRows(app.handler)).toEqual([
+      { id: "consumer-video:" + wallet + ":" + ref, wallet, cost: acceptedPrice, status: "pending", kind: "video", videoRef: ref },
+    ]);
+
     const providerEvidence = "The provider billing report contains no charge for this clip.";
     const release = (session: string, evidence = providerEvidence) => app.handler(playgroundRequest(
       "/api/admin/consumer-video/review",
@@ -840,6 +882,7 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
     const duplicate = await release(anotherToken);
     const conflict = await release(anotherToken, "This is a different decision.");
     const ended = await videoRequest(app.handler, "/jobs/" + ref);
+    const releasedHeld = await heldRows(app.handler);
     const audit = Reconciliation.parseState(JSON.parse(readFileSync(join(dir, "billing-provider-reconciliation"), "utf8")));
     expect({
       resolutions: [denied.status, released.status, duplicate.status, conflict.status],
@@ -847,6 +890,7 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
       ledger: readPlaygroundLedger(dir),
       audit: audit?.reviews.map(({ operator, evidence, held, charged }) => ({ operator, evidence, held, charged })),
       applied: audit?.appliedReviews,
+      releasedHeld,
     }).toEqual({
       resolutions: [403, 200, 200, 409],
       ended: { ref, stage: "failed" },
@@ -859,6 +903,7 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
       },
       audit: [{ operator: anotherWallet, evidence: providerEvidence, held: acceptedPrice, charged: 0 }],
       applied: [audit?.reviews[0]?.reference],
+      releasedHeld: [],
     });
   });
 });

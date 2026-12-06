@@ -9,26 +9,26 @@ import * as Usage from "../../gen/app__usage.effect.vibe"
 import * as Teams from "../../gen/app__teams.effect.vibe"
 import * as Admin from "../../gen/app__admin.effect.vibe"
 import * as Referrals from "../../gen/app__admin__referrals.effect.vibe"
+import { mayReadAdminWorkspace } from "./operator-access.vibe"
 import { authenticatedWallet } from "./session.vibe"
+import { bearerTokenHash } from "./credentials.ts"
 import { Fleet } from "../fleet.vibe"
-import { listedOperator, operatorBoundSse } from "../machines.vibe"
+import { operatorBoundSse } from "../machines.vibe"
 import { galleryHistoryOn, keepGalleryImage } from "./consumer/gallery-store.vibe"
 import { type StreamFinal, cachedTokens, settleUsageCost, sliceTopResults, multipartInput, validateMultipart, parseSpecialized, specializedInputTokens, specializedRoute, keyStatusPayload, idempotentRef, validIdempotencyKey, modelsPayload, parseChatInput, providerModelsPayload, providerRequestReference, publicUsage, selectChat, sha256, tokenCharge } from "./gateway/providers.ts"
 import { providerConfiguration } from "./gateway/provider-config.vibe"
 import { callChatCandidates, callSpecialized, multipartForm, nearEvidence, phalaEvidence, readChatCompletion } from "./gateway/provider-io.vibe"
 import { chatStream } from "./gateway/chat-stream.vibe"
 import { bindNearBillingId } from "./billing/reconciliation.vibe"
+import { termsAccepted, termsRequiredMessage } from "./terms.vibe"
 
 module node {
-  import { createHash, randomUUID } from "node:crypto"
-  export function hashToken(token: string) {
-    return createHash("sha256").update(token).digest("hex")
-  }
+  import { randomUUID } from "node:crypto"
   export function newRef() {
     return randomUUID()
   }
 }
-import { hashToken, newRef } from node
+import { newRef } from node
 
 export { newRef }
 
@@ -51,7 +51,7 @@ effect function refusalReply(refused: { error: unknown; status: number }, ref: s
 
 function bearerId(request: { headers: Record<string, string | undefined> }): string {
   const auth = request.headers["authorization"] ?? ""
-  return auth.startsWith("Bearer ") ? hashToken(auth.slice(7)) : ""
+  return auth.startsWith("Bearer ") ? bearerTokenHash(auth.slice(7)) : ""
 }
 
 // spec/app/admin/index.md, "Only an active account can be suspended"
@@ -88,6 +88,9 @@ export effect function bearerKey(route: string) {
 effect function authorized(endpoint: Requests.Endpoint, model: string, route: string) {
   const auth = try bearerKey(route)
   if ("refused" in auth) return auth
+  if (!(try termsAccepted(auth.key.wallet))) {
+    return { refused: { error: { message: termsRequiredMessage, type: "invalid_request_error" }, status: 403 } }
+  }
   if (!Requests.registered(endpoint, model)) {
     return { refused: { error: { message: "Choose a model from the catalog.", type: "invalid_request_error" }, status: 404 } }
   }
@@ -538,7 +541,7 @@ effect function operatorRequired() {
   const wallet = try authenticatedWallet()
   if (wallet == "") return ""
   const admin = try Admin.Machine
-  return listedOperator(try admin.get(), wallet) ? wallet : ""
+  return mayReadAdminWorkspace(try admin.get(), wallet) ? wallet : ""
 }
 
 effect function getState(m: ReadMachine) {
@@ -905,7 +908,7 @@ export const gatewayApi = Layer.unwrap(effect {
   const requests = try Requests.Machine
   return Layer.mergeAll(
     HttpRouter.add("GET", "/api/machines/gateway-requests", getState(requests)),
-    HttpRouter.add("GET", "/api/machines/gateway-requests/stream", operatorBoundSse(requests.changes, listedOperator)),
+    HttpRouter.add("GET", "/api/machines/gateway-requests/stream", operatorBoundSse(requests.changes, mayReadAdminWorkspace)),
     HttpRouter.add("GET", "/api/sonnely/v1/models", listModels()),
     HttpRouter.add("GET", "/api/sonnely/v1/provider-models", providerModels()),
     HttpRouter.add("GET", "/api/sonnely/v1/key", keyStatus()),

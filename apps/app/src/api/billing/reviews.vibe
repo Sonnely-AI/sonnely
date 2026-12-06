@@ -9,6 +9,7 @@ import * as Teams from "../../../gen/app__teams.effect.vibe"
 import * as Usage from "../../../gen/app__usage.effect.vibe"
 import * as Keys from "../../../gen/app__keys.effect.vibe"
 import { operatorWithRoles, recentAdministrator } from "../admin.vibe"
+import { videosNeedingReview } from "../consumer/video.vibe"
 
 export service ReviewLock: Semaphore.Semaphore {
   static readonly key = "@repo/app/billing/ReviewLock"
@@ -127,15 +128,17 @@ effect function queue() {
   const state = try operations.get()
   const now = try Clock.currentTimeMillis
   const bindings = new Map(state.bindings.map(binding => [binding.reference, binding.inferenceId] as const))
-  const held = (try usage.get()).rows
+  const usageHeld = (try usage.get()).rows
     .filter(row => Usage.heldCreditMayBeReviewed(row, now))
-    .sort((left, right) => left.time - right.time)
-    .slice(0, 25)
     .map(row => ({
       id: row.id, wallet: row.wallet, model: row.model, created: row.time, cost: row.cost,
-      status: row.status == "Pending" ? "pending" : "unreported",
-      providerRequest: bindings.get(row.id),
+      status: row.status == "Pending" ? "pending" as const : "unreported" as const,
+      providerRequest: bindings.get(row.id), kind: "usage" as const,
     }))
+  const videoHeld = try videosNeedingReview()
+  const held = [...usageHeld, ...videoHeld]
+    .sort((left, right) => left.created - right.created)
+    .slice(0, 25)
   const recent = state.reviews
     .filter(review => state.appliedReviews.includes(review.reference))
     .slice(-10)
