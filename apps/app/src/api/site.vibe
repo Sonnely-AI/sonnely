@@ -2,16 +2,29 @@
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import { FetchHttpClient, HttpClient } from "effect/http"
 import * as Admin from "../../gen/app__admin.effect.vibe"
-import { Machine, machine } from "../../gen/app__site.effect.vibe"
-import type { Checks, Probe } from "../../gen/app__site.ts"
+import { Machine, NotAnEvent, Rejected, decodeState, initial, machineOver } from "../../gen/app__site.effect.vibe"
+import type { Board, Checks, Probe } from "../../gen/app__site.ts"
 import { machineRegistration, sseResponse } from "../machines.vibe"
 import { authenticatedWallet } from "./session.vibe"
+import { mayReadAdminWorkspace, operatorRoleOf } from "./operator-access.vibe"
 
 interface ProviderProbe {
   provider: string
   label: string
   url: string
   keyEnv: string
+}
+
+schema OpenIncidentInput {
+  id: string
+  title: string
+  text: string
+}
+
+schema UpdateIncidentInput {
+  id: string
+  status: string
+  text: string
 }
 
 const providerProbes: ProviderProbe[] = [
@@ -21,6 +34,9 @@ const providerProbes: ProviderProbe[] = [
 ]
 
 const noStore = { "cache-control": "no-store" }
+const incidentKey = "site-incidents"
+
+error InvalidIncidentHistory { cause: unknown }
 
 function setting(name: string) {
   return Config.withDefault(Config.String(name), "")
@@ -64,12 +80,8 @@ effect function check(client: HttpClient.HttpClient) {
   return found
 }
 
-effect function getState(m: Machine.Shape) {
-  return try HttpServerResponse.json(try m.get(), { headers: noStore })
-}
-
-effect function getStream(m: Machine.Shape) {
-  return sseResponse(m.changes)
+effect function getState<T>(machine: Machine.Shape, project: (board: Board) => T) {
+  return try HttpServerResponse.json(project(try machine.get()), { headers: noStore })
 }
 
 effect function reportOnce(m: Machine.Shape, client: HttpClient.HttpClient) {
@@ -84,18 +96,71 @@ effect function probeLoop(m: Machine.Shape, client: HttpClient.HttpClient) {
   }
 }
 
+// spec/app/admin/operators.md, "Operator roles"
+effect function incidentAccess(admin: Admin.Machine.Shape) {
+  const wallet = try authenticatedWallet()
+  if (wallet == "") {
+    return try HttpServerResponse.json({ ok: false, error: "sign in required" }, { status: 401, headers: noStore })
+  }
+  if (!mayReadAdminWorkspace(try admin.get(), wallet)) {
+    return try HttpServerResponse.json({ ok: false, error: "admin access required" }, { status: 403, headers: noStore })
+  }
+}
+
+// spec/app/site/index.md, "An incident opens once with a title and first update"
+effect function postOpenIncident(machine: Machine.Shape, admin: Admin.Machine.Shape) {
+  const request = try HttpServerRequest.HttpServerRequest
+  if (!request.headers["content-type"]?.startsWith("application/json")) {
+    return try HttpServerResponse.json({ ok: false, error: "Send application/json." }, { status: 415, headers: noStore })
+  }
+  const access = try incidentAccess(admin)
+  if (access !== undefined) return access
+  const input = HttpServerRequest.schemaBodyJson(OpenIncidentInput) catch () => undefined
+  if (input == undefined) return try HttpServerResponse.json({ ok: false, error: "An incident id, title, and public update are required." }, { status: 400, headers: noStore })
+  const id = input.id.trim()
+  const title = input.title.trim()
+  const text = input.text.trim()
+  if (id == "" || title == "" || text == "") {
+    return try HttpServerResponse.json({ ok: false, error: "An incident id, title, and public update are required." }, { status: 400, headers: noStore })
+  }
+  const sent = machine.receive({ type: "openIncident", id, title, text, at: try Clock.currentTimeMillis }) catch (error) => error
+  if (sent instanceof NotAnEvent) return try HttpServerResponse.json({ ok: false, error: "The incident input was invalid." }, { status: 400, headers: noStore })
+  if (sent instanceof Rejected) return try HttpServerResponse.json({ ok: false, error: "An incident with this id already exists." }, { status: 409, headers: noStore })
+  return try HttpServerResponse.json({ ok: true, state: sent.history }, { headers: noStore })
+}
+
+// spec/app/site/index.md, "Updates append in time order and a resolved incident stays closed"
+effect function postUpdateIncident(machine: Machine.Shape, admin: Admin.Machine.Shape) {
+  const request = try HttpServerRequest.HttpServerRequest
+  if (!request.headers["content-type"]?.startsWith("application/json")) {
+    return try HttpServerResponse.json({ ok: false, error: "Send application/json." }, { status: 415, headers: noStore })
+  }
+  const access = try incidentAccess(admin)
+  if (access !== undefined) return access
+  const input = HttpServerRequest.schemaBodyJson(UpdateIncidentInput) catch () => undefined
+  if (input == undefined) return try HttpServerResponse.json({ ok: false, error: "An incident id, status, and public update are required." }, { status: 400, headers: noStore })
+  const id = input.id.trim()
+  const text = input.text.trim()
+  if (id == "" || text == "") {
+    return try HttpServerResponse.json({ ok: false, error: "An incident id, status, and public update are required." }, { status: 400, headers: noStore })
+  }
+  const sent = machine.receive({ type: "updateIncident", id, status: input.status, text, at: try Clock.currentTimeMillis }) catch (error) => error
+  if (sent instanceof NotAnEvent) return try HttpServerResponse.json({ ok: false, error: "Choose a valid incident status." }, { status: 400, headers: noStore })
+  if (sent instanceof Rejected) return try HttpServerResponse.json({ ok: false, error: "The incident is unavailable or already resolved." }, { status: 409, headers: noStore })
+  return try HttpServerResponse.json({ ok: true, state: sent.history }, { headers: noStore })
+}
+
 // spec/app/admin/index.md, "Only an operator can grant access"
 effect function postReport(m: Machine.Shape, admin: Admin.Machine.Shape, client: HttpClient.HttpClient) {
   const wallet = try authenticatedWallet()
   if (wallet == "") return try HttpServerResponse.json({ ok: false, error: "sign in required" }, { status: 401, headers: noStore })
-  const registry = try admin.get()
-  if (!registry.ops.roster.some((o) => o.wallet == wallet)) {
+  if (operatorRoleOf(try admin.get(), wallet) == "member") {
     return try HttpServerResponse.json({ ok: false, error: "operator access required" }, { status: 403, headers: noStore })
   }
   const found = try check(client)
   const outcome = m.send({ type: "report", found }) catch () => undefined
   const state = outcome ?? (try m.get())
-  return try HttpServerResponse.json(state, { headers: noStore })
+  return try HttpServerResponse.json(state.status, { headers: noStore })
 }
 
 // spec/app/site/index.md, "The board waits for its first report, then shows the latest"
@@ -103,17 +168,45 @@ export const siteApi = Layer.unwrap(effect {
   const machine = try Machine
   const admin = try Admin.Machine
   const client = try HttpClient.HttpClient
+  const projectStatus = (board: Board) => board.status
+  const projectIncidents = (board: Board) => board.history
+  const statusChanges = Stream.map(machine.changes, projectStatus)
+  const incidentChanges = Stream.map(machine.changes, projectIncidents)
   fork.scoped probeLoop(machine, client)
   return Layer.mergeAll(
-    HttpRouter.add("GET", "/api/machines/site", getState(machine)),
-    HttpRouter.add("GET", "/api/machines/site/stream", getStream(machine)),
-    machineRegistration("site", machine, { visibility: "public" }),
+    HttpRouter.add("GET", "/api/machines/site", getState(machine, projectStatus)),
+    HttpRouter.add("GET", "/api/machines/site/stream", sseResponse(statusChanges)),
+    machineRegistration("site", { changes: statusChanges }, { visibility: "public" }),
     HttpRouter.add("POST", "/api/site/status", postReport(machine, admin, client)),
+    HttpRouter.add("GET", "/api/machines/site-incidents", getState(machine, projectIncidents)),
+    HttpRouter.add("GET", "/api/machines/site-incidents/stream", sseResponse(incidentChanges)),
+    machineRegistration("site-incidents", { changes: incidentChanges }, { visibility: "public" }),
+    HttpRouter.add("POST", "/api/admin/incidents/open", provideService(postOpenIncident(machine, admin), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(16))),
+    HttpRouter.add("POST", "/api/admin/incidents/update", provideService(postUpdateIncident(machine, admin), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(16))),
   )
 }).pipe(Layer.provide(FetchHttpClient.layer))
 
-// spec/app/site/index.md, "The board waits for its first report, then shows the latest"
-export const site = machine()
+// spec/app/site/index.md, "An incident is a titled sequence of public updates"
+export const site = Layer.effect(Machine, effect {
+  const store = try KeyValueStore.KeyValueStore
+  const storedHistory = try store.get(incidentKey)
+  const start = storedHistory === undefined ? initial : try decodeState({
+    status: initial.status,
+    history: try Effect.try({
+      try: () => JSON.parse(storedHistory) as unknown,
+      catch: (cause) => new InvalidIncidentHistory({ cause }),
+    }),
+  })
+  const state = try Ref.make({ board: start, historyJson: JSON.stringify(start.history) })
+  return try machineOver(effect () => {
+    return (try Ref.get(state)).board
+  }, effect (next) => {
+    const current = try Ref.get(state)
+    const historyJson = JSON.stringify(next.history)
+    if (historyJson !== current.historyJson) try Effect.orDie(store.set(incidentKey, historyJson))
+    try Ref.set(state, { board: next, historyJson })
+  })
+})
 
 // spec/app/site/index.md, "A report counts only when every probe names what it watches"
 export effect function dispatch(input: unknown) {
