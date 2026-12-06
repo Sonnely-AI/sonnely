@@ -328,6 +328,13 @@ afterEach(async () => {
 });
 
 describe("row-level access", () => {
+  function acceptTerms(handler: RequestHandler, token: string) {
+    return postMachine(handler, "admin-crm", {
+      type: "saveProfile", wallet: "", name: "", username: "", joined: 1, onboarding: "later",
+      termsVersion: Crm.termsVersion, termsAcceptedAt: 1, inviter: "", now: 1,
+    }, token);
+  }
+
   // spec/app/billing/ledger.md, "The ledger is a balance over an append-only entry log"
   it("projects only the requesting wallet's ledger entries with their own balance", async () => {
     const handler = makeApp();
@@ -448,10 +455,14 @@ describe("row-level access", () => {
       }, { headers: { "x-request-id": "11111111-1111-4111-8111-111111111111" } });
     });
     try {
-      const inference = await handler(new Request("http://localhost/api/sonnely/v1/chat/completions", {
+      const chatRequest = () => new Request("http://localhost/api/sonnely/v1/chat/completions", {
         method: "POST", headers: { authorization: "Bearer " + apiTokenA, "content-type": "application/json" },
         body: JSON.stringify({ model: "deepseek-ai/DeepSeek-V4.1-Flash-1017", messages: [{ role: "user", content: "hello" }], max_tokens: 32 }),
-      }));
+      });
+      const unaccepted = await handler(chatRequest());
+      expect(unaccepted.status).toBe(403);
+      expect((await acceptTerms(handler, tokenA)).status).toBe(200);
+      const inference = await handler(chatRequest());
       expect(inference.status).toBe(200);
       const path = "/api/admin/provider-costs";
       const reconcile = (token: string) => handler(new Request("http://localhost" + path, {
@@ -484,6 +495,7 @@ describe("row-level access", () => {
   // spec/app/admin/referrals.md, "A referral's reward only moves forward"; spec/app/billing/deposits.md, "Story: Finalize a paid intent"
   it("marks a referred wallet funded when its finalized deposit is credited", async () => {
     const { handler, dir } = makeAppWithDir(true);
+    expect((await acceptTerms(handler, tokenA)).status).toBe(200);
     const response = await handler(new Request("http://localhost/api/billing/deposits/confirm", {
       method: "POST",
       headers: { "content-type": "application/json", cookie: "sonnely_session=" + tokenA },
@@ -778,6 +790,7 @@ describe("row-level access", () => {
       headers: { "content-type": "application/json", authorization: "Bearer " + batchToken },
       body: chatBody,
     }));
+    expect((await acceptTerms(handler, tokenA)).status).toBe(200);
     const batchRow = await handler(new Request("http://localhost/api/sonnely/batch/chat", {
       method: "POST",
       headers: {
