@@ -26,13 +26,13 @@ const proofSteps = [
   {
     icon: "Cpu",
     title: "Run confidential inference",
-    copy: "Choose a public model rate; the provider TEE meters reported tokens.",
+    copy: "Choose a published model rate. Sonnely settles the charge from reported usage.",
     link: { href: "/models", label: "Model pricing" },
   },
   {
     icon: "Fingerprint",
     title: "Verify and settle",
-    copy: "Inspect route evidence and hashes locally. Exact usage settles; unused holds release.",
+    copy: "Request a receipt for a supported chat completion to inspect route evidence in your browser.",
     link: { href: "/verify", label: "Receipt verification" },
   },
 ] as const satisfies readonly ProofStep[];
@@ -50,12 +50,11 @@ function HomeProof() {
       <div className="grid content-start justify-items-start gap-4">
         <p className={eyebrow}>How it works</p>
         <h2 className="text-balance text-[clamp(34px,4.6vw,68px)] font-650 leading-[1.02] tracking-compact-heading" id="home-proof-heading">
-          Evidence for every request<span className="text-ring">.</span>
+          From funding to verification<span className="text-ring">.</span>
         </h2>
         <p className="max-w-[54ch] text-[length:var(--home-copy)] leading-[1.6] text-muted-foreground">
-          Solana-finalized USDC or SOL funds prepaid credits. Public rates price each request,
-          confidential compute runs it, and receipts carry evidence you can inspect. Sonnely reads
-          prompts at its HTTPS gateway; provider TEEs execute models.
+          Sonnely reads prompts at its HTTPS gateway. Provider trusted execution
+          environments run the models.
         </p>
         <a className={cn(textLink, "mt-1 min-h-10 text-ring")} href="/docs/quickstart">
           Try the API quickstart <ArrowRight size={15} aria-hidden="true" />
