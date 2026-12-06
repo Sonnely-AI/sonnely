@@ -284,6 +284,13 @@ request for authorization and settlement.
 [Server composition](apps/app/src/main.vibe) provides one scoped Effect
 `KeyValueStore` to the generated machines, background workers and readiness
 endpoint. Separately started PostgreSQL runtimes acquire their own writer lock.
+`/api/health` is the fast shallow liveness check. `/api/ready` keeps local
+checks fresh while probing the store writer, machine-state decoding, billing
+configuration, treasury address syntax, the configured Solana RPC's genesis
+hash, and every active provider credential with a non-billing authenticated
+validation request. External dependency probes are bounded to four seconds,
+cached for thirty seconds, and reported per check with a 503 response when
+any check fails.
 
 The [file store](apps/app/src/store.vibe) uses Effect's `KeyValueStore.layerFileSystem`
 and replaces its direct writes with same-directory atomic renames. An upstream
