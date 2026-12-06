@@ -318,7 +318,7 @@ effect function recordDelivery(key: string, machine: Video.Machine.Shape, job: E
     const meter = try publicMeter(ref, wallet)
     if (meter == undefined) return
     const settled = try settleMeter(meter, 0, 0, -1, maxCharge, now - meter.startedAt, "Nureta")
-    if ("refused" in settled) {
+    if (settled.refused != undefined || settled.charged != maxCharge) {
       if (job.phase.tag == "VideoQueued") try machine.send({ type: "reviewVideo" })
       return
     }
@@ -532,11 +532,9 @@ effect function advance(lastPoll: Map<string, number>, key: string, backend: Pro
         return
       }
       const ledger = try Ledger.Machine
-      if (Ledger.heldOf(try ledger.get(), state.terms.wallet, videoLedgerDetail(key, state.terms.wallet, state.terms.ref)) == 0) {
-        try recordFailure(key, machine, state)
-      } else {
-        try machine.send({ type: "reviewVideo" })
-      }
+      const detail = videoLedgerDetail(key, state.terms.wallet, state.terms.ref)
+      if (Ledger.heldOf(try ledger.get(), state.terms.wallet, detail) == 0 && (try recordFailure(key, machine, state))) return
+      try machine.send({ type: "reviewVideo" })
       return
     }
     if (phase.tag == "VideoExpired" || phase.tag == "VideoFailed") {
@@ -808,9 +806,17 @@ effect function submitPublic(work: VideoWork, backend: Provider.VideoBackend | u
       if (claimed.tag != "VideoStarted") return try publicUnavailable()
       const opened = try openMeter(ref, wallet, current.key, "VideoGenerations", model.id, false, quote.charge, "Nureta")
       if (opened.refused != undefined) {
-        try store.remove(key)
-        try store.remove(publicMetaKey(ref))
+        const ledger = try Ledger.Machine
+        if (Ledger.entrySum(try ledger.get(), wallet, ref, "Reserve") == 0) {
+          try store.remove(key)
+          try store.remove(publicMetaKey(ref))
+        }
         return try apiRefusalResponse(opened.refused, noStore)
+      }
+      const serving = try bearerKey("videos/generations")
+      if (serving.refused != undefined) {
+        try recordFailure(key, machine, claimed)
+        return try apiRefusalResponse(serving.refused, noStore)
       }
       const outcome = Provider.queueVideo(backend, selection, prompt, quote.provider) catch () => undefined
       if (outcome == undefined || outcome.kind == "unknown") {
@@ -846,6 +852,9 @@ effect function publicStatus(work: VideoWork, backend: Provider.VideoBackend | u
   try progress(work, key, backend)
   const state = try storedVideo(key)
   if (state.tag != "VideoStarted" || !Video.videoForWallet(state, auth.key.wallet)) return try publicNotFound()
+  const current = try bearerKey("videos/generations")
+  if (current.refused != undefined) return try apiRefusalResponse(current.refused, noStore)
+  if (!(try publicMetadata(ref, current.key))) return try publicNotFound()
   return try reply(publicProjection(state, meta))
 }
 
