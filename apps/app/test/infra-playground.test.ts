@@ -15,6 +15,7 @@ import * as Crm from "../gen/app__admin__crm.effect.vibe";
 import * as Referrals from "../gen/app__admin__referrals.effect.vibe";
 import * as Teams from "../gen/app__teams.effect.vibe";
 import * as Usage from "../gen/app__usage.effect.vibe";
+import { apiErrorMediaType } from "../src/api-error-format.ts";
 import { consoleApi } from "../src/api/console.vibe";
 import { consumerVideoApi } from "../src/api/consumer/video.vibe";
 import { consumerGalleryApi } from "../src/api/consumer/gallery.vibe";
@@ -947,7 +948,11 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
       "/api/admin/consumer-video/review",
       { session: anotherToken, body: { wallet, ref, evidence } },
     ));
-    const response = await app.handler(playgroundRequest("/api/admin/consumer-video/reviews", { session: anotherToken }));
+    const reviewsPath = "/api/admin/consumer-video/reviews";
+    const restrictedRequest = playgroundRequest(reviewsPath);
+    restrictedRequest.headers.set("accept", apiErrorMediaType);
+    const restricted = await app.handler(restrictedRequest);
+    const response = await app.handler(playgroundRequest(reviewsPath, { session: anotherToken }));
     const rows = z.object({
       rows: z.array(z.object({
         ref: z.string(),
@@ -959,10 +964,12 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
     }).parse(await response.json()).rows;
     expect({
       release: release.status,
+      restricted: [restricted.status, restricted.headers.get("content-type"), await restricted.json() as unknown],
       response: response.status,
       row: rows.find((row) => row.ref === ref),
     }).toEqual({
       release: 200,
+      restricted: [403, apiErrorMediaType, { error: { message: "Administrator access required.", type: "invalid_request_error", param: null, code: null } }],
       response: 200,
       row: { ref, upstream: "cgt-20261130-video-test", stage: "failed", evidence, applied: true },
     });
