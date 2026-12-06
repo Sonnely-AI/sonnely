@@ -593,13 +593,13 @@ const usageRow = {
   type: "object",
   description: "Metered request metadata visible to the authenticated usage-scoped key. Wallet addresses are never exposed.",
   properties: {
-    id: { type: "string", description: "The X-Sonnely-Request-Id reference." },
+    id: { type: "string", description: "The metered request reference or video generation ID." },
     object: { type: "string", const: "usage_row" },
     time_ms: { type: "integer" },
     created_at: { type: "string", format: "date-time" },
     status: { type: "string", enum: ["complete", "failed", "pending", "unreported"] },
     model: { type: "string" },
-    provider,
+    provider: { ...provider, enum: [...provider.enum, "nureta"] },
     key_id: { type: ["string", "null"] },
     key_name: { type: "string" },
     project_id: { type: ["string", "null"] },
@@ -824,7 +824,7 @@ const videoGeneration = {
     media_url: { type: "string" },
     expires_at: { type: "integer", description: "Media expiry in Unix milliseconds." },
   },
-  required: ["object", "id", "status", "created_at", "max_cost_microusd", "poll_url"],
+  required: ["object", "id", "status", "created_at", "model", "seconds", "max_cost_microusd", "poll_url"],
 };
 const videoQuote = {
   type: "object",

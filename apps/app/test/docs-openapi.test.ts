@@ -96,6 +96,10 @@ describe("GET /api/openapi", () => {
       });
       expect(document.components.schemas.KeyStatus).toHaveProperty("properties.data.required",
         expect.arrayContaining(["name", "expires_at_ms", "daily", "lifetime"]));
+      expect(document.components.schemas.UsageRow).toHaveProperty("properties.provider.enum",
+        expect.arrayContaining(["near-ai", "phala", "tinfoil", "nureta"]));
+      expect(document.components.schemas.VideoGeneration).toHaveProperty("required",
+        expect.arrayContaining(["model", "seconds", "poll_url"]));
 
       const methods = new Set(["get", "post", "put", "patch", "delete"]);
       const pathTemplate = (path: string) => path.replace(/\{([^}]+)\}/g, ":$1");
