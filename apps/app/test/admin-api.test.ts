@@ -1,3 +1,4 @@
+import { apiErrorMediaType } from "../src/api-error-format.ts";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ConfigProvider, Layer, Scheduler } from "effect";
@@ -110,8 +111,13 @@ describe("admin API", () => {
     });
     const path = "http://localhost/api/admin/provider-credits";
     const authorized = () => handler(new Request(path, { headers: { cookie: "sonnely_session=" + token } }));
-    const unsigned = await handler(new Request(path));
+    const unsigned = await handler(new Request(path, { headers: { accept: apiErrorMediaType } }));
+    const legacy = await handler(new Request(path));
+    expect(await legacy.json()).toEqual({ error: "sign in required" });
     const signedIn = await authorized();
+    expect(await unsigned.json()).toEqual({
+      error: { message: "sign in required", type: "invalid_request_error", param: null, code: null },
+    });
     expect([unsigned.status, signedIn.status, calls.length]).toEqual([401, 403, 0]);
 
     await grantOperator(handler);

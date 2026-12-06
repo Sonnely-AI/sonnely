@@ -1,0 +1,42 @@
+// spec/app/billing/index.md, "A claim with no request effects can be retried"
+import * as Operations from "../../../gen/app__billing.effect.vibe"
+import * as Ledger from "../../../gen/app__billing__ledger.effect.vibe"
+import * as Requests from "../../../gen/app__gateway__requests.effect.vibe"
+import * as Usage from "../../../gen/app__usage.effect.vibe"
+
+const activeClaims = new WeakMap<Operations.Machine.Shape, Set<string>>()
+
+effect function discardUnreserved(operations: Operations.Machine.Shape, reference: string, createdAt: number) {
+  if (!Operations.canDiscardUnreservedMetering(try operations.get(), reference, createdAt)) return false
+  const ledger = try Ledger.Machine
+  const money = try ledger.get()
+  if (money.entries.some((entry) => entry.detail == reference &&
+    (entry.kind == "Reserve" || entry.kind == "Release" || entry.kind == "Charge"))) return false
+  const usage = try Usage.Machine
+  if ((try usage.get()).rows.some((row) => row.id == reference)) return false
+  const requests = try Requests.Machine
+  if ((try requests.get()).requests.some((row) => row.ref == reference)) return false
+  const discarded = operations.send({ type: "discardUnreservedMetering", reference, createdAt }) catch () => undefined
+  return discarded != undefined
+}
+
+export interface MeteringClaim {
+  discardUnreserved(createdAt: number): ReturnType<typeof discardUnreserved>
+}
+
+export effect function withMeteringClaim<A, E, R>(reference: string, use: (claim: MeteringClaim) => A!E!R) {
+  const operations = try Operations.Machine
+  const claims = activeClaims.get(operations) ?? new Set<string>()
+  activeClaims.set(operations, claims)
+  return try acquireUseRelease(
+    sync(() => {
+      if (claims.has(reference)) return false
+      claims.add(reference)
+      return true
+    }),
+    (claimed) => claimed
+      ? Effect.map(use({ discardUnreserved: (createdAt) => discardUnreserved(operations, reference, createdAt) }), Option.some)
+      : Effect.succeed(Option.none()),
+    (claimed) => sync(() => { if (claimed) claims.delete(reference) }),
+  )
+}

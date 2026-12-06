@@ -1,3 +1,4 @@
+import { apiErrorMessage } from "./api-error.ts";
 import { ManagedRuntime } from "effect";
 import { useSyncExternalStore } from "react";
 import { machine as chatMachine, type Machine as ChatMachine } from "../../gen/app__console__chat.effect.vibe";
@@ -177,9 +178,10 @@ export function notifySessionChange() {
 export async function revokeSession(digest: string): Promise<SessionCommandResult> {
   try {
     const response = await browserJson("/api/session/revoke", { method: "POST", value: { digest } });
+    if (!response.ok) return { ok: false, error: apiErrorMessage(response.value) ?? `session revocation failed (HTTP ${response.status})` };
     const answer = parseCommandAnswer(response.value);
     if (!answer) return { ok: false, error: "The session service returned an unreadable answer." };
-    if (!response.ok || !answer.ok) return { ok: false, error: answer.error ?? `session revocation failed (HTTP ${response.status})` };
+    if (!answer.ok) return { ok: false, error: answer.error ?? `session revocation failed (HTTP ${response.status})` };
     await refresh();
     return { ok: true };
   } catch (cause) {

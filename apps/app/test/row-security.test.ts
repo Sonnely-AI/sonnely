@@ -1,3 +1,4 @@
+import { apiErrorMediaType } from "../src/api-error-format.ts";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -431,6 +432,57 @@ describe("row-level access", () => {
     });
   });
 
+  it('reviewing a metered crash release refunds only journal-proven budget holds (spec/app/billing/index.md, "Story: Recover metered inference after a crash")', async () => {
+    const { handler, dir } = makeAppWithDir();
+    const reviewId = "held-unproven";
+    writeFileSync(join(dir, "usage"), JSON.stringify({ rows: [
+      { ...usageRow(reviewId, walletA, "proj-a"), keyId: "key-a", status: "Pending", input: 0, output: 0, cached: -1, providerMs: -1 },
+    ] }));
+    writeFileSync(join(dir, "billing-ledger"), JSON.stringify({ balance: 4900, entries: [
+      { wallet: walletA, kind: "Credit", detail: "deposit-a", amount: 5000 },
+      { wallet: walletA, kind: "Reserve", detail: reviewId, amount: 100 },
+    ] }));
+    writeFileSync(join(dir, "workspace-keys"), JSON.stringify({
+      keys: [{ ...apiKey("key-a", apiTokenA, walletA), project: "proj-a", spent: 150 }],
+      refundRefs: [],
+    }));
+    writeFileSync(join(dir, "teams"), JSON.stringify({ releaseRefs: [], teams: [{
+      id: "team-a", name: "A team", members: [{ wallet: walletA, role: "Owner" }], invites: [],
+      projects: [{ id: "proj-a", name: "A project", budget: 10000, spent: 150, archived: false }],
+    }] }));
+    writeFileSync(join(dir, "billing-provider-reconciliation"), JSON.stringify({
+      bindings: [], costs: [], reviews: [], appliedReviews: [],
+      metering: [{
+        reference: reviewId, wallet: walletA, keyId: "key-a", keyName: "key-a", project: "proj-a",
+        endpoint: "ChatCompletions", model: "model-a", provider: "NearAI", stream: false,
+        reserve: 100, day: "2026-01-01", createdAt: 1,
+        ledgerReserved: true, usageRecorded: true, requestOpened: true,
+        projectHeld: false, keyHeld: false, providerSubmitted: false, closed: false,
+      }],
+    }));
+    const path = "/api/admin/held-credit";
+    const response = await handler(new Request("http://localhost" + path, {
+      method: "POST", headers: { "content-type": "application/json", cookie: "sonnely_session=" + tokenAdm },
+      body: JSON.stringify({ id: reviewId, resolution: "release", charged: 0, evidence: "Provider never received the request" }),
+    }));
+    expect(response.status).toBe(200);
+    const wallet = Ledger.parseState(await (await get(handler, "/api/machines/billing-ledger", tokenA)).json());
+    const keys = decodeKeySpend(await (await get(handler, "/api/machines/workspace-keys", tokenA)).json());
+    const teams = decodeProjectSpend(await (await get(handler, "/api/machines/teams", tokenA)).json());
+    const use = Usage.parseState(await (await get(handler, "/api/machines/usage", tokenA)).json());
+    expect({
+      balance: wallet?.balance,
+      key: keys.keys[0]?.spent,
+      project: teams.teams[0]?.projects[0]?.spent,
+      usage: use?.rows.map(row => ({ id: row.id, status: row.status, cost: row.cost })),
+    }).toEqual({
+      balance: 5000,
+      key: 150,
+      project: 150,
+      usage: [{ id: reviewId, status: "Failed", cost: 0 }],
+    });
+  });
+
   it('reconciles a live billed request once when NEAR reports its cost (spec/app/billing/index.md, "Story: Reconcile provider costs")', async () => {
     const providerKey = "fixture-provider-key";
     const unavailable = Array.from({ length: 100 }, (_, index) => ({
@@ -834,10 +886,10 @@ describe("row-level access", () => {
     }).toEqual({ inferenceCreated: 200, batchCreated: 200, inferenceBatch: 402, batchCreate: 200, batchInference: 402, batchRow: 200, inferenceBatchRow: 402 });
   });
 
-  function postMachine(handler: (request: Request) => Promise<Response>, machine: string, body: unknown, token: string) {
+  function postMachine(handler: (request: Request) => Promise<Response>, machine: string, body: unknown, token: string, accept = "application/json") {
     return handler(new Request("http://localhost/api/machines/" + machine, {
       method: "POST",
-      headers: { "content-type": "application/json", cookie: "sonnely_session=" + token },
+      headers: { "content-type": "application/json", cookie: "sonnely_session=" + token, accept },
       body: JSON.stringify(body),
     }));
   }
@@ -902,8 +954,13 @@ describe("row-level access", () => {
     const duplicateOpen = await postMachine(handler, "support", { type: "open", id: "ticket-a", email: "b@x.com", topic: "Billing", message: "help", wallet: walletB, now: 30 }, tokenB);
     const duplicateKey = await postMachine(handler, "workspace-keys", keyEvent({ id: "key-a", prefix: "sonnely_live_key-a", hash: "hash-a" }), tokenB);
     const duplicateTeam = await postMachine(handler, "teams", { type: "createTeam", id: "team-a", name: "copycat", actor: walletB, now: 31 }, tokenB);
-    const malformedKey = await postMachine(handler, "workspace-keys", { type: "create", id: "x" }, tokenB);
-    const bodies = await Promise.all([duplicateOpen, duplicateKey, duplicateTeam, malformedKey].map(async (r) => JSON.stringify(await r.json())));
+    const malformedKey = await postMachine(handler, "workspace-keys", { type: "create", id: "x" }, tokenB, apiErrorMediaType);
+    const malformedBody = await malformedKey.json() as unknown;
+    const bodies = await Promise.all([duplicateOpen, duplicateKey, duplicateTeam].map(async (r) => JSON.stringify(await r.json())));
+    bodies.push(JSON.stringify(malformedBody));
+    expect(malformedBody).toEqual({
+      error: { message: "NotAnEvent", type: "invalid_request_error", param: null, code: null },
+    });
     expect({
       statuses: [duplicateOpen.status, duplicateKey.status, duplicateTeam.status, malformedKey.status],
       leak: bodies.some((body) => body.includes(walletA) || body.includes("internal note") || body.includes("team-a") || body.includes("hash-a") || body.includes('"state"')),

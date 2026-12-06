@@ -21,6 +21,7 @@ import { connect, filesystem, lockKeyFor, readDirectory } from node
 import type { Sql, TransactionSql } from "postgres"
 import { Base64 } from "effect/encoding"
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
+import { cutoverMarkerName, internalFileKey, ownFileWriter } from "./file-writer.vibe"
 
 export interface PostgresStoreOptions {
   readonly databaseUrl: string
@@ -40,13 +41,13 @@ interface PostgresConnection {
 const tableName = "machine_state"
 const migrationTableName = "machine_migration"
 const migrationDoneKey = "file-import"
-export const cutoverMarkerName = ".postgres-cutover"
 const archivedSuffix = ".migrated"
 const identifierPattern = /^[A-Za-z_][A-Za-z_0-9]*$/
 const advisoryLockWaitMilliseconds = 60_000
 
 error InvalidPostgresSchema { message: string }
 error PostgresDriverFailed { cause: unknown }
+error NonTextMigrationValue {}
 error PostgresWriterUnavailable { message: string; cause: unknown }
 
 function storeError(method: string, key: string | undefined, cause: unknown) {
@@ -91,6 +92,16 @@ effect function ensureSingleWriter(connection: PostgresConnection) {
   })
 }
 
+const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true })
+
+effect function importedValue(bytes: Uint8Array) {
+  const text = Effect.try({
+    try: () => strictUtf8.decode(bytes),
+    catch: () => new NonTextMigrationValue(),
+  }) catch () => undefined
+  return text === undefined || text.includes("\0") ? Base64.encode(bytes) : text
+}
+
 effect function migrationEntries(dir: string) {
   const fs = try FileSystem.FileSystem
   const path = try Path.Path
@@ -102,10 +113,11 @@ effect function migrationEntries(dir: string) {
   const migrated: Array<{ file: string; key: string; value: string }> = []
   for (const entry of entries) {
     const file = entry.name
-    if (!entry.isFile() || file.startsWith(".write-") || file.endsWith(archivedSuffix) || file === cutoverMarkerName) continue
+    if (!entry.isFile() || file.endsWith(archivedSuffix)) continue
     const key = Effect.try(() => decodeURIComponent(file)) catch () => undefined
-    if (key === undefined) continue
-    migrated.push({ file, key, value: try fs.readFileString(path.join(dir, file)) })
+    if (key === undefined || internalFileKey(key)) continue
+    const bytes = try fs.readFile(path.join(dir, file))
+    migrated.push({ file, key, value: try importedValue(bytes) })
   }
   return migrated
 }
@@ -159,19 +171,19 @@ effect function initialize(connection: PostgresConnection) {
       value text not null
     )
   `)
-  try migrateFiles(connection)
-  const fs = try FileSystem.FileSystem
-  const path = try Path.Path
-  effect {
-    try fs.makeDirectory(migrationDir, { recursive: true })
-    try fs.writeFileString(
-      path.join(migrationDir, cutoverMarkerName),
-      "PostgreSQL holds the machine state for this deployment since this boot. Without DATABASE_URL these files are stale: booting the file store against them would roll the state back.\n",
-    )
-  } catch effect (error) => {
-    try Effect.logWarning(`cutover marker not written to ${migrationDir}: the file-rollback guard is inactive on this deployment`, error)
-      .pipe(Effect.annotateLogs({ audit: "postgres-cutover", migrationDir }))
-  }
+  try scoped(effect {
+    try ownFileWriter(migrationDir)
+    const fs = try FileSystem.FileSystem
+    const path = try Path.Path
+    const marker = path.join(migrationDir, cutoverMarkerName)
+    if (!(try fs.exists(marker))) {
+      try fs.writeFileString(
+        marker,
+        "This deployment's machine state is being moved to PostgreSQL. Restore DATABASE_URL to continue serving it.\n",
+      )
+    }
+    try migrateFiles(connection)
+  })
 }
 
 effect function makeConnection(options: PostgresStoreOptions) {

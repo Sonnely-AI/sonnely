@@ -1,3 +1,4 @@
+import { apiErrorMessage } from "../../api-error.ts";
 // spec/app/billing/payouts.md, "Story: Prepare a margin payout"
 import { CopyButton } from "../../../components/CopyButton.tsx";
 import { useState, type FormEvent } from "react";
@@ -60,14 +61,13 @@ const commandAnswerSchema = z.object({
   lastValidBlockHeight: z.number().optional(),
   pending: z.boolean().optional(),
 });
-const errorSchema = z.object({ error: z.string().optional() });
 
 type PrepareAnswer = z.infer<typeof commandAnswerSchema>;
 
 async function loadSnapshot(): Promise<Snapshot> {
   const response = await browserJson("/api/admin/payouts");
   if (!response.ok) {
-    throw new Error(errorSchema.safeParse(response.value).data?.error ?? "The payout position could not be loaded.");
+    throw new Error(apiErrorMessage(response.value) ?? "The payout position could not be loaded.");
   }
   return snapshotSchema.parse(response.value);
 }
@@ -75,7 +75,7 @@ async function loadSnapshot(): Promise<Snapshot> {
 async function post(path: string, body: unknown) {
   const response = await browserJson(path, { method: "POST", value: body });
   if (!response.ok) {
-    throw new Error(errorSchema.safeParse(response.value).data?.error ?? "The payout request was refused.");
+    throw new Error(apiErrorMessage(response.value) ?? "The payout request was refused.");
   }
   return commandAnswerSchema.parse(response.value);
 }

@@ -5,22 +5,19 @@ import * as Session from "../../gen/app__session.effect.vibe"
 import * as Socket from "effect/socket/Socket"
 import { sessionBoundFrames } from "../machines.vibe"
 import { authenticatedSession } from "./session.vibe"
-import { bearerKey, failMeter, newRef, openMeter, servedKey, settleMeter } from "./gateway.vibe"
+import { bearerKey, failMeter, markMeteringProviderSubmitted, newRef, openMeter, servedKey, settleMeter } from "./gateway.vibe"
 import type { MeterOpen } from "./gateway.vibe"
 import { providerConfiguration } from "./gateway/provider-config.vibe"
 import { openRealtimeUpstream } from "./gateway/provider-io.vibe"
 import { realtimeRoute } from "./gateway/providers.ts"
 import { parseRealtimeClientFrame, parseRealtimeProviderFrame, realtimeClientMessage } from "./gateway/realtime.ts"
 import { termsAccepted, termsRequiredMessage } from "./terms.vibe"
+import { apiErrorResponse, apiRefusalResponse, type ApiRefusal } from "./errors.vibe"
 
 const noStore = { "cache-control": "no-store" }
 
-effect function reply(value: unknown, status: number = 200) {
-  return try HttpServerResponse.json(value, { status, headers: noStore })
-}
-
 effect function oops(message: string, status: number, type: string = "invalid_request_error") {
-  return try reply({ error: { message, type } }, status)
+  return try apiErrorResponse(message, status, noStore, type)
 }
 
 function sameOrigin(request: { headers: Record<string, string | undefined> }): boolean {
@@ -328,8 +325,8 @@ export effect function realtime() {
   if ((request.headers["authorization"] ?? "") != "") {
     const auth = try bearerKey("realtime")
     if ("refused" in auth) {
-      const r = auth.refused as { error: unknown; status: number }
-      return try reply(r.error, r.status)
+      const r = auth.refused as ApiRefusal
+      return try apiRefusalResponse(r)
     }
     key = auth.key
   } else {
@@ -347,11 +344,12 @@ export effect function realtime() {
   const ref = try Effect.try(() => newRef())
   const opened = try openMeter(ref, owner, key, "Realtime", model, true, selection.reserve, "Tinfoil")
   if ("refused" in opened) {
-    const r = opened.refused as { error: unknown; status: number }
-    return try reply(r.error, r.status)
+    const r = opened.refused as ApiRefusal
+    return try apiRefusalResponse(r)
   }
   const meter = opened.meter
   const providerAt = try Clock.currentTimeMillis
+  if (!(try markMeteringProviderSubmitted(ref))) return try oops("The realtime reservation is no longer available. Check Request logs.", 409)
   const upstreamWebSocket = openRealtimeUpstream(selection) catch () => undefined
   if (upstreamWebSocket == undefined) {
     try failMeter(meter, false)

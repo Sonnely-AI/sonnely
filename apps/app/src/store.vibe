@@ -1,22 +1,47 @@
 // spec/app/usage.md, "Story: Meter a request"
 module node {
   import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"
-
   export const filesystem = NodeFileSystem.layer
 }
 
 import { filesystem } from node
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
-import { cutoverMarkerName, postgresStore } from "./postgres-store.vibe"
+import { cutoverMarkerName, internalFileKey, ownFileWriter, removeStagingFiles, stagingPrefix } from "./file-writer.vibe"
+import { postgresStore } from "./postgres-store.vibe"
 
 const platform = Layer.merge(filesystem, Path.layer)
 
 error StaleFileState { message: string }
 
+effect function visibleKeys(kv: KeyValueStore.KeyValueStore) {
+  return (try kv.keys).filter((key) => !internalFileKey(key))
+}
+
+effect function visibleSize(kv: KeyValueStore.KeyValueStore) {
+  return (try visibleKeys(kv)).length
+}
+
+effect function clearVisible(kv: KeyValueStore.KeyValueStore, prefix: string | undefined) {
+  const keys = try visibleKeys(kv)
+  const selected = prefix === undefined ? keys : keys.filter((key) => key.startsWith(prefix))
+  for (const key of selected) try kv.remove(key)
+}
+
+effect function applicationEntry<A>(method: string, key: string | undefined, operation: () => A!KeyValueStore.KeyValueStoreError) {
+  if (key !== undefined && internalFileKey(key)) {
+    throw new KeyValueStore.KeyValueStoreError({
+      method,
+      key,
+      message: `The file machine-state storage metadata ${key} is not application state`,
+    })
+  }
+  return try operation()
+}
+
 effect function setAtomically(fs: FileSystem.FileSystem, path: Path.Path, dir: string, key: string, value: string | Uint8Array) {
   return scoped(effect {
     const destination = path.join(dir, try Effect.try(() => encodeURIComponent(key)))
-    const staging = try fs.makeTempFileScoped({ directory: dir, prefix: ".write-" })
+    const staging = try fs.makeTempFileScoped({ directory: dir, prefix: stagingPrefix })
     if (typeof value === "string") try fs.writeFileString(staging, value)
     else try fs.writeFile(staging, value)
     try fs.rename(staging, destination)
@@ -28,40 +53,38 @@ effect function setAtomically(fs: FileSystem.FileSystem, path: Path.Path, dir: s
 export function stateStore(dir: string) {
   return Layer.unwrap(effect {
     const databaseUrl = try Config.withDefault(Config.String("DATABASE_URL"), "")
-    if (databaseUrl === "" && (try Config.withDefault(Config.String("NODE_ENV"), "")) === "production") {
-      const fs = try FileSystem.FileSystem
-      const path = try Path.Path
-      const marker = path.join(dir, cutoverMarkerName)
-      if (try fs.exists(marker)) {
-        throw new StaleFileState({ message:
-          `Refusing to start: ${marker} shows this deployment's state moved to PostgreSQL, ` +
-          "but DATABASE_URL is not set. Booting the file store would serve stale pre-migration state. " +
-          "Restore DATABASE_URL, or remove the marker and data directory only if rolling back to the files is intended.",
-        })
-      }
-    }
     const layer: Layer.Layer<KeyValueStore.KeyValueStore, unknown> = databaseUrl === ""
       ? store(dir)
       : postgresStore({ databaseUrl, migrationDir: dir })
     return layer
-  }).pipe(Layer.provide(platform))
+  })
 }
 
-export function store(dir: string) {
+export function store(dir: string): Layer.Layer<KeyValueStore.KeyValueStore, unknown> {
   const base = Layer.provideMerge(KeyValueStore.layerFileSystem(dir), platform)
   const atomic = Layer.effect(KeyValueStore.KeyValueStore, effect {
     const kv = try KeyValueStore.KeyValueStore
     const fs = try FileSystem.FileSystem
     const path = try Path.Path
+    try ownFileWriter(dir)
+    const marker = path.join(dir, cutoverMarkerName)
+    if ((try Config.withDefault(Config.String("NODE_ENV"), "")) === "production" && (try fs.exists(marker))) {
+      throw new StaleFileState({ message:
+        `Refusing to start: ${marker} shows this deployment's state moved to PostgreSQL, ` +
+        "but DATABASE_URL is not set. Booting the file store would serve stale pre-migration state. " +
+        "Restore DATABASE_URL, or remove the marker and data directory only if rolling back to the files is intended.",
+      })
+    }
+    try removeStagingFiles(dir)
     return KeyValueStore.make({
-      get: kv.get,
-      getUint8Array: kv.getUint8Array,
-      set: (key, value) => key.length === 0 || key === "." || key === ".." ? kv.set(key, value) : setAtomically(fs, path, dir, key, value),
-      remove: kv.remove,
-      clear: kv.clear,
-      clearPrefix: kv.clearPrefix,
-      size: kv.size,
-      keys: kv.keys,
+      get: (key) => applicationEntry("get", key, () => kv.get(key)),
+      getUint8Array: (key) => applicationEntry("getUint8Array", key, () => kv.getUint8Array(key)),
+      set: (key, value) => applicationEntry("set", key, () => key.length === 0 || key === "." || key === ".." ? kv.set(key, value) : setAtomically(fs, path, dir, key, value)),
+      remove: (key) => applicationEntry("remove", key, () => kv.remove(key)),
+      clear: applicationEntry("clear", undefined, () => clearVisible(kv, undefined)),
+      clearPrefix: (prefix) => applicationEntry("clearPrefix", prefix, () => clearVisible(kv, prefix)),
+      size: applicationEntry("size", undefined, () => visibleSize(kv)),
+      keys: applicationEntry("keys", undefined, () => visibleKeys(kv)),
     })
   })
   return Layer.provide(atomic, base)
