@@ -14,6 +14,7 @@ import * as Deposits from "../gen/app__billing__deposits.effect.vibe";
 import * as Teams from "../gen/app__teams.effect.vibe";
 import * as Support from "../gen/app__support.effect.vibe";
 import * as Requests from "../gen/app__gateway__requests.effect.vibe";
+import * as Batch from "../gen/app__gateway__batch.effect.vibe";
 import * as Referrals from "../gen/app__admin__referrals.effect.vibe";
 import * as WorkspaceKeys from "../gen/app__keys.effect.vibe";
 import * as Usage from "../gen/app__usage.effect.vibe";
@@ -1019,14 +1020,18 @@ describe("row-level access", () => {
       expect(await Promise.race([secondArrived.promise, second.then((response) => response.status)])).toBeUndefined();
       firstReply.resolve(providerReply());
       const late = await first;
-      const active = await (await batchRead(handler, apiTokenA)).json();
+      const active = Batch.parseState(await (await batchRead(handler, apiTokenA)).json());
       secondReply.resolve(providerReply());
       const settled = await second;
-      const final = await (await batchRead(handler, apiTokenA)).json();
-      expect({ late: late.status, settled: settled.status, active, final, arrivals }).toEqual({
+      const final = Batch.parseState(await (await batchRead(handler, apiTokenA)).json());
+      expect({
+        late: late.status, settled: settled.status, arrivals,
+        active: active?.tag === "Running" ? [active.job.id, active.job.inFlight, active.job.rows[0]?.status] : undefined,
+        final: final?.tag === "Running" ? [final.job.id, final.job.inFlight, final.job.rows[0]?.status] : undefined,
+      }).toEqual({
         late: 200, settled: 200, arrivals: 2,
-        active: expect.objectContaining({ job: expect.objectContaining({ id: jobB, inFlight: "row-1", rows: [expect.objectContaining({ status: "Sending" })] }) }),
-        final: expect.objectContaining({ job: expect.objectContaining({ id: jobB, inFlight: "", rows: [expect.objectContaining({ status: "Succeeded" })] }) }),
+        active: [jobB, "row-1", "Sending"],
+        final: [jobB, "", "Succeeded"],
       });
     } finally {
       firstReply.resolve(providerReply());
@@ -1099,13 +1104,13 @@ describe("row-level access", () => {
     const final = await (await batchRead(handler, apiTokenA)).json() as { job?: { rows: { status: string; reference: string }[] } };
     const stored = Ledger.parseState(JSON.parse(readFileSync(join(dir, "billing-ledger"), "utf8")));
     expect({
-      migrated: migrated.job,
+      migrated: [migrated.job?.id, migrated.job?.inFlight],
       recovered: recovered.status,
       existing: [existing.status, existing.headers.get("x-sonnely-request-id")],
       rows: final.job?.rows.map((row) => row.status),
       charges: stored?.entries.filter((entry) => entry.kind === "Charge").map((entry) => entry.detail),
     }).toEqual({
-      migrated: expect.objectContaining({ id: jobA, inFlight: "interrupted" }),
+      migrated: [jobA, "interrupted"],
       recovered: 200,
       existing: [409, legacyRef],
       rows: ["Review", "Succeeded"],
@@ -1136,17 +1141,18 @@ describe("row-level access", () => {
     }));
     const ambiguous = await send("batch:" + jobA + ":0");
     const original = await send(oldKey);
-    const state = await (await batchRead(handler, apiTokenA)).json();
+    const state = Batch.parseState(await (await batchRead(handler, apiTokenA)).json());
+    const job = state?.tag === "Running" ? state.job : undefined;
     const stored = Ledger.parseState(JSON.parse(readFileSync(join(dir, "billing-ledger"), "utf8")));
     expect({
       ambiguous: [ambiguous.status, ambiguous.headers.get("x-sonnely-request-id")],
       original: [original.status, original.headers.get("x-sonnely-request-id")],
-      state,
+      state: [job?.inFlight, job?.rows[0]?.status, job?.rows[0]?.reference],
       charges: stored?.entries.filter((entry) => entry.kind === "Charge").map((entry) => entry.detail),
     }).toEqual({
       ambiguous: [409, null],
       original: [409, legacyRef],
-      state: expect.objectContaining({ job: expect.objectContaining({ inFlight: "", rows: [expect.objectContaining({ status: "Review", reference: legacyRef })] }) }),
+      state: ["", "Review", legacyRef],
       charges: [legacyRef],
     });
   });
