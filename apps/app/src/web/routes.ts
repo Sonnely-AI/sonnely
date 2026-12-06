@@ -62,6 +62,14 @@ export function pathOf(page: Page): string {
   }
 }
 
+export function supportTicketAnchor(id: string): string {
+  return `ticket-${encodeURIComponent(id)}`;
+}
+
+export function supportTicketHref(id: string): string {
+  return `${pathOf({ tag: "Console", section: "Support", area: "" })}#${supportTicketAnchor(id)}`;
+}
+
 export function redirectOf(path: string): string | null {
   const { pathname, query } = routeParts(path);
   if (pathname === "/pricing") return "/models#pricing";
@@ -78,7 +86,8 @@ export function pageOf(path: string): Page {
     case "chat": return parts.length === 1 ? { tag: "ConsumerChat", mode: modeFromSlug(query.get("mode") ?? "") } : { tag: "Unknown" };
     case "video": return parts.length === 1 ? { tag: "ConsumerChat", mode: "Video" } : { tag: "Unknown" };
     case "models": {
-      if (parts.length <= 2) return { tag: "Models" };
+      if (parts.length === 1) return { tag: "Models" };
+      if (parts.length === 2) return { tag: "Unknown" };
       const dynamic = decodeParts(parts.slice(1));
       return dynamic
         ? { tag: "Model", provider: dynamic[0], model: dynamic.slice(1).join("/") }
