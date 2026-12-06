@@ -48,6 +48,7 @@ function staticRequest(port: number, path: string, init: { method?: string; head
       path,
       method: init.method ?? "GET",
       headers: init.headers ?? {},
+      signal: AbortSignal.timeout(3_000),
     }, (response) => {
       const chunks: Buffer[] = [];
       response.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -156,7 +157,7 @@ describe("production startup validation", () => {
 });
 
 
-it('serves real deep links and uses the app recovery page for missing navigation URLs (spec/app/nav.md, "Story: Move around")', async () => {
+it('serves real deep links with baseline security headers and uses the app recovery page for missing navigation URLs (spec/app/nav.md, "Story: Move around")', async () => {
   const web = mkdtempSync(join(tmpdir(), "sonnely-static-routing-"));
   mkdirSync(join(web, "assets"));
   writeFileSync(join(web, "index.html"), "<!doctype html><title>Sonnely</title>");
@@ -181,16 +182,25 @@ it('serves real deep links and uses the app recovery page for missing navigation
     "/assets/missing",
     "/api/fixture",
     "/api/missing",
-  ].map((path) => fetch(`http://127.0.0.1:${port}${path}`, {
-    headers: { accept: "text/html" }, signal: AbortSignal.timeout(3_000), redirect: "manual",
-  }).then(async (response) => {
-    const body = await response.text();
-    return [response.status, response.headers.get("location") ?? body.includes("<title>Sonnely</title>")];
-  }))));
-  expect(responses).toEqual([
+  ].map((path) => staticRequest(port, path, { headers: { accept: "text/html" } }))));
+  const pages = responses.map((response) => [
+    response.status, header(response, "location") ?? response.body.toString().includes("<title>Sonnely</title>"),
+  ]);
+  expect(pages).toEqual([
     [200, true], [404, true], [200, true], [404, true], [404, true], [404, true], [404, true], [404, true],
     [200, true], [308, "/chat?job=local-ref&mode=video"], [308, "/models#pricing"], [200, true], [404, true], [200, true], [200, false], [404, false], [404, false], [200, false], [404, false],
   ]);
+  const expectedSecurityHeaders = {
+    "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' data: blob:; frame-src solana-wallet:; connect-src 'self' http://localhost ws://localhost:*; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; manifest-src 'self'",
+    "strict-transport-security": "max-age=31536000",
+    "x-frame-options": "DENY",
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+  };
+  for (const response of responses) {
+    expect(Object.fromEntries(Object.keys(expectedSecurityHeaders).map((name) => [name, header(response, name)]))).toEqual(expectedSecurityHeaders);
+  }
 });
 
 it('negotiates compressed static assets without caching mutable HTML or API responses immutably (spec/app/nav.md, "Story: Move around")', async () => {
@@ -204,7 +214,7 @@ it('negotiates compressed static assets without caching mutable HTML or API resp
   writeFileSync(join(web, "assets", "app-Abcd1234.js"), script);
   writeFileSync(join(web, "assets", "client.js"), mutableScript);
   writeFileSync(join(web, "assets", "archive.gz"), packed);
-  const [brotli, gzip, negotiated, identity, range, head, html, mutable, archive, api, revalidated, compressedRevalidated, htmlRevalidated, rangeRevalidated] = await withStaticServer(web, async (port) => {
+  const [brotli, gzip, negotiated, identity, range, head, html, mutable, archive, api, revalidated, compressedRevalidated, htmlRevalidated, rangeRevalidated, missingHtml] = await withStaticServer(web, async (port) => {
     const responses = await Promise.all([
       staticRequest(port, "/assets/app-Abcd1234.js", { headers: { "accept-encoding": "br" } }),
       staticRequest(port, "/assets/app-Abcd1234.js", { headers: { "accept-encoding": "gzip" } }),
@@ -226,6 +236,7 @@ it('negotiates compressed static assets without caching mutable HTML or API resp
       staticRequest(port, "/assets/app-Abcd1234.js", { headers: { "accept-encoding": "gzip", "if-none-match": compressedEtag } }),
       staticRequest(port, "/chat?mode=image", { headers: { accept: "text/html", "accept-encoding": "br", "if-none-match": htmlEtag } }),
       staticRequest(port, "/assets/app-Abcd1234.js", { headers: { "accept-encoding": "gzip", "if-none-match": compressedEtag, range: `bytes=${script.length}-` } }),
+      staticRequest(port, "/docs/missing", { headers: { accept: "text/html", "accept-encoding": "br", "if-none-match": htmlEtag } }),
     ]);
     return [...responses, ...revalidations];
   });
@@ -331,13 +342,19 @@ it('negotiates compressed static assets without caching mutable HTML or API resp
     vary: header(htmlRevalidated, "vary"),
     cache: header(htmlRevalidated, "cache-control"),
     bodyLength: htmlRevalidated.body.length,
+    contentSecurityPolicy: header(htmlRevalidated, "content-security-policy"),
   }).toEqual({
     status: 304,
     etag: header(html, "etag"),
     vary: "Accept-Encoding",
     cache: "no-cache",
     bodyLength: 0,
+    contentSecurityPolicy: header(html, "content-security-policy"),
   });
+  expect({
+    status: missingHtml.status,
+    recovery: missingHtml.body.length !== 0,
+  }).toEqual({ status: 404, recovery: true });
   expect({
     encoding: header(api, "content-encoding"),
     vary: header(api, "vary"),

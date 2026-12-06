@@ -1,3 +1,5 @@
+import type * as Types from "effect/Types"
+
 module node {
   import { createServer } from "node:http"
   import { NodeHttpServer } from "@effect/platform-node"
@@ -20,6 +22,40 @@ export { listening }
 export { stateStore, store }
 
 export error StartupConfig { missing: string[] }
+
+const contentSecurityPolicy = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com",
+  "img-src 'self' data: blob:",
+  "media-src 'self' data: blob:",
+  "frame-src solana-wallet:",
+  "connect-src 'self' http://localhost ws://localhost:*",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "frame-ancestors 'none'",
+  "form-action 'self'",
+  "manifest-src 'self'",
+].join("; ")
+
+const baselineSecurityHeaders = {
+  "content-security-policy": contentSecurityPolicy,
+  "strict-transport-security": "max-age=31536000",
+  "x-frame-options": "DENY",
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "strict-origin-when-cross-origin",
+  "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+} as const
+
+const securityHeaders = HttpRouter.middleware(effect {
+  return (next: HttpServerResponse.HttpServerResponse!Types.unhandled) => HttpEffect.withPreResponseHandler(
+    next,
+    effect (_request, response) => {
+      return HttpServerResponse.setHeaders(response, baselineSecurityHeaders)
+    },
+  )
+}, { global: true })
 
 function setting(name: string) {
   return Config.withDefault(Config.String(name), "")
@@ -70,7 +106,10 @@ function isNavigationRequest(request: HttpServerRequest.HttpServerRequest, path:
 }
 
 const contentHashedAsset = /^\/assets\/[^/]*-[A-Za-z0-9_-]{8}\.[^/]+$/
-const notModifiedHeaders = ["cache-control", "content-location", "date", "etag", "expires", "last-modified", "vary"]
+const notModifiedHeaders = [
+  "cache-control", "content-location", "date", "etag", "expires", "last-modified", "vary",
+  ...Object.keys(baselineSecurityHeaders),
+]
 
 function withoutRevalidationHeaders(request: HttpServerRequest.HttpServerRequest) {
   if (request.headers["range"] != undefined) return request
@@ -110,6 +149,7 @@ function notModified(response: HttpServerResponse.HttpServerResponse) {
 }
 
 function revalidated(request: HttpServerRequest.HttpServerRequest, response: HttpServerResponse.HttpServerResponse) {
+  if (response.status != 200 && response.status != 206) return response
   const ifNoneMatch = request.headers["if-none-match"]
   if (ifNoneMatch != undefined) {
     return matchesIfNoneMatch(ifNoneMatch, response.headers["etag"]) ? notModified(response) : response
@@ -164,6 +204,6 @@ export function serve<
   api: Layer.Layer<ApiServices, ApiError, ApiRequirements>,
   machines: Layer.Layer<MachineServices, MachineError, MachineRequirements>,
 ) {
-  const app = Layer.provideMerge(staticFiles(web), api)
+  const app = Layer.mergeAll(staticFiles(web), api, securityHeaders)
   return Layer.provideMerge(HttpRouter.serve(app, { disableLogger: true, disableListenLog: true }), Layer.provideMerge(machines, listener))
 }
