@@ -66,6 +66,7 @@ type GatewayRuntime = {
   usage: Usage.Machine.Shape;
   requests: Requests.Machine.Shape;
   referrals: Referrals.Machine.Shape;
+  crm: Crm.Machine.Shape;
 };
 
 const listen = (server: Server) =>
@@ -80,6 +81,11 @@ async function startGateway() {
     const usage = yield* Usage.Machine;
     const requests = yield* Requests.Machine;
     const referrals = yield* Referrals.Machine;
+    const crm = yield* Crm.Machine;
+    yield* crm.send({
+      type: "saveProfile", wallet, name: "", username: "", joined: 1, onboarding: "later",
+      termsVersion: Crm.termsVersion, termsAcceptedAt: 1, inviter: "", now: 1,
+    });
     const scope = yield* Scope.make();
     const app = yield* HttpRouter.toHttpEffect(Layer.mergeAll(realtimeApi, sessionApi)).pipe(
       Effect.provideService(Scope.Scope, scope),
@@ -91,7 +97,7 @@ async function startGateway() {
     server.on("request", (request, response) => handler(request, response));
     server.on("upgrade", (request, socket, head) => upgradeHandler(request, socket, head));
     const port = yield* Effect.promise(() => listen(server));
-    return { server, scope, wss, port, keys, ledger, usage, requests, referrals } satisfies GatewayRuntime;
+    return { server, scope, wss, port, keys, ledger, usage, requests, referrals, crm } satisfies GatewayRuntime;
   });
   return Effect.runPromise(program.pipe(Effect.provide(stateLayer()), Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv())));
 }
@@ -305,6 +311,10 @@ describe("gateway realtime", () => {
     let client: WebSocket | undefined;
     try {
       const { wallet: signedWallet, cookie } = await signIn(origin);
+      await Effect.runPromise(gateway.crm.send({
+        type: "saveProfile", wallet: signedWallet, name: "", username: "", joined: 1, onboarding: "later",
+        termsVersion: Crm.termsVersion, termsAcceptedAt: 1, inviter: "", now: 1,
+      }));
       await Effect.runPromise(gateway.ledger.send({ type: "credit", wallet: signedWallet, detail: "deposit", amount: 100_000 }));
       client = new WebSocket(`ws://127.0.0.1:${gateway.port}/api/sonnely/v1/realtime?model=voxtral-mini-4b-realtime`, {
         headers: { origin, cookie },

@@ -20,6 +20,7 @@ import { providerConfiguration } from "./gateway/provider-config.vibe"
 import { callChatCandidates, callSpecialized, multipartForm, nearEvidence, phalaEvidence, readChatCompletion } from "./gateway/provider-io.vibe"
 import { chatStream } from "./gateway/chat-stream.vibe"
 import { bindNearBillingId } from "./billing/reconciliation.vibe"
+import { termsAccepted, termsRequiredMessage } from "./terms.vibe"
 
 module node {
   import { randomUUID } from "node:crypto"
@@ -87,6 +88,9 @@ export effect function bearerKey(route: string) {
 effect function authorized(endpoint: Requests.Endpoint, model: string, route: string) {
   const auth = try bearerKey(route)
   if ("refused" in auth) return auth
+  if (!(try termsAccepted(auth.key.wallet))) {
+    return { refused: { error: { message: termsRequiredMessage, type: "invalid_request_error" }, status: 403 } }
+  }
   if (!Requests.registered(endpoint, model)) {
     return { refused: { error: { message: "Choose a model from the catalog.", type: "invalid_request_error" }, status: 404 } }
   }
