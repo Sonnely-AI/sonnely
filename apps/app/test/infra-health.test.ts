@@ -37,11 +37,13 @@ function makeHealthApi(env: Record<string, string>) {
 interface ReadyBody {
   ok: boolean;
   checks: Record<string, boolean>;
+  providerCredentials: "unconfigured" | "unverified";
 }
 
 type DependencyBehavior = {
   rpc?: "ok" | "wrong-chain" | "down";
   providerStatus?: number;
+  invalidCatalog?: boolean;
 };
 
 function stubDependencies(behavior: DependencyBehavior = {}) {
@@ -59,9 +61,12 @@ function stubDependencies(behavior: DependencyBehavior = {}) {
         result: behavior.rpc === "wrong-chain" ? devnetGenesis : mainnetGenesis,
       });
     }
-    if (request.url.endsWith("/v1/chat/completions")) {
-      authorizations.push(request.headers.get("authorization") ?? "");
-      return Response.json({ error: "messages must be an array" }, { status: behavior.providerStatus ?? 400 });
+    if (request.method === "GET" && request.url.endsWith("/v1/models")) {
+      const authorization = request.headers.get("authorization");
+      if (authorization !== null) authorizations.push(authorization);
+      return Response.json(behavior.invalidCatalog === true ? { status: "error" } : { data: [{ id: "provider-model" }] }, {
+        status: behavior.providerStatus ?? 200,
+      });
     }
     throw new Error("unexpected readiness dependency request: " + request.url);
   });
@@ -88,11 +93,16 @@ describe("health and readiness", () => {
     });
   });
 
-  it("is ready when local state, Solana and provider credentials pass deep checks", async () => {
+  it("is ready when local state, Solana and active public catalogs pass the checks", async () => {
     const dependencies = stubDependencies();
-    const { handler } = makeHealthApi(billingEnv);
+    const { handler } = makeHealthApi({
+      ...billingEnv,
+      PHALA_AI_API_KEY: "phala-readiness-key",
+      TINFOIL_API_KEY: "tinfoil-readiness-key",
+      SONNELY_PAUSED_PROVIDERS: "tinfoil",
+    });
     const first = await ready(handler);
-    expect({ status: first.status, ok: first.body.ok, checks: first.body.checks }).toEqual({
+    expect({ status: first.status, ...first.body }).toEqual({
       status: 200,
       ok: true,
       checks: {
@@ -103,15 +113,21 @@ describe("health and readiness", () => {
         billingConfig: true,
         treasury: true,
         solanaRpc: true,
-        providerCredentials: true,
+        providersConfigured: true,
+        providerCatalogs: true,
       },
+      providerCredentials: "unverified",
     });
-    expect(dependencies.calls).toHaveLength(2);
-    expect(dependencies.authorizations).toEqual(["Bearer near-readiness-key"]);
+    expect(dependencies.calls.toSorted()).toEqual([
+      "GET https://cloud-api.near.ai/v1/models",
+      "GET https://inference.phala.com/v1/models",
+      "POST " + rpc + "/",
+    ]);
+    expect(dependencies.authorizations).toEqual([]);
 
-    const second = await ready(handler);
-    expect(second.body.ok).toBe(true);
-    expect(dependencies.calls).toHaveLength(2);
+    const concurrent = await Promise.all(Array.from({ length: 8 }, () => ready(handler)));
+    expect(concurrent.map((result) => result.status)).toEqual(Array.from({ length: 8 }, () => 200));
+    expect(dependencies.calls).toHaveLength(3);
   });
 
   it("is unready when a critical machine state does not decode", async () => {
@@ -136,7 +152,9 @@ describe("health and readiness", () => {
       billingConfig: result.body.checks.billingConfig,
       treasury: result.body.checks.treasury,
       solanaRpc: result.body.checks.solanaRpc,
-      providerCredentials: result.body.checks.providerCredentials,
+      providerCredentials: result.body.providerCredentials,
+      providersConfigured: result.body.checks.providersConfigured,
+      providerCatalogs: result.body.checks.providerCatalogs,
       store: result.body.checks.store,
     }).toEqual({
       status: 503,
@@ -144,7 +162,9 @@ describe("health and readiness", () => {
       billingConfig: false,
       treasury: false,
       solanaRpc: false,
-      providerCredentials: false,
+      providerCredentials: "unconfigured",
+      providersConfigured: false,
+      providerCatalogs: false,
       store: true,
     });
   });
@@ -153,10 +173,10 @@ describe("health and readiness", () => {
     stubDependencies({ rpc: "down" });
     const { handler } = makeHealthApi(billingEnv);
     const result = await ready(handler);
-    expect({ status: result.status, solanaRpc: result.body.checks.solanaRpc, providerCredentials: result.body.checks.providerCredentials }).toEqual({
+    expect({ status: result.status, solanaRpc: result.body.checks.solanaRpc, providerCatalogs: result.body.checks.providerCatalogs }).toEqual({
       status: 503,
       solanaRpc: false,
-      providerCredentials: true,
+      providerCatalogs: true,
     });
   });
 
@@ -181,16 +201,21 @@ describe("health and readiness", () => {
     });
   });
 
-  it("is unready when a configured provider credential is rejected", async () => {
-    stubDependencies({ providerStatus: 401 });
-    const { handler } = makeHealthApi(billingEnv);
-    const result = await ready(handler);
-    expect({ status: result.status, providerCredentials: result.body.checks.providerCredentials, solanaRpc: result.body.checks.solanaRpc }).toEqual({
-      status: 503,
-      providerCredentials: false,
-      solanaRpc: true,
-    });
-  });
+  it.each([{ providerStatus: 401 }, { providerStatus: 400 }, { providerStatus: 422 }, { invalidCatalog: true }])(
+    "is unready when an active provider catalog fails with %j",
+    async (behavior) => {
+      stubDependencies(behavior);
+      const { handler } = makeHealthApi(billingEnv);
+      const result = await ready(handler);
+      expect({
+        status: result.status,
+        configured: result.body.checks.providersConfigured,
+        catalogs: result.body.checks.providerCatalogs,
+        credentials: result.body.providerCredentials,
+        solanaRpc: result.body.checks.solanaRpc,
+      }).toEqual({ status: 503, configured: true, catalogs: false, credentials: "unverified", solanaRpc: true });
+    },
+  );
 
   it("caches failed dependency checks within the readiness ttl", async () => {
     let down = true;
@@ -203,7 +228,7 @@ describe("health and readiness", () => {
         const { id } = await request.json() as { id: string };
         return Response.json({ jsonrpc: "2.0", id, result: mainnetGenesis });
       }
-      return Response.json({ error: "messages must be an array" }, { status: 400 });
+      return Response.json({ data: [{ id: "provider-model" }] });
     });
     const { handler } = makeHealthApi(billingEnv);
     const first = await ready(handler);
