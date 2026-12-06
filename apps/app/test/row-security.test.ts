@@ -480,8 +480,9 @@ describe("row-level access", () => {
       expect((await reconcile(tokenFin)).status).toBe(403);
       expect(await (await reconcile(tokenAdm)).json()).toEqual({ count: 0 });
       const before = await (await get(handler, path, tokenFin)).json() as { reconciled: number; customerMicros: number; providerNano: number; pending: number; canReconcile: boolean; rows: { reference: string; providerNano: number | null }[] };
-      expect({ ...before, rows: before.rows.length }).toEqual({
+      expect({ ...before, rows: before.rows.length, fields: Object.keys(before.rows[0] ?? {}).sort() }).toEqual({
         reconciled: 0, customerMicros: 0, providerNano: 0, pending: 101, canReconcile: false, rows: 101,
+        fields: ["customerMicros", "inferenceId", "providerNano", "reference", "status"],
       });
       reportedCost = 1_250;
       expect(await (await reconcile(tokenAdm)).json()).toEqual({ count: 1 });
@@ -1216,7 +1217,7 @@ describe("row-level access", () => {
     const support = await get(handler, "/api/admin/overview", tokenOp);
     const admin = await get(handler, "/api/admin/overview", tokenAdm);
     const scoped = await support.json() as {
-      session: unknown; keys: unknown; billing: unknown; usage: unknown; teams: unknown; deposits: unknown; crm: unknown;
+      session: unknown; keys: unknown; billing: unknown; usage: unknown; teams: unknown; deposits: unknown; crm: unknown; activation?: unknown;
       support: { tickets: { id: string; replies: { visibility: string }[] }[] } | null;
       registry: { ops: { roster: { role: string }[] }; records: unknown[]; audit: unknown[] };
     };
@@ -1233,6 +1234,7 @@ describe("row-level access", () => {
       supportTeams: scoped.teams,
       supportDeposits: scoped.deposits,
       supportCrm: scoped.crm,
+      supportActivation: "activation" in scoped,
       supportTickets: scoped.support?.tickets.map((row) => row.id),
       supportInternalReplies: scoped.support?.tickets[0]?.replies.map((row) => row.visibility),
       supportRoster: scoped.registry.ops.roster.map((row) => row.role).sort(),
@@ -1255,6 +1257,7 @@ describe("row-level access", () => {
       supportTeams: null,
       supportDeposits: null,
       supportCrm: null,
+      supportActivation: false,
       supportTickets: ["ticket-a"],
       supportInternalReplies: ["Internal", "Public"],
       supportRoster: ["Admin", "Support"],
@@ -1281,12 +1284,17 @@ describe("row-level access", () => {
     }).toEqual({ reads: [403, 403, 403, 200], streams: [403, 403, 403, 200] });
   });
 
-  // spec/app/admin/operators.md, "Operator roles"
-  it("withholds registry state when a grant leaves the sender without administrator access", async () => {
+  // spec/app/admin/operators.md, "Operator roles"; spec/app/admin/operators.md, "Only an operator can grant access"
+  it("keeps the last administrator and withholds registry state after a permitted demotion", async () => {
     const handler = makeApp();
-    const changed = await postMachine(handler, "admin", { type: "grant", wallet: walletAdm, role: "Support", at: 1 }, tokenAdm);
+    const demote = () => postMachine(handler, "admin", { type: "grant", wallet: walletAdm, role: "Support", at: 1 }, tokenAdm);
+    const refused = await demote();
+    const added = await postMachine(handler, "admin", { type: "grant", wallet: walletFin, role: "Admin", at: 1 }, tokenAdm);
+    const changed = await demote();
     const body = await changed.json() as { ok?: boolean; state?: unknown };
-    expect({ status: changed.status, ok: body.ok, hasState: "state" in body }).toEqual({ status: 200, ok: true, hasState: false });
+    expect({ refused: refused.status, added: added.status, status: changed.status, ok: body.ok, hasState: "state" in body }).toEqual({
+      refused: 409, added: 200, status: 200, ok: true, hasState: false,
+    });
   });
 
   // spec/app/admin/index.md, "Accounts are registered once"; spec/app/admin/index.md, "Every admin change checks the sender"

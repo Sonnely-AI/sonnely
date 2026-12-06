@@ -7,6 +7,7 @@ import type { Payout, PayoutStatus } from "../../../../gen/app__billing__payouts
 import { creditBalance, dateTime, parseCreditAmount, shorten } from "../console/bits.tsx";
 import { browserJson } from "../../browser-transport.vibe";
 import { useSession } from "../../session.ts";
+import { ProviderCosts } from "./api.ts";
 import { useAdminRead } from "./use-admin-read.ts";
 import { EmptyState, Pill, adminErrorClass, adminGridClass, adminMetricGridClass, adminPanelClass } from "./ui.tsx";
 
@@ -21,20 +22,13 @@ const positionSchema = z.object({
   creditLiabilityMicros: z.number(),
 });
 
-const reconciliationSchema = z.object({
-  reconciled: z.number(), customerMicros: z.number(), providerNano: z.number(), pending: z.number(), canReconcile: z.boolean(),
-  rows: z.array(z.object({
-    reference: z.string(), inferenceId: z.string(), wallet: z.string(), model: z.string(), time: z.number(),
-    customerMicros: z.number(), providerNano: z.number().nullable(), status: z.enum(["pending", "reconciled"]),
-  })),
-});
 const videoReviewSchema = z.object({
   rows: z.array(z.object({
     wallet: z.string(), ref: z.string(), upstream: z.string(), stage: z.string(), maxCharge: z.number(),
-    held: z.number(), charged: z.number().nullable(), evidence: z.string().nullable(), operator: z.string().nullable(), recordedAt: z.number().nullable(),
+    held: z.number(), charged: z.number().nullable(), evidence: z.string().nullable(), operator: z.string().nullable(), recordedAt: z.number().nullable(), applied: z.boolean().default(false),
   })),
 });
-type Reconciliation = z.infer<typeof reconciliationSchema> & { videos: z.infer<typeof videoReviewSchema>["rows"] };
+type Reconciliation = ProviderCosts & { videos: z.infer<typeof videoReviewSchema>["rows"] | null };
 
 const payoutStatusSchema = z.union([
   z.object({ tag: z.literal("Prepared") }),
@@ -79,11 +73,13 @@ const errorSchema = z.object({ error: z.string().optional() });
 
 type PrepareAnswer = z.infer<typeof commandAnswerSchema>;
 async function loadReconciliation(): Promise<Reconciliation> {
-  const [response, videos] = await Promise.all([browserJson("/api/admin/provider-costs"), browserJson("/api/admin/consumer-video/reviews")]);
+  const response = await browserJson("/api/admin/provider-costs");
   if (!response.ok) {
     throw new Error(errorSchema.safeParse(response.value).data?.error ?? "Provider reconciliation could not be loaded.");
   }
-  return { ...reconciliationSchema.parse(response.value), videos: videos.ok ? videoReviewSchema.parse(videos.value).rows : [] };
+  const report = ProviderCosts.parse(response.value);
+  const videos = report.canReconcile ? await browserJson("/api/admin/consumer-video/reviews") : null;
+  return { ...report, videos: videos?.ok ? videoReviewSchema.parse(videos.value).rows : null };
 }
 
 function nanoUsd(value: number) {
@@ -113,15 +109,13 @@ function ProviderReconciliationPanel() {
             <Metric label="Provider cost">{nanoUsd(report.providerNano)}</Metric>
           </dl>
           {report.rows.length === 0 ? <EmptyState title="No completed provider rows" hint="Rows appear after an inference completes and its provider request is bound." /> : (
-            <div className="w-full overflow-x-auto">
+            <div role="group" aria-label="Scrollable provider reconciliation table" tabIndex={0} className="w-full overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring">
               <Table aria-label="Provider reconciliation rows">
-                <thead><tr><th>Request</th><th>Customer</th><th>Model</th><th>Provider request</th><th className="text-right">Customer</th><th className="text-right">Provider</th><th>Status</th></tr></thead>
+                <thead><tr><th scope="col">Request</th><th scope="col">Provider request</th><th scope="col" className="text-right">Customer charge</th><th scope="col" className="text-right">Provider cost</th><th scope="col">Status</th></tr></thead>
                 <tbody>
                   {report.rows.map((row) => (
                     <tr key={row.reference}>
                       <th scope="row">{shorten(row.reference)}</th>
-                      <td>{shorten(row.wallet)}</td>
-                      <td>{row.model}</td>
                       <td>{shorten(row.inferenceId)}</td>
                       <td className="text-right tabular-nums">{creditBalance(row.customerMicros)}</td>
                       <td className="text-right tabular-nums">{row.providerNano == null ? "—" : nanoUsd(row.providerNano)}</td>
@@ -132,13 +126,15 @@ function ProviderReconciliationPanel() {
               </Table>
             </div>
           )}
-          <h3>Video review rows</h3>
-          {report.videos.length === 0 ? (
+          {report.canReconcile ? <h3>Video review rows</h3> : null}
+          {report.canReconcile && report.videos === null ? (
+            <p className={adminErrorClass} role="alert">Video reviews are unavailable.</p>
+          ) : report.videos === null ? null : report.videos.length === 0 ? (
             <p className="text-sm text-muted-foreground">No video is waiting for review or has a recorded release decision.</p>
           ) : (
-            <div className="w-full overflow-x-auto">
+            <div role="group" aria-label="Scrollable video review table" tabIndex={0} className="w-full overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring">
               <Table aria-label="Video review rows">
-                <thead><tr><th>Video</th><th>Customer</th><th>Provider request</th><th>Stage</th><th className="text-right">Held</th><th>Decision</th></tr></thead>
+                <thead><tr><th scope="col">Video</th><th scope="col">Customer</th><th scope="col">Provider request</th><th scope="col">Stage</th><th scope="col" className="text-right">Held</th><th scope="col">Decision</th></tr></thead>
                 <tbody>
                   {report.videos.map((row) => (
                     <tr key={row.ref}>
@@ -147,7 +143,7 @@ function ProviderReconciliationPanel() {
                       <td>{row.upstream ? shorten(row.upstream) : "—"}</td>
                       <td><Pill tone={row.stage === "review" ? "warn" : row.stage === "failed" ? "ok" : "muted"}>{row.stage}</Pill></td>
                       <td className="text-right tabular-nums">{creditBalance(row.held)}</td>
-                      <td>{row.evidence == null ? "Pending" : "Released by " + shorten(row.operator ?? "") + " · " + row.evidence}</td>
+                      <td>{row.evidence == null ? "Pending" : (row.applied ? "Released by " : "Recorded by ") + shorten(row.operator ?? "") + " · " + row.evidence}</td>
                     </tr>
                   ))}
                 </tbody>

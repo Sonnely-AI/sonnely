@@ -954,6 +954,7 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
         upstream: z.string(),
         stage: z.string(),
         evidence: z.string().nullable(),
+        applied: z.boolean(),
       })),
     }).parse(await response.json()).rows;
     expect({
@@ -963,7 +964,7 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
     }).toEqual({
       release: 200,
       response: 200,
-      row: { ref, upstream: "cgt-20261130-video-test", stage: "failed", evidence },
+      row: { ref, upstream: "cgt-20261130-video-test", stage: "failed", evidence, applied: true },
     });
   });
 });

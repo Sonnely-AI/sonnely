@@ -372,7 +372,6 @@ effect function releaseReviewedVideo(work: VideoWork) {
   }, sync(() => { work.locks.delete(key) }))
 }
 
-
 // spec/app/gateway/index.md, "An uncertain submission or delivery goes to review"
 effect function reviewRows() {
   const wallet = try authenticatedWallet()
@@ -383,6 +382,7 @@ effect function reviewRows() {
   const operations = try Operations.Machine
   const audit = try operations.get()
   const decisions = new Map(audit.reviews.map((review) => [review.reference, review] as const))
+  const applied = new Set(audit.appliedReviews)
   const money = try (try Ledger.Machine).get()
   const rows = []
   for (const key of (try store.keys).filter(isJobKey)) {
@@ -405,9 +405,11 @@ effect function reviewRows() {
       evidence: decision == undefined ? null : decision.evidence,
       operator: decision == undefined ? null : decision.operator,
       recordedAt: decision == undefined ? null : decision.recordedAt,
+      applied: applied.has(reference),
     })
   }
   rows.sort((left, right) => (right.recordedAt ?? 0) - (left.recordedAt ?? 0))
+  if ((try operatorWithRoles(admin, ["admin"])) != wallet) return try reply({ error: "Administrator access required." }, 403)
   return try reply({ rows })
 }
 

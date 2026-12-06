@@ -50,10 +50,9 @@ pure def roleOf(d: Directory, wallet: str): str =
 
 ### Only an operator can grant access
 
-An empty directory appoints its first operator from whoever asks, and that
-first operator is an administrator, so the admin surface can always be opened
-and recovery cannot strand it inside a narrower workspace; once the directory
-holds someone, only a listed operator may grant.
+A named sender may appoint the first administrator to an empty directory.
+Once the directory holds someone, only an administrator may grant access.
+A grant cannot demote the last administrator.
 
 ```quint
 pure def anotherAdmin(d: Directory, wallet: str): bool =
@@ -61,7 +60,7 @@ pure def anotherAdmin(d: Directory, wallet: str): bool =
 
 pure def canGrant(d: Directory, by: str, wallet: str, role: Role): bool =
   by != "" and wallet != "" and
-  ((d.roster.length() == 0 and role == Admin) or (d.roster.length() > 0 and isOperator(d, by))) and
+  ((d.roster.length() == 0 and role == Admin) or (d.roster.length() > 0 and roleOf(d, by) == "admin")) and
   (role == Admin or roleOf(d, wallet) != "admin" or anotherAdmin(d, wallet))
 
 pure def grant(d: Directory, by: str, wallet: str, role: Role): Directory =
@@ -73,13 +72,12 @@ pure def grant(d: Directory, by: str, wallet: str, role: Role): Directory =
 
 ### The last administrator cannot lose access
 
-Revoking removes a listed wallet, but never the only operator left or the last
-administrator: with no operator, or no administrator, no one could recover the
-workspace's access.
+An administrator may revoke a listed wallet. The last administrator stays
+on the roster so someone can still manage access.
 
 ```quint
 pure def canRevoke(d: Directory, by: str, wallet: str): bool =
-  by != "" and isOperator(d, by) and isOperator(d, wallet) and d.roster.length() > 1 and
+  by != "" and roleOf(d, by) == "admin" and isOperator(d, wallet) and d.roster.length() > 1 and
   (roleOf(d, wallet) != "admin" or anotherAdmin(d, wallet))
 
 pure def revoke(d: Directory, by: str, wallet: str): Directory =
@@ -101,13 +99,13 @@ pure def lawGrantKeepsEachWalletOnce(d: Directory, by: str, wallet: str, role: R
 
 ### Every grant and revoke checks the sender
 
-No grant or revoke is allowed without a named sender, and once the roster
-holds someone the sender must be on it.
+The sender must be named. Every revoke and every grant after bootstrap
+requires an administrator.
 
 ```quint
 pure def lawEveryChangeChecksTheSender(d: Directory, by: str, wallet: str, role: Role): bool =
-  (canGrant(d, by, wallet, role) implies (by != "" and (d.roster.length() == 0 or isOperator(d, by)))) and
-  (canRevoke(d, by, wallet) implies (by != "" and isOperator(d, by)))
+  (canGrant(d, by, wallet, role) implies (by != "" and (d.roster.length() == 0 or roleOf(d, by) == "admin"))) and
+  (canRevoke(d, by, wallet) implies (by != "" and roleOf(d, by) == "admin"))
 ```
 
 ### A revoke removes exactly that wallet

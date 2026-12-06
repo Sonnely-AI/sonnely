@@ -26,7 +26,7 @@ effect function report() {
   const machine = try Reconciliation.Machine
   const usage = try Usage.Machine
   const state = try machine.get()
-  const complete = new Map((try usage.get()).rows.filter(row => row.status == "Complete").map(row => [row.id, row.cost] as const))
+  const complete = new Map((try usage.get()).rows.filter(row => row.status == "Complete").map(row => [row.id, row] as const))
   const bindings = new Map(state.bindings.map(binding => [binding.inferenceId, binding.reference] as const))
   let reconciled = 0
   let customerMicros = 0
@@ -36,22 +36,19 @@ effect function report() {
     const customer = reference == undefined ? undefined : complete.get(reference)
     if (customer == undefined) continue
     reconciled += 1
-    customerMicros += customer
+    customerMicros += customer.cost
     providerNano += cost.nanoUsd
   }
   const pendingBindings = Reconciliation.pendingProviderRequests(state).filter(binding => complete.has(binding.reference))
-  const usageRows = new Map((try usage.get()).rows.map(row => [row.id, row] as const))
   const costs = new Map(state.costs.map(cost => [cost.inferenceId, cost] as const))
   const rows = []
   for (const binding of state.bindings) {
-    const request = usageRows.get(binding.reference)
-    if (request == undefined || request.status != "Complete") continue
+    const request = complete.get(binding.reference)
+    if (request == undefined) continue
     const cost = costs.get(binding.inferenceId)
     rows.push({
       reference: binding.reference,
       inferenceId: binding.inferenceId,
-      wallet: request.wallet,
-      model: request.model,
       time: request.time,
       customerMicros: request.cost,
       providerNano: cost == undefined ? null : cost.nanoUsd,
@@ -59,7 +56,7 @@ effect function report() {
     })
   }
   rows.sort((left, right) => (left.status == right.status ? right.time - left.time : left.status == "pending" ? -1 : 1))
-  return try reply({ reconciled, customerMicros, providerNano, pending: pendingBindings.length, canReconcile: role == "admin", rows: rows })
+  return try reply({ reconciled, customerMicros, providerNano, pending: pendingBindings.length, canReconcile: role == "admin", rows: rows.map(({ time, ...row }) => row) })
 }
 
 effect function reconcile() {

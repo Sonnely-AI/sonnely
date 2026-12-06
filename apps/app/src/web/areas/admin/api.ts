@@ -16,18 +16,22 @@ import type { ProviderId } from "../console/playground-data.ts";
 import { parseSupportState } from "../../../support-model.ts";
 
 const pageSize = 25;
+const ActivationCounts = z.object({
+  joined: z.int().nonnegative(), accepted: z.int().nonnegative(), finishedSetup: z.int().nonnegative(),
+  startedFunding: z.int().nonnegative(), funded: z.int().nonnegative(), firstPaid: z.int().nonnegative(),
+} satisfies Record<keyof Crm.ActivationCounts, z.ZodType>);
 const OverviewPayload = z.object({
-  registry: z.unknown(), crm: z.unknown(), usage: z.unknown(), support: z.unknown(),
+  registry: z.unknown(), crm: z.unknown(), usage: z.unknown(), support: z.unknown(), activation: ActivationCounts.nullish(),
   keys: z.unknown(), billing: z.unknown(), deposits: z.unknown(), referrals: z.unknown(), payouts: z.unknown(), reconciliation: z.unknown(),
 });
 const MachineReply = z.object({ ok: z.boolean().optional(), error: z.string().optional(), state: z.unknown().optional() }).passthrough();
-const ProviderCosts = z.object({
+export const ProviderCosts = z.object({
   reconciled: z.number(), customerMicros: z.number(), providerNano: z.number(),
   pending: z.number(), canReconcile: z.boolean(),
   rows: z.array(z.object({
-    reference: z.string(), inferenceId: z.string(), wallet: z.string(), model: z.string(), time: z.number(),
+    reference: z.string(), inferenceId: z.string(),
     customerMicros: z.number(), providerNano: z.number().nullable(), status: z.enum(["pending", "reconciled"]),
-  })),
+  })).default([]),
 });
 export type ProviderCosts = z.infer<typeof ProviderCosts>;
 const HeldCreditQueue = z.object({
@@ -90,6 +94,7 @@ async function readMachines() {
   const joined = payload?.success ? payload.data : undefined;
   return {
     session,
+    activation: joined?.activation ?? null,
     admin: Admin.parseState(joined?.registry),
     "admin-crm": Crm.parseState(joined?.crm),
     usage: Usage.parseState(joined?.usage),
@@ -292,9 +297,10 @@ function customerDetail(id: string, states: AdminStates) {
 function overview(states: AdminStates) {
   const now = Date.now();
   const day = 86_400_000;
-  const usage30 = (states.usage?.rows ?? []).filter((row) => row.time >= now - 30 * day);
+  const inActivityWindow = (time: number) => time >= now - 30 * day && time <= now;
+  const usage30 = (states.usage?.rows ?? []).filter((row) => inActivityWindow(row.time));
   const { requests, complete, failed, input, output, spend } = Usage.totals(usage30);
-  const deposits30 = (states["billing-deposits"]?.intents ?? []).filter((row) => row.status?.tag === "Finalized" && row.createdAt >= now - 30 * day);
+  const deposits30 = (states["billing-deposits"]?.intents ?? []).filter((row) => row.status.tag === "Finalized" && inActivityWindow(row.createdAt));
   const models = Object.fromEntries([...Map.groupBy(usage30, row => row.model)].map(([model, rows]) => {
     const counts = Usage.totals(rows);
     return [model, {
@@ -305,11 +311,8 @@ function overview(states: AdminStates) {
       spendMicros: counts.spend,
     }];
   }));
-  const profiles = crmOf(states).profiles;
-  const recent14 = (time: number) => time >= now - 14 * day;
-  const fundingStarted = new Set((states["billing-deposits"]?.intents ?? []).filter((row) => recent14(row.createdAt)).map((row) => row.wallet));
-  const funded = new Set((states["billing-deposits"]?.intents ?? []).filter((row) => row.status?.tag === "Finalized" && recent14(row.createdAt)).map((row) => row.wallet));
   const active = new Set(usage30.filter((row) => row.status === "Complete").map((row) => row.wallet));
+  const tickets = states.support?.tickets ?? [];
   const payoutRows = (states["billing-payouts"]?.payouts ?? []).map((row) => ({
     reference: row.reference,
     recipient: row.destination,
@@ -324,16 +327,9 @@ function overview(states: AdminStates) {
     deposits: deposits30.length,
     depositMicros: deposits30.reduce((sum: number, row) => sum + row.amount, 0),
     activeWallets: active.size,
-    tickets: (states.support?.tickets ?? []).filter((row) => row.state !== "Resolved").length,
-    activation: {
-      joined: profiles.filter((row) => recent14(row.joined)).length,
-      accepted: profiles.filter((row) => row.termsAcceptedAt !== 0 && recent14(row.termsAcceptedAt)).length,
-      finishedSetup: profiles.filter((row) => row.onboarding !== "" && row.onboarding !== "pending" && recent14(row.updatedAt)).length,
-      startedFunding: fundingStarted.size,
-      funded: funded.size,
-      active: active.size,
-      capped: false,
-    },
+    openTickets: tickets.filter((row) => row.state !== "Resolved").length,
+    ticketsOpened: tickets.filter((row) => inActivityWindow(row.openedAt)).length,
+    activation: states.activation,
     creditLiability: states["billing-ledger"]?.balance ?? 0,
     treasuryMicros: null,
     gateway: { state: "unavailable" as const },

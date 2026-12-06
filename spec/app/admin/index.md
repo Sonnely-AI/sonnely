@@ -3,7 +3,7 @@
 The operator surface: the console's Admin section, its account moderation
 and the audit trail every privileged change leaves. The operator directory
 is a component ([Operators](./operators.md)) this machine embeds; the
-customer and log views are read shapes over shared state ();
+customer and log views are read shapes over shared state;
 referrals have their own lifecycle ([Referrals](./referrals.md)).
 
 ## Domain
@@ -127,9 +127,9 @@ revoke with an audit entry.
 
 ### Only an operator can grant access
 
-The rule is the directory's own: an empty directory appoints its first
-operator from whoever asks, that first operator is an administrator, then only
-a listed operator may grant, and no grant may demote the last administrator.
+A named sender may appoint the first administrator to an empty directory.
+After bootstrap, only an administrator can grant or change access. A grant
+cannot demote the last administrator.
 
 ```quint
 pure def canGrant(a: Registry, by: str, wallet: str, role: O::Role): bool =
@@ -143,8 +143,8 @@ pure def grant(a: Registry, by: str, wallet: str, role: O::Role, at: int): Regis
 
 ### The last administrator cannot lose access
 
-The rule is the directory's own: a revoke never removes the only operator or
-the last administrator, because either outcome would strand recovery.
+An administrator may revoke a listed wallet. The last administrator stays
+on the roster so someone can still manage access.
 
 ```quint
 pure def canRevoke(a: Registry, by: str, wallet: str): bool =
