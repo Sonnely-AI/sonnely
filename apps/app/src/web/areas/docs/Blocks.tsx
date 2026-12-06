@@ -256,7 +256,7 @@ const JSON_EXAMPLES: Record<string, Record<string, unknown>> = {
 const UPLOAD_ENDPOINTS: Record<string, string> = {
   "/images/edits": "a multipart image upload",
   "/audio/transcriptions": "a multipart audio upload",
-  "/audio/translations": "a multipart WAV upload",
+  "/audio/translations": "a multipart audio upload",
   "/convert/file": "a multipart PDF upload",
   "/realtime": "a WebSocket session",
 };

@@ -2,6 +2,7 @@
 import { z } from "zod"
 import { blobDataUrl, webResponse } from "../../browser-transport.vibe"
 import { transcribeRealtime } from "./realtime.vibe"
+import { audioTranslationLimitSeconds, audioUploadAccept, multipartFileLimitLabel } from "../../../api/gateway/specialized-contract.ts"
 
 module browser {
   export function uploadedFile(value: FormDataEntryValue | null) {
@@ -37,8 +38,8 @@ export const workloadOptions = {
   "audio/translations": {
     label: "Translate audio to English",
     upload: "file",
-    accept: ".wav",
-    hint: "Use up to 30 seconds of mono 16 kHz PCM16 WAV.",
+    accept: audioUploadAccept,
+    hint: `Use a supported audio file up to ${multipartFileLimitLabel} and ${audioTranslationLimitSeconds} seconds.`,
   },
   "audio/speech": { label: "Synthesize speech", field: "input", example: "Welcome to Sonnely." },
   "convert/file": {
