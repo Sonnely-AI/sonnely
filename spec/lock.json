@@ -1,6 +1,124 @@
 {
   "version": 1,
   "specs": {
+    "spec/app/billing/ledger.md": {
+      "@document": [
+        "b66be04fdde0"
+      ],
+      "## Domain": [
+        "e3b0c44298fc"
+      ],
+      "Domain / The ledger is a balance over an append-only entry log": [
+        "152aba1e9a93",
+        "993d890bca12"
+      ],
+      "## Story: Move credit": [
+        "484809cb5a8f"
+      ],
+      "Story: Move credit / A deposit credits the wallet once per reference": [
+        "e93afbc8869c",
+        "93f28f78393b",
+        "e238f1e099e2"
+      ],
+      "Story: Move credit / A reservation holds only what the wallet covers, once per detail": [
+        "03fc3f2d1a36",
+        "7bcfff95cfa9",
+        "e238f1e099e2"
+      ],
+      "Story: Move credit / Settlement releases the reservation and records its final charge": [
+        "b9f38791f574",
+        "523739fb9ac5",
+        "e238f1e099e2"
+      ],
+      "Story: Move credit / A failed reservation releases its whole hold": [
+        "e3b0c44298fc",
+        "51fea7ab5089",
+        "e238f1e099e2"
+      ],
+      "Story: Move credit / A charge spends only what the wallet holds": [
+        "e3b0c44298fc",
+        "e9ebc2f19f5a",
+        "e238f1e099e2"
+      ],
+      "Story: Move credit / A refund returns no more than its charge took": [
+        "e26012fa2c63",
+        "7eb16df52d54",
+        "e238f1e099e2"
+      ],
+      "Story: Move credit / The balance is always the sum of its entries": [
+        "e3b0c44298fc",
+        "d6ccc6097c50",
+        "e238f1e099e2"
+      ],
+      "Story: Move credit / The balance is never negative": [
+        "e3b0c44298fc",
+        "6d00ec953576",
+        "e238f1e099e2"
+      ],
+      "Story: Move credit / Entries are never rewritten or removed": [
+        "e3b0c44298fc",
+        "1dea09f362ca",
+        "e238f1e099e2"
+      ],
+      "Story: Move credit / A charge fires only while the balance covers it": [
+        "e3b0c44298fc",
+        "87a697c9ba7b",
+        "e238f1e099e2"
+      ],
+      "Story: Move credit / A reference appears as a credit at most once": [
+        "e3b0c44298fc",
+        "2d410e1717be",
+        "e238f1e099e2"
+      ],
+      "Story: Move credit / Credit can arrive": [
+        "e3b0c44298fc",
+        "f93cb6837b55",
+        "e238f1e099e2"
+      ],
+      "Story: Move credit / Inference can be charged": [
+        "e3b0c44298fc",
+        "a6333f18b6cb",
+        "e238f1e099e2"
+      ],
+      "Story: Move credit / A reservation can be held, settled or released": [
+        "e3b0c44298fc",
+        "ed8aa6d440a4",
+        "e238f1e099e2"
+      ],
+      "Story: Move credit / A charge can be partly refunded": [
+        "e3b0c44298fc",
+        "5bccb298073e",
+        "e238f1e099e2"
+      ],
+      "Story: Move credit / Crediting a reference twice credits it once": [
+        "e3b0c44298fc",
+        "2ced7cf567a8",
+        "21f596b41782"
+      ],
+      "Story: Move credit / A charge debits exactly its amount": [
+        "e3b0c44298fc",
+        "53dd5f92f3a2",
+        "7b824ec380bf"
+      ],
+      "## Story: Adjust a balance": [
+        "5faea91a3b1a"
+      ],
+      "Story: Adjust a balance / An adjustment credits or debits once per record": [
+        "e1c0da23c0de",
+        "47b3a3a76f37",
+        "e238f1e099e2"
+      ],
+      "Story: Adjust a balance / An adjustment can arrive in either direction": [
+        "e3b0c44298fc",
+        "4eda2f803ab7",
+        "e238f1e099e2"
+      ],
+      "Story: Adjust a balance / Adjusting a record twice adjusts it once": [
+        "e3b0c44298fc",
+        "801263fc8d4b",
+        "3ddd563e743a"
+      ]
+    },
     "spec/app/usage.md": {
       "@document": [
         "4216aea8b4b4"
@@ -10,12 +128,12 @@
       ],
       "Domain / A metered request": [
         "ec8dcc3874e1",
-        "5eb6cab7e4e9"
+        "d5f05ee4296d"
       ],
       "Domain / The meter starts empty": [
         "e3b0c44298fc",
-        "32ede04b7c4b",
-        "847b7c273122"
+        "ecccb0147e02",
+        "f55fce61abd3"
       ],
       "## Story: Meter a request": [
         "6e85859f11b6"
@@ -23,55 +141,55 @@
       "Story: Meter a request / A request is recorded with a reserved cost": [
         "c624adfdd311",
         "76c550a54172",
-        "847b7c273122"
+        "f55fce61abd3"
       ],
       "Story: Meter a request / A pending request settles with its real usage": [
         "39b256228828",
         "0aa50ecb6612",
-        "67c9dc5e6a0b"
+        "2d3bf0ceee95"
       ],
       "Story: Meter a request / A pending request can fail or go under review": [
         "9bf8c4debc0d",
         "74f000d36c15",
-        "67c9dc5e6a0b"
+        "2d3bf0ceee95"
       ],
       "Story: Meter a request / Every usage row belongs to the wallet that metered it": [
         "7a79a840dfe3",
         "9d7689962ed0",
-        "67c9dc5e6a0b"
+        "2d3bf0ceee95"
       ],
       "Story: Meter a request / A pending row carries no measurements yet": [
         "e3b0c44298fc",
         "c15dca7b008a",
-        "847b7c273122"
+        "f55fce61abd3"
       ],
       "Story: Meter a request / Every row is well formed and uniquely identified": [
         "e3b0c44298fc",
         "36c7cd649bb6",
-        "847b7c273122"
+        "f55fce61abd3"
       ],
       "Story: Meter a request / Rows are never removed and settled rows never change": [
         "d3e6630e10a6",
         "5f8ec7c73187",
-        "67c9dc5e6a0b"
+        "2d3bf0ceee95"
       ],
       "Story: Meter a request / A pending row can only settle, fail or go under review": [
         "ccb003c0e1e4",
         "7da5d2fafccc",
-        "67c9dc5e6a0b"
+        "2d3bf0ceee95"
       ],
       "Story: Meter a request / A request can complete and one can be held": [
         "e3b0c44298fc",
         "edd4d073fda1",
-        "847b7c273122"
+        "f55fce61abd3"
       ],
       "## Story: Resolve held credit": [
         "3c5aa9c88995"
       ],
       "Story: Resolve held credit / A held amount can only be resolved within the amount under review": [
-        "994a768c841f",
+        "d196e74935e9",
         "94ea1f362853",
-        "67c9dc5e6a0b"
+        "2d3bf0ceee95"
       ],
       "## Story: Roll usage up": [
         "35b27cced6e2"
@@ -79,12 +197,30 @@
       "Story: Roll usage up / Totals are the sum of their rows": [
         "f7b66eab4edd",
         "646595fe9801",
-        "847b7c273122"
+        "f55fce61abd3"
       ],
       "Story: Roll usage up / Period filters keep only what is inside the window": [
         "e3b0c44298fc",
         "3f2adaaa9217",
-        "847b7c273122"
+        "f55fce61abd3"
+      ],
+      "## Story: Reconcile usage by API key": [
+        "9a6bac5358db"
+      ],
+      "Story: Reconcile usage by API key / Bearer usage visibility follows the key's resource boundary": [
+        "69a73dc104e6",
+        "4c0f757df72b",
+        "0e1f5c600a82"
+      ],
+      "Story: Reconcile usage by API key / Lookup windows are complete before pagination": [
+        "37d3fe98fa59",
+        "162cafac0215",
+        "edc32e927ef7"
+      ],
+      "Story: Reconcile usage by API key / Settlement truth comes from the append-only ledger": [
+        "669ce46ccb79",
+        "a043a60dcd94",
+        "88f5aa5f7bba"
       ]
     },
     "spec/app/billing/deposits.md": {
@@ -253,7 +389,7 @@
       "Story: Measure workspace activation / Activation counts each new wallet at most once per milestone": [
         "083eedc64d65",
         "fe3b1799461f",
-        "8b91cd64248d"
+        "c75805b3213e"
       ]
     },
     "spec/app/admin/operators.md": {
@@ -478,124 +614,6 @@
         "a8de1fce70fc",
         "4182d2472c46",
         "c99540ec45a7"
-      ]
-    },
-    "spec/app/billing/ledger.md": {
-      "@document": [
-        "b66be04fdde0"
-      ],
-      "## Domain": [
-        "e3b0c44298fc"
-      ],
-      "Domain / The ledger is a balance over an append-only entry log": [
-        "152aba1e9a93",
-        "993d890bca12"
-      ],
-      "## Story: Move credit": [
-        "484809cb5a8f"
-      ],
-      "Story: Move credit / A deposit credits the wallet once per reference": [
-        "e93afbc8869c",
-        "93f28f78393b",
-        "e238f1e099e2"
-      ],
-      "Story: Move credit / A reservation holds only what the wallet covers, once per detail": [
-        "03fc3f2d1a36",
-        "7bcfff95cfa9",
-        "e238f1e099e2"
-      ],
-      "Story: Move credit / Settlement releases the reservation and records its final charge": [
-        "b9f38791f574",
-        "523739fb9ac5",
-        "e238f1e099e2"
-      ],
-      "Story: Move credit / A failed reservation releases its whole hold": [
-        "e3b0c44298fc",
-        "51fea7ab5089",
-        "e238f1e099e2"
-      ],
-      "Story: Move credit / A charge spends only what the wallet holds": [
-        "e3b0c44298fc",
-        "e9ebc2f19f5a",
-        "e238f1e099e2"
-      ],
-      "Story: Move credit / A refund returns no more than its charge took": [
-        "e26012fa2c63",
-        "7eb16df52d54",
-        "e238f1e099e2"
-      ],
-      "Story: Move credit / The balance is always the sum of its entries": [
-        "e3b0c44298fc",
-        "d6ccc6097c50",
-        "e238f1e099e2"
-      ],
-      "Story: Move credit / The balance is never negative": [
-        "e3b0c44298fc",
-        "6d00ec953576",
-        "e238f1e099e2"
-      ],
-      "Story: Move credit / Entries are never rewritten or removed": [
-        "e3b0c44298fc",
-        "1dea09f362ca",
-        "e238f1e099e2"
-      ],
-      "Story: Move credit / A charge fires only while the balance covers it": [
-        "e3b0c44298fc",
-        "87a697c9ba7b",
-        "e238f1e099e2"
-      ],
-      "Story: Move credit / A reference appears as a credit at most once": [
-        "e3b0c44298fc",
-        "2d410e1717be",
-        "e238f1e099e2"
-      ],
-      "Story: Move credit / Credit can arrive": [
-        "e3b0c44298fc",
-        "f93cb6837b55",
-        "e238f1e099e2"
-      ],
-      "Story: Move credit / Inference can be charged": [
-        "e3b0c44298fc",
-        "a6333f18b6cb",
-        "e238f1e099e2"
-      ],
-      "Story: Move credit / A reservation can be held, settled or released": [
-        "e3b0c44298fc",
-        "ed8aa6d440a4",
-        "e238f1e099e2"
-      ],
-      "Story: Move credit / A charge can be partly refunded": [
-        "e3b0c44298fc",
-        "5bccb298073e",
-        "e238f1e099e2"
-      ],
-      "Story: Move credit / Crediting a reference twice credits it once": [
-        "e3b0c44298fc",
-        "2ced7cf567a8",
-        "21f596b41782"
-      ],
-      "Story: Move credit / A charge debits exactly its amount": [
-        "e3b0c44298fc",
-        "53dd5f92f3a2",
-        "7b824ec380bf"
-      ],
-      "## Story: Adjust a balance": [
-        "5faea91a3b1a"
-      ],
-      "Story: Adjust a balance / An adjustment credits or debits once per record": [
-        "e1c0da23c0de",
-        "47b3a3a76f37",
-        "e238f1e099e2"
-      ],
-      "Story: Adjust a balance / An adjustment can arrive in either direction": [
-        "e3b0c44298fc",
-        "4eda2f803ab7",
-        "e238f1e099e2"
-      ],
-      "Story: Adjust a balance / Adjusting a record twice adjusts it once": [
-        "e3b0c44298fc",
-        "801263fc8d4b",
-        "3ddd563e743a"
       ]
     },
     "spec/app/billing/payouts.md": {
@@ -1227,13 +1245,13 @@
       ],
       "Domain / The catalog lists every guide in sidebar order": [
         "5f4c949f216c",
-        "b6046a40dbb8",
+        "fe0acfe4d4df",
         "b2644373e008"
       ],
       "Domain / The docs a slug names are found in the catalog": [
         "aa5491904f24",
         "6414ed7141e9",
-        "113536efad44"
+        "ee171f041e82"
       ],
       "## Story: Read the documentation": [
         "857732ca033e"
@@ -1241,27 +1259,27 @@
       "Story: Read the documentation / Every guide is listed once": [
         "1deed32c5101",
         "07cdc09c1c1a",
-        "29694e74f50b"
+        "2c8238ecff55"
       ],
       "Story: Read the documentation / The sidebar leads with the overview": [
         "cf68d9a5bde6",
         "b774c2bf3a71",
-        "29694e74f50b"
+        "2c8238ecff55"
       ],
       "Story: Read the documentation / Every guide sits in a named section": [
         "0baaf63e6497",
         "068e26040bf6",
-        "29694e74f50b"
+        "2c8238ecff55"
       ],
       "Story: Read the documentation / Each section lists its guides": [
         "da640dd0906a",
         "2164593c4d2c",
-        "29694e74f50b"
+        "2c8238ecff55"
       ],
       "Story: Read the documentation / A guide is found by its slug": [
         "e3b0c44298fc",
         "1fc12c476627",
-        "29694e74f50b"
+        "2c8238ecff55"
       ],
       "## Story: Move between guides": [
         "7e59cb118b33"
@@ -1269,17 +1287,17 @@
       "Story: Move between guides / Previous and next follow the catalog order": [
         "dd17af011d87",
         "70aa77234e30",
-        "29694e74f50b"
+        "2c8238ecff55"
       ],
       "Story: Move between guides / The ends of the catalog have no neighbour": [
         "e3b0c44298fc",
         "9f64180365d3",
-        "113536efad44"
+        "ee171f041e82"
       ],
       "Story: Move between guides / A guide's neighbours are guides": [
         "e3b0c44298fc",
         "db17aa7f1252",
-        "29694e74f50b"
+        "2c8238ecff55"
       ],
       "## Story: Serve the documentation as markdown": [
         "ecd86e492de8"
@@ -1287,17 +1305,17 @@
       "Story: Serve the documentation as markdown / The catalog holds the guides the product ships": [
         "8533fbbc85bc",
         "76873d6b2826",
-        "113536efad44"
+        "ee171f041e82"
       ],
       "Story: Serve the documentation as markdown / Every doc a feed serves is readable": [
         "9b5bc8b27cbd",
         "75575e7bfa1c",
-        "29694e74f50b"
+        "2c8238ecff55"
       ],
       "Story: Serve the documentation as markdown / Every endpoint the reference lists is documented": [
         "9315137d3e66",
         "da9dc41d0c1b",
-        "29694e74f50b"
+        "2c8238ecff55"
       ]
     },
     "spec/app/gateway/batch.md": {
@@ -2151,110 +2169,6 @@
         "e3b0c44298fc",
         "7e2ce1fca524",
         "31cef4cf39d3"
-      ]
-    },
-    "spec/app/usage.md": {
-      "@document": [
-        "4216aea8b4b4"
-      ],
-      "## Domain": [
-        "e3b0c44298fc"
-      ],
-      "Domain / A metered request": [
-        "ec8dcc3874e1",
-        "d5f05ee4296d"
-      ],
-      "Domain / The meter starts empty": [
-        "e3b0c44298fc",
-        "ecccb0147e02",
-        "f55fce61abd3"
-      ],
-      "## Story: Meter a request": [
-        "6e85859f11b6"
-      ],
-      "Story: Meter a request / A request is recorded with a reserved cost": [
-        "c624adfdd311",
-        "76c550a54172",
-        "f55fce61abd3"
-      ],
-      "Story: Meter a request / A pending request settles with its real usage": [
-        "39b256228828",
-        "0aa50ecb6612",
-        "2d3bf0ceee95"
-      ],
-      "Story: Meter a request / A pending request can fail or go under review": [
-        "9bf8c4debc0d",
-        "74f000d36c15",
-        "2d3bf0ceee95"
-      ],
-      "Story: Meter a request / Every usage row belongs to the wallet that metered it": [
-        "7a79a840dfe3",
-        "9d7689962ed0",
-        "2d3bf0ceee95"
-      ],
-      "Story: Meter a request / A pending row carries no measurements yet": [
-        "e3b0c44298fc",
-        "c15dca7b008a",
-        "f55fce61abd3"
-      ],
-      "Story: Meter a request / Every row is well formed and uniquely identified": [
-        "e3b0c44298fc",
-        "36c7cd649bb6",
-        "f55fce61abd3"
-      ],
-      "Story: Meter a request / Rows are never removed and settled rows never change": [
-        "d3e6630e10a6",
-        "5f8ec7c73187",
-        "2d3bf0ceee95"
-      ],
-      "Story: Meter a request / A pending row can only settle, fail or go under review": [
-        "ccb003c0e1e4",
-        "7da5d2fafccc",
-        "2d3bf0ceee95"
-      ],
-      "Story: Meter a request / A request can complete and one can be held": [
-        "e3b0c44298fc",
-        "edd4d073fda1",
-        "f55fce61abd3"
-      ],
-      "## Story: Resolve held credit": [
-        "3c5aa9c88995"
-      ],
-      "Story: Resolve held credit / A held amount can only be resolved within the amount under review": [
-        "d196e74935e9",
-        "94ea1f362853",
-        "2d3bf0ceee95"
-      ],
-      "## Story: Roll usage up": [
-        "35b27cced6e2"
-      ],
-      "Story: Roll usage up / Totals are the sum of their rows": [
-        "f7b66eab4edd",
-        "646595fe9801",
-        "f55fce61abd3"
-      ],
-      "Story: Roll usage up / Period filters keep only what is inside the window": [
-        "e3b0c44298fc",
-        "3f2adaaa9217",
-        "f55fce61abd3"
-      ],
-      "## Story: Reconcile usage by API key": [
-        "9a6bac5358db"
-      ],
-      "Story: Reconcile usage by API key / Bearer usage visibility follows the key's resource boundary": [
-        "69a73dc104e6",
-        "4c0f757df72b",
-        "0e1f5c600a82"
-      ],
-      "Story: Reconcile usage by API key / Lookup windows are complete before pagination": [
-        "37d3fe98fa59",
-        "162cafac0215",
-        "edc32e927ef7"
-      ],
-      "Story: Reconcile usage by API key / Settlement truth comes from the append-only ledger": [
-        "669ce46ccb79",
-        "a043a60dcd94",
-        "88f5aa5f7bba"
       ]
     },
     "spec/index.md": {
