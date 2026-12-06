@@ -283,8 +283,17 @@ request for authorization and settlement.
 
 [Server composition](apps/app/src/main.vibe) provides one scoped Effect
 `KeyValueStore` to the generated machines, background workers and readiness
-endpoint. Each running runtime owns the writer lock for its configured storage
-boundary while its layer scope is active.
+endpoint. Each runtime owns the writer lock for its storage boundary while
+its layer scope is active.
+
+`/api/health` is the fast shallow liveness check. `/api/ready` keeps local
+checks fresh while probing the store writer, machine-state decoding, billing
+configuration, treasury address syntax, the configured Solana RPC's genesis
+hash, and the public catalogs of providers with configured keys. External
+probes are bounded to four seconds and cached for thirty seconds. The response
+lists each check and returns 503 when a check fails. Provider credentials are
+reported as unverified because public catalog requests do not authenticate
+them.
 
 The [file store](apps/app/src/store.vibe) uses Effect's `KeyValueStore.layerFileSystem`,
 replaces its direct writes with same-directory atomic renames, and holds a

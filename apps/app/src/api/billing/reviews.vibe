@@ -1,4 +1,5 @@
 // spec/app/usage.md, "Story: Resolve held credit"; spec/app/billing/index.md, "Story: Record a held-credit decision"
+import { browserErrorResponse } from "../errors.vibe"
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import * as Admin from "../../../gen/app__admin.effect.vibe"
 import * as Operations from "../../../gen/app__billing.effect.vibe"
@@ -122,7 +123,7 @@ export effect function resumeHeldReviews() {
 
 effect function queue() {
   const admin = try Admin.Machine
-  if ((try operatorWithRoles(admin, ["admin"])) == "") return try reply({ error: "Administrator access required." }, 403)
+  if ((try operatorWithRoles(admin, ["admin"])) == "") return try browserErrorResponse({ error: "Administrator access required." }, 403, noStore)
   const usage = try Usage.Machine
   const operations = try Operations.Machine
   const state = try operations.get()
@@ -153,7 +154,7 @@ effect function queue() {
 effect function resolveReview() {
   const request = try HttpServerRequest.HttpServerRequest
   if (!request.headers["content-type"]?.startsWith("application/json")) {
-    return try reply({ error: "Send application/json." }, 415)
+    return try browserErrorResponse({ error: "Send application/json." }, 415, noStore)
   }
   const raw = request.json catch () => undefined
   const input = raw as { id?: unknown; resolution?: unknown; charged?: unknown; evidence?: unknown } | undefined
@@ -162,29 +163,29 @@ effect function resolveReview() {
   const charged = typeof input?.charged == "number" ? input.charged : -1
   if (reference == "" || evidence.length < 8 || evidence.length > 500 || !Number.isSafeInteger(charged) ||
       (input?.resolution == "release" ? charged != 0 : input?.resolution != "settle" || charged <= 0)) {
-    return try reply({ error: "Provide a request, a valid charge, and an evidence note of 8 to 500 characters." }, 400)
+    return try browserErrorResponse({ error: "Provide a request, a valid charge, and an evidence note of 8 to 500 characters." }, 400, noStore)
   }
   const lock = try ReviewLock
   return try lock.withPermit(effect {
     const admin = try Admin.Machine
     const now = try Clock.currentTimeMillis
     const approval = try recentAdministrator(admin, now)
-    if (approval.tag == "Denied") return try reply({ error: approval.message }, approval.status)
+    if (approval.tag == "Denied") return try browserErrorResponse({ error: approval.message }, approval.status, noStore)
     const operations = try Operations.Machine
     const state = try operations.get()
     const previous = state.reviews.find(review => review.reference == reference)
     if (previous != undefined) {
       if (previous.operator != approval.wallet || previous.charged != charged || previous.evidence != evidence) {
-        return try reply({ error: "This request already has a different review decision." }, 409)
+        return try browserErrorResponse({ error: "This request already has a different review decision." }, 409, noStore)
       }
       if (state.appliedReviews.includes(reference) || (try Effect.catchCause(applyReview(previous), () => Effect.succeed(false)))) return try reply({ ok: true })
-      return try reply({ error: "The review is recorded and still being applied." }, 503)
+      return try browserErrorResponse({ error: "The review is recorded and still being applied." }, 503, noStore)
     }
     const usage = try Usage.Machine
     const usageState = try usage.get()
     const row = usageState.rows.find(value => value.id == reference)
     if (row == undefined || !Usage.canResolveHeld(usageState, row.wallet, reference, charged, now)) {
-      return try reply({ error: "This request has no eligible hold for the proposed charge." }, 409)
+      return try browserErrorResponse({ error: "This request has no eligible hold for the proposed charge." }, 409, noStore)
     }
     const ledger = try Ledger.Machine
     const money = try ledger.get()
@@ -192,7 +193,7 @@ effect function resolveReview() {
     const captured = netCharge(money, row.wallet, reference)
     const reserved = Ledger.entrySum(money, row.wallet, reference, "Reserve")
     if (reserved <= 0 || held + captured > row.cost || charged > held + captured || (held > 0 && captured > 0)) {
-      return try reply({ error: "The requested charge exceeds the available hold." }, 409)
+      return try browserErrorResponse({ error: "The requested charge exceeds the available hold." }, 409, noStore)
     }
     const keys = try Keys.Machine
     const teams = try Teams.Machine
@@ -202,8 +203,8 @@ effect function resolveReview() {
     const projectRefund = row.project == "" ? 0 : Math.max(0, (row.status == "Pending" && projectWasRefunded ? captured : row.cost) - charged)
     const review = { reference, wallet: row.wallet, operator: approval.wallet, evidence, recordedAt: now, held: row.cost, charged, keyRefund, projectRefund }
     const recorded = operations.send({ type: "recordHeldReview", ...review }) catch () => undefined
-    if (recorded == undefined) return try reply({ error: "This request already has a review decision." }, 409)
-    if (!(try Effect.catchCause(applyReview(review), () => Effect.succeed(false)))) return try reply({ error: "The review is recorded and still being applied." }, 503)
+    if (recorded == undefined) return try browserErrorResponse({ error: "This request already has a review decision." }, 409, noStore)
+    if (!(try Effect.catchCause(applyReview(review), () => Effect.succeed(false)))) return try browserErrorResponse({ error: "The review is recorded and still being applied." }, 503, noStore)
     return try reply({ ok: true })
   })
 }
