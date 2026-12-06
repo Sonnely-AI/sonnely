@@ -341,6 +341,9 @@ describe("gateway inference", () => {
       return { ledgerRows: (yield* result.ledger.get()).entries, rows: (yield* result.usage.get()).rows };
     }));
     expect(result.response.status).toBe(503);
+    expect(await HttpServerResponse.toWeb(result.response).json()).toEqual({
+      error: { message: "Managed inference is awaiting provider activation.", type: "sonnely_error", param: null, code: null },
+    });
     expect(state.ledgerRows.some((entry) => entry.kind === "Reserve" || entry.kind === "Charge")).toBe(false);
     expect(state.rows).toHaveLength(0);
   });
@@ -436,6 +439,46 @@ describe("gateway inference", () => {
     expect(state.ledgerRows.filter((entry) => entry.kind === "Charge" && entry.amount === 200)).toHaveLength(1);
     expect(state.rows.filter((row) => row.id === "saga-ref" && row.status === "Complete")).toHaveLength(1);
     expect(state.requests[0]).toMatchObject({ ref: "saga-ref", status: "Complete", charged: 200 });
+  });
+
+  // spec/app/billing/index.md, "Story: Recover metered inference after a crash"
+  it("completes a settlement split after the ledger write without refunding twice", async () => {
+    const program = Effect.gen(function* () {
+      const keys = yield* WorkspaceKeys.Machine;
+      yield* keys.send({ type: "create", id: "split-key", label: "Inference", prefix: "sonnely_live_split", hash: "split-hash", project: "", scopes: ["inference"], cap: 0, dailyCap: 0, expiresAt: 0, now: 1 }, wallet);
+      const ledger = yield* Ledger.Machine;
+      yield* ledger.send({ type: "credit", wallet, detail: "split-deposit", amount: 100_000 });
+      const key = (yield* keys.get()).keys[0];
+      if (!key) throw new Error("missing key");
+      const opened = yield* openMeter("split-ref", wallet, key, "ChatCompletions", "deepseek-ai/DeepSeek-V4.1-Flash-1017", false, 1_000);
+      if ("refused" in opened) throw new Error("meter refused");
+      yield* ledger.send({ type: "settleHold", wallet, detail: "split-ref", amount: 200 });
+      const first = yield* settleMeter(opened.meter, 10, 5, -1, 200, 40);
+      const second = yield* settleMeter(opened.meter, 10, 5, -1, 200, 40);
+      const usage = yield* Usage.Machine;
+      const requests = yield* Requests.Machine;
+      const operations = yield* Reconciliation.Machine;
+      return { first, second, keys, ledger, usage, requests, operations };
+    });
+    const result = await Effect.runPromise(program.pipe(Effect.provide(stateLayer()), Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv())));
+    const state = await Effect.runPromise(Effect.gen(function* () {
+      return {
+        key: (yield* result.keys.get()).keys[0],
+        refundRefs: (yield* result.keys.get()).refundRefs,
+        ledgerRows: (yield* result.ledger.get()).entries,
+        rows: (yield* result.usage.get()).rows,
+        requests: (yield* result.requests.get()).requests,
+        metering: (yield* result.operations.get()).metering,
+      };
+    }));
+    expect(result.first).toEqual({ served: true, charged: 200 });
+    expect(result.second).toEqual({ served: true, charged: 200 });
+    expect(state.key?.spent).toBe(200);
+    expect(state.refundRefs.filter((ref) => ref === "split-ref")).toHaveLength(1);
+    expect(state.ledgerRows.filter((entry) => entry.detail === "split-ref" && entry.kind === "Charge" && entry.amount === 200)).toHaveLength(1);
+    expect(state.rows[0]).toMatchObject({ id: "split-ref", status: "Complete", cost: 200 });
+    expect(state.requests[0]).toMatchObject({ ref: "split-ref", status: "Complete", charged: 200 });
+    expect(state.metering[0]?.closed).toBe(true);
   });
 
   // spec/app/keys.md, "A key record and its lifetime"

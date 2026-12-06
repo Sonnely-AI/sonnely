@@ -1,0 +1,87 @@
+// spec/app/usage.md, "Story: Meter a request"
+module node {
+  import { DatabaseSync } from "node:sqlite"
+
+  interface WriterHandle {
+    exec(sql: string): void
+    close(): void
+  }
+
+  export function lockWriter(file: string) {
+    const writer = new DatabaseSync(file, { timeout: 0 })
+    try {
+      writer.exec("begin immediate")
+      return { writer, cause: undefined }
+    } catch (cause) {
+      writer.close()
+      if (typeof cause === "object" && cause !== null && "errcode" in cause && cause.errcode === 5) return { writer: undefined, cause }
+      throw cause
+    }
+  }
+
+  export function unlockWriter(writer: WriterHandle) {
+    try {
+      writer.exec("rollback")
+    } finally {
+      writer.close()
+    }
+  }
+}
+
+import { lockWriter, unlockWriter } from node
+
+const writerFileName = ".writer.sqlite"
+export const cutoverMarkerName = ".postgres-cutover"
+export const stagingPrefix = ".write-"
+
+error FileWriterUnavailable { message: string; cause: unknown }
+error FileWriterReleaseFailed { cause: unknown }
+
+export function internalFileKey(key: string) {
+  return key === writerFileName || key === writerFileName + "-journal" ||
+    key === writerFileName + "-wal" || key === writerFileName + "-shm" ||
+    key === cutoverMarkerName || key.startsWith(stagingPrefix)
+}
+
+export effect function ownFileWriter(dir: string) {
+  const fs = try FileSystem.FileSystem
+  const path = try Path.Path
+  const scope = try Scope.Scope
+  try fs.makeDirectory(dir, { recursive: true })
+  const file = path.join(dir, writerFileName)
+  const deadline = (try Clock.currentTimeMillis) + 60_000
+  while (true) {
+    uninterruptible {
+      const acquired = try Effect.try({
+        try: () => lockWriter(file),
+        catch: (cause) => new FileWriterUnavailable({
+          message: `Unable to open the file machine-state writer lock at ${file}`,
+          cause,
+        }),
+      })
+      const writer = acquired.writer
+      if (writer !== undefined) {
+        try Scope.addFinalizer(scope, Effect.ignore(Effect.try({
+          try: () => unlockWriter(writer),
+          catch: (cause) => new FileWriterReleaseFailed({ cause }),
+        })))
+        return
+      }
+      if ((try Clock.currentTimeMillis) >= deadline) {
+        throw new FileWriterUnavailable({
+          message: `Unable to acquire the file machine-state writer lock at ${file} within 60 seconds; run one file-backed writer for this data directory or configure DATABASE_URL`,
+          cause: acquired.cause,
+        })
+      }
+    }
+    try Effect.sleep("50 millis")
+  }
+}
+
+export effect function removeStagingFiles(dir: string) {
+  const fs = try FileSystem.FileSystem
+  const path = try Path.Path
+  for (const entry of try fs.readDirectory(dir)) {
+    if (entry.startsWith(stagingPrefix)) try fs.remove(path.join(dir, entry))
+  }
+}

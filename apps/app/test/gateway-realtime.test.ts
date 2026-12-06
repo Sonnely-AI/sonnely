@@ -10,6 +10,7 @@ import { WebSocket, WebSocketServer } from "ws";
 import * as Admin from "../gen/app__admin.effect.vibe";
 import * as Crm from "../gen/app__admin__crm.effect.vibe";
 import * as Ledger from "../gen/app__billing__ledger.effect.vibe";
+import * as Operations from "../gen/app__billing.effect.vibe";
 import * as Requests from "../gen/app__gateway__requests.effect.vibe";
 import * as Referrals from "../gen/app__admin__referrals.effect.vibe";
 import * as WorkspaceKeys from "../gen/app__keys.effect.vibe";
@@ -48,6 +49,7 @@ const stateLayer = () => {
       Referrals.stored(`realtime-test-referrals-${instance}`),
       Teams.stored(`realtime-test-teams-${instance}`),
       Ledger.stored(`realtime-test-ledger-${instance}`),
+      Operations.stored(`realtime-test-operations-${instance}`),
       Usage.stored(`realtime-test-usage-${instance}`),
       Requests.stored(`realtime-test-requests-${instance}`),
       Session.stored(`realtime-test-session-${instance}`),
@@ -164,8 +166,15 @@ describe("gateway realtime", () => {
     const gateway = await startGateway();
     try {
       const response = await upgradeRequest(gateway.port);
+      const bearerMissing = await upgradeRequest(gateway.port, "Bearer missing");
       expect(response.status).toBe(401);
-      expect(response.body).toContain("bearer key or signed-in console session");
+      expect(JSON.parse(response.body)).toEqual({
+        error: { message: "A valid bearer key or signed-in console session is required.", type: "invalid_request_error", param: null, code: null },
+      });
+      expect(bearerMissing.status).toBe(401);
+      expect(JSON.parse(bearerMissing.body)).toEqual({
+        error: { message: "The key is missing or revoked.", type: "invalid_request_error", param: null, code: null },
+      });
       expect((await Effect.runPromise(gateway.usage.get())).rows).toHaveLength(0);
       expect((await Effect.runPromise(gateway.requests.get())).requests).toHaveLength(0);
     } finally {

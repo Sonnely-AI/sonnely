@@ -1,4 +1,5 @@
 // spec/app/session.md, "Story: Sign in with a wallet"; spec/app/billing/deposits.md, "Story: Open a payment intent"; spec/app/gateway/requests.md, "Story: Serve a metered completion"; spec/app/usage.md, "Story: Meter a request"
+import { apiErrorMediaType } from "../src/api-error-format.ts";
 import { Layer, Scheduler } from "effect";
 import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http";
 import { afterEach, describe, expect, it } from "vitest";
@@ -126,8 +127,22 @@ describe("rate limiting", () => {
       if (response.status != 200) throw new Error("attempt " + attempt + " was throttled early: " + response.status);
     }
     const refused = await handler(post("/api/session/challenge", ip));
-    expect({ status: refused.status, retryAfter: refused.headers.get("retry-after") != null }).toEqual({
+    const negotiatedRequest = post("/api/session/challenge", ip);
+    negotiatedRequest.headers.set("accept", apiErrorMediaType);
+    const negotiated = await handler(negotiatedRequest);
+    const legacy: unknown = await refused.json();
+    const normalized: unknown = await negotiated.json();
+    expect({
+      status: refused.status,
+      legacy,
+      normalizedStatus: negotiated.status,
+      normalized,
+      retryAfter: [refused.headers.get("retry-after"), negotiated.headers.get("retry-after")].every((value) => Number(value) > 0),
+    }).toEqual({
       status: 429,
+      legacy: { ok: false, error: "Too many requests." },
+      normalizedStatus: 429,
+      normalized: { error: { message: "Too many requests.", type: "rate_limit_error", param: null, code: null } },
       retryAfter: true,
     });
   });
@@ -226,7 +241,7 @@ describe("rate limiting", () => {
     }).toEqual({
       status: 429,
       retryAfter: true,
-      body: { error: { message: "Too many requests.", type: "rate_limit_error" } },
+      body: { error: { message: "Too many requests.", type: "rate_limit_error", param: null, code: null } },
       otherKey: 200,
     });
   });
