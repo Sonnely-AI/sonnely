@@ -1,5 +1,5 @@
 // spec/app/nav.md, "Story: Move around"; spec/app/docs/index.md, "Story: Read the documentation"
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -50,7 +50,7 @@ declare global {
 const desktop: Viewport = { width: 1440, height: 900, mobile: false };
 const mobile: Viewport = { width: 390, height: 844, mobile: true };
 const require = createRequire(import.meta.url);
-const axePath = require.resolve("axe-core/axe.min.js");
+const axeSource = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 const providerSlugs: Record<ProviderId, string> = { NearAI: "near-ai", Phala: "phala", Tinfoil: "tinfoil" };
 
 function modelDetailPath() {
@@ -225,7 +225,7 @@ async function auditPage(browser: Browser, origin: string, sessionCookie: string
   await page.goto(`${origin}${route.path}`, { waitUntil: "domcontentloaded", timeout: 30_000 });
   await page.locator("main").first().waitFor({ timeout: 10_000 });
   await page.waitForTimeout(350);
-  await page.addScriptTag({ path: axePath });
+  await page.evaluate(axeSource);
   const results = await page.evaluate(async () => {
     if (!globalThis.axe) throw new Error("axe did not load");
     return globalThis.axe.run(document, { resultTypes: ["violations"] });
@@ -292,7 +292,7 @@ describe.concurrent("live route accessibility", () => {
     await menuButton.click();
     const navigation = publicPage.getByRole("navigation").last();
     await navigation.waitFor({ state: "visible" });
-    await publicPage.addScriptTag({ path: axePath });
+    await publicPage.evaluate(axeSource);
     const menuScan = await publicPage.evaluate(async () => {
       if (!globalThis.axe) throw new Error("axe did not load");
       return globalThis.axe.run(document, { resultTypes: ["violations"] });
@@ -313,7 +313,7 @@ describe.concurrent("live route accessibility", () => {
     const commandDialog = workspacePage.getByRole("dialog");
     await commandDialog.waitFor({ state: "visible" });
     expect(await workspacePage.getByRole("searchbox").evaluate((element) => element === document.activeElement)).toBe(true);
-    await workspacePage.addScriptTag({ path: axePath });
+    await workspacePage.evaluate(axeSource);
     const commandScan = await workspacePage.evaluate(async () => {
       if (!globalThis.axe) throw new Error("axe did not load");
       return globalThis.axe.run(document, { resultTypes: ["violations"] });
