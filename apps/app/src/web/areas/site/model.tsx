@@ -305,7 +305,7 @@ export function ModelPage({ provider, model }: { provider: string; model: string
           <p className="max-w-prose leading-relaxed text-muted-foreground sm:text-lg">{description}</p>
           <div className="flex max-w-full flex-wrap items-center gap-2">
             <code className="max-w-full break-words rounded-md border border-border bg-card px-2 py-1 font-mono text-xs text-muted-foreground">{entry.upstreamId}</code>
-            <CopyButton value={entry.upstreamId} label={"Copy model ID " + entry.upstreamId} text="Copy ID" />
+            <CopyButton value={entry.upstreamId} label={"Copy ID " + entry.upstreamId} text="Copy ID" />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {chat && (
