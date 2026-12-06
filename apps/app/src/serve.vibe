@@ -2,8 +2,8 @@ module node {
   import { createServer } from "node:http"
   import { NodeHttpServer } from "@effect/platform-node"
   const drainUnderRailwaySigtermWindow = "25 seconds" as const
-  export function listening(port: number, create = createServer) {
-    return NodeHttpServer.layer(create, { port, gracefulShutdownTimeout: drainUnderRailwaySigtermWindow })
+  export function listening(port: number, host?: string, create = createServer) {
+    return NodeHttpServer.layer(create, { port, host, gracefulShutdownTimeout: drainUnderRailwaySigtermWindow })
   }
 }
 import { listening } from node
