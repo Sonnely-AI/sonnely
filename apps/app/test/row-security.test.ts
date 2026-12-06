@@ -933,6 +933,11 @@ describe("row-level access", () => {
     const consoleMachine = await get(handler, "/api/machines/gateway-batch", tokenA);
     const consoleMachineState = await consoleMachine.json() as { tag: string; job?: { id: string } };
     const replacement = await batchWrite(handler, "POST", "/api/sonnely/batch", apiTokenA, { id: jobB, filename: "b.jsonl", customIds: ["row-1"] });
+    const browserImport = await handler(new Request("http://localhost/api/sonnely/batch", {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: "sonnely_session=" + tokenA },
+      body: JSON.stringify({ id: jobA, filename: "a.jsonl", customIds: ["row-1"] }),
+    }));
     const obsoleteClear = await handler(new Request("http://localhost/api/sonnely/batch?job_id=" + jobA, {
       method: "DELETE", headers: { cookie: "sonnely_session=" + tokenA },
     }));
@@ -950,6 +955,7 @@ describe("row-level access", () => {
       inFlight: final.job?.inFlight,
       rows: final.job?.rows.map((row) => row.status),
       replacement: replacement.status,
+      browserImport: browserImport.status,
       obsoleteClear: obsoleteClear.status,
       unchangedJob: unchangedJob.job?.id,
     }).toEqual({
@@ -965,6 +971,7 @@ describe("row-level access", () => {
       inFlight: "",
       rows: ["Succeeded", "Succeeded"],
       replacement: 200,
+      browserImport: 409,
       obsoleteClear: 409,
       unchangedJob: jobB,
     });

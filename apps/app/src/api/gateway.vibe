@@ -875,7 +875,8 @@ effect function batchCreate() {
   const customIds = Array.isArray(input?.customIds) ? input!.customIds.filter((c): c is string => typeof c == "string") : []
   const batch = try batchInstance(owner.wallet)
   const now = try Clock.currentTimeMillis
-  const created = batch.send({ type: "create", id, filename, customIds, createdAt: now }) catch (e) => e
+  const created = batch.send({ type: "create", id, filename, customIds, createdAt: now },
+    (current) => owner.key != undefined || current.tag == "Empty") catch (e) => e
   if (created instanceof Batch.Rejected) return try oops("A different batch job is running, or these rows do not fit (1-200 non-empty unique custom ids).", 409)
   return try reply({ ok: true, job: id })
 }
