@@ -45,7 +45,7 @@ function DocsTable({ className, children, node: _node, ...props }: ComponentProp
   return (
     <div data-streamdown="table-wrapper">
       <div role="group" aria-label="Scrollable documentation table" tabIndex={0} className={focusRing}>
-        <table {...props} className={cn(className, "w-max min-w-full divide-y divide-border text-sm [&_:not(pre)>code]:[font-size:inherit]")} data-streamdown="table">
+        <table {...props} className={cn(className, "w-full min-w-100 table-fixed divide-y divide-border text-sm [&_:is(td,th)]:wrap-anywhere [&_:not(pre)>code]:[font-size:inherit]")} data-streamdown="table">
           {children}
         </table>
       </div>
@@ -77,7 +77,7 @@ const tableClasses = [
 const mdComponents: Components = {
   code: DocsCode,
   table: DocsTable,
-  th: ({ className, ...props }) => <TableHeaderCell {...props} className={cn(className, "bg-secondary text-xs tracking-code-controls text-muted-foreground uppercase")} />,
+  th: ({ className, ...props }) => <TableHeaderCell {...props} scope="col" className={cn(className, "bg-secondary text-xs tracking-code-controls text-muted-foreground uppercase")} />,
   h2: ({ children }) => <h2 id={slugify(textOf(children))} className="mt-[34px] mb-3 scroll-mt-[17px] [@media(width<=820px)]:scroll-mt-[33px] text-[clamp(24px,2.5vw,31px)] tracking-section-heading">{children}</h2>,
   h3: ({ children }) => <h3 id={slugify(textOf(children))} className="mt-7 mb-2.5 scroll-mt-[17px] [@media(width<=820px)]:scroll-mt-[33px] text-[21px]">{children}</h3>,
   a: ({ href = "", children }) => (

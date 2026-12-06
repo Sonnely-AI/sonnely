@@ -2,6 +2,7 @@
 import { z } from "zod"
 import { blobDataUrl, webResponse } from "../../browser-transport.vibe"
 import { transcribeRealtime } from "./realtime.vibe"
+import { audioUploadAccept, multipartFileLimitBytes, multipartFileLimitLabel } from "../../../api/gateway/specialized-contract.ts"
 
 module browser {
   export function uploadedFile(value: FormDataEntryValue | null) {
@@ -32,20 +33,20 @@ export const workloadOptions = {
   "audio/transcriptions": {
     label: "Transcribe audio",
     upload: "file",
-    accept: ".wav,.mp3,.mp4,.webm,.ogg,.flac",
+    accept: audioUploadAccept,
   },
   "audio/translations": {
     label: "Translate audio to English",
     upload: "file",
-    accept: ".wav",
-    hint: "Use up to 30 seconds of mono 16 kHz PCM16 WAV.",
+    accept: audioUploadAccept,
+    hint: `Use a supported audio file up to ${multipartFileLimitLabel}.`,
   },
   "audio/speech": { label: "Synthesize speech", field: "input", example: "Welcome to Sonnely." },
   "convert/file": {
     label: "Convert PDF to Markdown",
     upload: "files",
     accept: "application/pdf",
-    hint: "Upload one PDF up to 2 MB.",
+    hint: `Upload one PDF up to ${multipartFileLimitLabel}.`,
   },
   realtime: {
     label: "Realtime transcription",
@@ -127,8 +128,8 @@ export effect function performPlaygroundRequest({ endpoint, fields, signal, prog
   const multipart = "upload" in workload
   if (multipart) {
     const file = try Effect.try({ try: () => uploadedFile(fields.get(workload.upload)), catch: requestFailure })
-    if (file && file.size > 2_000_000) {
-      throw new PlaygroundRequestFailed({ message: "Upload a file under 2 MB." })
+    if (file && file.size > multipartFileLimitBytes) {
+      throw new PlaygroundRequestFailed({ message: `Upload a file up to ${multipartFileLimitLabel}.` })
     }
   }
 

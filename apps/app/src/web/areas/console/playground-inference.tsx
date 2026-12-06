@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import { multipartFileLimitLabel } from "../../../api/gateway/specialized-contract.ts";
 import { CopyButton } from "../../../components/CopyButton.tsx";
 import { createPortal } from "react-dom";
 import { ArrowRight, FileUp, History } from "lucide-react";
@@ -203,7 +204,7 @@ function RequestFields({
               onChange={(event) => onFileName(event.currentTarget.files?.[0]?.name ?? "")}
             />
           </label>
-          <p id={fileHintId}>{"hint" in workload ? workload.hint : "Maximum file size 2 MB."}</p>
+          <p id={fileHintId}>{"hint" in workload ? workload.hint : `Maximum file size ${multipartFileLimitLabel}.`}</p>
           {fileName && <Attachment filename={fileName} data-playground-file-name="" onRemove={busy ? undefined : () => {
             const input = uploadRef.current;
             if (input) {

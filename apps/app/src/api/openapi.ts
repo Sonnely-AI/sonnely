@@ -1,5 +1,6 @@
 // spec/app/docs/index.md, "Every endpoint the reference lists is documented"
 import { realtimeModelId } from "../../gen/app__gateway.ts";
+import { audioUploadDescription, imageSizeDescription, imageSizePatternSource, multipartFileLimitLabel, redactTextCharacters } from "./gateway/specialized-contract.ts";
 
 const provider = { type: "string", enum: ["near-ai", "phala", "tinfoil"] };
 
@@ -616,7 +617,7 @@ const redactInput = {
   type: "object",
   properties: {
     model: { type: "string", description: "Defaults to pii-filter." },
-    text: { type: "string", minLength: 1, maxLength: 32_000 },
+    text: { type: "string", minLength: 1, maxLength: redactTextCharacters },
     ...costField,
   },
   required: ["text"],
@@ -643,12 +644,14 @@ const systemoneInput = {
   additionalProperties: false,
 };
 
+const imageSizeField = { type: "string", pattern: imageSizePatternSource, description: imageSizeDescription };
+
 const imageInput = {
   type: "object",
   properties: {
     model: { type: "string", description: "black-forest-labs/FLUX.2-klein-4B." },
     prompt: { type: "string", minLength: 1, maxLength: 4096 },
-    size: { type: "string", maxLength: 40 },
+    size: imageSizeField,
     n: { type: "integer", const: 1 },
     ...costField,
   },
@@ -679,7 +682,8 @@ const multipartOperation = (summary: string, properties: Record<string, unknown>
   },
 });
 
-const fileField = { type: "string", format: "binary", description: "Up to 2 MB." };
+const fileField = { type: "string", format: "binary", description: `Up to ${multipartFileLimitLabel} per file.` };
+const audioFileField = { ...fileField, description: audioUploadDescription };
 
 export const openApiDocument = {
   openapi: "3.1.0",
@@ -795,7 +799,7 @@ export const openApiDocument = {
     "/api/sonnely/v1/redact": specializedOperation("Redact sensitive information from text.", redactInput, redactResponse),
     "/api/sonnely/v1/systemone": specializedOperation("Score named noul questions against a decision state.", systemoneInput, systemoneResponse),
     "/api/sonnely/v1/images/generations": specializedOperation("Generate one image from a prompt.", imageInput, imageResponse),
-    "/api/sonnely/v1/images/edits": multipartOperation("Edit an uploaded image with a prompt.", { image: fileField, prompt: { type: "string", minLength: 1, maxLength: 4096 }, ...costField }, ["image", "prompt"], imageResponse),
+    "/api/sonnely/v1/images/edits": multipartOperation("Edit an uploaded image with a prompt.", { image: fileField, prompt: { type: "string", minLength: 1, maxLength: 4096 }, size: imageSizeField, ...costField }, ["image", "prompt"], imageResponse),
     "/api/sonnely/v1/audio/speech": {
       post: {
         summary: "Synthesize speech from text.",
@@ -812,9 +816,9 @@ export const openApiDocument = {
         },
       },
     },
-    "/api/sonnely/v1/audio/transcriptions": multipartOperation("Transcribe an audio file.", { file: fileField, ...costField }, ["file"], transcriptionResponse),
-    "/api/sonnely/v1/audio/translations": multipartOperation("Translate audio into English text.", { file: fileField, ...costField }, ["file"], transcriptionResponse),
-    "/api/sonnely/v1/convert/file": multipartOperation("Convert one PDF into Markdown with OCR for scans.", { files: { ...fileField, description: "One PDF up to 2 MB." }, ...costField }, ["files"], convertResponse),
+    "/api/sonnely/v1/audio/transcriptions": multipartOperation("Transcribe an audio file.", { file: audioFileField, ...costField }, ["file"], transcriptionResponse),
+    "/api/sonnely/v1/audio/translations": multipartOperation("Translate audio into English text.", { file: audioFileField, ...costField }, ["file"], transcriptionResponse),
+    "/api/sonnely/v1/convert/file": multipartOperation("Convert one PDF into Markdown with OCR for scans.", { files: { ...fileField, description: `One PDF up to ${multipartFileLimitLabel}.` }, ...costField }, ["files"], convertResponse),
     "/api/sonnely/batch": {
       post: {
         summary: "Create the workspace batch job, replacing any job under a different ID.",
