@@ -1,9 +1,9 @@
 // spec/app/usage.md, "Story: Meter a request"
+import { browserErrorResponse } from "./errors.vibe"
 import * as Usage from "../../gen/app__usage.effect.vibe"
 import { sessionBoundSse } from "../machines.vibe"
 import { authenticatedSession, authenticatedWallet } from "./session.vibe"
 import { memberProjectsFor } from "./teams.vibe"
-import { apiErrorResponse } from "./errors.vibe"
 
 const noStore = { "cache-control": "no-store" }
 
@@ -17,14 +17,14 @@ effect function projectState(state: Usage.Usage, wallet: string) {
 
 effect function getState(usage: Usage.Machine.Shape) {
   const wallet = try authenticatedWallet()
-  if (wallet == "") return try apiErrorResponse("sign in required", 401)
+  if (wallet == "") return try browserErrorResponse({ error: "sign in required" }, 401, noStore)
   return try reply(try projectState(try usage.get(), wallet))
 }
 
 effect function getStream(usage: Usage.Machine.Shape) {
   const session = try authenticatedSession()
   const wallet = session.wallet
-  if (wallet == "") return try apiErrorResponse("sign in required", 401)
+  if (wallet == "") return try browserErrorResponse({ error: "sign in required" }, 401, noStore)
   const states = Stream.mapEffect(usage.changes, (state) => projectState(state, wallet))
   return try sessionBoundSse(states, wallet, session.digest)
 }
@@ -35,14 +35,21 @@ function exportDays(raw: unknown) {
   return Math.min(days, 366)
 }
 
+function usageMaxJson(rows: Usage.Row[]) {
+  const rowFrames = Stream.map(Stream.zipWithIndex(Stream.fromIterable(rows, { chunkSize: 64 })), ([row, index]) => (index == 0 ? "" : ",") + JSON.stringify(row))
+  return Stream.encodeText(Stream.concat(Stream.make("{\"rows\":["), Stream.concat(rowFrames, Stream.make("]}"))))
+}
+
 effect function exportDownload(usage: Usage.Machine.Shape, days: number) {
   const wallet = try authenticatedWallet()
-  if (wallet == "") return try apiErrorResponse("sign in required", 401)
+  if (wallet == "") return try browserErrorResponse({ error: "sign in required" }, 401, noStore)
   const now = try Clock.currentTimeMillis
   const since = now - days * 86_400_000
-  const rows = (try projectState(try usage.get(), wallet)).rows.filter((row) => row.status == "Complete" && row.time >= since).slice(-100)
+  const visible = (try projectState(try usage.get(), wallet)).rows
+  const rows = Usage.byStatus(Usage.within(visible, since), "Complete")
   const filename = "sonnely-usage-max-" + new Date(now).toISOString().slice(0, 10) + ".json"
-  return try HttpServerResponse.json({ rows }, {
+  return HttpServerResponse.stream(usageMaxJson(rows), {
+    contentType: "application/json",
     headers: { ...noStore, "content-disposition": "attachment; filename=\"" + filename + "\"" },
   })
 }

@@ -1,3 +1,4 @@
+import { browserErrorResponse } from "./api/errors.vibe"
 import * as Admin from "../gen/app__admin.effect.vibe"
 import * as Session from "../gen/app__session.effect.vibe"
 import * as Result from "effect/Result"
@@ -6,10 +7,10 @@ import * as Sse from "effect/encoding/Sse"
 import { clearMediaHistory } from "./api/consumer/gallery-store.vibe"
 import { authenticatedChatSession, authenticatedSession, authenticatedWallet } from "./api/session.vibe"
 import { Fleet, fleetMachineNames, type FleetMachineName } from "./fleet.vibe"
-import { apiErrorResponse } from "./api/errors.vibe"
 
 interface MachineRejection {
   readonly _tag: string
+  readonly detail?: string
 }
 
 export interface MachineLike<T> {
@@ -91,7 +92,7 @@ function scopedState<T>(state: T, wallet: string, scoping: Scoping<T>): unknown 
 
 effect function getState<T>(m: MachineLike<T>, scoping: Scoping<T>) {
   const wallet = try authenticatedWallet()
-  if (scoping.visibility != "public" && wallet == "") return try apiErrorResponse("sign in required", 401)
+  if (scoping.visibility != "public" && wallet == "") return try browserErrorResponse({ error: "sign in required" }, 401, noStore)
   try observeFirstSeen(wallet)
   const state = try m.get()
   const scoped = scopedState(state, wallet, scoping)
@@ -101,13 +102,13 @@ effect function getState<T>(m: MachineLike<T>, scoping: Scoping<T>) {
 effect function postEvent<T>(m: MachineLike<T>, policy: WritePolicy, scoping: Scoping<T>) {
   const request = try HttpServerRequest.HttpServerRequest
   if (!request.headers["content-type"]?.startsWith("application/json")) {
-    return try apiErrorResponse("send application/json", 415)
+    return try browserErrorResponse({ error: "send application/json" }, 415, noStore)
   }
   const wallet = try authenticatedWallet()
-  if (wallet == "") return try apiErrorResponse("sign in required", 401)
+  if (wallet == "") return try browserErrorResponse({ ok: false, error: "sign in required" }, 401, noStore)
   const input = (request.json catch () => undefined) as { type?: unknown } | undefined
   if (input == undefined || typeof input.type != "string" || !policy.events.includes(input.type as string)) {
-    return try apiErrorResponse("This event is not yours to send.", 403)
+    return try browserErrorResponse({ ok: false, error: "This event is not yours to send." }, 403, noStore)
   }
   try observeFirstSeen(wallet)
   const bound = input as Record<string, unknown>
@@ -117,8 +118,8 @@ effect function postEvent<T>(m: MachineLike<T>, policy: WritePolicy, scoping: Sc
   const sent = try Effect.result(m.receive(bound, policy.sender == true ? wallet : undefined))
   if (Result.isFailure(sent)) {
     const tag = sent.failure._tag
-    const status = tag == "NotAnEvent" ? 400 : tag == "Rejected" ? 409 : 500
-    return try apiErrorResponse(tag, status)
+    const status = tag == "NotAnEvent" || tag == "InvalidWallet" ? 400 : tag == "Rejected" ? 409 : 500
+    return try browserErrorResponse({ ok: false, error: sent.failure.detail ?? tag }, status, noStore)
   }
   return try HttpServerResponse.json({ ok: true, state: scopedState(sent.success, wallet, scoping) }, { headers: noStore })
 }
@@ -171,15 +172,11 @@ export effect function sessionBoundSse(states: Stream.Stream<unknown>, wallet: s
   return eventResponse(try sessionBoundFrames(open, wallet, digest))
 }
 
-export function listedOperator(registry: Admin.Registry, wallet: string): boolean {
-  return wallet != "" && registry.ops.roster.some((operator) => operator.wallet == wallet)
-}
-
 export effect function operatorBoundSse(states: Stream.Stream<unknown>, canRead: (registry: Admin.Registry, wallet: string) => boolean) {
   const session = try authenticatedSession()
   const admin = try Admin.Machine
   if (session.wallet == "" || !canRead(try admin.get(), session.wallet)) {
-    return try apiErrorResponse("operator access required", 403)
+    return try browserErrorResponse({ error: "operator access required" }, 403, noStore)
   }
   const revoked = effect {
     try Stream.runHead(Stream.filter(admin.changes, (registry) => !canRead(registry, session.wallet)))
@@ -191,7 +188,7 @@ export effect function operatorBoundSse(states: Stream.Stream<unknown>, canRead:
 effect function getStream<T>(m: MachineLike<T>, scoping: Scoping<T>) {
   const session = try authenticatedSession()
   const wallet = session.wallet
-  if (scoping.visibility != "public" && wallet == "") return try apiErrorResponse("sign in required", 401)
+  if (scoping.visibility != "public" && wallet == "") return try browserErrorResponse({ error: "sign in required" }, 401, noStore)
   try observeFirstSeen(wallet)
   const states = Stream.map(m.changes, (state) => scopedState(state, wallet, scoping))
   return try sessionBoundSse(states, wallet, session.digest)
@@ -199,7 +196,7 @@ effect function getStream<T>(m: MachineLike<T>, scoping: Scoping<T>) {
 
 effect function getFleetState(fleet: Fleet.Shape, name: FleetMachineName) {
   const wallet = try authenticatedWallet()
-  if (wallet == "") return try apiErrorResponse("sign in required", 401)
+  if (wallet == "") return try browserErrorResponse({ error: "sign in required" }, 401, noStore)
   try observeFirstSeen(wallet)
   const machine = try fleet.machine(name, wallet)
   return try HttpServerResponse.json(try machine.get(), { headers: noStore })
@@ -208,7 +205,7 @@ effect function getFleetState(fleet: Fleet.Shape, name: FleetMachineName) {
 effect function getFleetStream(fleet: Fleet.Shape, name: FleetMachineName) {
   const session = try authenticatedSession()
   const wallet = session.wallet
-  if (wallet == "") return try apiErrorResponse("sign in required", 401)
+  if (wallet == "") return try browserErrorResponse({ error: "sign in required" }, 401, noStore)
   try observeFirstSeen(wallet)
   return try sessionBoundSse(fleet.changes(name, wallet), wallet, session.digest)
 }
@@ -216,15 +213,15 @@ effect function getFleetStream(fleet: Fleet.Shape, name: FleetMachineName) {
 effect function postFleetEvent(fleet: Fleet.Shape, name: FleetMachineName, policy: WritePolicy) {
   const request = try HttpServerRequest.HttpServerRequest
   if (!request.headers["content-type"]?.startsWith("application/json")) {
-    return try apiErrorResponse("send application/json", 415)
+    return try browserErrorResponse({ error: "send application/json" }, 415, noStore)
   }
   const authorization = name == "console__chat" ? try authenticatedChatSession() : { wallet: try authenticatedWallet() }
-  if ("status" in authorization) return try apiErrorResponse(authorization.message ?? "Sign in with a Solana wallet.", authorization.status ?? 401)
+  if ("status" in authorization) return try browserErrorResponse({ ok: false, error: authorization.message ?? "Sign in with a Solana wallet." }, authorization.status ?? 401, noStore)
   const { wallet } = authorization
-  if (wallet == "") return try apiErrorResponse("sign in required", 401)
+  if (wallet == "") return try browserErrorResponse({ ok: false, error: "sign in required" }, 401, noStore)
   const input = (request.json catch () => undefined) as { type?: unknown } | undefined
   if (input == undefined || typeof input.type != "string" || !policy.events.includes(input.type as string)) {
-    return try apiErrorResponse("This event is not yours to send.", 403)
+    return try browserErrorResponse({ ok: false, error: "This event is not yours to send." }, 403, noStore)
   }
   try observeFirstSeen(wallet)
   const bound = input as Record<string, unknown>
@@ -236,7 +233,7 @@ effect function postFleetEvent(fleet: Fleet.Shape, name: FleetMachineName, polic
   const rejected = sent as { _tag?: string }
   if (rejected && typeof rejected === "object" && "_tag" in rejected) {
     const status = rejected._tag === "NotAnEvent" ? 400 : rejected._tag === "Rejected" ? 409 : 500
-    return try apiErrorResponse(rejected._tag ?? "Rejected", status)
+    return try browserErrorResponse({ ok: false, error: rejected._tag ?? "Rejected" }, status, noStore)
   }
   if (name == "console__chat" && input.type == "clearAll") try clearMediaHistory(wallet)
   return try HttpServerResponse.json({ ok: true, state: sent }, { headers: noStore })

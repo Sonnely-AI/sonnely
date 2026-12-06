@@ -1,13 +1,14 @@
 // spec/app/session.md, "Story: Sign in with a wallet"
+import { browserErrorResponse } from "./errors.vibe"
 import * as Crm from "../../gen/app__admin__crm.effect.vibe"
 import * as Referrals from "../../gen/app__admin__referrals.effect.vibe"
 import * as Session from "../../gen/app__session.effect.vibe"
+import * as Result from "effect/Result"
 import { sseResponse } from "../machines.vibe"
 import type { WalletChallenge, WorkspaceSession } from "../session-view.vibe"
 import * as signin from "./session/signin.ts"
 import { getPublicKeyFromAddress, verifySignature } from "@solana/kit"
 import { verifySignIn } from "@solana/wallet-standard-util"
-import { apiErrorResponse } from "./errors.vibe"
 
 module node {
   import { randomBytes } from "node:crypto"
@@ -147,17 +148,17 @@ effect function getSessionStream() {
 effect function postChallenge() {
   const request = try HttpServerRequest.HttpServerRequest
   const where = site(request)
-  if (!sameSite(request, where.uri)) return try apiErrorResponse("The sign-in origin does not match this site.", 403)
-  if (!request.headers["content-type"]?.startsWith("application/json")) return try apiErrorResponse("send application/json", 415)
+  if (!sameSite(request, where.uri)) return try browserErrorResponse({ ok: false, error: "The sign-in origin does not match this site." }, 403, noStore)
+  if (!request.headers["content-type"]?.startsWith("application/json")) return try browserErrorResponse({ error: "send application/json" }, 415, noStore)
   const raw = request.json catch () => undefined
   const input = raw as { wallet?: unknown } | undefined
   const wallet = typeof input?.wallet == "string" ? input.wallet : ""
-  if (!signin.validWallet(wallet)) return try apiErrorResponse("A Solana wallet is required.", 400)
+  if (!signin.validWallet(wallet)) return try browserErrorResponse({ ok: false, error: "A Solana wallet is required." }, 400, noStore)
   const now = try Clock.currentTimeMillis
   const nonce = try Effect.try({ try: newNonce, catch: () => new VerifyUnavailable() })
   const sessions = try Session.Machine
   const issued = sessions.send({ type: "issue", nonce, wallet, domain: where.domain, uri: where.uri, issuedAt: now, expiresAt: now + challengeMs }) catch (e) => e
-  if (issued instanceof Session.Rejected) return try apiErrorResponse("This challenge could not be issued.", 409)
+  if (issued instanceof Session.Rejected) return try browserErrorResponse({ ok: false, error: "This challenge could not be issued." }, 409, noStore)
   const messageInput: WalletChallenge["input"] = {
     address: wallet,
     domain: where.domain,
@@ -188,18 +189,18 @@ effect function resolveReferral(code: string, wallet: string, joined: number) {
 effect function postReferral() {
   const request = try HttpServerRequest.HttpServerRequest
   const where = site(request)
-  if (!sameSite(request, where.uri)) return try apiErrorResponse("The referral origin does not match this site.", 403)
-  if (!request.headers["content-type"]?.startsWith("application/json")) return try apiErrorResponse("send application/json", 415)
+  if (!sameSite(request, where.uri)) return try browserErrorResponse({ ok: false, error: "The referral origin does not match this site." }, 403, noStore)
+  if (!request.headers["content-type"]?.startsWith("application/json")) return try browserErrorResponse({ error: "send application/json" }, 415, noStore)
   const raw = request.json catch () => undefined
   const parsed = Schema.decodeUnknownOption(ReferralClaim)(raw)
-  if (Option.isNone(parsed)) return try apiErrorResponse("Send a valid invite code.", 400)
+  if (Option.isNone(parsed)) return try browserErrorResponse({ ok: false, error: "Send a valid invite code." }, 400, noStore)
   const pending = request.cookies[referralCookie]
   const code = parsed.value.code ?? pending ?? ""
   const wallet = try authenticatedWallet()
   const response = HttpServerResponse.empty({ status: 204, headers: noStore })
   if (wallet == "" || code == "") return response
   const now = try Clock.currentTimeMillis
-  if (!(try resolveReferral(code, wallet, now))) return try apiErrorResponse("Referral attribution is temporarily unavailable.", 503)
+  if (!(try resolveReferral(code, wallet, now))) return try browserErrorResponse({ ok: false, error: "Referral attribution is temporarily unavailable." }, 503, noStore)
   return pending == undefined || pending == code
     ? HttpServerResponse.expireCookieUnsafe(response, referralCookie, cookieOptions(where.secure))
     : response
@@ -208,12 +209,12 @@ effect function postReferral() {
 effect function postVerify() {
   const request = try HttpServerRequest.HttpServerRequest
   const where = site(request)
-  if (!sameSite(request, where.uri)) return try apiErrorResponse("The sign-in origin does not match this site.", 403)
-  if (!request.headers["content-type"]?.startsWith("application/json")) return try apiErrorResponse("send application/json", 415)
+  if (!sameSite(request, where.uri)) return try browserErrorResponse({ ok: false, error: "The sign-in origin does not match this site." }, 403, noStore)
+  if (!request.headers["content-type"]?.startsWith("application/json")) return try browserErrorResponse({ error: "send application/json" }, 415, noStore)
   const raw = request.json catch () => undefined
   const input = raw as { wallet?: unknown; signature?: unknown; signedMessage?: unknown; signedMessageFormat?: unknown } | undefined
   const wallet = typeof input?.wallet == "string" ? input.wallet : ""
-  if (!signin.validWallet(wallet)) return try apiErrorResponse("A Solana wallet is required.", 400)
+  if (!signin.validWallet(wallet)) return try browserErrorResponse({ ok: false, error: "A Solana wallet is required." }, 400, noStore)
   const sessions = try Session.Machine
   const now = try Clock.currentTimeMillis
   const current = try sessions.get()
@@ -227,7 +228,7 @@ effect function postVerify() {
     challenge == undefined || challenge.state != "ChallengeOpen" || challenge.expiresAt <= now ||
     challenge.wallet != wallet || challenge.domain != where.domain || challenge.uri != where.uri
   ) {
-    return try apiErrorResponse("Start a new sign-in challenge.", 401)
+    return try browserErrorResponse({ ok: false, error: "Start a new sign-in challenge." }, 401, noStore)
   }
   const messageInput = {
     address: wallet,
@@ -240,11 +241,11 @@ effect function postVerify() {
     expirationTime: new Date(challenge.expiresAt).toISOString(),
   }
   const verified = try verifyWalletSignIn(messageInput, input?.signature, input?.signedMessage, input?.signedMessageFormat)
-  if (!verified) return try apiErrorResponse("Wallet signature could not be verified.", 401)
+  if (!verified) return try browserErrorResponse({ ok: false, error: "Wallet signature could not be verified." }, 401, noStore)
   const token = try Effect.try({ try: newSessionToken, catch: () => new VerifyUnavailable() })
   const digest = signin.sessionDigest(token)
   const established = sessions.send({ type: "establish", nonce: challenge.nonce, digest, wallet: challenge.wallet, now, expiresAt: now + sessionMs }) catch (e) => e
-  if (established instanceof Session.Rejected) return try apiErrorResponse("Start a new sign-in challenge.", 401)
+  if (established instanceof Session.Rejected) return try browserErrorResponse({ ok: false, error: "Start a new sign-in challenge." }, 401, noStore)
   // spec/app/admin/crm.md, "Customer profiles are keyed by wallet"
   const crm = try Crm.Machine
   const profiles = (try crm.get()).profiles
@@ -263,10 +264,41 @@ effect function postVerify() {
     : signedIn
 }
 
+// spec/app/session.md, "A wallet can end only another active session it owns"
+effect function postRevokeSession() {
+  const request = try HttpServerRequest.HttpServerRequest
+  const where = site(request)
+  if (!sameSite(request, where.uri)) return try browserErrorResponse({ ok: false, error: "The session revocation origin does not match this site." }, 403, noStore)
+  if (!request.headers["content-type"]?.startsWith("application/json")) return try browserErrorResponse({ ok: false, error: "send application/json" }, 415, noStore)
+  const raw = request.json catch () => undefined
+  const input = raw as { digest?: unknown } | undefined
+  const targetDigest = typeof input?.digest == "string" ? input.digest : ""
+  if (targetDigest == "") return try browserErrorResponse({ ok: false, error: "Choose a session to revoke." }, 400, noStore)
+  const sessions = try Session.Machine
+  const now = try Clock.currentTimeMillis
+  const current = try sessions.get()
+  if (Session.canExpire(current, now)) {
+    sessions.send({ type: "expire", now }) catch () => undefined
+  }
+  const state = try sessions.get()
+  const currentDigest = tokenDigest(request.cookies["sonnely_session"])
+  const wallet = Session.activeWallet(state, currentDigest, now)
+  if (wallet == "") return try browserErrorResponse({ ok: false, error: "sign in required" }, 401, noStore)
+  if (targetDigest == currentDigest) return try browserErrorResponse({ ok: false, error: "Use sign out to end this device’s session." }, 409, noStore)
+  const target = Session.loginWithDigest(state, targetDigest)[0]
+  if (!Session.revocableOtherSession(state, wallet, targetDigest, currentDigest, now)) {
+    if (target != undefined && target.wallet == wallet) return try reply({ ok: true })
+    return try browserErrorResponse({ ok: false, error: "That active session was not found." }, 404, noStore)
+  }
+  const revoked = try Effect.result(sessions.send({ type: "signOut", digest: targetDigest }))
+  if (Result.isFailure(revoked)) return try browserErrorResponse({ ok: false, error: "That session is no longer active." }, 409, noStore)
+  return try reply({ ok: true })
+}
+
 effect function postSignOut() {
   const request = try HttpServerRequest.HttpServerRequest
   const where = site(request)
-  if (!sameSite(request, where.uri)) return try apiErrorResponse("The sign-out origin does not match this site.", 403)
+  if (!sameSite(request, where.uri)) return try browserErrorResponse({ ok: false, error: "The sign-out origin does not match this site." }, 403, noStore)
   const sessions = try Session.Machine
   const digest = tokenDigest(request.cookies["sonnely_session"])
   if (digest != "") {
@@ -283,8 +315,14 @@ export const sessionApi = Layer.unwrap(effect {
     HttpRouter.add("POST", "/api/session/challenge", provideService(postChallenge(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(16))),
     HttpRouter.add("POST", "/api/session/verify", provideService(postVerify(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(32))),
     HttpRouter.add("POST", "/api/session/referral", provideService(postReferral(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(16))),
+    HttpRouter.add("POST", "/api/session/revoke", provideService(postRevokeSession(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(16))),
     HttpRouter.add("POST", "/api/session/signout", postSignOut()),
   )
 })
 
 export const sessionState = Session.stored("session")
+
+export effect function dispatchSession(input: unknown) {
+  const machine = try Session.Machine
+  return try machine.receive(input)
+}

@@ -1,10 +1,10 @@
 // spec/app/billing/index.md, "Story: Reconcile provider costs"
+import { browserErrorResponse } from "../errors.vibe"
 import * as Admin from "../../../gen/app__admin.effect.vibe"
 import * as Reconciliation from "../../../gen/app__billing.effect.vibe"
 import * as Usage from "../../../gen/app__usage.effect.vibe"
 import { operatorRole, operatorWithRoles } from "../admin.vibe"
 import { nearBillingCosts } from "../gateway/provider-io.vibe"
-import { apiErrorResponse } from "../errors.vibe"
 
 
 const noStore = { "cache-control": "no-store" }
@@ -22,7 +22,7 @@ effect function report() {
   const admin = try Admin.Machine
   const role = try operatorRole(admin)
   if (role != "admin" && role != "finance") {
-    return try apiErrorResponse("finance or administrator access required", 403)
+    return try browserErrorResponse({ error: "finance or administrator access required" }, 403, noStore)
   }
   const machine = try Reconciliation.Machine
   const usage = try Usage.Machine
@@ -47,7 +47,7 @@ effect function report() {
 effect function reconcile() {
   const admin = try Admin.Machine
   if ((try operatorWithRoles(admin, ["admin"])) == "") {
-    return try apiErrorResponse("administrator access required", 403)
+    return try browserErrorResponse({ error: "administrator access required" }, 403, noStore)
   }
   const machine = try Reconciliation.Machine
   const usage = try Usage.Machine
@@ -57,11 +57,11 @@ effect function reconcile() {
     .map(binding => binding.inferenceId)
   if (pending.length == 0) return try reply({ count: 0 })
   const key = try Config.withDefault(Config.String("NEAR_AI_API_KEY"), "")
-  if (key.trim() == "") return try apiErrorResponse("NEAR AI billing is unavailable.", 503)
+  if (key.trim() == "") return try browserErrorResponse({ error: "NEAR AI billing is unavailable." }, 503, noStore)
   const batches = Effect.Array.chunksOf(pending, 100)
   const reports = Effect.forEach(batches, (batch) => nearBillingCosts(key, batch)) catch () => undefined
   if (reports == undefined) {
-    return try apiErrorResponse("NEAR AI billing did not return a usable cost report.", 502)
+    return try browserErrorResponse({ error: "NEAR AI billing did not return a usable cost report." }, 502, noStore)
   }
   let count = 0
   for (const costs of reports) {

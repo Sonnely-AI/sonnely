@@ -1,9 +1,9 @@
 // spec/app/console/batch.md, "Story: Prepare and run a batch"
 import { Effect } from "effect";
-import { batchEndpoint, batchExport, batchMachine, keyShape, resetInFlight, type BatchIssue, type BatchJob, type BatchRow } from "./batch-data.ts";
+import { batchEndpoint, batchExport, batchMachine, resetInFlight, type BatchIssue, type BatchJob, type BatchRow } from "./batch-data.ts";
 import { clearBatch as clearSavedBatch, importBatch as importSavedBatch, readBatch, runBatch, type Update } from "./batch-workflow.vibe";
-import { ArrowUpRight, Download, Files, KeyRound, Pause, Play, RefreshCw, Upload } from "lucide-react";
-import { Suspense, use, useCallback, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { ArrowUpRight, Download, Files, Pause, Play, RefreshCw, Upload } from "lucide-react";
+import { Suspense, use, useCallback, useRef, useState, type ChangeEvent } from "react";
 import { Select, Alert, Button, Card, Input, Label, Progress } from "@repo/ui";
 import type { Batch, Event as BatchEvent } from "../../../../gen/app__console__batch.ts";
 import { useRemote, type Remote } from "../../remote.ts";
@@ -77,7 +77,7 @@ export function BatchSection() {
   if (!wallet) {
     return (
       <div data-batch-part="root" className="grid min-w-0 gap-4.5 [@media(width<=720px)]:pb-7">
-        <WorkspaceHeading icon={Files} title="Batch" description="Run a JSONL file through private inference and save the results on this device.">
+        <WorkspaceHeading icon={Files} title="Batch" description="Run a JSONL file through private inference with this signed-in wallet and save the results on this device.">
           <Button asChild variant="outline">
             <a href="/docs/batch">Batch guide <ArrowUpRight size={15} aria-hidden="true" /></a>
           </Button>
@@ -139,9 +139,6 @@ type BatchViewState = {
   machineReady: boolean;
   issues: BatchIssues | undefined;
   scope: BatchScope;
-  inferenceKeyReady: boolean;
-  keyDraft: string;
-  keyError: string;
   rows: BatchRow[];
   filtered: BatchRowEntry[];
   completed: number;
@@ -154,14 +151,11 @@ type BatchViewState = {
 type BatchViewActions = {
   importBatch: (event: ChangeEvent<HTMLInputElement>) => Promise<void>;
   reload: () => Promise<void>;
-  submitKey: (event: FormEvent<HTMLFormElement>) => void;
-  forgetKey: () => void;
   run: (jobId: string, retryIndex?: number) => Promise<void>;
   clearBatch: (jobId: string) => Promise<void>;
   pause: () => void;
   setScope: (scope: BatchScope) => void;
   setConfirmClear: (confirm: boolean) => void;
-  setKeyDraft: (keyDraft: string) => void;
   noteUploader: (node: HTMLInputElement | null) => void;
   noteSummary: (node: HTMLHeadingElement | null) => void;
 };
@@ -180,9 +174,6 @@ function BatchWorkspaceView({ state, actions }: { state: BatchViewState; actions
     machineReady,
     issues,
     scope,
-    inferenceKeyReady,
-    keyDraft,
-    keyError,
     rows,
     filtered,
     completed,
@@ -194,21 +185,18 @@ function BatchWorkspaceView({ state, actions }: { state: BatchViewState; actions
   const {
     importBatch,
     reload,
-    submitKey,
-    forgetKey,
     run,
     clearBatch,
     pause,
     setScope,
     setConfirmClear,
-    setKeyDraft,
     noteUploader,
     noteSummary,
   } = actions;
 
   return (
     <div data-batch-part="root" className="grid min-w-0 gap-4.5 [@media(width<=720px)]:pb-7">
-      <WorkspaceHeading icon={Files} title="Batch" description="Run a JSONL file through private inference and save the results on this device.">
+      <WorkspaceHeading icon={Files} title="Batch" description="Run a JSONL file through private inference with this signed-in wallet and save the results on this device.">
         <Button asChild variant="outline">
           <a href="/docs/batch">Batch guide <ArrowUpRight size={15} aria-hidden="true" /></a>
         </Button>
@@ -250,58 +238,11 @@ function BatchWorkspaceView({ state, actions }: { state: BatchViewState; actions
       ) : (
         <>
           <Card asChild className="gap-4 p-4 md:p-6">
-            <section aria-labelledby="batch-key-title">
-              <div data-batch-part="section-heading" className="flex flex-wrap items-start justify-between gap-3.5">
-                <div>
-                  <h2 id="batch-key-title" className="text-lg font-semibold">Inference key</h2>
-                  <p className="text-sm text-muted-foreground">
-                    Batch rows authenticate with one of your workspace inference keys. The key you paste stays in this tab’s memory only: it is never
-                    saved to this device or sent anywhere but the batch endpoint.
-                  </p>
-                </div>
-              </div>
-              {inferenceKeyReady ? (
-                <div data-batch-part="key-ready" className="flex flex-wrap items-center gap-2.5">
-                  <p role="status" className="m-0 flex items-center gap-[7px] text-sm text-ok"><KeyRound size={15} aria-hidden="true" /> Key ready for this tab.</p>
-                  <Button variant="outline" size="sm" disabled={busy} onClick={forgetKey}>Use a different key</Button>
-                </div>
-              ) : (
-                <form data-batch-part="key-form" className="grid gap-2.5 max-w-140" onSubmit={submitKey}>
-                  <Label htmlFor="batch-inference-key" className="grid gap-1 text-sm font-medium text-muted-foreground">
-                    Workspace inference key
-                  </Label>
-                  <Input
-                    id="batch-inference-key"
-                    className="font-mono"
-                    type="password"
-                    name="inference-key"
-                    autoComplete="off"
-                    spellCheck={false}
-                    placeholder="sonnely_live_…"
-                    minLength={32}
-                    maxLength={100}
-                    required
-                    value={keyDraft}
-                    invalid={keyError !== ""}
-                    onChange={(event) => setKeyDraft(event.target.value)}
-                  />
-                  <div data-batch-part="actions" className={batchActionsClass}>
-                    <Button type="submit">Use this key</Button>
-                    <Button asChild variant="outline">
-                      <a href="/console/keys">Create a key <ArrowUpRight size={14} aria-hidden="true" /></a>
-                    </Button>
-                  </div>
-                  {keyError && <Alert variant="destructive">{keyError}</Alert>}
-                </form>
-              )}
-            </section>
-          </Card>
-          <Card asChild className="gap-4 p-4 md:p-6">
             <section aria-labelledby="batch-summary-title">
               <div data-batch-part="section-heading" className="flex flex-wrap items-start justify-between gap-3.5">
                 <div>
                   <h2 id="batch-summary-title" ref={noteSummary} tabIndex={-1} className="text-lg font-semibold">{saved.filename}</h2>
-                  <p className="text-sm text-muted-foreground">This batch and its checkpoints are stored in this browser for your wallet.</p>
+                  <p className="text-sm text-muted-foreground">Rows use this signed-in wallet’s session and credits. Checkpoints stay in this browser.</p>
                 </div>
                 <div data-batch-part="actions" className={batchActionsClass}>
                   {activity === "running" ? (
@@ -309,7 +250,7 @@ function BatchWorkspaceView({ state, actions }: { state: BatchViewState; actions
                       <Pause size={16} aria-hidden="true" /> {pausing ? "Pausing…" : "Pause batch"}
                     </Button>
                   ) : (
-                    <Button disabled={busy || !remaining || confirmClear || !inferenceKeyReady} title={inferenceKeyReady ? undefined : "Paste an inference key first"} onClick={() => void run(saved.id)}>
+                    <Button disabled={busy || !remaining || confirmClear} onClick={() => void run(saved.id)}>
                       <Play size={16} aria-hidden="true" /> {rows.every((row) => row.status === "queued") ? "Run batch" : "Resume batch"}
                     </Button>
                   )}
@@ -363,7 +304,7 @@ function BatchWorkspaceView({ state, actions }: { state: BatchViewState; actions
                         </a>
                       )}
                       {(row.status === "interrupted" || row.status === "sending") && activity !== "running" && (
-                        <Button variant="outline" size="sm" disabled={busy || confirmClear || !inferenceKeyReady} title={inferenceKeyReady ? undefined : "Paste an inference key first"} onClick={() => void run(saved.id, index)}>
+                        <Button variant="outline" size="sm" disabled={busy || confirmClear} onClick={() => void run(saved.id, index)}>
                           Retry interrupted request<span className="sr-only"> {row.customId}</span>
                         </Button>
                       )}
@@ -408,9 +349,6 @@ function BatchWorkspaceLoaded({ boot, wallet, machine }: { boot: BatchBoot; wall
   const [error, setError] = useState(boot.error);
   const [issues, setIssues] = useState<BatchIssues>();
   const [scope, setScope] = useState<BatchScope>("all");
-  const [inferenceKey, setInferenceKey] = useState("");
-  const [keyDraft, setKeyDraft] = useState("");
-  const [keyError, setKeyError] = useState("");
   const taskRef = useRef<AbortController | undefined>(undefined);
   const focusUploaderRef = useRef(false);
   const focusSummaryRef = useRef(false);
@@ -463,9 +401,8 @@ function BatchWorkspaceLoaded({ boot, wallet, machine }: { boot: BatchBoot; wall
       case "checkpoint": rememberBatch(wallet, update.job); break;
       case "progress": setSaved(update.job); break;
       case "warning": setError(update.message); break;
-      case "key-refused":
-        setInferenceKey("");
-        setKeyError("The inference key was refused (HTTP 401), so the batch stopped. Check that the key is active, unexpired and scoped for inference on this wallet, then paste it again.");
+      case "session-refused":
+        setError("The signed-in session was refused (HTTP 401), so the batch stopped. Sign in again before resuming.");
         break;
     }
   }
@@ -490,25 +427,6 @@ function BatchWorkspaceLoaded({ boot, wallet, machine }: { boot: BatchBoot; wall
     });
   }
 
-  function submitKey(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const key = keyDraft.trim();
-    if (!keyShape.test(key)) {
-      setKeyError("Paste a workspace inference key beginning with sonnely_live_. Create one under API keys with the inference scope.");
-      return;
-    }
-    setInferenceKey(key);
-    setKeyDraft("");
-    setKeyError("");
-    setError("");
-  }
-
-  function forgetKey() {
-    setInferenceKey("");
-    setKeyDraft("");
-    setKeyError("");
-  }
-
   function pause() {
     taskRef.current?.abort();
     setPausing(true);
@@ -516,7 +434,7 @@ function BatchWorkspaceLoaded({ boot, wallet, machine }: { boot: BatchBoot; wall
 
   function run(jobId: string, retryIndex?: number) {
     return operate("running", async (signal) => {
-      setMessage(await Effect.runPromise(runBatch({ ...workflow, jobId, key: inferenceKey, retryIndex, signal })));
+      setMessage(await Effect.runPromise(runBatch({ ...workflow, jobId, retryIndex, signal })));
     });
   }
 
@@ -535,7 +453,7 @@ function BatchWorkspaceLoaded({ boot, wallet, machine }: { boot: BatchBoot; wall
   const mirrored = machine.state?.tag === "Working" && saved && machine.state.id === saved.id ? machine.state.rows : [];
   const rows = savedRows.map((row, index) => {
     const mirror = mirrored[index];
-    return mirror?.customId === row.customId ? { ...row, status: machineRowStatus[mirror.status], detail: mirror.detail || row.detail } : row;
+    return mirror?.customId === row.customId && row.status !== "review" ? { ...row, status: machineRowStatus[mirror.status], detail: mirror.detail || row.detail } : row;
   });
   const completed = rows.filter((row) => row.status === "succeeded").length;
   const processed = rows.filter((row) => row.status === "succeeded" || row.status === "failed" || row.status === "review").length;
@@ -564,9 +482,6 @@ function BatchWorkspaceLoaded({ boot, wallet, machine }: { boot: BatchBoot; wall
         machineReady: machine.state !== undefined,
         issues,
         scope,
-        inferenceKeyReady: inferenceKey !== "",
-        keyDraft,
-        keyError,
         rows,
         filtered,
         completed,
@@ -578,14 +493,11 @@ function BatchWorkspaceLoaded({ boot, wallet, machine }: { boot: BatchBoot; wall
       actions={{
         importBatch,
         reload,
-        submitKey,
-        forgetKey,
         run,
         clearBatch,
         pause,
         setScope,
         setConfirmClear,
-        setKeyDraft,
         noteUploader,
         noteSummary,
       }}

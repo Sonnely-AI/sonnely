@@ -12,10 +12,12 @@ import * as Session from "../gen/app__session.effect.vibe";
 import * as Ledger from "../gen/app__billing__ledger.effect.vibe";
 import * as Deposits from "../gen/app__billing__deposits.effect.vibe";
 import * as Referrals from "../gen/app__admin__referrals.effect.vibe";
+import * as Crm from "../gen/app__admin__crm.effect.vibe";
 import { billingApi } from "../src/api/billing.vibe";
 import { sessionDigest } from "../src/api/session/signin.ts";
 import { listening, store } from "../src/serve.vibe";
 import { mints } from "../src/api/billing/solana.ts";
+import { termsRequiredMessage } from "../src/api/terms.vibe";
 
 const payer = "11111111111111111111111111111112";
 const recipient = "11111111111111111111111111111114";
@@ -70,7 +72,7 @@ function stubChain() {
   });
 }
 
-async function makeApp(status: { tag: string; signature?: string }, expiresAt: number) {
+async function makeApp(status: { tag: string; signature?: string }, expiresAt: number, accepted = true) {
   const dir = mkdtempSync(join(process.cwd(), ".tmp-deposits-confirm-"));
   cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
   writeFileSync(join(dir, "session"), JSON.stringify({
@@ -82,8 +84,22 @@ async function makeApp(status: { tag: string; signature?: string }, expiresAt: n
     intents: [{ reference, wallet: payer, asset: "USDC", amount: 5, atomic: 5_000_000, createdAt: expiresAt - 24 * 3_600_000, expiresAt, status }],
   }));
   writeFileSync(join(dir, "admin-referrals"), JSON.stringify({ codes: [], signups: [] }));
+  writeFileSync(join(dir, "admin-crm"), JSON.stringify({
+    ...Crm.initial,
+    profiles: accepted ? [{
+      wallet: payer,
+      name: "",
+      username: "",
+      joined: 1,
+      onboarding: "later",
+      termsVersion: Crm.termsVersion,
+      termsAcceptedAt: 1,
+      inviter: "",
+      updatedAt: 1,
+    }] : [],
+  }));
   const state = Layer.provideMerge(
-    Layer.mergeAll(Ledger.stored("billing-ledger"), Deposits.stored("billing-deposits"), Session.stored("session"), Referrals.stored("admin-referrals")),
+    Layer.mergeAll(Ledger.stored("billing-ledger"), Deposits.stored("billing-deposits"), Session.stored("session"), Referrals.stored("admin-referrals"), Crm.stored("admin-crm")),
     store(dir),
   );
   const runtime = ManagedRuntime.make(
@@ -96,6 +112,14 @@ async function makeApp(status: { tag: string; signature?: string }, expiresAt: n
   const { address } = await runtime.runPromise(HttpServer.HttpServer);
   if (!("port" in address)) throw new Error("Expected a loopback HTTP server");
   return { origin: `http://127.0.0.1:${address.port}`, dir };
+}
+
+function openDeposit(origin: string) {
+  return fetchLocal(origin + "/api/billing/deposits", {
+    method: "POST",
+    headers: { "content-type": "application/json", cookie: "sonnely_session=" + token },
+    body: JSON.stringify({ asset: "USDC", amount: 5 }),
+  });
 }
 
 function confirm(origin: string) {
@@ -119,6 +143,35 @@ afterEach(async () => {
 });
 
 describe("deposit confirmation by chain time", () => {
+  it("refuses billing mutations until the current terms are accepted", async () => {
+    vi.stubEnv("SOLANA_BILLING_CLUSTER", "mainnet");
+    vi.stubEnv("SOLANA_RPC_URL", "https://rpc.example.test");
+    vi.stubEnv("SOLANA_TREASURY", recipient);
+    const expiresAt = Date.now() + 60_000;
+    const refusedApp = await makeApp({ tag: "Pending" }, expiresAt, false);
+    const mutations: Array<[string, unknown]> = [
+      ["/api/billing/deposits", { asset: "USDC", amount: 5 }],
+      ["/api/billing/deposits/prepare", { reference, version: 0 }],
+      ["/api/billing/intents/quote", { asset: "USDC", amount: "5" }],
+      ["/api/billing/deposits/confirm", { reference }],
+    ];
+    const refusals = await Promise.all(mutations.map(async ([path, value]) => {
+      const response = await fetchLocal(refusedApp.origin + path, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: "sonnely_session=" + token },
+        body: JSON.stringify(value),
+      });
+      const body = await response.json() as { error?: string };
+      return { status: response.status, error: body.error };
+    }));
+    expect(refusals).toEqual(mutations.map(() => ({ status: 403, error: termsRequiredMessage })));
+
+    const acceptedApp = await makeApp({ tag: "Pending" }, expiresAt);
+    const accepted = await openDeposit(acceptedApp.origin);
+    const opened = await accepted.json() as { ok?: boolean; intent?: { reference?: string } };
+    expect({ status: accepted.status, ok: opened.ok, reference: typeof opened.intent?.reference }).toEqual({ status: 200, ok: true, reference: "string" });
+  });
+
   it("finalizes an intent past its wall-clock deadline when the chain timed the transfer before it", async () => {
     vi.stubEnv("SOLANA_BILLING_CLUSTER", "mainnet");
     vi.stubEnv("SOLANA_RPC_URL", "https://rpc.example.test");

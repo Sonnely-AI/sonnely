@@ -1,18 +1,150 @@
 // spec/app/nav.md, "Story: Move around"
+import { Button } from "@repo/ui";
 import { Exit, ManagedRuntime } from "effect";
-import { use, useCallback, useRef, useState } from "react";
+import { Component, lazy, Suspense, use, useCallback, useRef, useState, type ReactNode } from "react";
 import { useMachine } from "../../gen/app__nav.react.ts";
-import type { Page } from "../../gen/app__nav.ts";
+import type { Page, Section } from "../../gen/app__nav.ts";
 import { back, currentNavigation, nav, open } from "./nav.vibe";
 import { NavigationRuntime, type NavRuntime } from "./nav-runtime.ts";
 import { pageOf, pathOf, redirectOf } from "./routes.ts";
 import { titleOf } from "./titles.ts";
 
-export interface AreaModule {
+interface AreaModule {
   render(page: Page): React.ReactNode;
 }
 
-const areas = import.meta.glob<AreaModule>("./areas/*/index.tsx", { eager: true });
+function lazyArea(key: AreaKey) {
+  return lazy(() => loadArea(key).then((area) => ({
+    default: function LazyArea({ page }: { page: Page }) {
+      return area.render(page) ?? <MissingPage />;
+    },
+  })));
+}
+
+const areaLoaders = {
+  admin: () => import("./areas/admin/index.tsx"),
+  billing: () => import("./areas/billing/index.tsx"),
+  console: () => import("./areas/console/index.tsx"),
+  consumer: () => import("./areas/consumer/index.tsx"),
+  docs: () => import("./areas/docs/index.tsx"),
+  keys: () => import("./areas/keys/index.tsx"),
+  site: () => import("./areas/site/index.tsx"),
+  support: () => import("./areas/support/index.tsx"),
+  teams: () => import("./areas/teams/index.tsx"),
+  usage: () => import("./areas/usage/index.tsx"),
+};
+
+type AreaKey = keyof typeof areaLoaders;
+
+const loadedAreas = new Map<AreaKey, AreaModule>();
+const loadingAreas = new Map<AreaKey, Promise<AreaModule>>();
+
+function loadArea(key: AreaKey) {
+  const existing = loadingAreas.get(key);
+  if (existing) return existing;
+  const loading = areaLoaders[key]().then((area) => {
+    loadedAreas.set(key, area);
+    return area;
+  });
+  loadingAreas.set(key, loading);
+  return loading;
+}
+
+const areaComponents = {
+  admin: lazyArea("admin"),
+  billing: lazyArea("billing"),
+  console: lazyArea("console"),
+  consumer: lazyArea("consumer"),
+  docs: lazyArea("docs"),
+  keys: lazyArea("keys"),
+  site: lazyArea("site"),
+  support: lazyArea("support"),
+  teams: lazyArea("teams"),
+  usage: lazyArea("usage"),
+};
+
+const consoleAreas = {
+  Chat: "console",
+  Catalog: "console",
+  Keys: "keys",
+  Usage: "usage",
+  Logs: "console",
+  Batch: "console",
+  Billing: "billing",
+  Teams: "teams",
+  Referrals: "console",
+  Support: "support",
+  Settings: "console",
+  Admin: "admin",
+} satisfies Record<Section, AreaKey>;
+
+function areaKeyOf(page: Page): AreaKey {
+  switch (page.tag) {
+    case "Home":
+    case "ConsumerChat":
+      return "consumer";
+    case "Models":
+    case "Model":
+    case "Status":
+    case "Privacy":
+    case "Terms":
+    case "Verify":
+    case "Contact":
+    case "Unknown":
+      return "site";
+    case "Docs":
+    case "Doc":
+      return "docs";
+    case "Console":
+      return consoleAreas[page.section];
+    default: {
+      const exhaustive: never = page;
+      return exhaustive;
+    }
+  }
+}
+
+function MissingPage() {
+  return (
+    <main className="mx-auto flex max-w-2xl flex-col gap-4 p-6">
+      <h1 className="text-2xl font-semibold">Page not found</h1>
+      <p className="text-muted-foreground">Nothing is at this address.</p>
+    </main>
+  );
+}
+
+type PageBoundaryProps = { path: string; children: ReactNode };
+type PageBoundaryState = { path: string; failed: boolean };
+
+class PageBoundary extends Component<PageBoundaryProps, PageBoundaryState> {
+  state = { path: this.props.path, failed: false };
+
+  static getDerivedStateFromProps({ path }: PageBoundaryProps, state: PageBoundaryState) {
+    return path === state.path ? null : { path, failed: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <main className="mx-auto flex max-w-2xl flex-col items-start gap-4 p-6">
+        <h1 className="text-2xl font-semibold">Couldn’t load this page</h1>
+        <Button type="button" onClick={() => location.reload()}>Reload page</Button>
+      </main>
+    );
+  }
+}
+
+function Area({ page }: { page: Page }) {
+  const key = areaKeyOf(page);
+  const loaded = loadedAreas.get(key);
+  if (loaded) return <>{loaded.render(page) ?? <MissingPage />}</>;
+  const Loaded = areaComponents[key];
+  return <Loaded page={page} />;
+}
 
 export interface AppProps {
   path: string;
@@ -36,6 +168,19 @@ function savedScrollPosition(state: unknown) {
   if (state === null || typeof state !== "object" || !("sonnelyScrollY" in state)) return;
   const position = state.sonnelyScrollY;
   if (typeof position === "number" && Number.isFinite(position) && position >= 0) return position;
+}
+
+function initialNavigation(path: string): { page: Page; target?: URL } {
+  const initialPath = path.includes("?") ? path : path + location.search;
+  const redirect = redirectOf(initialPath);
+  if (redirect === null) return { page: pageOf(initialPath) };
+  const target = new URL(redirect, location.href);
+  if (!target.hash) target.hash = location.hash;
+  return { page: pageOf(target.pathname + target.search), target };
+}
+
+export async function preloadInitialArea(path: string) {
+  await loadArea(areaKeyOf(initialNavigation(path).page));
 }
 
 function attachBrowserNavigation(root: HTMLDivElement, runtime: NavRuntime, path: string, initialize: boolean) {
@@ -113,16 +258,9 @@ function attachBrowserNavigation(root: HTMLDivElement, runtime: NavRuntime, path
   const scroll = { cancel, reveal };
   browserScroll.set(runtime, scroll);
   if (initialize) {
-    const initialPath = path.includes("?") ? path : path + location.search;
-    const redirect = redirectOf(initialPath);
-    if (redirect === null) {
-      void runtime.runPromiseExit(open(pageOf(initialPath)));
-    } else {
-      const target = new URL(redirect, location.href);
-      if (!target.hash) target.hash = location.hash;
-      history.replaceState(history.state, "", target);
-      void runtime.runPromiseExit(open(pageOf(target.pathname + target.search)));
-    }
+    const initial = initialNavigation(path);
+    if (initial.target) history.replaceState(history.state, "", initial.target);
+    void runtime.runPromiseExit(open(initial.page));
   }
   if (location.hash) reveal({ path: pathOf(pageOf(location.pathname + location.search)), hash: location.hash });
 
@@ -165,25 +303,16 @@ function AppNavigation({ runtime, path }: { runtime: NavRuntime; path: string })
     return attachBrowserNavigation(root, runtime, path, initialize);
   }, [path, runtime]);
 
-  let shown: React.ReactNode;
-  if (state) {
-    for (const area of Object.values(areas)) {
-      const rendered = area.render(state.page);
-      if (rendered !== null && rendered !== undefined) {
-        shown = rendered;
-        break;
-      }
-    }
-  }
   return (
     <div ref={attach} className="contents" data-navigation-path={state && pathOf(state.page)}>
       {state && <title>{titleOf(state.page)}</title>}
-      {state && (shown ?? (
-        <main className="mx-auto flex max-w-2xl flex-col gap-4 p-6">
-          <h1 className="text-2xl font-semibold">Page not found</h1>
-          <p className="text-muted-foreground">Nothing is at this address.</p>
-        </main>
-      ))}
+      {state && (
+        <PageBoundary path={pathOf(state.page)}>
+          <Suspense fallback={<main aria-busy="true" />}>
+            <Area page={state.page} />
+          </Suspense>
+        </PageBoundary>
+      )}
     </div>
   );
 }
