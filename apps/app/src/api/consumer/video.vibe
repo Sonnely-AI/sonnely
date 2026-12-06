@@ -238,8 +238,7 @@ export effect function videosNeedingReview() {
   const store = try KeyValueStore.KeyValueStore
   const keys = store.keys catch () => []
   const rows: VideoReviewRow[] = []
-  for (const key of keys.filter(isJobKey)) {
-    if (isPublicJob(key)) continue
+  for (const key of keys.filter(isBrowserJobKey)) {
     const state = storedVideo(key) catch () => undefined
     if (state == undefined || state.tag != "VideoStarted" || state.phase.tag != "VideoReview") continue
     const ticket = storedTicket(key) catch () => undefined
@@ -512,7 +511,7 @@ effect function reviewRows() {
   const applied = new Set(audit.appliedReviews)
   const money = try (try Ledger.Machine).get()
   const rows = []
-  for (const key of (try store.keys).filter(isJobKey)) {
+  for (const key of (try store.keys).filter(isBrowserJobKey)) {
     const state = storedVideo(key) catch () => undefined
     if (state == undefined || state.tag != "VideoStarted") continue
     const { wallet: owner, ref } = state.terms
@@ -634,6 +633,10 @@ effect function advance(lastPoll: Map<string, number>, key: string, backend: Pro
 
 function isJobKey(key: string) {
   return key.startsWith(jobPrefix) && key.slice(jobPrefix.length).split("/").length == 2
+}
+
+function isBrowserJobKey(key: string) {
+  return isJobKey(key) && !isPublicJob(key)
 }
 
 function artifactOwnerKey(key: string) {
