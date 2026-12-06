@@ -124,6 +124,7 @@ it('serves real deep links with baseline security headers and uses the app recov
       if (!("port" in address)) throw new Error("Expected a local TCP address");
       return yield* Effect.promise(() => Promise.all([
         "/models/near-ai/anthropic/claude-fable-5",
+        "/models/nope",
         "/models/provider/model.v2",
         "/docs/api",
         "/docs/missing",
@@ -154,7 +155,7 @@ it('serves real deep links with baseline security headers and uses the app recov
       }))));
     }).pipe(Effect.provide(server), Effect.provide(NodeServices.layer))));
     expect(responses).toEqual([
-      [200, true], [404, true], [200, true], [404, true], [404, true], [404, true], [404, true], [404, true],
+      [200, true], [404, true], [404, true], [200, true], [404, true], [404, true], [404, true], [404, true], [404, true],
       [200, true], [308, "/chat?job=local-ref&mode=video"], [308, "/models#pricing"], [200, true], [404, true], [200, true], [200, false], [404, false], [404, false], [200, false], [404, false],
     ]);
     const expectedSecurityHeaders = {
