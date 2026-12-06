@@ -1,11 +1,12 @@
-// spec/app/console/batch.md, "Story: Prepare and run a batch"
+// spec/app/console/batch.md, "Story: Resume a batch on this device"
 import { z } from "zod";
 import { catalog } from "../../../../gen/app__console__catalog.ts";
+import type { BatchRow as CanonicalBatchRow } from "../../../../gen/app__gateway__batch.ts";
 import { providerIds, type ProviderId } from "./logs-shared.tsx";
 
 export const batchLimits = { rows: 200, bytes: 4 * 1024 * 1024, delayMs: 5000 } as const;
 export const batchEndpoint = "/v1/chat/completions";
-export const batchMachine = "console__batch";
+export const batchMachine = "gateway-batch";
 export const interruptedDetail = "The tab closed while this request was in flight.";
 const utf8 = new TextEncoder();
 const requestLimits = { bodyBytes: 36_000, messages: 32, charactersPerMessage: 12_000, defaultOutputTokens: 512, maxOutputTokens: 2_048 } as const;
@@ -99,6 +100,28 @@ const batchJobSchema = z.discriminatedUnion("version", [
 export type BatchRow = z.infer<typeof batchRowSchema>;
 export type BatchJob = z.infer<typeof batchJobSchema>;
 export type BatchIssue = { line: number; detail: string };
+
+const localRowStatus = {
+  Queued: "queued",
+  Sending: "sending",
+  Succeeded: "succeeded",
+  Failed: "failed",
+  Blocked: "blocked",
+  Interrupted: "interrupted",
+  Review: "review",
+} as const;
+
+export function batchRowProgress(row: BatchRow, canonical: CanonicalBatchRow | undefined): BatchRow {
+  if (canonical?.customId !== row.customId) return row;
+  const status = localRowStatus[canonical.status];
+  const reference = !hasBatchResult(row) && canonical.reference && (status === "succeeded" || status === "review")
+    ? canonical.reference : row.reference;
+  return status === row.status && reference === row.reference ? row : { ...row, status, reference };
+}
+
+export function hasBatchResult(row: BatchRow) {
+  return record(row.output) && Array.isArray(row.output.choices);
+}
 
 const chatRoutes = catalog.flatMap((model) =>
   model.routes
@@ -245,14 +268,14 @@ export function preflightBatch(text: string, capabilities: BatchRouteCapabilitie
 
 export function batchExport(job: BatchJob, kind: "results" | "needs-attention") {
   const lines = job.rows.flatMap((row) => {
-    const succeeded = row.status === "succeeded";
-    if ((kind === "results") !== succeeded) return [];
+    const hasResult = hasBatchResult(row);
+    if ((kind === "results") !== hasResult) return [];
     return [JSON.stringify({
       custom_id: row.customId,
-      status: row.status === "sending" ? "interrupted" : row.status,
+      status: hasResult ? "succeeded" : row.status,
       request_id: row.reference ?? null,
-      response: succeeded ? { status_code: row.httpStatus, body: row.output } : null,
-      error: succeeded ? null : { status_code: row.httpStatus ?? null, message: row.detail ?? null },
+      response: hasResult ? { status_code: 200, body: row.output } : null,
+      error: hasResult || row.status === "succeeded" ? null : { status_code: row.httpStatus ?? null, message: row.detail ?? null },
     })];
   });
   return lines.length ? lines.join("\n") + "\n" : "";
