@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { App, preloadInitialArea } from "./App.tsx";
 import "./index.css";
 
-await preloadInitialArea(location.pathname);
+await preloadInitialArea(location.pathname).catch(() => undefined);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

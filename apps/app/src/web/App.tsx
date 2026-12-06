@@ -1,6 +1,7 @@
 // spec/app/nav.md, "Story: Move around"
+import { Button } from "@repo/ui";
 import { Exit, ManagedRuntime } from "effect";
-import { lazy, Suspense, use, useCallback, useRef, useState } from "react";
+import { Component, lazy, Suspense, use, useCallback, useRef, useState, type ReactNode } from "react";
 import { useMachine } from "../../gen/app__nav.react.ts";
 import type { Page, Section } from "../../gen/app__nav.ts";
 import { back, currentNavigation, nav, open } from "./nav.vibe";
@@ -110,6 +111,31 @@ function MissingPage() {
       <p className="text-muted-foreground">Nothing is at this address.</p>
     </main>
   );
+}
+
+type PageBoundaryProps = { path: string; children: ReactNode };
+type PageBoundaryState = { path: string; failed: boolean };
+
+class PageBoundary extends Component<PageBoundaryProps, PageBoundaryState> {
+  state = { path: this.props.path, failed: false };
+
+  static getDerivedStateFromProps({ path }: PageBoundaryProps, state: PageBoundaryState) {
+    return path === state.path ? null : { path, failed: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <main className="mx-auto flex max-w-2xl flex-col items-start gap-4 p-6">
+        <h1 className="text-2xl font-semibold">Couldn’t load this page</h1>
+        <Button type="button" onClick={() => location.reload()}>Reload page</Button>
+      </main>
+    );
+  }
 }
 
 function Area({ page }: { page: Page }) {
@@ -281,9 +307,11 @@ function AppNavigation({ runtime, path }: { runtime: NavRuntime; path: string })
     <div ref={attach} className="contents" data-navigation-path={state && pathOf(state.page)}>
       {state && <title>{titleOf(state.page)}</title>}
       {state && (
-        <Suspense fallback={<main aria-busy="true" />}>
-          <Area page={state.page} />
-        </Suspense>
+        <PageBoundary path={pathOf(state.page)}>
+          <Suspense fallback={<main aria-busy="true" />}>
+            <Area page={state.page} />
+          </Suspense>
+        </PageBoundary>
       )}
     </div>
   );
