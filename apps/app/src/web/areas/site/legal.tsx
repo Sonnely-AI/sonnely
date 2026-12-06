@@ -155,6 +155,11 @@ export function PrivacyPage() {
           prompts and saved images. Video links already issued remain available until they expire.
         </p>
         <p>
+          When you include an idempotency key in a bearer Chat Completions request, Sonnely
+          keeps the successful response for replay for 24 hours, up to 2 MiB. It is stored
+          outside the model enclave and only replayed to the same active, authorized key.
+        </p>
+        <p>
           Billing and security records may be kept to resolve disputes, prevent abuse, and meet
           legal obligations. You can revoke API keys in the console. To request access,
           correction, or deletion of data that Sonnely

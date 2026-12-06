@@ -118,9 +118,14 @@ pure val costValues = Set(0, 7, 250)
 ### A request opens only for a serving key and a registered model
 
 The shell resolves the bearer credential to the stored key record and
-presents it in the event. An idempotency-keyed retry reuses its reference,
-so a reference already in the ledger is refused — the shell answers that
-with `409` and the original reference.
+presents it in the event. An idempotency-keyed retry reuses its reference.
+For bearer Chat Completions, the shell rechecks current access and the
+request before replaying a successful original response. Using an
+idempotency key opts into retaining that response outside the provider for
+24 hours and up to 2 MiB. A repeat still in flight or with changed request
+parameters returns a conflict. A reference with ledger evidence and no
+replayable outcome returns an unavailable response and is never submitted
+again. Other routes keep their own request and settlement rules.
 
 ```quint
 pure def canOpen(g: Gateway, ref: str, key: GatewayContract::ServingKey, endpoint: Endpoint, model: str): bool =
