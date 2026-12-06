@@ -1,0 +1,204 @@
+// spec/app/gateway/requests.md, "Story: Serve a metered completion"
+import * as KeyValueStore from "effect/persistence/KeyValueStore"
+import { type ReplayRecord, chatReplayPrefix, parseReplayRecord, responseBytes, retentionMilliseconds, replayBodyLimit, storableResponse } from "./idempotency-format.ts"
+import { apiErrorResponse } from "./errors.vibe"
+
+module node {
+  export { randomUUID } from "node:crypto"
+}
+import { randomUUID } from node
+
+interface AuthorizedCompletion<R> {
+  readonly ref: string
+  readonly fingerprint: string
+  readonly canRetry: () => boolean!!R
+  readonly hasCompleted: () => boolean!!
+}
+
+interface Claim<R> {
+  readonly key: string
+  readonly fingerprint: string
+  readonly canRetry: AuthorizedCompletion<R>["canRetry"]
+  readonly hasCompleted: AuthorizedCompletion<R>["hasCompleted"]
+  finished: boolean
+}
+
+export service ChatReplay {
+  static readonly key = "@repo/app/gateway/ChatReplay"
+  execute<R>(
+    input: AuthorizedCompletion<R>,
+    submit: () => HttpServerResponse.HttpServerResponse!unknown!R,
+  ): HttpServerResponse.HttpServerResponse!unknown!(R | Scope.Scope)
+}
+
+const noStore = { "cache-control": "no-store" }
+
+type ClaimResult<R> =
+  | { kind: "new"; claim: Claim<R> }
+  | { kind: "complete"; record: Extract<ReplayRecord, { kind: "complete" }> }
+  | { kind: "conflict" }
+  | { kind: "storage" }
+  | { kind: "interrupted" }
+  | { kind: "running" }
+
+export const chatReplay = Layer.effect(ChatReplay, effect {
+  const claims = try Semaphore.make(1)
+  const store = try KeyValueStore.KeyValueStore
+  const boot = try Effect.try(randomUUID)
+
+  effect function save(key: string, record: ReplayRecord) {
+    return Result.isSuccess(try Effect.result(store.set(key, JSON.stringify(record))))
+  }
+
+  effect function interrupt<R>(claim: Claim<R>) {
+    uninterruptible {
+      claim.finished = try save(claim.key, { kind: "interrupted", fingerprint: claim.fingerprint, recordedAt: try Clock.currentTimeMillis })
+    }
+  }
+
+  effect function finishUnserved<R>(claim: Claim<R>) {
+    try Semaphore.withPermit(claims)(Effect.uninterruptible(effect {
+      if (claim.finished) return
+      if (!(try claim.canRetry())) {
+        try interrupt(claim)
+        return
+      }
+      claim.finished = Result.isSuccess(try Effect.result(store.remove(claim.key)))
+    }))
+  }
+
+  effect function claimCompletion<R>(input: AuthorizedCompletion<R>): ClaimResult<R>!!R {
+    const key = chatReplayPrefix + input.ref
+    return try Semaphore.withPermit(claims)(effect {
+      const found = try Effect.result(store.get(key))
+      if (Result.isFailure(found)) return { kind: "storage" as const }
+      const now = try Clock.currentTimeMillis
+      const raw = found.success
+      if (raw !== undefined) {
+        const previous = Effect.try(() => parseReplayRecord(raw)) catch () => undefined
+        if (!previous) return { kind: "interrupted" as const }
+        if (previous.fingerprint !== input.fingerprint) return { kind: "conflict" as const }
+        if (previous.kind === "complete" && now - previous.recordedAt < retentionMilliseconds) {
+          return { kind: "complete" as const, record: previous }
+        }
+        if (previous.kind === "running" && previous.boot === boot) return { kind: "running" as const }
+      }
+      if (!(try input.canRetry())) return { kind: "interrupted" as const }
+      const claim: Claim<R> = { key, fingerprint: input.fingerprint, canRetry: input.canRetry, hasCompleted: input.hasCompleted, finished: false }
+      const saved = try save(key, { kind: "running", fingerprint: input.fingerprint, boot })
+      return saved ? { kind: "new" as const, claim } : { kind: "storage" as const }
+    })
+  }
+
+  effect function publish<R>(claim: Claim<R>, response: HttpServerResponse.HttpServerResponse, body: Uint8Array) {
+    try Semaphore.withPermit(claims)(Effect.uninterruptible(effect {
+      if (!(try claim.hasCompleted()) || body.byteLength > replayBodyLimit) {
+        try interrupt(claim)
+        return
+      }
+      const record: ReplayRecord = {
+        kind: "complete",
+        fingerprint: claim.fingerprint,
+        recordedAt: try Clock.currentTimeMillis,
+        response: try Effect.orDie(Effect.try(() => storableResponse(response.status, response.headers, body))),
+      }
+      claim.finished = try save(claim.key, record)
+      if (!claim.finished) try interrupt(claim)
+    }))
+  }
+
+  effect function sweep() {
+    for (;;) {
+      const now = try Clock.currentTimeMillis
+      const keys = (store.keys catch () => []).filter((key) => key.startsWith(chatReplayPrefix))
+      for (const key of keys) {
+        try Semaphore.withPermit(claims)(effect {
+          const raw = store.get(key) catch () => undefined
+          const found = raw === undefined ? undefined : Effect.try(() => parseReplayRecord(raw)) catch () => undefined
+          if (found && found.kind !== "running" && now - found.recordedAt >= retentionMilliseconds) {
+            store.remove(key) catch () => undefined
+          }
+        })
+      }
+      try sleep("1 hour")
+    }
+  }
+  fork.scoped sweep()
+
+  effect function capture<R>(claim: Claim<R>, response: HttpServerResponse.HttpServerResponse) {
+    if (response.status < 200 || response.status >= 300) {
+      try finishUnserved(claim)
+      return response
+    }
+    const body = response.body
+    if (body._tag === "Uint8Array") {
+      try publish(claim, response, body.body)
+      return response
+    }
+    if (body._tag !== "Stream") {
+      try Semaphore.withPermit(claims)(interrupt(claim))
+      return response
+    }
+    let chunks: Uint8Array[] = []
+    let size = 0
+    const captured = body.stream.pipe(
+      Stream.map((chunk) => {
+        size += chunk.byteLength
+        if (size <= replayBodyLimit) chunks.push(chunk)
+        else chunks = []
+        return chunk
+      }),
+      Stream.onEnd(effect {
+        if (size > replayBodyLimit) {
+          try Semaphore.withPermit(claims)(interrupt(claim))
+        } else {
+          const bytes = new Uint8Array(size)
+          let offset = 0
+          for (const chunk of chunks) {
+            bytes.set(chunk, offset)
+            offset += chunk.byteLength
+          }
+          try publish(claim, response, bytes)
+        }
+      }),
+    )
+    return HttpServerResponse.stream(captured, {
+      status: response.status,
+      headers: response.headers,
+      ...(body.contentType === "" ? {} : { contentType: body.contentType }),
+      ...(body.contentLength === undefined ? {} : { contentLength: body.contentLength }),
+    })
+  }
+
+  return {
+    effect execute(input, submit) {
+      uninterruptible {
+        const result = try claimCompletion(input)
+        if (result.kind === "complete") {
+          const replay = result.record.response
+          return HttpServerResponse.uint8Array(try Effect.try(() => responseBytes(replay)), {
+            status: replay.status,
+            headers: { ...replay.headers, "idempotency-replayed": "true" },
+          })
+        }
+        if (result.kind === "storage") return try apiErrorResponse("Idempotency state is unavailable; the request was not submitted.", 503)
+        if (result.kind === "conflict") return try apiErrorResponse("This Idempotency-Key was already used for a different request.", 409, { ...noStore, "x-sonnely-request-id": input.ref })
+        if (result.kind === "interrupted") {
+          return try apiErrorResponse("The original outcome is unavailable. Look up the reference in Request logs.", 503, {
+            ...noStore, "idempotency-status": "interrupted", "x-sonnely-request-id": input.ref,
+          })
+        }
+        if (result.kind === "running") {
+          return try apiErrorResponse("The original request is still in progress.", 409, {
+            ...noStore, "idempotency-status": "running", "retry-after": "1", "x-sonnely-request-id": input.ref,
+          })
+        }
+        const claim = result.claim
+        try Effect.addFinalizer(() => finishUnserved(claim))
+        restore {
+          return try capture(claim, try submit())
+        }
+      }
+    },
+  }
+})

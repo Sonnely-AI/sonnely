@@ -535,7 +535,7 @@ const authedErrors = {
   "401": errorResponse("The bearer key is missing, revoked or expired."),
   "402": errorResponse("The key, project or balance budget would be exceeded."),
   "404": errorResponse("The model is unavailable on this endpoint or provider."),
-  "409": errorResponse("An Idempotency-Key repeat or a conflicting batch state."),
+  "409": errorResponse("An Idempotency-Key payload conflict or a conflicting batch state."),
   "413": errorResponse("The request is too large."),
   "415": errorResponse("The wrong content type for this endpoint."),
   "502": errorResponse("The provider could not complete this request."),
@@ -547,7 +547,7 @@ const idempotencyParameter = {
   in: "header",
   required: false,
   schema: { type: "string", pattern: "^[a-zA-Z0-9_.:-]{8,128}$" },
-  description: "A value unique to the operation, 8 to 128 letters, numbers, dots, underscores, colons or hyphens. A repeat returns HTTP 409 with the original request reference and does not reserve credits again.",
+  description: "A value unique to the operation, 8 to 128 letters, numbers, dots, underscores, colons or hyphens.",
 };
 
 const receiptParameter = {
@@ -958,7 +958,10 @@ export const openApiDocument = {
       post: {
         summary: "Create a chat completion or a server-sent event stream.",
         security: specializedSecurity,
-        parameters: [idempotencyParameter, receiptParameter],
+        parameters: [{
+          ...idempotencyParameter,
+          description: idempotencyParameter.description + " On chat completions, supplying it makes a successful response of up to 2 MiB eligible for replay for 24 hours. Retries require the same valid bearer key, payload, and receipt option.",
+        }, receiptParameter],
         requestBody: jsonRequest({ $ref: "#/components/schemas/ChatCompletionRequest" }),
         responses: {
           "200": {
@@ -967,9 +970,14 @@ export const openApiDocument = {
               "application/json": { schema: { $ref: "#/components/schemas/ChatCompletion" } },
               "text/event-stream": { schema: { $ref: "#/components/schemas/ChatCompletionChunk" } },
             },
-            headers: requestIdHeaders,
+            headers: {
+              ...requestIdHeaders,
+              "Idempotency-Replayed": { schema: { type: "string", enum: ["true"] } },
+            },
           },
           ...authedErrors,
+          "409": errorResponse("The key's request is still running or the original request did not match."),
+          "503": errorResponse("Managed inference is unavailable, or the original keyed outcome could not be replayed safely."),
         },
       },
     },
