@@ -164,8 +164,15 @@ describe("gateway realtime", () => {
     const gateway = await startGateway();
     try {
       const response = await upgradeRequest(gateway.port);
+      const bearerMissing = await upgradeRequest(gateway.port, "Bearer missing");
       expect(response.status).toBe(401);
-      expect(response.body).toContain("bearer key or signed-in console session");
+      expect(JSON.parse(response.body)).toEqual({
+        error: { message: "A valid bearer key or signed-in console session is required.", type: "invalid_request_error", param: null, code: null },
+      });
+      expect(bearerMissing.status).toBe(401);
+      expect(JSON.parse(bearerMissing.body)).toEqual({
+        error: { message: "The key is missing or revoked.", type: "invalid_request_error", param: null, code: null },
+      });
       expect((await Effect.runPromise(gateway.usage.get())).rows).toHaveLength(0);
       expect((await Effect.runPromise(gateway.requests.get())).requests).toHaveLength(0);
     } finally {

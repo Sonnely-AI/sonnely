@@ -1,3 +1,4 @@
+import { apiErrorMediaType } from "../src/api-error-format.ts";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -834,10 +835,10 @@ describe("row-level access", () => {
     }).toEqual({ inferenceCreated: 200, batchCreated: 200, inferenceBatch: 402, batchCreate: 200, batchInference: 402, batchRow: 200, inferenceBatchRow: 402 });
   });
 
-  function postMachine(handler: (request: Request) => Promise<Response>, machine: string, body: unknown, token: string) {
+  function postMachine(handler: (request: Request) => Promise<Response>, machine: string, body: unknown, token: string, accept = "application/json") {
     return handler(new Request("http://localhost/api/machines/" + machine, {
       method: "POST",
-      headers: { "content-type": "application/json", cookie: "sonnely_session=" + token },
+      headers: { "content-type": "application/json", cookie: "sonnely_session=" + token, accept },
       body: JSON.stringify(body),
     }));
   }
@@ -902,8 +903,13 @@ describe("row-level access", () => {
     const duplicateOpen = await postMachine(handler, "support", { type: "open", id: "ticket-a", email: "b@x.com", topic: "Billing", message: "help", wallet: walletB, now: 30 }, tokenB);
     const duplicateKey = await postMachine(handler, "workspace-keys", keyEvent({ id: "key-a", prefix: "sonnely_live_key-a", hash: "hash-a" }), tokenB);
     const duplicateTeam = await postMachine(handler, "teams", { type: "createTeam", id: "team-a", name: "copycat", actor: walletB, now: 31 }, tokenB);
-    const malformedKey = await postMachine(handler, "workspace-keys", { type: "create", id: "x" }, tokenB);
-    const bodies = await Promise.all([duplicateOpen, duplicateKey, duplicateTeam, malformedKey].map(async (r) => JSON.stringify(await r.json())));
+    const malformedKey = await postMachine(handler, "workspace-keys", { type: "create", id: "x" }, tokenB, apiErrorMediaType);
+    const malformedBody = await malformedKey.json() as unknown;
+    const bodies = await Promise.all([duplicateOpen, duplicateKey, duplicateTeam].map(async (r) => JSON.stringify(await r.json())));
+    bodies.push(JSON.stringify(malformedBody));
+    expect(malformedBody).toEqual({
+      error: { message: "NotAnEvent", type: "invalid_request_error", param: null, code: null },
+    });
     expect({
       statuses: [duplicateOpen.status, duplicateKey.status, duplicateTeam.status, malformedKey.status],
       leak: bodies.some((body) => body.includes(walletA) || body.includes("internal note") || body.includes("team-a") || body.includes("hash-a") || body.includes('"state"')),
