@@ -368,7 +368,7 @@ describe("orphan reconciliation", () => {
       const row = (yield* usage.get()).rows[0];
       return { swept, held: heldOf(state, wallet, "ref-video"), status: row?.status, cost: row?.cost };
     });
-    const result = await Effect.runPromise(Effect.provide(program, makeLayer(dir)) as Effect.Effect<{ swept: { orphans: number; released: number }; held: number; status: string | undefined; cost: number | undefined }, never, never>);
+    const result = await Effect.runPromise(Effect.provide(program, makeLayer(dir)));
     expect(result).toEqual({ swept: { orphans: 0, released: 0, metering: 0, recovered: 0 }, held: 100, status: "Pending", cost: 100 });
   });
 
@@ -395,7 +395,7 @@ describe("orphan reconciliation", () => {
       const row = (yield* usage.get()).rows[0];
       return { swept, row: row ? { status: row.status, cost: row.cost } : undefined };
     });
-    const result = await Effect.runPromise(Effect.provide(program, makeLayer(dir)) as Effect.Effect<{ swept: { orphans: number; released: number }; row: { status: string; cost: number } | undefined }, never, never>);
+    const result = await Effect.runPromise(Effect.provide(program, makeLayer(dir)));
     expect(result).toEqual({ swept: { orphans: 1, released: 1, metering: 0, recovered: 0 }, row: { status: "Complete", cost: 40 } });
   });
 
