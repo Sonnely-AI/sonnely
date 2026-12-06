@@ -2,7 +2,6 @@
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import { FetchHttpClient, HttpClient } from "effect/http"
 import * as Admin from "../../../gen/app__admin.effect.vibe"
-import * as Crm from "../../../gen/app__admin__crm.effect.vibe"
 import * as Ledger from "../../../gen/app__billing__ledger.effect.vibe"
 import * as Operations from "../../../gen/app__billing.effect.vibe"
 import * as Video from "../../../gen/app__gateway.effect.vibe"
@@ -13,14 +12,14 @@ import { validWallet } from "../session/signin.ts"
 import { keepGalleryVideo, sweepGallery } from "./gallery-store.vibe"
 import * as Age from "./video-age.vibe"
 import * as Provider from "./video-provider.vibe"
+import { termsAccepted } from "../terms.vibe"
 
 const jobPath = "/api/consumer/video/jobs"
 const jobPrefix = "consumer-video/job/"
 const noStore = { "cache-control": "private, no-store" }
 const refPattern = /^[A-Za-z0-9_-]{16,80}$/
-const claimMs = 60_000
-const pollMs = 30 * 60_000
-const artifactMs = 60 * 60_000
+const claimMs = Video.videoClaimWindowMs
+const pollMs = Video.videoPollWindowMs
 const maxArtifactBytes = 16 * 1024 * 1024
 const pollIntervalMs = 5_000
 
@@ -67,7 +66,7 @@ function validMedia(bytes: Uint8Array | undefined): bytes is Uint8Array {
 }
 
 function artifactExpiry(terms: Video.VideoTerms) {
-  return terms.claimUntil + pollMs + artifactMs
+  return Video.videoArtifactExpiry(terms)
 }
 
 function ledgerRef(wallet: string, ref: string) {
@@ -101,12 +100,6 @@ effect function mayOrder(wallet: string) {
   return !registry.records.some((entry) => entry.id == wallet && entry.status == "Suspended")
 }
 
-effect function acceptedTerms(wallet: string) {
-  const crm = try Crm.Machine
-  const { profiles } = try crm.get()
-  return profiles.some((profile) => profile.wallet == wallet && profile.termsVersion == Crm.termsVersion && profile.termsAcceptedAt > 0)
-}
-
 effect function livePrice(selection: Provider.VideoSelection) {
   const provider = Provider.quoteVideo(selection) catch () => undefined
   if (provider == undefined || provider <= 0 || provider > 10_000_000 || !Number.isSafeInteger(provider)) return undefined
@@ -135,6 +128,39 @@ effect function storedVideo(key: string) {
     const machine = try Video.Machine
     return try machine.get()
   }
+}
+
+export type VideoReviewRow = {
+  id: string
+  wallet: string
+  videoRef: string
+  created: number
+  cost: number
+  providerRequest?: string
+  status: "pending"
+  kind: "video"
+}
+
+export effect function videosNeedingReview() {
+  const store = try KeyValueStore.KeyValueStore
+  const keys = store.keys catch () => []
+  const rows: VideoReviewRow[] = []
+  for (const key of keys.filter(isJobKey)) {
+    const state = storedVideo(key) catch () => undefined
+    if (state == undefined || state.tag != "VideoStarted" || state.phase.tag != "VideoReview") continue
+    const ticket = storedTicket(key) catch () => undefined
+    rows.push({
+      id: ledgerRef(state.terms.wallet, state.terms.ref),
+      wallet: state.terms.wallet,
+      videoRef: state.terms.ref,
+      created: Video.videoStartedAt(state.terms, claimMs),
+      cost: state.terms.maxCharge,
+      ...(ticket == undefined ? {} : { providerRequest: ticket.taskId }),
+      status: "pending",
+      kind: "video",
+    })
+  }
+  return rows.sort((left, right) => left.created - right.created)
 }
 
 effect function quote(backend: Provider.VideoBackend | undefined) {
@@ -222,7 +248,7 @@ effect function submit(locks: Set<string>, backend: Provider.VideoBackend | unde
       const existing = try machine.get()
       if (existing.tag == "VideoStarted") return try reply(projection(existing))
       if (!(try mayOrder(wallet))) return try reply({ error: "Video generation is disabled for this account." }, 403)
-      if (!(try acceptedTerms(wallet))) return try reply({ error: "Accept the current terms before generating a video." }, 403)
+      if (!(try termsAccepted(wallet))) return try reply({ error: "Accept the current terms before generating a video." }, 403)
       const model = Provider.resolveVideoModel(parsed.model)
       if (model == undefined) return try reply({ error: "Choose an available video model." }, 400)
       const selection = { model, seconds }
@@ -232,7 +258,7 @@ effect function submit(locks: Set<string>, backend: Provider.VideoBackend | unde
       if (price > parsed.maxCharge) return try reply({ error: "The price changed. Review the new quote." }, 409)
       if ((try authenticatedWallet()) != wallet) return try reply({ error: "Your wallet session changed. Review the quote again." }, 409)
       if (!(try Age.confirmedVideoAge(wallet))) return try ageRequired()
-      if (!(try mayOrder(wallet)) || !(try acceptedTerms(wallet))) {
+      if (!(try mayOrder(wallet)) || !(try termsAccepted(wallet))) {
         return try reply({ error: "Video generation is disabled for this account." }, 403)
       }
       const ledger = try Ledger.Machine
@@ -444,6 +470,24 @@ function isJobKey(key: string) {
   return key.startsWith(jobPrefix) && key.slice(jobPrefix.length).split("/").length == 2
 }
 
+function artifactOwnerKey(key: string) {
+  if (!key.startsWith(jobPrefix) || !key.endsWith("/mp4")) return undefined
+  const owner = key.slice(0, -"/mp4".length)
+  return isJobKey(owner) ? owner : undefined
+}
+
+effect function sweepArtifacts(work: VideoWork, keys: readonly string[], now: number) {
+  const store = try KeyValueStore.KeyValueStore
+  for (const artifact of keys) {
+    const owner = artifactOwnerKey(artifact)
+    if (owner == undefined || work.locks.has(owner)) continue
+    const state = storedVideo(owner) catch () => undefined
+    if (state != undefined && !Video.videoArtifactRetained(state, artifact, now)) {
+      store.remove(artifact) catch () => undefined
+    }
+  }
+}
+
 effect function progress({ locks, lastPoll }: VideoWork, key: string, backend: Provider.VideoBackend | undefined) {
   if (locks.has(key)) return
   locks.add(key)
@@ -455,6 +499,7 @@ effect function worker(work: VideoWork, backend: Provider.VideoBackend | undefin
   while (true) {
     const keys = store.keys catch () => []
     sweepGallery(keys) catch () => undefined
+    try sweepArtifacts(work, keys, try Clock.currentTimeMillis)
     try Effect.forEach(keys.filter(isJobKey), (key) => Effect.catchCause(progress(work, key, backend), () => Effect.void), {
       concurrency: 4,
       discard: true,

@@ -1,6 +1,6 @@
 // spec/app/docs/index.md, "Every endpoint the reference lists is documented"
 import { realtimeModelId } from "../../gen/app__gateway.ts";
-import { audioUploadDescription, imageSizeDescription, imageSizePatternSource, redactTextCharacters } from "./gateway/specialized-contract.ts";
+import { audioUploadDescription, imageSizeDescription, imageSizePatternSource, multipartFileLimitLabel, redactTextCharacters } from "./gateway/specialized-contract.ts";
 
 const provider = { type: "string", enum: ["near-ai", "phala", "tinfoil"] };
 
@@ -561,6 +561,7 @@ const receiptParameter = {
 const costField = { max_cost_microusd: costCeiling };
 
 const specializedSecurity = [{ bearerAuth: [] }];
+const batchSecurity = [{ bearerAuth: [] }, { cookieAuth: [] }];
 
 const specializedOperation = (summary: string, schema: unknown, response: unknown): Record<string, unknown> => ({
   post: {
@@ -643,12 +644,14 @@ const systemoneInput = {
   additionalProperties: false,
 };
 
+const imageSizeField = { type: "string", pattern: imageSizePatternSource, description: imageSizeDescription };
+
 const imageInput = {
   type: "object",
   properties: {
     model: { type: "string", description: "black-forest-labs/FLUX.2-klein-4B." },
     prompt: { type: "string", minLength: 1, maxLength: 4096 },
-    size: { type: "string", pattern: imageSizePatternSource, description: imageSizeDescription },
+    size: imageSizeField,
     n: { type: "integer", const: 1 },
     ...costField,
   },
@@ -679,9 +682,8 @@ const multipartOperation = (summary: string, properties: Record<string, unknown>
   },
 });
 
-const fileField = { type: "string", format: "binary", description: "Up to 2 MB." };
+const fileField = { type: "string", format: "binary", description: `Up to ${multipartFileLimitLabel} per file.` };
 const audioFileField = { ...fileField, description: audioUploadDescription };
-const imageSizeField = { type: "string", pattern: imageSizePatternSource, description: imageSizeDescription };
 
 export const openApiDocument = {
   openapi: "3.1.0",
@@ -695,6 +697,7 @@ export const openApiDocument = {
   components: {
     securitySchemes: {
       bearerAuth: { type: "http", scheme: "bearer", description: "A Sonnely API key created in the console." },
+      cookieAuth: { type: "apiKey", in: "cookie", name: "sonnely_session", description: "The signed-in console session." },
     },
     schemas: {
       Error: errorShape,
@@ -815,11 +818,11 @@ export const openApiDocument = {
     },
     "/api/sonnely/v1/audio/transcriptions": multipartOperation("Transcribe an audio file.", { file: fileField, ...costField }, ["file"], transcriptionResponse),
     "/api/sonnely/v1/audio/translations": multipartOperation("Translate audio into English text.", { file: audioFileField, ...costField }, ["file"], transcriptionResponse),
-    "/api/sonnely/v1/convert/file": multipartOperation("Convert one PDF into Markdown with OCR for scans.", { files: { ...fileField, description: "One PDF up to 2 MB." }, ...costField }, ["files"], convertResponse),
+    "/api/sonnely/v1/convert/file": multipartOperation("Convert one PDF into Markdown with OCR for scans.", { files: { ...fileField, description: `One PDF up to ${multipartFileLimitLabel}.` }, ...costField }, ["files"], convertResponse),
     "/api/sonnely/batch": {
       post: {
         summary: "Create the workspace batch job, replacing any job under a different ID.",
-        security: specializedSecurity,
+        security: batchSecurity,
         requestBody: jsonRequest({
           type: "object",
           properties: {
@@ -837,7 +840,7 @@ export const openApiDocument = {
       },
       get: {
         summary: "Read the batch job state.",
-        security: specializedSecurity,
+        security: batchSecurity,
         responses: {
           "200": { description: "The batch state.", content: jsonContent({ $ref: "#/components/schemas/BatchState" }) },
           "401": errorResponse("The bearer key is missing, revoked or expired."),
@@ -845,7 +848,7 @@ export const openApiDocument = {
       },
       delete: {
         summary: "Clear the running batch job.",
-        security: specializedSecurity,
+        security: batchSecurity,
         responses: {
           "200": jsonSuccess({ type: "object", properties: { ok: { type: "boolean", const: true } }, required: ["ok"] }),
           "401": errorResponse("The bearer key is missing, revoked or expired."),
@@ -856,7 +859,7 @@ export const openApiDocument = {
     "/api/sonnely/batch/interrupt": {
       post: {
         summary: "Mark the in-flight row interrupted so it can be sent again.",
-        security: specializedSecurity,
+        security: batchSecurity,
         requestBody: jsonRequest({ type: "object", properties: { customId: { type: "string" } } }),
         responses: {
           "200": jsonSuccess({ type: "object", properties: { ok: { type: "boolean", const: true } }, required: ["ok"] }),
@@ -869,8 +872,8 @@ export const openApiDocument = {
     "/api/sonnely/batch/chat": {
       post: {
         summary: "Serve one non-streaming batch row as a chat completion.",
-        description: "Requires the X-Sonnely-Batch-Wallet header matching the key's workspace wallet and an Idempotency-Key of the form batch:<uuidv4>:<row index>.",
-        security: specializedSecurity,
+        description: "Requires the signed-in console session or a batch-scoped bearer key, the X-Sonnely-Batch-Wallet header matching the credential's workspace wallet, and an Idempotency-Key of the form batch:<uuidv4>:<row index>.",
+        security: batchSecurity,
         parameters: [
           {
             name: "Idempotency-Key",
@@ -884,7 +887,7 @@ export const openApiDocument = {
             in: "header",
             required: true,
             schema: { type: "string" },
-            description: "The workspace wallet the key belongs to.",
+            description: "The workspace wallet the credential belongs to."
           },
         ],
         requestBody: jsonRequest({ ...chatCompletionRequest, description: "A chat completion request. Streaming rows are refused." }),

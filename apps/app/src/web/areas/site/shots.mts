@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { inflateSync } from "node:zlib";
 import { chromium, type Browser, type BrowserContext, type Page, type ViewportSize } from "playwright";
 import { z } from "zod";
+import { modeSlug, type ComposerMode } from "../../../../gen/app__nav.ts";
 
 const base = process.env.SITE_URL ?? "http://localhost:3231";
 const out = process.env.SHOTS_DIR ?? "shots/sitecss";
@@ -15,6 +16,7 @@ type ViewportName = "desktop" | "mobile";
 interface Route {
   readonly name: string;
   readonly path: `/${string}`;
+  readonly intentionalNotFound?: true;
 }
 
 interface CaptureVariant {
@@ -23,8 +25,20 @@ interface CaptureVariant {
   readonly viewport: ViewportSize;
 }
 
+const composerNames: Record<ComposerMode, string> = {
+  Text: "chat",
+  Image: "chat-image",
+  Video: "chat-video",
+};
+
+const consumerRoutes: readonly Route[] = (Object.entries(composerNames) as [ComposerMode, string][]).map(([mode, name]) => {
+  const slug = modeSlug(mode);
+  return { name, path: slug ? `/chat?mode=${slug}` : "/chat" };
+});
+
 const routes: readonly Route[] = [
   { name: "home", path: "/" },
+  ...consumerRoutes,
   { name: "models", path: "/models" },
   { name: "model-detail", path: "/models/near-ai/black-forest-labs/FLUX.2-klein-4B" },
   { name: "status", path: "/status" },
@@ -32,9 +46,8 @@ const routes: readonly Route[] = [
   { name: "contact", path: "/contact" },
   { name: "privacy", path: "/privacy" },
   { name: "terms", path: "/terms" },
-  { name: "notfound", path: "/404" },
+  { name: "notfound", path: "/404", intentionalNotFound: true },
   { name: "docs", path: "/docs" },
-  { name: "docs-quickstart", path: "/docs/quickstart" },
 ];
 
 const routeFilter = (process.env.SHOT_FILTER ?? "").split(",").filter(Boolean);
@@ -115,10 +128,25 @@ type PngComparison =
     readonly afterSha256: string;
   };
 
+interface PageError {
+  readonly text: string;
+  readonly url: string;
+}
+
 interface OpenedPage {
   readonly context: BrowserContext;
   readonly page: Page;
-  readonly errors: string[];
+  readonly errors: PageError[];
+}
+
+const missingDocumentError = "Failed to load resource: the server responded with a status of 404 (Not Found)";
+
+function errorText(error: PageError): string {
+  return error.url ? `${error.text} (${error.url})` : error.text;
+}
+
+function expectedMissingDocument(error: PageError, pageUrl: string, status: number, intentional: true | undefined): boolean {
+  return intentional === true && status === 404 && error.text === missingDocumentError && error.url === pageUrl;
 }
 
 function sha256(buffer: Buffer): string {
@@ -290,22 +318,23 @@ async function openPage(browser: Browser, viewport: ViewportSize, theme: Theme):
     Date.now = () => initialNow;
   }, { theme, fixedNow });
   const page = await context.newPage();
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  const errors: PageError[] = [];
+  page.on("pageerror", (error) => errors.push({ text: error.message, url: "" }));
   page.on("console", (message) => {
-    if (message.type() === "error") errors.push(message.text());
+    if (message.type() === "error") errors.push({ text: message.text(), url: message.location().url });
   });
   return { context, page, errors };
 }
 
-async function settle(page: Page, path: Route["path"]): Promise<void> {
-  await page.goto(base + path, { waitUntil: "networkidle", timeout: 30000 });
+async function settle(page: Page, path: Route["path"]): Promise<number> {
+  const response = await page.goto(base + path, { waitUntil: "networkidle", timeout: 30000 });
   await page.waitForSelector("[data-site-shell]", { timeout: 10000 });
   await page.evaluate(async () => {
     await document.fonts.ready;
   });
   await page.addStyleTag({ content: "::-webkit-scrollbar{width:0!important;height:0!important}" });
   await page.waitForTimeout(350);
+  return response?.status() ?? 0;
 }
 
 async function measure(page: Page): Promise<Measurement> {
@@ -357,11 +386,12 @@ async function capture(): Promise<void> {
   for (const variant of variants) {
     for (const route of selectedRoutes) {
       const { context, page, errors } = await openPage(browser, variant.viewport, variant.theme);
-      await settle(page, route.path);
+      const status = await settle(page, route.path);
       const key = `${variant.theme}-${variant.viewportName}-${route.name}`;
       report[key] = await measure(page);
       await page.screenshot({ path: `${out}/${phase}/${key}.png` });
-      if (errors.length) failures.push(`${key}: ${[...new Set(errors)].join(" | ")}`);
+      const unexpected = errors.filter((error) => !expectedMissingDocument(error, page.url(), status, route.intentionalNotFound));
+      if (unexpected.length) failures.push(`${key}: ${[...new Set(unexpected.map(errorText))].join(" | ")}`);
       await context.close();
     }
   }
@@ -387,8 +417,14 @@ async function interactions(): Promise<void> {
       await page.getByRole("button", { name: "Open navigation", exact: true }).click();
     }
     await navigation.waitFor({ state: "visible" });
+    if (variant.viewportName === "mobile") {
+      await page.getByRole("button", { name: "Close navigation", exact: true }).click();
+      await navigation.waitFor({ state: "hidden" });
+      await page.getByRole("button", { name: "Open navigation", exact: true }).click();
+      await navigation.waitFor({ state: "visible" });
+    }
     results[`nav-${variant.viewportName}`] = {
-      errors: [...errors],
+      errors: errors.map(errorText),
       open: await navigation.isVisible(),
       ...(await measure(page)),
     };
@@ -399,12 +435,14 @@ async function interactions(): Promise<void> {
   {
     const { context, page, errors } = await openPage(browser, { width: 390, height: 844 }, "light");
     await settle(page, "/");
-    const themeCycle = page.getByRole("button", { name: /^Color theme:/ });
+    await page.getByRole("button", { name: "Open navigation", exact: true }).click();
+    const themeCycle = page.locator("[data-chrome-part='site-theme-cycle']");
+    await themeCycle.waitFor({ state: "visible" });
     const before = await themeCycle.getAttribute("data-theme-pos");
     await themeCycle.click();
     await page.waitForFunction(() => document.documentElement.classList.contains("dark"));
     const after = await themeCycle.getAttribute("data-theme-pos");
-    results.themeToggle = { before, after, errors: [...errors], ...(await measure(page)) };
+    results.themeToggle = { before, after, errors: errors.map(errorText), ...(await measure(page)) };
     await page.screenshot({ path: `${out}/${phase}/interaction-theme-toggle-mobile.png` });
     await context.close();
   }
@@ -415,7 +453,7 @@ async function interactions(): Promise<void> {
     results.contactForm = {
       visible: await page.locator('[data-contact~="form"]').isVisible(),
       topics: await page.locator('[data-contact~="topic"]').count(),
-      errors: [...errors],
+      errors: errors.map(errorText),
       ...(await measure(page)),
     };
     await page.screenshot({ path: `${out}/${phase}/interaction-contact-desktop-light.png` });
@@ -432,7 +470,7 @@ async function interactions(): Promise<void> {
       controls: await tokenControls.count(),
       estimateVisible: await invoice.isVisible(),
       estimate: await invoice.locator("output").textContent(),
-      errors: [...errors],
+      errors: errors.map(errorText),
       ...(await measure(page)),
     };
     await page.screenshot({ path: `${out}/${phase}/interaction-pricing-estimator-desktop-dark.png` });
@@ -441,9 +479,17 @@ async function interactions(): Promise<void> {
   await browser.close();
   const completeResults = interactionResultsSchema.parse(results);
   await writeFile(`${out}/${phase}-interactions.json`, JSON.stringify(completeResults, null, 2) + "\n");
-  const failures = Object.entries(completeResults).filter(([, value]) => value.errors.length);
-  if (failures.length) {
-    writeStderr("INTERACTION CONSOLE ERRORS:\n" + failures.map(([key, value]: [string, InteractionResult]) => `${key}: ${value.errors.join(" | ")}`).join("\n"));
+  const consoleFailures = Object.entries(completeResults).filter(([, value]) => value.errors.length);
+  const behaviorFailures = [
+    completeResults["nav-desktop"].open ? [] : ["nav-desktop did not open"],
+    completeResults["nav-mobile"].open ? [] : ["nav-mobile did not open"],
+    completeResults.themeToggle.before === "light" && completeResults.themeToggle.after === "dark" ? [] : [`theme toggle moved ${completeResults.themeToggle.before} to ${completeResults.themeToggle.after}`],
+    completeResults.contactForm.visible && completeResults.contactForm.topics > 0 ? [] : ["contact form or topics missing"],
+    completeResults.pricingEstimator.controls > 0 && completeResults.pricingEstimator.estimateVisible && completeResults.pricingEstimator.estimate ? [] : ["pricing estimator missing"],
+  ].flat();
+  if (consoleFailures.length || behaviorFailures.length) {
+    const consoleText = consoleFailures.map(([key, value]: [string, InteractionResult]) => `${key}: ${value.errors.join(" | ")}`);
+    writeStderr("INTERACTION FAILURES:\n" + [...consoleText, ...behaviorFailures].join("\n"));
     process.exitCode = 1;
     return;
   }

@@ -883,7 +883,7 @@ function ChatWelcome({ consumer, mode, onPrompt, onSample, ready, select }: { co
     const prompt = mode === "Image" ? "Riverside rooftops at dawn in watercolor" : "A slow camera glide along a misty riverside at dawn";
     return (
       <div data-chat-part="welcome" className="grid justify-items-center gap-3 py-5 text-center sm:py-8">
-        <h1 className={welcomeHeadingClass}>{mode === "Image" ? "Create an image" : "Create a video"}</h1>
+        <h2 className={welcomeHeadingClass}>{mode === "Image" ? "Create an image" : "Create a video"}</h2>
         <Button type="button" size="auto" variant="outline" className={cn(chatControlClass, "max-w-full whitespace-normal px-2.5 py-1 text-sm")} onClick={() => onPrompt(prompt)}>
           {prompt}
         </Button>
@@ -892,7 +892,7 @@ function ChatWelcome({ consumer, mode, onPrompt, onSample, ready, select }: { co
   }
   return (
     <div data-chat-part="welcome" className="mt-3 mb-2.5 md:mt-8">
-      {consumer ? <h1 className={welcomeHeadingClass}>What’s on your mind?</h1> : <h2 className={welcomeHeadingClass}>What are you working on?</h2>}
+      <h2 className={welcomeHeadingClass}>{consumer ? "What’s on your mind?" : "What are you working on?"}</h2>
       {ready ? (!consumer && <WorkloadShortcuts select={select} />) : <EmptyPrompts options={consumer ? consumerSamples : developerSamples} onSelect={onSample} />}
     </div>
   );
@@ -1108,6 +1108,7 @@ function ChatPlayground({ local, notices, surface, composer, workspaceLayout }: 
       {!workspaceLayout && <HistorySidebar history={history} open={showHistory} historyButtonRef={historyButtonRef}
         onClose={() => setShowHistory(false)} onNew={start} />}
       <section data-chat-part="main" className={mainClass}>
+        <h1 className="sr-only">Chat</h1>
         <ChatToolbar
           busy={busy}
           controls={controls}
@@ -1168,7 +1169,7 @@ function ChatPlayground({ local, notices, surface, composer, workspaceLayout }: 
           text={text}
         >
           {ready && !consumer && (
-            <Label data-chat-part="receipt-opt-in" className={cn(chatControlClass, "flex w-fit items-center gap-1.5 px-1 text-sm font-normal text-muted-foreground")}>
+            <Label data-chat-part="receipt-opt-in" className={cn(chatControlClass, "flex w-fit items-center gap-1.5 px-1 text-sm font-normal")}>
               <Checkbox
                 checked={selection.receipt}
                 disabled={busy}

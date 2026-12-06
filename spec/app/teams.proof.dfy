@@ -412,6 +412,8 @@ lemma invite_ensures(s: Teams, teamId: string, actor: string, wallet: string, ro
     wellP(s);
     assert ma.wallet != "";
     assert actor != "";
+    lawSolanaWalletRejectsEmpty_ensures(wallet);
+    assert wallet != "";
     forall i | 0 <= i < |after.teams|
       ensures (after.teams[i].id == s.teams[i].id)
       ensures (after.teams[i].members == s.teams[i].members)

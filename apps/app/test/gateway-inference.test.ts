@@ -3,6 +3,7 @@ import { HttpServerResponse } from "effect/http";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as Admin from "../gen/app__admin.effect.vibe";
+import * as Crm from "../gen/app__admin__crm.effect.vibe";
 import * as Ledger from "../gen/app__billing__ledger.effect.vibe";
 import * as WorkspaceKeys from "../gen/app__keys.effect.vibe";
 import * as Reconciliation from "../gen/app__billing.effect.vibe";
@@ -26,6 +27,7 @@ const stateLayer = () =>
       Reconciliation.stored("billing-provider-reconciliation"),
       Requests.stored("inference-test-requests"),
       Admin.stored("inference-test-admin"),
+      Crm.stored("inference-test-crm"),
       Referrals.stored("inference-test-referrals"),
     ),
     KeyValueStore.layerMemory,

@@ -85,14 +85,17 @@ const batchRowSchema = z.object({
   httpStatus: z.int().optional(),
   output: z.unknown().optional(),
 });
-const batchJobSchema = z.object({
-  version: z.literal(1),
+const batchJobBase = z.object({
   id: z.uuid(),
   filename: z.string(),
   createdAt: z.int(),
   lastSentAt: z.int().optional(),
   rows: z.array(batchRowSchema).min(1).max(batchLimits.rows),
 });
+const batchJobSchema = z.discriminatedUnion("version", [
+  batchJobBase.extend({ version: z.literal(1) }),
+  batchJobBase.extend({ version: z.literal(2) }),
+]);
 export type BatchRow = z.infer<typeof batchRowSchema>;
 export type BatchJob = z.infer<typeof batchJobSchema>;
 export type BatchIssue = { line: number; detail: string };
@@ -102,6 +105,32 @@ const chatRoutes = catalog.flatMap((model) =>
     .filter((route) => route.endpoint === "chat/completions")
     .map((route) => ({ provider: model.provider as ProviderId, modelId: route.modelId, input: route.input, output: route.output })),
 );
+
+const liveCapabilitiesSchema = z.looseObject({
+  data: z.array(z.looseObject({
+    id: z.string(),
+    sonnely: z.looseObject({
+      routes: z.array(z.looseObject({
+        provider: z.string(),
+        capabilities: z.object({ tools: z.boolean(), structured_outputs: z.boolean() }).optional(),
+      })),
+    }),
+  })),
+});
+
+export type BatchRouteCapabilities = ReadonlyMap<string, { tools: boolean; structuredOutputs: boolean }>;
+
+export function batchRouteCapabilities(value: unknown): BatchRouteCapabilities | undefined {
+  const parsed = liveCapabilitiesSchema.safeParse(value);
+  if (!parsed.success) return undefined;
+  return new Map(parsed.data.data.flatMap((model) =>
+    model.sonnely.routes.flatMap((route) =>
+      route.capabilities
+        ? [[route.provider + "/" + model.id, { tools: route.capabilities.tools, structuredOutputs: route.capabilities.structured_outputs }] as const]
+        : [],
+    ),
+  ));
+}
 
 export function savedBatchJob(value: unknown): BatchJob | undefined {
   const parsed = batchJobSchema.safeParse(value);
@@ -117,6 +146,10 @@ export function replaceRow(job: BatchJob, index: number, row: BatchRow) {
 export function resetInFlight(job: BatchJob) {
   let changed = false;
   const rows = job.rows.map((row) => {
+    if (job.version === 1 && (row.status === "sending" || row.status === "interrupted")) {
+      changed = true;
+      return { ...row, status: "review" as const, detail: "This row used the retired API-key batch flow. Check Request logs before importing a new batch." };
+    }
     if (row.status !== "sending") return row;
     changed = true;
     return { ...row, status: "interrupted" as const, detail: interruptedDetail };
@@ -128,18 +161,9 @@ export function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function routeCapabilities(modelId: string, provider: string) {
-  const deepseek = modelId === "deepseek-ai/DeepSeek-V4.1-Flash-1017";
-  return {
-    tools: deepseek && (provider === "phala" || provider === "tinfoil") && agentFeatures,
-    structured_outputs: deepseek && provider === "tinfoil" && agentFeatures,
-  };
-}
-
-const agentFeatures = false;
 const knownModels = new Set(chatRoutes.map((route) => route.modelId));
 
-function prepareLine(value: unknown): { row: BatchRow } | { issue: string } {
+function prepareLine(value: unknown, capabilities: BatchRouteCapabilities): { row: BatchRow } | { issue: string } {
   const parsed = inputLine.safeParse(value);
   if (!parsed.success) {
     const path = parsed.error.issues[0]?.path.join(".");
@@ -148,13 +172,26 @@ function prepareLine(value: unknown): { row: BatchRow } | { issue: string } {
   const { custom_id: customId, body } = parsed.data;
   if (!knownModels.has(body.model)) return { issue: "The model is not in the Sonnely chat catalog." };
   const requested = body.provider?.only[0];
-  const route = chatRoutes.find((candidate) => candidate.modelId === body.model && (requested ? candidate.provider === requested : candidate.provider === "near-ai"))
-    ?? chatRoutes.find((candidate) => candidate.modelId === body.model && (!requested || candidate.provider === requested));
-  if (!route) return { issue: "No available route matches this model and provider." };
-  const capabilities = routeCapabilities(body.model, route.provider);
   const usesTools = body.tools || body.tool_choice !== undefined || body.messages.some((item) => item.role === "tool" || (item.role === "assistant" && item.tool_calls));
-  if (usesTools && !capabilities.tools) return { issue: "Tool calls are unavailable on this route." };
-  if (body.response_format && body.response_format.type !== "text" && !capabilities.structured_outputs) return { issue: "Structured output is unavailable on this route." };
+  const usesStructuredOutput = body.response_format !== undefined && body.response_format.type !== "text";
+  const routeKey = (route: { provider: string }) => route.provider + "/" + body.model;
+  const fits = (route: { provider: string }) => {
+    const capability = capabilities.get(routeKey(route));
+    return (!usesTools || capability?.tools === true) && (!usesStructuredOutput || capability?.structuredOutputs === true);
+  };
+  const staticRoutes = chatRoutes.filter((candidate) => candidate.modelId === body.model && (!requested || candidate.provider === requested));
+  const liveRoutes = staticRoutes.filter((candidate) => capabilities.has(routeKey(candidate)));
+  const route = requested
+    ? staticRoutes[0]
+    : staticRoutes.find((candidate) => capabilities.has(routeKey(candidate)) && fits(candidate))
+      ?? liveRoutes.find((candidate) => candidate.provider === "near-ai")
+      ?? liveRoutes[0]
+      ?? staticRoutes.find((candidate) => candidate.provider === "near-ai")
+      ?? staticRoutes[0];
+  if (!route) return { issue: "No available route matches this model and provider." };
+  const capability = capabilities.get(routeKey(route));
+  if (usesTools && capability?.tools !== true) return { issue: "Tool calls are unavailable on this route." };
+  if (usesStructuredOutput && capability?.structuredOutputs !== true) return { issue: "Structured output is unavailable on this route." };
   if (body.tool_choice && !body.tools) return { issue: "tool_choice requires tools." };
   if (body.messages.some((item) => item.role === "assistant" && !item.content && !item.tool_calls)) return { issue: "Assistant messages require content or tool calls." };
   const shape = { tools: body.tools, tool_choice: body.tool_choice, response_format: body.response_format };
@@ -166,7 +203,7 @@ function prepareLine(value: unknown): { row: BatchRow } | { issue: string } {
   return { row: { customId, body: request, estimatedMaximum, status: "queued" } };
 }
 
-export function preflightBatch(text: string) {
+export function preflightBatch(text: string, capabilities: BatchRouteCapabilities) {
   const rows: BatchRow[] = [];
   const issues: BatchIssue[] = [];
   const ids = new Set<string>();
@@ -194,7 +231,7 @@ export function preflightBatch(text: string) {
       reject(line, "Expected one complete JSON object on this line.");
       continue;
     }
-    const result = prepareLine(data);
+    const result = prepareLine(data, capabilities);
     if ("issue" in result) reject(line, result.issue);
     else if (ids.has(result.row.customId)) reject(line, "Each custom_id must be unique.");
     else {
@@ -220,5 +257,3 @@ export function batchExport(job: BatchJob, kind: "results" | "needs-attention") 
   });
   return lines.length ? lines.join("\n") + "\n" : "";
 }
-
-export const keyShape = /^sonnely_live_[A-Za-z0-9_-]{20,80}$/;

@@ -1,7 +1,7 @@
 // spec/app/docs/index.md, "Story: Read the documentation"
-import { cn } from "@repo/ui";
+import { cn, focusRing } from "@repo/ui";
 import { isValidElement, type ComponentProps, type ReactNode } from "react";
-import { defaultComponents, type Components } from "streamdown";
+import { defaultComponents, type Components, type ExtraProps } from "streamdown";
 import { slugify } from "../../../docs.ts";
 import { MarkdownContent } from "../../syntax.tsx";
 
@@ -16,7 +16,6 @@ function textOf(node: ReactNode): string {
 }
 
 const DefaultCode = defaultComponents.code;
-const MarkdownTable = defaultComponents.table;
 const TableHeaderCell = defaultComponents.th;
 
 const inlineCodeClass = "rounded-compact bg-secondary px-[5px] py-0.5 text-[0.88em] leading-(--text-sm--line-height) wrap-anywhere";
@@ -42,6 +41,18 @@ function DocsCode({ className, ...props }: DocsCodeProps) {
   );
 }
 
+function DocsTable({ className, children, node: _node, ...props }: ComponentProps<"table"> & ExtraProps) {
+  return (
+    <div data-streamdown="table-wrapper">
+      <div role="group" aria-label="Scrollable documentation table" tabIndex={0} className={focusRing}>
+        <table {...props} className={cn(className, "w-full min-w-100 table-fixed divide-y divide-border text-sm [&_:is(td,th)]:wrap-anywhere [&_:not(pre)>code]:[font-size:inherit]")} data-streamdown="table">
+          {children}
+        </table>
+      </div>
+    </div>
+  );
+}
+
 const proseClasses = [
   "text-[15px]/[1.68] [&_p]:my-3 [&_p]:text-[color-mix(in_srgb,var(--foreground)_84%,var(--muted-foreground))]",
   "[&_a]:text-ring [&_a]:underline [&_a]:underline-offset-3 [&_a]:wrap-break-word [&_:is(ol,ul)]:my-3 [&_:is(ol,ul)]:pl-6 [&_li+li]:mt-[9px]",
@@ -59,16 +70,14 @@ const codeClasses = [
 ];
 
 const tableClasses = [
-  "[&_[data-streamdown=table-wrapper]]:max-w-full [&_[data-streamdown=table-wrapper]]:overflow-x-auto [&_[data-streamdown=table-wrapper]]:rounded-[var(--radius)] [&_[data-streamdown=table-wrapper]]:border-border [&_[data-streamdown=table-wrapper]]:bg-card [&_[data-streamdown=table-wrapper]]:[scrollbar-width:thin]",
-  "[&_[data-streamdown=table-wrapper]>div:has(>table)]:max-h-none! [&_[data-streamdown=table-wrapper]>div:has(>table)]:overflow-x-auto [&_[data-streamdown=table-wrapper]>div:has(>table)]:[scrollbar-width:thin]",
+  "[&_[data-streamdown=table-wrapper]]:my-4 [&_[data-streamdown=table-wrapper]]:flex [&_[data-streamdown=table-wrapper]]:max-w-full [&_[data-streamdown=table-wrapper]]:flex-col [&_[data-streamdown=table-wrapper]]:gap-2 [&_[data-streamdown=table-wrapper]]:rounded-[var(--radius)] [&_[data-streamdown=table-wrapper]]:border [&_[data-streamdown=table-wrapper]]:border-border [&_[data-streamdown=table-wrapper]]:bg-card [&_[data-streamdown=table-wrapper]]:p-2",
+  "[&_[data-streamdown=table-wrapper]>div:has(>table)]:max-h-none! [&_[data-streamdown=table-wrapper]>div:has(>table)]:min-w-0 [&_[data-streamdown=table-wrapper]>div:has(>table)]:max-w-full [&_[data-streamdown=table-wrapper]>div:has(>table)]:overflow-x-auto [&_[data-streamdown=table-wrapper]>div:has(>table)]:overflow-y-auto [&_[data-streamdown=table-wrapper]>div:has(>table)]:rounded-md [&_[data-streamdown=table-wrapper]>div:has(>table)]:border [&_[data-streamdown=table-wrapper]>div:has(>table)]:border-border [&_[data-streamdown=table-wrapper]>div:has(>table)]:bg-background [&_[data-streamdown=table-wrapper]>div:has(>table)]:[scrollbar-width:thin]",
 ];
-
-const responsiveTableClass = "w-full table-fixed text-sm [&_:not(pre)>code]:[font-size:inherit] [&_td]:wrap-anywhere [&_th]:wrap-anywhere max-[820px]:block max-[820px]:[&_thead]:sr-only max-[820px]:[&_tbody]:block max-[820px]:[&_tr]:grid max-[820px]:[&_tr]:gap-2 max-[820px]:[&_tr]:px-3 max-[820px]:[&_tr]:py-3 max-[820px]:[&_td]:block max-[820px]:[&_td]:p-0";
 
 const mdComponents: Components = {
   code: DocsCode,
-  table: ({ className, ...props }) => <MarkdownTable {...props} className={cn(className, responsiveTableClass)} />,
-  th: ({ className, ...props }) => <TableHeaderCell {...props} className={cn(className, "bg-secondary text-xs tracking-code-controls text-muted-foreground uppercase")} />,
+  table: DocsTable,
+  th: ({ className, ...props }) => <TableHeaderCell {...props} scope="col" className={cn(className, "bg-secondary text-xs tracking-code-controls text-muted-foreground uppercase")} />,
   h2: ({ children }) => <h2 id={slugify(textOf(children))} className="mt-[34px] mb-3 scroll-mt-[17px] [@media(width<=820px)]:scroll-mt-[33px] text-[clamp(24px,2.5vw,31px)] tracking-section-heading">{children}</h2>,
   h3: ({ children }) => <h3 id={slugify(textOf(children))} className="mt-7 mb-2.5 scroll-mt-[17px] [@media(width<=820px)]:scroll-mt-[33px] text-[21px]">{children}</h3>,
   a: ({ href = "", children }) => (

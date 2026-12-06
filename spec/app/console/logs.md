@@ -2,9 +2,10 @@
 
 The workspace's request history: each inference request the gateway served,
 most recently recorded first, and the filters the Request logs page queries
-it by. On staging there is no real gateway traffic: a completed playground
-reply records a row, and the workspace opens with a small sample history so
-the page has something to show.
+it by. A completed playground reply records a row. The machine itself starts
+empty; only a local or staging shell may seed a new workspace with the small
+sample history below, so production history, totals and exports contain only
+served rows.
 
 ## Domain
 
@@ -61,21 +62,38 @@ type Logs = {
 pure def windowDays(r: Window): int = match r { | Week => 7 | Month => 30 | Quarter => 90 | AllTime => -1 }
 ```
 
-### The workspace opens with a sample history
+### Real history starts empty; sample rows are non-production seeds
+
+`sampleEntries` is fixture data for a new local or staging workspace, never
+evidence of gateway traffic. `initial` is production truth: empty until a
+served row is recorded. The shell chooses one at workspace creation; it never
+merges samples into or replaces existing history. `withoutSamples` is the
+migration a production shell applies to an older stored workspace, removing
+fixture rows without touching served history.
 
 ```quint
-pure val initial: Logs = {
-  entries: List(
-    { id: "req-4f8c2a1b9d0e6f5a2b3c", model: "deepseek-ai/DeepSeek-V4.1-Flash-1017", provider: "near-ai", endpoint: "chat/completions", keyName: "playground", status: Complete, input: 812, output: 348, cost: 684, durationMs: 3210, ageDays: 0, time: 0 },
-    { id: "req-77aa10bc9d2f4e6a8c0d", model: "z-ai/glm-5.3-flash", provider: "near-ai", endpoint: "chat/completions", keyName: "playground", status: Complete, input: 156, output: 92, cost: 102, durationMs: 1180, ageDays: 1, time: 0 },
-    { id: "req-1b2c3d4e5f6a7b8c9d0e", model: "Qwen/Qwen3.6-35B-A3B-FP8", provider: "near-ai", endpoint: "batch/chat", keyName: "playground", status: Failed, input: 40, output: 0, cost: 0, durationMs: 640, ageDays: 3, time: 0 },
-  ),
+pure val sampleEntries: List[LogEntry] = List(
+  { id: "req-4f8c2a1b9d0e6f5a2b3c", model: "deepseek-ai/DeepSeek-V4.1-Flash-1017", provider: "near-ai", endpoint: "chat/completions", keyName: "playground", status: Complete, input: 812, output: 348, cost: 684, durationMs: 3210, ageDays: 0, time: 0 },
+  { id: "req-77aa10bc9d2f4e6a8c0d", model: "z-ai/glm-5.3-flash", provider: "near-ai", endpoint: "chat/completions", keyName: "playground", status: Complete, input: 156, output: 92, cost: 102, durationMs: 1180, ageDays: 1, time: 0 },
+  { id: "req-1b2c3d4e5f6a7b8c9d0e", model: "Qwen/Qwen3.6-35B-A3B-FP8", provider: "near-ai", endpoint: "batch/chat", keyName: "playground", status: Failed, input: 40, output: 0, cost: 0, durationMs: 640, ageDays: 3, time: 0 },
+)
+
+pure val sampleHistory: Logs = {
+  entries: sampleEntries,
   window: Week,
   provider: "",
   model: "",
   keyName: "",
   showing: AnyStatus,
 }
+
+pure val initial: Logs = { ...sampleHistory, entries: List() }
+
+pure def isSampleEntry(entry: LogEntry): bool =
+  sampleEntries.some((sample) => sample.id == entry.id)
+
+pure def withoutSamples(entries: List[LogEntry]): List[LogEntry] =
+  entries.select((entry) => not(isSampleEntry(entry)))
 ```
 
 ### What the page shows is the history the filters pass
@@ -186,7 +204,7 @@ pure def lawVisibleOnlyMatching(l: Logs): bool =
 ### A row can be recorded
 
 ```quint
-pure def sometimesRecorded(l: Logs): bool = l.entries.length() > 3
+pure def sometimesRecorded(l: Logs): bool = l.entries.length() > 0
 ```
 
 ### A filter can rule everything out

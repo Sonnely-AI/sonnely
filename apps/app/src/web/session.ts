@@ -22,10 +22,19 @@ export type SessionSnapshot = Remote<WorkspaceSession> & {
   revalidating?: boolean;
 };
 
+export type SessionCommandResult = { ok: true } | { ok: false; error: string };
+
 // spec/app/session.md, "Only an active session can sign out"; spec/app/console/index.md, "The chat-history choice toggles"
 function holdChat(key: string, digest: string | undefined, runtime = ManagedRuntime.make(chatMachine())): HeldChat {
   const controller = new AbortController();
   return { key, digest, runtime, controller, signal: controller.signal };
+}
+
+function parseCommandAnswer(value: unknown): { ok: boolean; error?: string } | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const answer = value as { ok?: unknown; error?: unknown };
+  if (typeof answer.ok !== "boolean" || (answer.error !== undefined && typeof answer.error !== "string")) return undefined;
+  return { ok: answer.ok, ...(typeof answer.error === "string" ? { error: answer.error } : {}) };
 }
 
 async function readSession(): Promise<WorkspaceSession> {
@@ -163,6 +172,19 @@ function openSessionChannel() {
 
 export function notifySessionChange() {
   channel?.post(sessionChanged);
+}
+
+export async function revokeSession(digest: string): Promise<SessionCommandResult> {
+  try {
+    const response = await browserJson("/api/session/revoke", { method: "POST", value: { digest } });
+    const answer = parseCommandAnswer(response.value);
+    if (!answer) return { ok: false, error: "The session service returned an unreadable answer." };
+    if (!response.ok || !answer.ok) return { ok: false, error: answer.error ?? `session revocation failed (HTTP ${response.status})` };
+    await refresh();
+    return { ok: true };
+  } catch (cause) {
+    return { ok: false, error: cause instanceof Error ? cause.message : "The session could not be revoked." };
+  }
 }
 
 function subscribe(listener: () => void) {

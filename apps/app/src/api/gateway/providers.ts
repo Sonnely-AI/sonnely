@@ -4,7 +4,7 @@ import { z } from "zod";
 import { realtimeModelId } from "../../../gen/app__gateway.ts";
 import { catalog, type CatalogModel, type ModelRoute } from "../../../gen/app__console__catalog.ts";
 import { tokenCharge as chargeTokens } from "../../../gen/app__models.ts";
-import { audioUploadExtensions, audioUploadMimeTypes, imageSizePattern, redactTextCharacters } from "./specialized-contract.ts";
+import { audioUploadExtensions, audioUploadMimeTypes, imageSizeDescription, imageSizePattern, multipartFileLimitBytes, multipartFileLimitLabel, redactTextCharacters } from "./specialized-contract.ts";
 
 export type ProviderId = "near-ai" | "phala" | "tinfoil";
 export type ProviderKey = { provider: ProviderId; key: string };
@@ -431,7 +431,7 @@ export function multipartInput(form: FormData, fallbackModel: string): Result<Re
   return ok(input);
 }
 
-export const multipartLimits = { fileBytes: 2 * 1024 * 1024, textCharacters: 4_096, textFields: 12, editImages: 4 } as const;
+export const multipartLimits = { fileBytes: multipartFileLimitBytes, textCharacters: 4_096, textFields: 12, editImages: 4 } as const;
 const audioMimeTypes = new Set<string>(audioUploadMimeTypes);
 const audioExtensions: string[] = [...audioUploadExtensions];
 const imageMimeTypes = new Set(["image/png", "image/jpeg", "image/webp"]);
@@ -464,11 +464,11 @@ export function validateMultipart(endpoint: string, form: FormData): Result<true
   }
   if (textFields > multipartLimits.textFields) return bad(400, "Too many form fields.");
   const sizes = form.getAll("size");
-  if (endpoint === "images/edits" && (sizes.length > 1 || sizes.some((size) => typeof size !== "string" || !imageSizePattern.test(size)))) return bad(400, "Image size must use <width>x<height> with dimensions from 64 through 2048 divisible by 16.");
+  if (endpoint === "images/edits" && (sizes.length > 1 || sizes.some((size) => typeof size !== "string" || !imageSizePattern.test(size)))) return bad(400, "Image size must use " + imageSizeDescription);
   if (files.length < rule.files[0] || files.length > rule.files[1]) return bad(400, "This endpoint takes " + rule.label + ".");
   for (const file of files) {
     if (file.size === 0) return bad(400, "Empty files cannot be processed.");
-    if (file.size > multipartLimits.fileBytes) return bad(413, "Files must be at most 2 MiB.");
+    if (file.size > multipartLimits.fileBytes) return bad(413, "Files must be at most " + multipartFileLimitLabel + ".");
     if (!fileTypeAccepted(file, rule)) return bad(400, "This endpoint takes " + rule.label + ".");
   }
   return ok(true);
