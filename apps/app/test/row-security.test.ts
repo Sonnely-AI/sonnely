@@ -54,7 +54,7 @@ const decodeAdminOverview = Schema.decodeUnknownSync(Schema.Struct({
   keys: Schema.Struct({ keys: Schema.Array(Schema.Struct({ id: Schema.String })) }),
   billing: Schema.Struct({ entries: Schema.Array(Schema.Struct({ wallet: Schema.String })) }),
   support: Schema.Struct({ tickets: Schema.Array(Schema.Struct({ id: Schema.String })) }),
-  registry: Schema.Struct({ ops: Schema.Struct({ roster: Schema.Array(Schema.Unknown) }) }),
+  registry: Schema.Struct({ ops: Schema.Struct({ roster: Schema.Array(Schema.Struct({ role: Schema.String })) }) }),
   deposits: Schema.Struct({ intents: Schema.Array(Schema.Struct({ reference: Schema.String })) }),
 }));
 const decodeSessionTag = Schema.decodeUnknownSync(Schema.Struct({
@@ -567,14 +567,24 @@ describe("row-level access", () => {
     }).toEqual({ aTickets: 1, aReplies: ["Public"], bTickets: 0 });
   });
 
-  // spec/app/support.md, "A ticket and its replies"
-  it("shows an operator every ticket with internal replies", async () => {
+  // spec/app/support.md, "A ticket and its replies"; spec/app/admin/operators.md, "Operator roles"
+  it("shows the full staff queue only to support and administrators", async () => {
     const handler = makeApp();
-    const op = await (await get(handler, "/api/machines/support", tokenOp)).json() as { tickets: { wallet: string; replies: { visibility: string }[] }[] };
+    const read = async (token: string) => (await get(handler, "/api/machines/support", token)).json() as Promise<{ tickets: { wallet: string; replies: { visibility: string }[] }[] }>;
+    const [op, adm, fin] = [await read(tokenOp), await read(tokenAdm), await read(tokenFin)];
     expect({
-      tickets: op.tickets.length,
-      replies: op.tickets[0]?.replies.map((r) => r.visibility),
-    }).toEqual({ tickets: 1, replies: ["Internal", "Public"] });
+      supportTickets: op.tickets.length,
+      supportReplies: op.tickets[0]?.replies.map((r) => r.visibility),
+      adminTickets: adm.tickets.length,
+      adminReplies: adm.tickets[0]?.replies.map((r) => r.visibility),
+      financeTickets: fin.tickets.length,
+    }).toEqual({
+      supportTickets: 1,
+      supportReplies: ["Internal", "Public"],
+      adminTickets: 1,
+      adminReplies: ["Internal", "Public"],
+      financeTickets: 0,
+    });
   });
 
   function post(handler: (request: Request) => Promise<Response>, body: unknown, token: string) {
@@ -598,22 +608,26 @@ describe("row-level access", () => {
 
   // spec/app/support.md, "Story: Move a request through its states"
   // spec/app/support.md, "Story: Assign ownership"
-  it("refuses staff events from a customer and accepts them from an operator", async () => {
+  it("refuses staff events from customers and finance and accepts them from support and administrators", async () => {
     const handler = makeApp();
     const customerReply = await post(handler, { type: "staffReply", id: "ticket-a", body: "sneaky", visibility: "Public", author: walletA, now: 10 }, tokenA);
     const customerState = await post(handler, { type: "setState", id: "ticket-a", status: "Resolved", now: 11 }, tokenA);
     const customerAssign = await post(handler, { type: "assignOwner", id: "ticket-a", wallet: walletA, now: 12 }, tokenA);
-    const opState = await post(handler, { type: "setState", id: "ticket-a", status: "Resolved", now: 13 }, tokenOp);
-    const opAssign = await post(handler, { type: "assignOwner", id: "ticket-a", wallet: walletOp, now: 14 }, tokenOp);
+    const financeReply = await post(handler, { type: "staffReply", id: "ticket-a", body: "finance snooping", visibility: "Internal", author: walletFin, now: 13 }, tokenFin);
+    const financeState = await post(handler, { type: "setState", id: "ticket-a", status: "Resolved", now: 14 }, tokenFin);
+    const financeAssign = await post(handler, { type: "assignOwner", id: "ticket-a", wallet: walletFin, now: 15 }, tokenFin);
+    const opState = await post(handler, { type: "setState", id: "ticket-a", status: "Resolved", now: 16 }, tokenOp);
+    const opAssign = await post(handler, { type: "assignOwner", id: "ticket-a", wallet: walletOp, now: 17 }, tokenOp);
+    const adminReply = await post(handler, { type: "staffReply", id: "ticket-a", body: "admin review", visibility: "Internal", author: walletAdm, now: 18 }, tokenAdm);
     const state = await (await get(handler, "/api/machines/support", tokenOp)).json() as { tickets: { state: string; assignedTo: string; replies: unknown[] }[] };
     expect({
-      customerStatuses: [customerReply.status, customerState.status, customerAssign.status],
-      opStatuses: [opState.status, opAssign.status],
+      nonStaffStatuses: [customerReply.status, customerState.status, customerAssign.status, financeReply.status, financeState.status, financeAssign.status],
+      staffStatuses: [opState.status, opAssign.status, adminReply.status],
       ticket: state.tickets[0] ? { state: state.tickets[0].state, assignedTo: state.tickets[0].assignedTo, replies: state.tickets[0].replies.length } : undefined,
     }).toEqual({
-      customerStatuses: [403, 403, 403],
-      opStatuses: [200, 200],
-      ticket: { state: "Resolved", assignedTo: walletOp, replies: 2 },
+      nonStaffStatuses: [403, 403, 403, 403, 403, 403],
+      staffStatuses: [200, 200, 200],
+      ticket: { state: "Resolved", assignedTo: walletOp, replies: 3 },
     });
   });
 
@@ -892,6 +906,39 @@ describe("row-level access", () => {
     }).toEqual({ issuedStatus: 200, issuedLeak: false, issuedOwn: true, savedStatus: 200, savedWallets: [walletB], savedServerTime: true, refusedLeak: false });
   });
 
+  // spec/app/admin/operators.md, "Operator roles"; spec/app/admin/crm.md, "Customer profiles are keyed by wallet"; spec/app/admin/referrals.md, "Story: Invite a wallet"
+  it("scopes CRM and referral machine reads to administrators", async () => {
+    const handler = makeApp();
+    const profile = await postMachine(handler, "admin-crm", {
+      type: "saveProfile", wallet: walletA, name: "Customer A", username: "", joined: 1,
+      onboarding: "pending", termsVersion: "", termsAcceptedAt: 0, inviter: "", now: 1,
+    }, tokenA);
+    const code = await postMachine(handler, "admin-referrals", { type: "issueCode", code: "matrix-code", wallet: walletA }, tokenA);
+    const read = async <Shape>(machine: string, token: string) => {
+      const response = await get(handler, "/api/machines/" + machine, token);
+      return { status: response.status, state: await response.json() as Shape };
+    };
+    const [crmCustomer, crmSupport, crmFinance, crmAdmin] = await Promise.all([
+      read<Crm.Crm>("admin-crm", tokenA), read<Crm.Crm>("admin-crm", tokenOp), read<Crm.Crm>("admin-crm", tokenFin), read<Crm.Crm>("admin-crm", tokenAdm),
+    ]);
+    const [referralCustomer, referralSupport, referralFinance, referralAdmin] = await Promise.all([
+      read<Referrals.Referrals>("admin-referrals", tokenA), read<Referrals.Referrals>("admin-referrals", tokenOp), read<Referrals.Referrals>("admin-referrals", tokenFin), read<Referrals.Referrals>("admin-referrals", tokenAdm),
+    ]);
+    const seesProfile = (read: { state: Crm.Crm }) => read.state.profiles.some((row) => row.wallet === walletA);
+    const seesCode = (read: { state: Referrals.Referrals }) => read.state.codes.some((row) => row.owner === walletA && row.code === "matrix-code");
+    expect({
+      setup: [profile.status, code.status],
+      statuses: [crmCustomer.status, crmSupport.status, crmFinance.status, crmAdmin.status, referralCustomer.status, referralSupport.status, referralFinance.status, referralAdmin.status],
+      crm: [crmCustomer, crmSupport, crmFinance, crmAdmin].map(seesProfile),
+      referrals: [referralCustomer, referralSupport, referralFinance, referralAdmin].map(seesCode),
+    }).toEqual({
+      setup: [200, 200],
+      statuses: [200, 200, 200, 200, 200, 200, 200, 200],
+      crm: [true, false, false, true],
+      referrals: [true, false, false, true],
+    });
+  });
+
   // spec/app/admin/referrals.md, "Story: Invite a wallet"; spec/app/session.md, "Story: Sign in with a wallet"
   it("credits a parked referral to the verified wallet and recovers a failed write on retry", async () => {
     const { handler, dir } = makeAppWithDir();
@@ -1113,31 +1160,84 @@ describe("row-level access", () => {
 
   // spec/app/admin/index.md, "Accounts are registered once"
   // spec/app/admin/index.md, "What the admin reads elsewhere"
-  it("answers the admin overview with the platform-wide join for operators only", async () => {
+  it("answers the admin overview with role-scoped projections", async () => {
     const handler = makeApp();
     const customer = await get(handler, "/api/admin/overview", tokenA);
+    const finance = await get(handler, "/api/admin/overview", tokenFin);
     const support = await get(handler, "/api/admin/overview", tokenOp);
     const admin = await get(handler, "/api/admin/overview", tokenAdm);
+    const scoped = await support.json() as {
+      session: unknown; keys: unknown; billing: unknown; usage: unknown; teams: unknown; deposits: unknown; crm: unknown;
+      support: { tickets: { id: string; replies: { visibility: string }[] }[] } | null;
+      registry: { ops: { roster: { role: string }[] }; records: unknown[]; audit: unknown[] };
+    };
     const joined = decodeAdminOverview(await admin.json());
     expect({
       customerStatus: customer.status,
+      financeStatus: finance.status,
       supportStatus: support.status,
       adminStatus: admin.status,
+      supportSession: scoped.session,
+      supportKeys: scoped.keys,
+      supportBilling: scoped.billing,
+      supportUsage: scoped.usage,
+      supportTeams: scoped.teams,
+      supportDeposits: scoped.deposits,
+      supportCrm: scoped.crm,
+      supportTickets: scoped.support?.tickets.map((row) => row.id),
+      supportInternalReplies: scoped.support?.tickets[0]?.replies.map((row) => row.visibility),
+      supportRoster: scoped.registry.ops.roster.map((row) => row.role).sort(),
+      supportRecords: scoped.registry.records.length,
+      supportAudit: scoped.registry.audit.length,
       keysBothWallets: joined.keys.keys.map(row => row.id).sort(),
       ledgerCoversA: joined.billing.entries.some(row => row.wallet === walletA),
       ticketsJoined: joined.support.tickets.map(row => row.id),
-      registryPresent: Array.isArray(joined.registry.ops.roster),
+      adminSeesFinance: joined.registry.ops.roster.some(row => row.role === "Finance"),
       depositsJoined: joined.deposits.intents.some(row => row.reference === "ref-a"),
     }).toEqual({
       customerStatus: 403,
+      financeStatus: 403,
       supportStatus: 200,
       adminStatus: 200,
+      supportSession: null,
+      supportKeys: null,
+      supportBilling: null,
+      supportUsage: null,
+      supportTeams: null,
+      supportDeposits: null,
+      supportCrm: null,
+      supportTickets: ["ticket-a"],
+      supportInternalReplies: ["Internal", "Public"],
+      supportRoster: ["Admin", "Support"],
+      supportRecords: 0,
+      supportAudit: 0,
       keysBothWallets: ["key-a", "key-b"],
       ledgerCoversA: true,
       ticketsJoined: ["ticket-a"],
-      registryPresent: true,
+      adminSeesFinance: true,
       depositsJoined: true,
     });
+  });
+
+  // spec/app/admin/operators.md, "Operator roles"
+  it("limits admin registry machine reads and streams to administrators", async () => {
+    const handler = makeApp();
+    const tokens = [tokenA, tokenOp, tokenFin, tokenAdm];
+    const reads = await Promise.all(tokens.map((token) => get(handler, "/api/machines/admin", token)));
+    const streams = await Promise.all(tokens.map((token) => get(handler, "/api/machines/admin/stream", token)));
+    for (const response of streams) await response.body?.cancel();
+    expect({
+      reads: reads.map((response) => response.status),
+      streams: streams.map((response) => response.status),
+    }).toEqual({ reads: [403, 403, 403, 200], streams: [403, 403, 403, 200] });
+  });
+
+  // spec/app/admin/operators.md, "Operator roles"
+  it("withholds registry state when a grant leaves the sender without administrator access", async () => {
+    const handler = makeApp();
+    const changed = await postMachine(handler, "admin", { type: "grant", wallet: walletAdm, role: "Support", at: 1 }, tokenAdm);
+    const body = await changed.json() as { ok?: boolean; state?: unknown };
+    expect({ status: changed.status, ok: body.ok, hasState: "state" in body }).toEqual({ status: 200, ok: true, hasState: false });
   });
 
   // spec/app/admin/index.md, "Accounts are registered once"; spec/app/admin/index.md, "Every admin change checks the sender"
@@ -1189,7 +1289,7 @@ describe("row-level access", () => {
   }
 
   // spec/app/admin/operators.md, "Operator roles"; spec/app/admin/crm.md, "Customer profiles are keyed by wallet"
-  it("updates open operator views after the operator loses access", async () => {
+  it("scopes open machine streams by role and revokes support access live", async () => {
     const handler = makeApp();
     const other = await postMachine(handler, "admin-crm", {
       type: "saveProfile", wallet: walletA, name: "Customer A", username: "", joined: 1,
@@ -1197,16 +1297,18 @@ describe("row-level access", () => {
     }, tokenA);
     const code = await postMachine(handler, "admin-referrals", { type: "issueCode", code: "customer-only-code", wallet: walletA }, tokenA);
     expect([other.status, code.status]).toEqual([200, 200]);
-    const [response, supportResponse, gatewayResponse] = await Promise.all([
+    const gatewayReads = await Promise.all([tokenA, tokenOp, tokenFin, tokenAdm].map((token) => get(handler, "/api/machines/gateway-requests", token)));
+    const [response, supportResponse, supportGateway, adminGateway] = await Promise.all([
       get(handler, "/api/machines/stream", tokenOp),
       get(handler, "/api/machines/support/stream", tokenOp),
       get(handler, "/api/machines/gateway-requests/stream", tokenOp),
+      get(handler, "/api/machines/gateway-requests/stream", tokenAdm),
     ]);
-    expect([response.status, supportResponse.status, gatewayResponse.status]).toEqual([200, 200, 200]);
-    if (!response.body || !supportResponse.body || !gatewayResponse.body) throw new Error("Expected the operator machine streams");
+    expect([response.status, supportResponse.status, supportGateway.status, adminGateway.status]).toEqual([200, 200, 403, 200]);
+    if (!response.body || !supportResponse.body || !adminGateway.body) throw new Error("Expected the role-readable machine streams");
     const reader = response.body.getReader();
     const supportReader = supportResponse.body.getReader();
-    const gatewayReader = gatewayResponse.body.getReader();
+    const adminGatewayReader = adminGateway.body.getReader();
     const frame = Schema.decodeUnknownOption(Schema.Struct({
       machine: Schema.Literals(["admin", "admin-crm", "admin-referrals"]), state: Schema.Unknown,
     }));
@@ -1229,36 +1331,41 @@ describe("row-level access", () => {
       return found;
     };
     try {
-      const [full, fullSupport, fullGateway] = await Promise.all([
+      const [scoped, fullSupport, fullGateway] = await Promise.all([
         withDeadline(snapshots, 5000, undefined),
         withDeadline(() => supportReader.read(), 5000, undefined),
-        withDeadline(() => gatewayReader.read(), 5000, undefined),
+        withDeadline(() => adminGatewayReader.read(), 5000, undefined),
       ]);
       const revoked = await postMachine(handler, "admin", { type: "revoke", wallet: walletOp, at: 2 }, tokenAdm);
-      const [scoped, scopedSupport, gatewayClosed] = await Promise.all([
-        withDeadline(snapshots, 5000, undefined),
-        withDeadline(() => supportReader.read(), 5000, undefined),
-        readToEnd(gatewayReader, 5000),
-      ]);
+      const scopedSupport = await withDeadline(() => supportReader.read(), 5000, undefined);
+      const scopedRegistry = scoped?.get("admin") as { ops: { roster: { wallet: string; role: string }[] }; records: unknown[]; audit: unknown[] } | null | undefined;
       expect({
-        roleHeld: JSON.stringify(full?.get("admin"))?.includes(walletOp),
-        canSeeProfile: JSON.stringify(full?.get("admin-crm"))?.includes("Customer A"),
-        canSeeCode: JSON.stringify(full?.get("admin-referrals"))?.includes("customer-only-code"),
-        canSeeSupport: fullSupport?.value !== undefined && new TextDecoder().decode(fullSupport.value).includes("internal note"),
-        canSeeGateway: fullGateway?.value !== undefined && new TextDecoder().decode(fullGateway.value).startsWith("data: "),
-        revokedStatus: revoked.status,
-        registryCleared: scoped?.get("admin") === null,
+        gatewayReads: gatewayReads.map((gateway) => gateway.status),
+        adminRegistryScoped: scopedRegistry != null
+          ? {
+            roster: scopedRegistry.ops.roster.map((row) => ({ wallet: row.wallet, role: row.role })),
+            records: scopedRegistry.records.length,
+            audit: scopedRegistry.audit.length,
+          }
+          : null,
         profileHidden: JSON.stringify(scoped?.get("admin-crm"))?.includes("Customer A") === false,
         codeHidden: JSON.stringify(scoped?.get("admin-referrals"))?.includes("customer-only-code") === false,
+        supportSeesInternal: fullSupport?.value !== undefined && new TextDecoder().decode(fullSupport.value).includes("internal note"),
+        adminReadsGateway: fullGateway?.value !== undefined && new TextDecoder().decode(fullGateway.value).startsWith("data: "),
+        revokedStatus: revoked.status,
         scopedSupport: scopedSupport?.value === undefined ? undefined : new TextDecoder().decode(scopedSupport.value),
-        gatewayClosed,
       }).toEqual({
-        roleHeld: true, canSeeProfile: true, canSeeCode: true, canSeeSupport: true, canSeeGateway: true,
-        revokedStatus: 200, registryCleared: true, profileHidden: true, codeHidden: true,
-        scopedSupport: 'data: {"tickets":[]}\n\n', gatewayClosed: { outcome: "done", text: "" },
+        gatewayReads: [403, 403, 403, 200],
+        adminRegistryScoped: { roster: [{ wallet: walletOp, role: "Support" }], records: 0, audit: 0 },
+        profileHidden: true,
+        codeHidden: true,
+        supportSeesInternal: true,
+        adminReadsGateway: true,
+        revokedStatus: 200,
+        scopedSupport: 'data: {"tickets":[]}\n\n',
       });
     } finally {
-      await Promise.all([reader.cancel(), supportReader.cancel(), gatewayReader.cancel()]);
+      await Promise.all([reader.cancel(), supportReader.cancel(), adminGatewayReader.cancel()]);
     }
   }, 15_000);
 
