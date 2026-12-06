@@ -1020,7 +1020,7 @@
     },
     "spec/app/console/logs.md": {
       "@document": [
-        "8840db2cc96b"
+        "5c2fbd139e69"
       ],
       "## Domain": [
         "e3b0c44298fc"
@@ -1034,9 +1034,9 @@
         "cc59bd73983b",
         "ef143ce39647"
       ],
-      "Domain / The workspace opens with a sample history": [
-        "e3b0c44298fc",
-        "b583076f0363",
+      "Domain / Real history starts empty; sample rows are non-production seeds": [
+        "26f0a1447436",
+        "a545f0df0c86",
         "f9f8c7a7e118"
       ],
       "Domain / What the page shows is the history the filters pass": [
@@ -1084,7 +1084,7 @@
       ],
       "Story: Review request activity / A row can be recorded": [
         "e3b0c44298fc",
-        "1e0618f05e91",
+        "d24480ba3c45",
         "f9f8c7a7e118"
       ],
       "Story: Review request activity / A filter can rule everything out": [
@@ -1368,14 +1368,14 @@
         "e3b0c44298fc"
       ],
       "Domain / The endpoints and the model registry": [
-        "140690771828",
-        "3a6aa6dc5f78",
+        "4e9dce989168",
+        "40674e0f3769",
         "54d7be7ea13f"
       ],
       "Domain / A served request": [
         "17fbd6e0b817",
         "6abb65b663a6",
-        "3fcd7229c206"
+        "664a65db5bad"
       ],
       "Domain / Values the checks sample": [
         "e3b0c44298fc",
@@ -1388,77 +1388,77 @@
       "Story: Serve a metered completion / A request opens only for a serving key and a registered model": [
         "a95c4f3776dc",
         "c027fff231de",
-        "887f6922f9d8"
+        "7cbbf2d6b267"
       ],
       "Story: Serve a metered completion / A streamed request emits tokens while it is open": [
         "d96cfd273fa1",
         "d688c2fae567",
-        "887f6922f9d8"
+        "7cbbf2d6b267"
       ],
       "Story: Serve a metered completion / Finishing records the request's spend exactly once": [
         "5986a8542799",
         "0e48ef24b941",
-        "887f6922f9d8"
+        "7cbbf2d6b267"
       ],
       "Story: Serve a metered completion / A request that cannot be served fails without a charge": [
         "e3b0c44298fc",
         "157b8dc7510b",
-        "887f6922f9d8"
+        "7cbbf2d6b267"
       ],
       "Story: Serve a metered completion / Every request reference is unique": [
         "57729515808e",
         "9ada0bdbfeb5",
-        "887f6922f9d8"
+        "7cbbf2d6b267"
       ],
       "Story: Serve a metered completion / Unauthorized keys never serve": [
         "516d43fcd5b5",
         "d7c83a682903",
-        "887f6922f9d8"
+        "7cbbf2d6b267"
       ],
       "Story: Serve a metered completion / Every request names a registered model": [
         "e3b0c44298fc",
         "e4a9093f9fb5",
-        "887f6922f9d8"
+        "7cbbf2d6b267"
       ],
       "Story: Serve a metered completion / Charge is recorded exactly on completion": [
         "4f728734005b",
         "ac446a7cc143",
-        "887f6922f9d8"
+        "7cbbf2d6b267"
       ],
       "Story: Serve a metered completion / Emitted tokens never go back": [
         "e3b0c44298fc",
         "e3956d3b7f91",
-        "887f6922f9d8"
+        "7cbbf2d6b267"
       ],
       "Story: Serve a metered completion / A recorded charge never changes": [
         "7d31fd3a3eb8",
         "10595b4256b0",
-        "887f6922f9d8"
+        "7cbbf2d6b267"
       ],
       "Story: Serve a metered completion / A closed request never reopens": [
         "e2acc54fefa2",
         "3ea8d70dff70",
-        "887f6922f9d8"
+        "7cbbf2d6b267"
       ],
       "Story: Serve a metered completion / A settled request cannot emit, settle or fail again": [
         "e3b0c44298fc",
         "7d714a20bc31",
-        "2d2df54af7bf"
+        "d8e44d26887b"
       ],
       "Story: Serve a metered completion / A request can complete": [
         "e3b0c44298fc",
         "b5a903f25bbd",
-        "887f6922f9d8"
+        "7cbbf2d6b267"
       ],
       "Story: Serve a metered completion / A request can fail": [
         "e3b0c44298fc",
         "582739e0b3e8",
-        "887f6922f9d8"
+        "7cbbf2d6b267"
       ],
       "Story: Serve a metered completion / A stream can emit tokens and terminate": [
         "e3b0c44298fc",
         "5c78ee32020f",
-        "887f6922f9d8"
+        "7cbbf2d6b267"
       ]
     },
     "spec/app/index.md": {

@@ -10,8 +10,9 @@ machine records the authorization snapshot, what was served, and how it ended.
 ### The endpoints and the model registry
 
 The [model catalog](../models.md) owns the endpoint/model pairs; batch uses
-the chat route. This machine preserves the endpoint tags in its stored
-requests and refuses any pair outside the catalog.
+the chat route. `endpointPath` names the public route a request log shows;
+batch is `batch/chat`, never `chat/completions`. This machine preserves the
+endpoint tags in its stored requests and refuses any pair outside the catalog.
 
 ```quint
 import models as Models from "../models"
@@ -38,6 +39,24 @@ pure def catalogEndpoint(endpoint: Endpoint): Models::Endpoint =
   | AudioTranslations => Models::AudioTranslations
   | ConvertFile => Models::ConvertFile
   | Realtime => Models::Realtime
+  }
+
+pure def endpointPath(endpoint: Endpoint): str =
+  match endpoint {
+  | ChatCompletions => "chat/completions"
+  | BatchChatCompletions => "batch/chat"
+  | Embeddings => "embeddings"
+  | Rerank => "rerank"
+  | ResponsesApi => "responses"
+  | Redact => "redact"
+  | Systemone => "systemone"
+  | ImageGenerations => "images/generations"
+  | ImageEdits => "images/edits"
+  | AudioSpeech => "audio/speech"
+  | AudioTranscriptions => "audio/transcriptions"
+  | AudioTranslations => "audio/translations"
+  | ConvertFile => "convert/file"
+  | Realtime => "realtime"
   }
 
 pure def registered(endpoint: Endpoint, model: str): bool =
