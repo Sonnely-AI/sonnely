@@ -1,22 +1,23 @@
 // spec/app/nav.md, "Pages and console sections"
 import { modeFromSlug, modeSlug, type ComposerMode, type Page, type Section } from "../../gen/app__nav.ts";
 
-export const sections: Record<string, Section> = {
-  chat: "Chat",
-  models: "Catalog",
-  keys: "Keys",
-  usage: "Usage",
-  logs: "Logs",
-  batch: "Batch",
-  billing: "Billing",
-  teams: "Teams",
-  referrals: "Referrals",
-  support: "Support",
-  settings: "Settings",
-  admin: "Admin",
-};
+const sections = new Map<string, Section>([
+  ["chat", "Chat"],
+  ["models", "Catalog"],
+  ["keys", "Keys"],
+  ["usage", "Usage"],
+  ["logs", "Logs"],
+  ["batch", "Batch"],
+  ["billing", "Billing"],
+  ["teams", "Teams"],
+  ["referrals", "Referrals"],
+  ["support", "Support"],
+  ["settings", "Settings"],
+  ["admin", "Admin"],
+]);
 
-const sectionPaths = Object.fromEntries(Object.entries(sections).map(([path, section]) => [section, path]));
+const sectionPaths = new Map([...sections].map(([path, section]) => [section, path] as const));
+export const consoleSectionSlugs: readonly string[] = [...sections.keys()];
 
 function decodeParts(parts: readonly string[]): string[] | undefined {
   const decoded: string[] = [];
@@ -57,7 +58,7 @@ export function pathOf(page: Page): string {
     case "Contact": return "/contact";
     case "Docs": return "/docs";
     case "Doc": return `/docs/${page.slug}`;
-    case "Console": return `/console/${sectionPaths[page.section] ?? "chat"}${page.section === "Admin" && page.area ? `/${page.area}` : ""}`;
+    case "Console": return `/console/${sectionPaths.get(page.section) ?? "chat"}${page.section === "Admin" && page.area ? `/${page.area}` : ""}`;
     case "Unknown": return "/404";
   }
 }
@@ -104,8 +105,9 @@ export function pageOf(path: string): Page {
       return slug ? { tag: "Doc", slug: slug.join("/") } : { tag: "Unknown" };
     }
     case "console": {
-      const section = sections[parts[1] ?? "chat"] ?? "Chat";
-      return { tag: "Console", section, area: section === "Admin" ? (parts[2] ?? "") : "" };
+      if (!parts[1]) return { tag: "Console", section: "Chat", area: "" };
+      const section = sections.get(parts[1]);
+      return section ? { tag: "Console", section, area: section === "Admin" ? (parts[2] ?? "") : "" } : { tag: "Unknown" };
     }
     default: return { tag: "Unknown" };
   }

@@ -34,7 +34,7 @@ import { teamsApi } from "../src/api/teams.vibe";
 import { usageApi } from "../src/api/usage.vibe";
 import { applicationState } from "../src/main.vibe";
 import { listening, serve } from "../src/serve.vibe";
-import { chatPath, sections } from "../src/web/routes.ts";
+import { chatPath, consoleSectionSlugs } from "../src/web/routes.ts";
 
 type Theme = "light" | "dark";
 type Viewport = { width: number; height: number; mobile: boolean };
@@ -94,7 +94,7 @@ const docsCases = [
 ] satisfies RouteCase[];
 
 const consoleCases = [
-  ...darkDesktopCases(Object.keys(sections).map((path) => [`console-${path}`, `/console/${path}`] as const), true),
+  ...darkDesktopCases(consoleSectionSlugs.map((path) => [`console-${path}`, `/console/${path}`] as const), true),
   { name: "console-chat-mobile-dark", path: "/console/chat", workspace: true, theme: "dark", viewport: mobile },
 ] satisfies RouteCase[];
 

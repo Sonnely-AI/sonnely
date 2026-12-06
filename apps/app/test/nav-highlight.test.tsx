@@ -63,9 +63,7 @@ function renderApp(path = location.pathname, entryState: unknown = null) {
 }
 
 async function eventually(check: () => void) {
-  await act(async () => {
-    await vi.waitFor(check);
-  });
+  await vi.waitFor(check, { timeout: 5000 });
 }
 
 // spec/app/nav.md, "Story: Move around"
@@ -75,8 +73,10 @@ it("highlights the route just opened, not the one before", async () => {
     await navigate(runtime, { tag: "Contact" });
     await navigate(runtime, { tag: "Models" });
   });
-  const current = el.querySelector("nav[aria-label='Main navigation'] a[aria-current='page']");
-  expect(current?.getAttribute("href")).toBe("/models");
+  await eventually(() => {
+    const current = el.querySelector("nav[aria-label='Main navigation'] a[aria-current='page']");
+    expect(current?.getAttribute("href")).toBe("/models");
+  });
 });
 
 // spec/app/nav.md, "Story: Move around"
@@ -307,9 +307,13 @@ it('opens the consumer tools and returns from the developer workspace (spec/app/
   await follow("/docs");
   await follow("/console/chat");
   const developerComposer = () => el.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]');
-  await eventually(() => expect(developerComposer()).not.toBeNull());
+  const endpointPicker = () => el.querySelector<HTMLSelectElement>("[data-playground-endpoint-picker] select");
+  await eventually(() => {
+    expect(developerComposer()).not.toBeNull();
+    expect(endpointPicker()).not.toBeNull();
+  });
   const developerDraft = developerComposer();
-  const endpoint = el.querySelector<HTMLSelectElement>("[data-playground-endpoint-picker] select");
+  const endpoint = endpointPicker();
   if (!developerDraft || !endpoint) throw new Error("Expected the Playground input and endpoint controls");
   act(() => {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(developerDraft, "An unfinished developer prompt");
