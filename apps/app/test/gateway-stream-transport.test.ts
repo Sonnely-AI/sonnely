@@ -545,7 +545,7 @@ describe("gateway stream transport", () => {
   });
 
   // spec/app/gateway/requests.md, "Story: Serve a metered completion"
-  it("rejects wrong types, extra files and oversize files before any upstream call", async () => {
+  it("rejects wrong types, invalid sizes, extra files and oversize files before any upstream call", async () => {
     process.env.NEAR_AI_API_KEY = "test-provider-key";
     let upstreamCalls = 0;
     const realFetch = globalThis.fetch;
@@ -584,17 +584,19 @@ describe("gateway stream transport", () => {
       );
       const editsPort = (editsServer.address() as { port: number }).port;
       const convertPort = (convertServer.address() as { port: number }).port;
-      const editsForm = (files: File[]) => {
+      const editsForm = (files: File[], size?: string) => {
         const form = new FormData();
         form.set("model", "black-forest-labs/FLUX.2-klein-4B");
         form.set("prompt", "make it brighter");
+        if (size !== undefined) form.set("size", size);
         for (const file of files) form.append("image", file);
         return form;
       };
       const pixel = () => new File([new Uint8Array([1, 2, 3])], "pixel.png", { type: "image/png" });
       const textFile = yield* Effect.promise(() => post(editsPort, editsForm([new File(["hello"], "notes.txt", { type: "text/plain" })])));
       const fiveImages = yield* Effect.promise(() => post(editsPort, editsForm([pixel(), pixel(), pixel(), pixel(), pixel()])));
-      const oneImage = yield* Effect.promise(() => post(editsPort, editsForm([pixel()])));
+      const invalidSize = yield* Effect.promise(() => post(editsPort, editsForm([pixel()], "100x100")));
+      const oneImage = yield* Effect.promise(() => post(editsPort, editsForm([pixel()], "512x512")));
       const convertForm = (file: File) => {
         const form = new FormData();
         form.set("file", file);
@@ -604,11 +606,12 @@ describe("gateway stream transport", () => {
       const tooBig = yield* Effect.promise(() => post(convertPort, convertForm(oversized)));
       const notPdf = yield* Effect.promise(() => post(convertPort, convertForm(pixel())));
       const validPdf = yield* Effect.promise(() => post(convertPort, convertForm(new File(["%PDF-1.4"], "doc.pdf", { type: "application/pdf" }))));
-      return { textFile, fiveImages, oneImage, tooBig, notPdf, validPdf };
+      return { textFile, fiveImages, invalidSize, oneImage, tooBig, notPdf, validPdf };
     }));
     const statuses = await Effect.runPromise(program.pipe(Effect.provide(stateLayer()), Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv())));
     expect(statuses.textFile).toBe(400);
     expect(statuses.fiveImages).toBe(400);
+    expect(statuses.invalidSize).toBe(400);
     expect(statuses.oneImage).toBe(200);
     expect(statuses.tooBig).toBe(413);
     expect(statuses.notPdf).toBe(400);

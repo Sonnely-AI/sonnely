@@ -58,6 +58,19 @@ describe("GET /api/openapi", () => {
           } } } } },
         },
       });
+      const sizeSchema = z.object({ type: z.literal("string"), pattern: z.string() });
+      const imageRequest = (mediaType: string) => z.object({
+        post: z.object({
+          requestBody: z.object({
+            content: z.record(z.string(), z.object({ schema: z.object({ properties: z.object({ size: sizeSchema }) }) })),
+          }),
+        }),
+      }).transform((route) => new RegExp(route.post.requestBody.content[mediaType].schema.properties.size.pattern));
+      const generatedSize = imageRequest("application/json").parse(document.paths["/api/sonnely/v1/images/generations"]);
+      const editedSize = imageRequest("multipart/form-data").parse(document.paths["/api/sonnely/v1/images/edits"]);
+      expect(["64x2048", "768x1152", "100x100", "64x2049", "512x512\n"].map((size) =>
+        [generatedSize.test(size), editedSize.test(size)],
+      )).toEqual([[true, true], [true, true], [false, false], [false, false], [false, false]]);
       expect(document.components.schemas).toHaveProperty("ChatCompletionRequest");
       const message = z.object({
         oneOf: z.array(z.object({
