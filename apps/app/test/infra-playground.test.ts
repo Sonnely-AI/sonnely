@@ -1093,6 +1093,45 @@ describe('bearer video generation (spec/app/gateway/index.md, "Story: Generate a
     });
   });
 
+  it('routes a public video hold to usage review without creating a browser video review row (spec/app/billing/index.md, "Story: Record a held-credit decision")', async () => {
+    const provider = stubVideoProvider({ ambiguousSubmission: true });
+    const dir = prepareApp((dir) => {
+      seedPublicVideoKey(dir);
+      seedPlaygroundCreditAndAdmin(dir);
+    });
+    const first = openApp(dir, provider.fetch);
+    cleanups.push(() => first.dispose());
+    await confirmVideoAge(first.handler);
+    const response = await publicVideoRequest(first.handler, "", {
+      body: { prompt: videoPrompt, max_cost_microusd: acceptedPrice },
+      idempotencyKey: "public-video-review-queue",
+    });
+    const job = z.object({ id: z.string(), status: z.string() }).parse(await response.json());
+    expect([response.status, job.status]).toEqual([202, "review"]);
+    await first.dispose();
+
+    const usageFile = join(dir, "playground-usage");
+    const usage = Usage.parseState(JSON.parse(readFileSync(usageFile, "utf8")));
+    if (usage === undefined) throw new Error("Missing public video usage state");
+    writeFileSync(usageFile, JSON.stringify({
+      rows: usage.rows.map((row) => row.id === job.id ? { ...row, time: row.time - Usage.pendingReviewMs } : row),
+    }));
+    const app = openApp(dir, provider.fetch);
+    cleanups.push(() => app.dispose());
+    const reviews = await app.handler(playgroundRequest("/api/admin/consumer-video/reviews", { session: anotherToken }));
+    const browserRows = z.object({ rows: z.array(z.object({ ref: z.string() })) }).parse(await reviews.json()).rows;
+    const publicHold = (await heldRows(app.handler)).find(({ id }) => id === job.id);
+    expect({
+      browserQueueStatus: reviews.status,
+      appearsInBrowserQueue: browserRows.some(({ ref }) => ref === job.id),
+      hold: publicHold,
+    }).toEqual({
+      browserQueueStatus: 200,
+      appearsInBrowserQueue: false,
+      hold: { id: job.id, wallet, model: defaultVideoModel.id, cost: acceptedPrice, status: "pending", kind: "usage" },
+    });
+  });
+
   it("creates an idempotent asynchronous job, settles verified delivery, and serves ranged media", async () => {
     const provider = stubVideoProvider();
     const dir = prepareApp(seedPublicVideoKey);
