@@ -1223,13 +1223,13 @@
       ],
       "Domain / The catalog lists every guide in sidebar order": [
         "5f4c949f216c",
-        "9c9586a8bd64",
+        "b45aa7efc969",
         "b2644373e008"
       ],
       "Domain / The docs a slug names are found in the catalog": [
         "aa5491904f24",
         "6414ed7141e9",
-        "4d0d63bba2c9"
+        "e662374261f2"
       ],
       "## Story: Read the documentation": [
         "857732ca033e"
@@ -1237,27 +1237,27 @@
       "Story: Read the documentation / Every guide is listed once": [
         "1deed32c5101",
         "07cdc09c1c1a",
-        "066506fd6d71"
+        "3b2d62ee8735"
       ],
       "Story: Read the documentation / The sidebar leads with the overview": [
         "cf68d9a5bde6",
         "b774c2bf3a71",
-        "066506fd6d71"
+        "3b2d62ee8735"
       ],
       "Story: Read the documentation / Every guide sits in a named section": [
         "0baaf63e6497",
         "068e26040bf6",
-        "066506fd6d71"
+        "3b2d62ee8735"
       ],
       "Story: Read the documentation / Each section lists its guides": [
         "da640dd0906a",
         "2164593c4d2c",
-        "066506fd6d71"
+        "3b2d62ee8735"
       ],
       "Story: Read the documentation / A guide is found by its slug": [
         "e3b0c44298fc",
         "1fc12c476627",
-        "066506fd6d71"
+        "3b2d62ee8735"
       ],
       "## Story: Move between guides": [
         "7e59cb118b33"
@@ -1265,17 +1265,17 @@
       "Story: Move between guides / Previous and next follow the catalog order": [
         "dd17af011d87",
         "70aa77234e30",
-        "066506fd6d71"
+        "3b2d62ee8735"
       ],
       "Story: Move between guides / The ends of the catalog have no neighbour": [
         "e3b0c44298fc",
         "9f64180365d3",
-        "4d0d63bba2c9"
+        "e662374261f2"
       ],
       "Story: Move between guides / A guide's neighbours are guides": [
         "e3b0c44298fc",
         "db17aa7f1252",
-        "066506fd6d71"
+        "3b2d62ee8735"
       ],
       "## Story: Serve the documentation as markdown": [
         "ecd86e492de8"
@@ -1283,17 +1283,17 @@
       "Story: Serve the documentation as markdown / The catalog holds the guides the product ships": [
         "8533fbbc85bc",
         "76873d6b2826",
-        "4d0d63bba2c9"
+        "e662374261f2"
       ],
       "Story: Serve the documentation as markdown / Every doc a feed serves is readable": [
         "9b5bc8b27cbd",
         "75575e7bfa1c",
-        "066506fd6d71"
+        "3b2d62ee8735"
       ],
       "Story: Serve the documentation as markdown / Every endpoint the reference lists is documented": [
         "9315137d3e66",
         "da9dc41d0c1b",
-        "066506fd6d71"
+        "3b2d62ee8735"
       ]
     },
     "spec/app/gateway/batch.md": {
@@ -1600,8 +1600,8 @@
         "ecb45f973a1e"
       ],
       "Domain / Endpoint scopes form a capability matrix": [
-        "389002878f5c",
-        "17a2c86ec12b"
+        "863ee00ff191",
+        "ae5cdd024936"
       ],
       "## Story: Issue a key": [
         "7e2daf3e579c"
@@ -2147,6 +2147,110 @@
         "e3b0c44298fc",
         "7e2ce1fca524",
         "31cef4cf39d3"
+      ]
+    },
+    "spec/app/usage.md": {
+      "@document": [
+        "4216aea8b4b4"
+      ],
+      "## Domain": [
+        "e3b0c44298fc"
+      ],
+      "Domain / A metered request": [
+        "ec8dcc3874e1",
+        "5eb6cab7e4e9"
+      ],
+      "Domain / The meter starts empty": [
+        "e3b0c44298fc",
+        "32ede04b7c4b",
+        "847b7c273122"
+      ],
+      "## Story: Meter a request": [
+        "6e85859f11b6"
+      ],
+      "Story: Meter a request / A request is recorded with a reserved cost": [
+        "c624adfdd311",
+        "76c550a54172",
+        "847b7c273122"
+      ],
+      "Story: Meter a request / A pending request settles with its real usage": [
+        "39b256228828",
+        "0aa50ecb6612",
+        "67c9dc5e6a0b"
+      ],
+      "Story: Meter a request / A pending request can fail or go under review": [
+        "9bf8c4debc0d",
+        "74f000d36c15",
+        "67c9dc5e6a0b"
+      ],
+      "Story: Meter a request / Every usage row belongs to the wallet that metered it": [
+        "7a79a840dfe3",
+        "9d7689962ed0",
+        "67c9dc5e6a0b"
+      ],
+      "Story: Meter a request / A pending row carries no measurements yet": [
+        "e3b0c44298fc",
+        "c15dca7b008a",
+        "847b7c273122"
+      ],
+      "Story: Meter a request / Every row is well formed and uniquely identified": [
+        "e3b0c44298fc",
+        "36c7cd649bb6",
+        "847b7c273122"
+      ],
+      "Story: Meter a request / Rows are never removed and settled rows never change": [
+        "d3e6630e10a6",
+        "5f8ec7c73187",
+        "67c9dc5e6a0b"
+      ],
+      "Story: Meter a request / A pending row can only settle, fail or go under review": [
+        "ccb003c0e1e4",
+        "7da5d2fafccc",
+        "67c9dc5e6a0b"
+      ],
+      "Story: Meter a request / A request can complete and one can be held": [
+        "e3b0c44298fc",
+        "edd4d073fda1",
+        "847b7c273122"
+      ],
+      "## Story: Resolve held credit": [
+        "3c5aa9c88995"
+      ],
+      "Story: Resolve held credit / A held amount can only be resolved within the amount under review": [
+        "994a768c841f",
+        "94ea1f362853",
+        "67c9dc5e6a0b"
+      ],
+      "## Story: Roll usage up": [
+        "35b27cced6e2"
+      ],
+      "Story: Roll usage up / Totals are the sum of their rows": [
+        "f7b66eab4edd",
+        "646595fe9801",
+        "847b7c273122"
+      ],
+      "Story: Roll usage up / Period filters keep only what is inside the window": [
+        "e3b0c44298fc",
+        "3f2adaaa9217",
+        "847b7c273122"
+      ],
+      "## Story: Reconcile usage by API key": [
+        "9a6bac5358db"
+      ],
+      "Story: Reconcile usage by API key / Bearer usage visibility follows the key's resource boundary": [
+        "69a73dc104e6",
+        "4c0f757df72b",
+        "fcb66559814f"
+      ],
+      "Story: Reconcile usage by API key / Lookup windows are complete before pagination": [
+        "37d3fe98fa59",
+        "162cafac0215",
+        "2a64d8e97732"
+      ],
+      "Story: Reconcile usage by API key / Settlement truth comes from the append-only ledger": [
+        "669ce46ccb79",
+        "a043a60dcd94",
+        "673cbe09c96f"
       ]
     },
     "spec/index.md": {

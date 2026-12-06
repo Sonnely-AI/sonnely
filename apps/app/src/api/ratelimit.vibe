@@ -97,6 +97,8 @@ const meteredRoutes: MeteredRoute[] = [
   { method: "GET", path: "/api/sonnely/batch", costClass: controlCost, budget: batchControlBudget, principals: bearerPrincipals },
   { method: "DELETE", path: "/api/sonnely/batch", costClass: controlCost, budget: batchControlBudget, principals: bearerPrincipals },
   { method: "POST", path: "/api/sonnely/batch/interrupt", costClass: controlCost, budget: batchControlBudget, principals: bearerPrincipals },
+  { method: "GET", path: "/api/sonnely/v1/usage", costClass: metadataCost, budget: metadataBudget, principals: bearerPrincipals },
+  { method: "GET", path: "/api/sonnely/v1/usage/export", costClass: exportCost, budget: usageExportBudget, principals: bearerPrincipals },
   { method: "GET", path: "/api/sonnely/usage-max", costClass: exportCost, budget: usageExportBudget, principals: sessionPrincipals },
   { method: "POST", path: "/api/sonnely/usage-max", costClass: exportCost, budget: usageExportBudget, principals: sessionPrincipals },
   { method: "GET", path: "/api/sonnely/v1/models", costClass: metadataCost, budget: metadataBudget, principals: bearerPrincipals },
