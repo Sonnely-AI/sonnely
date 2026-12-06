@@ -531,15 +531,20 @@ describe("row-level access", () => {
       expect((await get(handler, path, tokenA)).status).toBe(403);
       expect((await reconcile(tokenFin)).status).toBe(403);
       expect(await (await reconcile(tokenAdm)).json()).toEqual({ count: 0 });
-      expect(await (await get(handler, path, tokenFin)).json()).toEqual({
-        reconciled: 0, customerMicros: 0, providerNano: 0, pending: 101, canReconcile: false,
+      const before = await (await get(handler, path, tokenFin)).json() as { reconciled: number; customerMicros: number; providerNano: number; pending: number; canReconcile: boolean; rows: { reference: string; providerNano: number | null }[] };
+      expect({ ...before, rows: before.rows.length, fields: Object.keys(before.rows[0] ?? {}).sort() }).toEqual({
+        reconciled: 0, customerMicros: 0, providerNano: 0, pending: 101, canReconcile: false, rows: 101,
+        fields: ["customerMicros", "inferenceId", "providerNano", "reference", "status"],
       });
       reportedCost = 1_250;
       expect(await (await reconcile(tokenAdm)).json()).toEqual({ count: 1 });
       expect(await (await reconcile(tokenAdm)).json()).toEqual({ count: 0 });
       const usage = Usage.parseState(await (await get(handler, "/api/machines/usage", tokenA)).json());
-      expect(await (await get(handler, path, tokenAdm)).json()).toEqual({
+      const report = (await (await get(handler, path, tokenAdm)).json()) as unknown as { reconciled: number; customerMicros: number; providerNano: number; pending: number; canReconcile: boolean; rows: { reference: string; inferenceId: string; customerMicros: number; providerNano: number | null; status: string }[] };
+      const row = report.rows.find((item) => item.status === "reconciled" && item.providerNano === 1_250);
+      expect({ ...report, rows: row }).toEqual({
         reconciled: 1, customerMicros: usage?.rows[0]?.cost, providerNano: 1_250, pending: 100, canReconcile: true,
+        rows: expect.objectContaining({ customerMicros: usage?.rows[0]?.cost, providerNano: 1_250, status: "reconciled" }) as unknown,
       });
       const unavailableIds = unavailable.map(binding => binding.inferenceId);
       expect(reports).toEqual([
@@ -1269,7 +1274,7 @@ describe("row-level access", () => {
     const support = await get(handler, "/api/admin/overview", tokenOp);
     const admin = await get(handler, "/api/admin/overview", tokenAdm);
     const scoped = await support.json() as {
-      session: unknown; keys: unknown; billing: unknown; usage: unknown; teams: unknown; deposits: unknown; crm: unknown;
+      session: unknown; keys: unknown; billing: unknown; usage: unknown; teams: unknown; deposits: unknown; crm: unknown; activation?: unknown;
       support: { tickets: { id: string; replies: { visibility: string }[] }[] } | null;
       registry: { ops: { roster: { role: string }[] }; records: unknown[]; audit: unknown[] };
     };
@@ -1286,6 +1291,7 @@ describe("row-level access", () => {
       supportTeams: scoped.teams,
       supportDeposits: scoped.deposits,
       supportCrm: scoped.crm,
+      supportActivation: "activation" in scoped,
       supportTickets: scoped.support?.tickets.map((row) => row.id),
       supportInternalReplies: scoped.support?.tickets[0]?.replies.map((row) => row.visibility),
       supportRoster: scoped.registry.ops.roster.map((row) => row.role).sort(),
@@ -1308,6 +1314,7 @@ describe("row-level access", () => {
       supportTeams: null,
       supportDeposits: null,
       supportCrm: null,
+      supportActivation: false,
       supportTickets: ["ticket-a"],
       supportInternalReplies: ["Internal", "Public"],
       supportRoster: ["Admin", "Support"],
@@ -1334,12 +1341,17 @@ describe("row-level access", () => {
     }).toEqual({ reads: [403, 403, 403, 200], streams: [403, 403, 403, 200] });
   });
 
-  // spec/app/admin/operators.md, "Operator roles"
-  it("withholds registry state when a grant leaves the sender without administrator access", async () => {
+  // spec/app/admin/operators.md, "Operator roles"; spec/app/admin/operators.md, "Only an operator can grant access"
+  it("keeps the last administrator and withholds registry state after a permitted demotion", async () => {
     const handler = makeApp();
-    const changed = await postMachine(handler, "admin", { type: "grant", wallet: walletAdm, role: "Support", at: 1 }, tokenAdm);
+    const demote = () => postMachine(handler, "admin", { type: "grant", wallet: walletAdm, role: "Support", at: 1 }, tokenAdm);
+    const refused = await demote();
+    const added = await postMachine(handler, "admin", { type: "grant", wallet: walletFin, role: "Admin", at: 1 }, tokenAdm);
+    const changed = await demote();
     const body = await changed.json() as { ok?: boolean; state?: unknown };
-    expect({ status: changed.status, ok: body.ok, hasState: "state" in body }).toEqual({ status: 200, ok: true, hasState: false });
+    expect({ refused: refused.status, added: added.status, status: changed.status, ok: body.ok, hasState: "state" in body }).toEqual({
+      refused: 409, added: 200, status: 200, ok: true, hasState: false,
+    });
   });
 
   // spec/app/admin/index.md, "Accounts are registered once"; spec/app/admin/index.md, "Every admin change checks the sender"
@@ -1390,6 +1402,32 @@ describe("row-level access", () => {
     return withDeadline(reading, ms, "timeout").then(outcome => ({ outcome, text: collected.join("") }));
   }
 
+  // spec/app/admin/operators.md, "Operator roles"
+  it("shows a finance operator their roster role in the operator stream", async () => {
+    const handler = makeApp();
+    const response = await get(handler, "/api/machines/stream", tokenFin);
+    expect(response.status).toBe(200);
+    if (!response.body) throw new Error("Expected the operator machine stream");
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let text = "";
+    try {
+      for (let index = 0; index < 8 && !text.includes('"machine":"admin"'); index += 1) {
+        const next = await withDeadline(() => reader.read(), 5000, undefined);
+        if (!next || next.done) break;
+        text += decoder.decode(next.value, { stream: true });
+      }
+      const line = text.split("\n\n").find((frame) => frame.includes('"machine":"admin"'));
+      expect({
+        found: line !== undefined,
+        financeListed: line?.includes(walletFin) ?? false,
+        customerHidden: line?.includes(walletA) ?? true,
+      }).toEqual({ found: true, financeListed: true, customerHidden: false });
+    } finally {
+      await reader.cancel();
+    }
+  });
+
   // spec/app/admin/operators.md, "Operator roles"; spec/app/admin/crm.md, "Customer profiles are keyed by wallet"
   it("scopes open machine streams by role and revokes support access live", async () => {
     const handler = makeApp();
@@ -1416,9 +1454,9 @@ describe("row-level access", () => {
     }));
     const decoder = new TextDecoder();
     let remaining = "";
-    const snapshots = async () => {
+    const snapshots = async (count = 3) => {
       const found = new Map<string, unknown>();
-      while (found.size < 3) {
+      while (found.size < count) {
         const next = await reader.read();
         if (next.done) break;
         remaining += decoder.decode(next.value, { stream: true });

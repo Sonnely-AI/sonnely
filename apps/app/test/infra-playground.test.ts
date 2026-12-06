@@ -16,6 +16,7 @@ import * as Crm from "../gen/app__admin__crm.effect.vibe";
 import * as Referrals from "../gen/app__admin__referrals.effect.vibe";
 import * as Teams from "../gen/app__teams.effect.vibe";
 import * as Usage from "../gen/app__usage.effect.vibe";
+import { apiErrorMediaType } from "../src/api-error-format.ts";
 import { consoleApi } from "../src/api/console.vibe";
 import { consumerVideoApi } from "../src/api/consumer/video.vibe";
 import { consumerGalleryApi } from "../src/api/consumer/gallery.vibe";
@@ -923,6 +924,58 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
       audit: [{ operator: anotherWallet, evidence: providerEvidence, held: acceptedPrice, charged: 0 }],
       applied: [audit?.reviews[0]?.reference],
       releasedHeld: [],
+    });
+  });
+
+  // spec/app/billing/index.md, "Story: Record a held-credit decision"
+  it("keeps the provider request visible after releasing a reviewed video", async () => {
+    const provider = stubVideoProvider({
+      result: { status: "succeeded", videoUrl: "https://media.nureta.test.other.test/signed/clip" },
+    });
+    const dir = prepareApp((dir) => {
+      seedPlaygroundCredit(dir);
+      writeFileSync(join(dir, "playground-admin"), JSON.stringify({
+        ...Admin.initial,
+        ops: { roster: [{ wallet: anotherWallet, role: "Admin" }] },
+      }));
+    });
+    const app = openApp(dir, provider.fetch);
+    cleanups.push(() => app.dispose());
+    await confirmVideoAge(app.handler);
+    const ref = crypto.randomUUID();
+    await videoRequest(app.handler, "/jobs", {
+      body: { ref, wallet, prompt: videoPrompt, maxCharge: acceptedPrice },
+    });
+    await expect.poll(async () => videoState.parse(await (await videoRequest(app.handler, "/jobs/" + ref)).json())).toEqual({ ref, stage: "review" });
+    const evidence = "The provider billing report contains no charge for this clip.";
+    const release = await app.handler(playgroundRequest(
+      "/api/admin/consumer-video/review",
+      { session: anotherToken, body: { wallet, ref, evidence } },
+    ));
+    const reviewsPath = "/api/admin/consumer-video/reviews";
+    const restrictedRequest = playgroundRequest(reviewsPath);
+    restrictedRequest.headers.set("accept", apiErrorMediaType);
+    const restricted = await app.handler(restrictedRequest);
+    const response = await app.handler(playgroundRequest(reviewsPath, { session: anotherToken }));
+    const rows = z.object({
+      rows: z.array(z.object({
+        ref: z.string(),
+        upstream: z.string(),
+        stage: z.string(),
+        evidence: z.string().nullable(),
+        applied: z.boolean(),
+      })),
+    }).parse(await response.json()).rows;
+    expect({
+      release: release.status,
+      restricted: [restricted.status, restricted.headers.get("content-type"), await restricted.json() as unknown],
+      response: response.status,
+      row: rows.find((row) => row.ref === ref),
+    }).toEqual({
+      release: 200,
+      restricted: [403, apiErrorMediaType, { error: { message: "Administrator access required.", type: "invalid_request_error", param: null, code: null } }],
+      response: 200,
+      row: { ref, upstream: "cgt-20261130-video-test", stage: "failed", evidence, applied: true },
     });
   });
 });
