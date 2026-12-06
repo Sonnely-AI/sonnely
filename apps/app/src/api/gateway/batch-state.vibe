@@ -1,6 +1,6 @@
 // spec/app/gateway/batch.md, "A batch job and its rows"; spec/app/console/batch.md, "The gateway owns row state"
 import { z } from "zod"
-import * as KeyValueStore from "effect/persistence/KeyValueStore"
+import type * as KeyValueStore from "effect/persistence/KeyValueStore"
 import * as Batch from "../../../gen/app__gateway__batch.effect.vibe"
 
 const oldRows = z.array(z.object({
