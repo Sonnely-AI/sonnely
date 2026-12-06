@@ -18,9 +18,9 @@ import type { ChatComposer, MediaComposerTool } from "./composer-tool.ts";
 
 function useDocsTool() {
   const [query, setQuery] = useState("");
-  const exactPath = "/docs/" + query.toLowerCase();
+  const exactSlug = query.toLowerCase();
   const results = searchDocs(query).results
-    .toSorted((left, right) => Number(right.url === exactPath) - Number(left.url === exactPath))
+    .toSorted((left, right) => Number(right.slug === exactSlug) - Number(left.slug === exactSlug))
     .slice(0, 3);
   const tool: MediaComposerTool = {
     actionLabel: "Search docs",
@@ -40,8 +40,8 @@ function useDocsTool() {
         <p className="wrap-anywhere text-muted-foreground">{query}</p>
         {results.length ? (
           <ul className="grid gap-0.5">
-            {results.map(({ id, url }) => {
-              const { title, description } = docAt(url.slice("/docs/".length) || "index");
+            {results.map(({ id, slug, url }) => {
+              const { title, description } = docAt(slug);
               return (
                 <li key={id}>
                   <a href={url} className="grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 rounded-md px-1.5 py-1 leading-tight hover:bg-accent md:min-h-9 pointer-coarse:min-h-11">

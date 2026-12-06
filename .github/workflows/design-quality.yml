@@ -27,6 +27,72 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Audit production dependencies
+        run: pnpm audit --prod
+      - name: Resolve the pinned Quint evaluator
+        id: quint-evaluator
+        shell: bash
+        run: |
+          set -euo pipefail
+          read -r version asset executable < <(node -p '
+            const { createRequire } = require("node:module");
+            const { dirname, resolve } = require("node:path");
+            const requireVibestack = createRequire(require.resolve("vibestack/package.json"));
+            const manifest = requireVibestack.resolve("@informalsystems/quint/package.json");
+            const manager = resolve(dirname(manifest), "dist/src/rust/binaryManager.js");
+            const version = requireVibestack(manager).QUINT_EVALUATOR_VERSION;
+            const assets = {
+              "linux-x64": ["quint_evaluator-x86_64-unknown-linux-gnu.tar.gz", "quint_evaluator"],
+              "linux-arm64": ["quint_evaluator-aarch64-unknown-linux-gnu.tar.gz", "quint_evaluator"],
+            };
+            const selected = assets[`${process.platform}-${process.arch}`];
+            if (!selected) throw new Error(`Unsupported Quint evaluator platform ${process.platform}-${process.arch}`);
+            process.stdout.write(`${version} ${selected[0]} ${selected[1]}`);
+            "";
+          ')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "asset=$asset" >> "$GITHUB_OUTPUT"
+          echo "executable=$executable" >> "$GITHUB_OUTPUT"
+          echo "path=$HOME/.quint/rust-evaluator-$version" >> "$GITHUB_OUTPUT"
+      - name: Restore the Quint Rust evaluator
+        id: quint-cache
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ${{ steps.quint-evaluator.outputs.path }}
+          key: quint-evaluator-${{ runner.os }}-${{ runner.arch }}-${{ steps.quint-evaluator.outputs.version }}
+      - name: Prime the pinned Quint evaluator
+        shell: bash
+        env:
+          QUINT_ASSET: ${{ steps.quint-evaluator.outputs.asset }}
+          QUINT_EXECUTABLE: ${{ steps.quint-evaluator.outputs.executable }}
+          QUINT_HOME_DIR: ${{ steps.quint-evaluator.outputs.path }}
+          QUINT_VERSION: ${{ steps.quint-evaluator.outputs.version }}
+        run: |
+          set -euo pipefail
+          executable="$QUINT_HOME_DIR/$QUINT_EXECUTABLE"
+          if [ -x "$executable" ]; then exit 0; fi
+          case "$QUINT_VERSION/$QUINT_ASSET" in
+            v0.7.1/quint_evaluator-x86_64-unknown-linux-gnu.tar.gz)
+              sha256=ce0502bdef65dc26c242a9e56379a9bb26de6f3db38f0e3989339d46a542f5eb
+              ;;
+            v0.7.1/quint_evaluator-aarch64-unknown-linux-gnu.tar.gz)
+              sha256=706819d56eb2153a12b7d3c07b5060917cf5f4431bf5069f998f9ff1e97c4388
+              ;;
+            *)
+              echo "No pinned SHA256 is recorded for $QUINT_VERSION/$QUINT_ASSET" >&2
+              exit 1
+              ;;
+          esac
+          archive=$(mktemp)
+          staged=$(mktemp -d)
+          url="https://github.com/quint-co/quint/releases/download/evaluator/$QUINT_VERSION/$QUINT_ASSET"
+          curl --fail --location --silent --show-error --retry 5 --retry-delay 2 --retry-all-errors --output "$archive" "$url"
+          echo "$sha256  $archive" | sha256sum --check -
+          tar -xzf "$archive" -C "$staged"
+          mkdir -p "$QUINT_HOME_DIR"
+          install -m 755 "$staged/$QUINT_EXECUTABLE" "$executable"
+          rm -f "$archive"
+          rm -rf "$staged"
       - name: Check design tokens
         run: pnpm -C packages/design-system check
       - name: Check generated UI stories
@@ -63,3 +129,23 @@ jobs:
           exit 1
       - name: Verify
         run: pnpm verify
+
+  secrets:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Scan changed commits for secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=8.30.1
+          archive=/tmp/gitleaks.tar.gz
+          curl -fsSLo "$archive" "https://github.com/gitleaks/gitleaks/releases/download/v${version}/gitleaks_${version}_linux_x64.tar.gz"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $archive" | sha256sum -c -
+          tar -xzf "$archive" -C /tmp gitleaks
+          git fetch --no-tags origin "$GITHUB_BASE_REF"
+          /tmp/gitleaks git --redact --no-banner --log-opts="origin/$GITHUB_BASE_REF..HEAD" .

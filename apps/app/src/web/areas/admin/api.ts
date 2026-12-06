@@ -23,8 +23,9 @@ const ProviderCosts = z.object({
 });
 const HeldCreditQueue = z.object({
   held: z.array(z.object({
-    id: z.string(), wallet: z.string(), model: z.string(), created: z.number(),
+    id: z.string(), wallet: z.string(), model: z.string().optional(), created: z.number(),
     cost: z.number(), status: z.enum(["pending", "unreported"]), providerRequest: z.string().optional(),
+    kind: z.enum(["usage", "video"]), videoRef: z.string().optional(),
   })),
   recent: z.array(z.object({
     id: z.string(), usage: z.string(), admin: z.string(), created: z.number(),
@@ -544,4 +545,8 @@ export async function resetCustomerSessions(account: string) {
 
 export async function resolveHeldCredit(review: { id: string; resolution: "release" | "settle"; charged: number; evidence: string }) {
   await postAdminRequest("/api/admin/held-credit", review, "The review could not be applied.");
+}
+
+export async function releaseReviewedVideo(review: { wallet: string; ref: string; evidence: string }) {
+  await postAdminRequest("/api/admin/consumer-video/review", review, "The video review could not be applied.");
 }

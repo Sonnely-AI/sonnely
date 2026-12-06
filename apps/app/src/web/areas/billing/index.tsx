@@ -366,7 +366,7 @@ type PaymentHistoryProps = Pick<
 
 const captionClass = "text-sm text-muted-foreground";
 const sectionTitleClass = "text-base font-semibold";
-const linkClass = "inline-flex w-fit items-center gap-1 text-sm font-medium text-primary hover:underline";
+const linkClass = "inline-flex w-fit items-center gap-1 text-sm font-medium text-ring hover:underline";
 const checkoutClass = "grid gap-3 rounded-md border border-primary/20 bg-primary/5 p-4";
 const alertClass = "bg-secondary";
 const tableHeadCellClass = "px-3 py-2 text-left font-medium whitespace-nowrap";
@@ -891,7 +891,7 @@ function PaymentHistory({
           <div
             data-billing="history-table"
             role="region"
-            aria-labelledby="payment-history"
+            aria-label="Payment history table"
             tabIndex={0}
             className="w-full overflow-x-auto rounded-md border border-border focus-visible:ring-2 focus-visible:ring-ring [@media(width<=720px)]:overflow-visible [@media(width<=720px)]:border-0"
           >

@@ -15,6 +15,7 @@ import * as paymentRpc from "./billing/solana-rpc.vibe"
 import { ReviewLock, billingOperations, resumeHeldReviews, reviewLock } from "./billing/reviews.vibe"
 import { machineRegistration, sessionBoundSse } from "../machines.vibe"
 import { authenticatedSession, authenticatedWallet } from "./session.vibe"
+import { termsAccepted, termsRequiredMessage } from "./terms.vibe"
 
 export error CheckoutUnavailable { reason: string }
 export error PaymentMismatch { reason: string }
@@ -111,6 +112,7 @@ effect function openDeposit() {
   const input = raw as { wallet?: unknown; asset?: unknown; amount?: unknown } | undefined
   const sessionWallet = try authenticatedWallet()
   if (sessionWallet == "") return try reply({ ok: false, error: "sign in required" }, 401)
+  if (!(try termsAccepted(sessionWallet))) return try reply({ ok: false, error: termsRequiredMessage }, 403)
   const wallet = sessionWallet
   const amount = typeof input?.amount == "number" ? input.amount : 0
   const asset = input?.asset == "SOL" ? "SOL" : input?.asset == "USDC" ? "USDC" : ""
@@ -155,6 +157,7 @@ effect function prepareDeposit() {
   const input = raw as { reference?: unknown; version?: unknown } | undefined
   const sessionWallet = try authenticatedWallet()
   if (sessionWallet == "") return try reply({ ok: false, error: "sign in required" }, 401)
+  if (!(try termsAccepted(sessionWallet))) return try reply({ ok: false, error: termsRequiredMessage }, 403)
   const reference = typeof input?.reference == "string" ? input.reference : ""
   const version = input?.version === 0 ? 0 : input?.version === 1 ? 1 : undefined
   if (reference == "" || version == undefined) {
@@ -231,6 +234,7 @@ effect function confirmDeposit() {
   const input = raw as { reference?: unknown; signature?: unknown } | undefined
   const sessionWallet = try authenticatedWallet()
   if (sessionWallet == "") return try reply({ ok: false, error: "sign in required" }, 401)
+  if (!(try termsAccepted(sessionWallet))) return try reply({ ok: false, error: termsRequiredMessage }, 403)
   const reference = typeof input?.reference == "string" ? input.reference : ""
   const signature = typeof input?.signature == "string" ? input.signature : undefined
   if (reference == "") return try reply({ ok: false, error: "A payment reference is required." }, 400)
@@ -308,6 +312,7 @@ effect function quoteIntent() {
   const input = raw as { asset?: unknown; amount?: unknown; refundTo?: unknown; prepare?: unknown } | undefined
   const sessionWallet = try authenticatedWallet()
   if (sessionWallet == "") return try reply({ error: "sign in required" }, 401)
+  if (!(try termsAccepted(sessionWallet))) return try reply({ error: termsRequiredMessage }, 403)
   const asset = typeof input?.asset == "string" ? input.asset : ""
   const amount = typeof input?.amount == "string" ? input.amount : ""
   const refundTo = typeof input?.refundTo == "string" ? input.refundTo : undefined

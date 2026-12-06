@@ -10,11 +10,10 @@ machine records the authorization snapshot, what was served, and how it ended.
 ### The endpoints and the model registry
 
 The [model catalog](../models.md) owns the endpoint/model pairs; batch uses
-the chat route. Video generation is the deliberate exception: its model ids
-are fixed by the asynchronous video contract and its price is the live
-provider quote plus markup, not a static token-catalog rate. This machine
-preserves the endpoint tags in its stored requests and refuses any other
-pair outside the catalog.
+the chat route. `endpointPath` names the public route a request log shows,
+including `batch/chat` and `videos/generations`. Video generation uses models
+from the asynchronous video contract and a live provider quote plus markup.
+Other endpoint and model pairs must appear in the model catalog.
 
 ```quint
 import models as Models from "../models"
@@ -42,6 +41,25 @@ pure def catalogEndpoint(endpoint: Endpoint): Models::Endpoint =
   | ConvertFile => Models::ConvertFile
   | Realtime => Models::Realtime
   | VideoGenerations => Models::VideoGenerations
+  }
+
+pure def endpointPath(endpoint: Endpoint): str =
+  match endpoint {
+  | ChatCompletions => "chat/completions"
+  | BatchChatCompletions => "batch/chat"
+  | Embeddings => "embeddings"
+  | Rerank => "rerank"
+  | ResponsesApi => "responses"
+  | Redact => "redact"
+  | Systemone => "systemone"
+  | ImageGenerations => "images/generations"
+  | ImageEdits => "images/edits"
+  | AudioSpeech => "audio/speech"
+  | AudioTranscriptions => "audio/transcriptions"
+  | AudioTranslations => "audio/translations"
+  | ConvertFile => "convert/file"
+  | Realtime => "realtime"
+  | VideoGenerations => "videos/generations"
   }
 
 pure def registered(endpoint: Endpoint, model: str): bool =
