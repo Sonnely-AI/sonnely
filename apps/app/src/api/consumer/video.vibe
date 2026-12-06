@@ -2,7 +2,6 @@
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import { FetchHttpClient, HttpClient } from "effect/http"
 import * as Admin from "../../../gen/app__admin.effect.vibe"
-import * as Crm from "../../../gen/app__admin__crm.effect.vibe"
 import * as Ledger from "../../../gen/app__billing__ledger.effect.vibe"
 import * as Operations from "../../../gen/app__billing.effect.vibe"
 import * as Video from "../../../gen/app__gateway.effect.vibe"
@@ -13,6 +12,7 @@ import { validWallet } from "../session/signin.ts"
 import { keepGalleryVideo, sweepGallery } from "./gallery-store.vibe"
 import * as Age from "./video-age.vibe"
 import * as Provider from "./video-provider.vibe"
+import { termsAccepted } from "../terms.vibe"
 
 const jobPath = "/api/consumer/video/jobs"
 const jobPrefix = "consumer-video/job/"
@@ -99,12 +99,6 @@ effect function mayOrder(wallet: string) {
   const admin = try Admin.Machine
   const registry = try admin.get()
   return !registry.records.some((entry) => entry.id == wallet && entry.status == "Suspended")
-}
-
-effect function acceptedTerms(wallet: string) {
-  const crm = try Crm.Machine
-  const { profiles } = try crm.get()
-  return profiles.some((profile) => profile.wallet == wallet && profile.termsVersion == Crm.termsVersion && profile.termsAcceptedAt > 0)
 }
 
 effect function livePrice(selection: Provider.VideoSelection) {
@@ -255,7 +249,7 @@ effect function submit(locks: Set<string>, backend: Provider.VideoBackend | unde
       const existing = try machine.get()
       if (existing.tag == "VideoStarted") return try reply(projection(existing))
       if (!(try mayOrder(wallet))) return try reply({ error: "Video generation is disabled for this account." }, 403)
-      if (!(try acceptedTerms(wallet))) return try reply({ error: "Accept the current terms before generating a video." }, 403)
+      if (!(try termsAccepted(wallet))) return try reply({ error: "Accept the current terms before generating a video." }, 403)
       const model = Provider.resolveVideoModel(parsed.model)
       if (model == undefined) return try reply({ error: "Choose an available video model." }, 400)
       const selection = { model, seconds }
@@ -265,7 +259,7 @@ effect function submit(locks: Set<string>, backend: Provider.VideoBackend | unde
       if (price > parsed.maxCharge) return try reply({ error: "The price changed. Review the new quote." }, 409)
       if ((try authenticatedWallet()) != wallet) return try reply({ error: "Your wallet session changed. Review the quote again." }, 409)
       if (!(try Age.confirmedVideoAge(wallet))) return try ageRequired()
-      if (!(try mayOrder(wallet)) || !(try acceptedTerms(wallet))) {
+      if (!(try mayOrder(wallet)) || !(try termsAccepted(wallet))) {
         return try reply({ error: "Video generation is disabled for this account." }, 403)
       }
       const ledger = try Ledger.Machine
