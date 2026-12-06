@@ -95,6 +95,23 @@ pure val videoGenerationModels: Set[str] = Set("seahorse-480p", "seahorse-720p",
 pure def videoGenerationModel(model: str): bool = videoGenerationModels.contains(model)
 ```
 
+### Only the originating workspace key can retrieve a public video
+
+A public video's stored grant binds the wallet, key identifier and project
+when the API admits its submission. Polling and media require an active
+inference key matching all three. Browser jobs have no public grant and
+stay in their own job namespace. The first admitted submission binds the
+normalized model, length, prompt and ceiling to its idempotency key through
+a fingerprint; a retry only projects the original job when that fingerprint
+matches. The job stores no raw prompt for the public API.
+
+```quint
+type PublicVideoOwner = { wallet: str, keyId: str, project: str }
+
+pure def publicVideoOwnedBy(owner: PublicVideoOwner, presented: PublicVideoOwner): bool =
+  presented.wallet != "" and presented.keyId != "" and owner == presented
+```
+
 ### A video job begins empty and keeps only submission and delivery metadata
 
 One machine owns one durable job reference. Its terms bind the reference,

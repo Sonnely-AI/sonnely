@@ -726,8 +726,8 @@ const videoQuote = {
   },
   required: ["object", "model", "seconds", "max_cost_microusd"],
 };
-const videoIdParameter = {
-  name: "id",
+const videoRefParameter = {
+  name: "ref",
   in: "path",
   required: true,
   schema: { type: "string", pattern: "^vid_[a-f0-9]{32}$" },
@@ -737,7 +737,7 @@ const videoErrors = {
   "401": errorResponse("The bearer key is missing, revoked or expired."),
   "402": errorResponse("The key, project or balance budget would be exceeded."),
   "403": errorResponse("Current terms or wallet age confirmation is required."),
-  "404": errorResponse("The generation does not belong to this workspace or no longer exists."),
+  "404": errorResponse("The originating active inference key is required, or the generation no longer exists."),
   "409": errorResponse("The current price exceeds max_cost_microusd, or the Idempotency-Key names a different generation."),
   "415": errorResponse("Send application/json."),
   "503": errorResponse("Video generation is unavailable."),
@@ -875,28 +875,28 @@ export const openApiDocument = {
         },
       },
     },
-    "/api/sonnely/v1/videos/generations/{id}": {
+    "/api/sonnely/v1/videos/generations/{ref}": {
       get: {
         summary: "Read the current asynchronous video generation state.",
         security: specializedSecurity,
-        parameters: [videoIdParameter],
+        parameters: [videoRefParameter],
         responses: {
           "200": { description: "The generation projection.", content: jsonContent({ $ref: "#/components/schemas/VideoGeneration" }) },
           "401": errorResponse("The bearer key is missing, revoked or expired."),
-          "404": errorResponse("The generation does not belong to this workspace or no longer exists."),
+          "404": errorResponse("The originating active inference key is required, or the generation no longer exists."),
         },
       },
     },
-    "/api/sonnely/v1/videos/generations/{id}/media": {
+    "/api/sonnely/v1/videos/generations/{ref}/media": {
       get: {
         summary: "Download a ready video artifact with HTTP range support.",
         security: specializedSecurity,
-        parameters: [videoIdParameter],
+        parameters: [videoRefParameter],
         responses: {
           "200": { description: "The complete MP4 artifact.", content: { "video/mp4": { schema: { type: "string", format: "binary" } } } },
           "206": { description: "The requested byte range of the MP4 artifact.", content: { "video/mp4": { schema: { type: "string", format: "binary" } } } },
           "401": errorResponse("The bearer key is missing, revoked or expired."),
-          "404": errorResponse("The generation is not ready, does not belong to this workspace, or its media expired."),
+          "404": errorResponse("The generation is not ready, requires a different originating key, or its media expired."),
           "416": errorResponse("The requested byte range is unavailable."),
         },
       },

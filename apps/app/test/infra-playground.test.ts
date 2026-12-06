@@ -930,6 +930,7 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
 
 const publicVideoPath = "/api/sonnely/v1/videos/generations";
 const publicVideoToken = "playground-public-video-key";
+const secondVideoToken = "playground-second-video-key";
 
 function seedPublicVideoKey(dir: string, balance = fundedBalance) {
   seedPlaygroundCredit(dir);
@@ -940,11 +941,11 @@ function seedPublicVideoKey(dir: string, balance = fundedBalance) {
     }));
   }
   writeFileSync(join(dir, "playground-keys"), JSON.stringify({
-    keys: [{
-      id: "public-video-key",
-      label: "Public video key",
-      prefix: "sonnely_live_video",
-      hash: createHash("sha256").update(publicVideoToken).digest("hex"),
+    keys: [publicVideoToken, secondVideoToken].map((secret, index) => ({
+      id: "public-video-key-" + index,
+      label: "Public video key " + index,
+      prefix: "sonnely_live_video_" + index,
+      hash: createHash("sha256").update(secret).digest("hex"),
       wallet,
       project: "",
       scopes: ["inference"],
@@ -957,7 +958,7 @@ function seedPublicVideoKey(dir: string, balance = fundedBalance) {
       spent: 0,
       dayKey: "",
       daySpent: 0,
-    }],
+    })),
     refundRefs: [],
   }));
 }
@@ -1051,6 +1052,14 @@ describe('bearer video generation (spec/app/gateway/index.md, "Story: Generate a
     const replay = await publicVideoRequest(app.handler, "", { body, idempotencyKey: "public-video-journey" });
     const replayed = await replay.json() as { id: string; status: string };
     expect([submitted.status, created.status, replay.status, replayed.id, replayed.status]).toEqual([202, "pending", 202, created.id, "pending"]);
+    const conflict = await publicVideoRequest(app.handler, "", {
+      body: { ...body, max_cost_microusd: body.max_cost_microusd + 1 },
+      idempotencyKey: "public-video-journey",
+    });
+    expect(conflict.status).toBe(409);
+    expect(provider.calls.filter(({ method }) => method === "POST")).toHaveLength(1);
+    const foreign = await publicVideoRequest(app.handler, "/" + created.id, { bearer: secondVideoToken });
+    expect(foreign.status).toBe(404);
     const pending = await publicVideoRequest(app.handler, "/" + created.id);
     expect([pending.status, (await pending.json() as { status: string }).status]).toEqual([200, "pending"]);
     provider.deliver();
@@ -1063,6 +1072,8 @@ describe('bearer video generation (spec/app/gateway/index.md, "Story: Generate a
     expect(readyBody?.charge_microusd).toBe(selectedClip.charge);
     const media = await publicVideoRequest(app.handler, "/" + created.id + "/media");
     const range = await publicVideoRequest(app.handler, "/" + created.id + "/media", { range: "bytes=4-7" });
+    const unauthorizedMedia = await publicVideoRequest(app.handler, "/" + created.id + "/media", { bearer: secondVideoToken });
+    expect(unauthorizedMedia.status).toBe(404);
     const usage = Usage.parseState(JSON.parse(readFileSync(join(dir, "playground-usage"), "utf8")));
     const keys = WorkspaceKeys.parseState(JSON.parse(readFileSync(join(dir, "playground-keys"), "utf8")));
     const row = usage?.rows.find(({ id }) => id === created.id);
