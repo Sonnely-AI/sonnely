@@ -10,6 +10,7 @@ import * as Teams from "../../gen/app__teams.effect.vibe"
 import * as Admin from "../../gen/app__admin.effect.vibe"
 import * as Referrals from "../../gen/app__admin__referrals.effect.vibe"
 import { authenticatedWallet } from "./session.vibe"
+import { bearerTokenHash } from "./credentials.ts"
 import { Fleet } from "../fleet.vibe"
 import { listedOperator, operatorBoundSse } from "../machines.vibe"
 import { galleryHistoryOn, keepGalleryImage } from "./consumer/gallery-store.vibe"
@@ -20,15 +21,12 @@ import { chatStream } from "./gateway/chat-stream.vibe"
 import { bindNearBillingId } from "./billing/reconciliation.vibe"
 
 module node {
-  import { createHash, randomUUID } from "node:crypto"
-  export function hashToken(token: string) {
-    return createHash("sha256").update(token).digest("hex")
-  }
+  import { randomUUID } from "node:crypto"
   export function newRef() {
     return randomUUID()
   }
 }
-import { hashToken, newRef } from node
+import { newRef } from node
 
 export { newRef }
 
@@ -51,7 +49,7 @@ effect function refusalReply(refused: { error: unknown; status: number }, ref: s
 
 function bearerId(request: { headers: Record<string, string | undefined> }): string {
   const auth = request.headers["authorization"] ?? ""
-  return auth.startsWith("Bearer ") ? hashToken(auth.slice(7)) : ""
+  return auth.startsWith("Bearer ") ? bearerTokenHash(auth.slice(7)) : ""
 }
 
 // spec/app/admin/index.md, "Only an active account can be suspended"
