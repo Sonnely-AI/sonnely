@@ -4,6 +4,7 @@ import type { LucideIcon } from "lucide-react";
 import { Code2, CreditCard, Handshake, MessageSquare } from "lucide-react";
 import { Button, Input, Textarea } from "@repo/ui";
 import { useRemote } from "../../remote.ts";
+import { supportTicketHref } from "../../routes.ts";
 import { useSession } from "../../session.ts";
 import { useBillingCluster, WalletControl } from "../console/wallet.tsx";
 
@@ -105,6 +106,7 @@ export interface SupportRequestController {
 
 const emptyDrafts: Record<ContactTopicId, string> = { workspace: "", billing: "", partnership: "", feedback: "" };
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const feedbackActionClass = "inline-flex items-center min-h-[33px] p-[6px_10px] border border-border rounded-control bg-card text-foreground text-[12px] font-650 no-underline cursor-pointer hover:bg-secondary";
 
 function destinationFor(topicId: ContactTopicId) {
   return contactDestinations.find((item) => item.id === topicId) ?? contactDestinations[0];
@@ -345,8 +347,8 @@ export function SupportFeedback({ submission, emailFallback, onRetry, remoteErro
         <p>{submission.message}</p>
         <small>Nothing was lost. The message above is still editable.</small>
         <div className="flex gap-2 mt-2.5" data-contact="error-actions">
-          <Button variant="ghost" size="auto" className={"inline-flex items-center min-h-[33px] p-[6px_10px] border border-border rounded-control bg-card text-foreground text-[12px] font-650 no-underline cursor-pointer hover:bg-secondary"} type="button" data-contact="error-action" onClick={() => void onRetry()}>Try again</Button>
-          <a className={"inline-flex items-center min-h-[33px] p-[6px_10px] border border-border rounded-control bg-card text-foreground text-[12px] font-650 no-underline cursor-pointer hover:bg-secondary"} data-contact="error-action" href={emailFallback}>Email instead</a>
+          <Button variant="ghost" size="auto" className={feedbackActionClass} type="button" data-contact="error-action" onClick={() => void onRetry()}>Try again</Button>
+          <a className={feedbackActionClass} data-contact="error-action" href={emailFallback}>Email instead</a>
         </div>
       </div>
     );
@@ -355,8 +357,11 @@ export function SupportFeedback({ submission, emailFallback, onRetry, remoteErro
     return (
       <div className={"grid gap-[9px] p-3.5 border border-ok/34 rounded-sm bg-ok/8 wrap-anywhere [&_h3]:text-ok [&_h3]:text-[14px] [&_h3]:font-650 [&_h3]:tracking-label-tight [&_p]:text-muted-foreground [&_p]:text-[13px] [&_p]:leading-[1.5]"} role="status" data-contact="confirmation">
         <h3>Request received</h3>
-        <p>Save this reference. The team can use it to find the thread when you write again.</p>
+        <p>Follow replies in Support, or quote this reference if you write by email.</p>
         <code className={"inline-flex w-fit max-w-full p-[5px_9px] border border-border rounded-compact bg-background text-foreground font-mono text-[11px] wrap-anywhere"} data-contact="reference">{submission.reference}</code>
+        <div className="flex gap-2" data-contact="confirmation-actions">
+          <a className={feedbackActionClass} data-contact="confirmation-action" href={supportTicketHref(submission.reference)}>Open your request</a>
+        </div>
       </div>
     );
   }
