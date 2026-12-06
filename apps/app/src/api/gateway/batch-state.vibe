@@ -25,11 +25,11 @@ const storedBatch = z.object({ version: z.literal(2), batch: z.unknown() })
 
 function importedJob(job: {
   id: string; filename: string; createdAt: number; lastSentAt: number; inFlight: string; rows: z.infer<typeof oldRows>
-}): Batch.Batch {
+}, origin: Batch.Origin): Batch.Batch {
   return { tag: "Running", job: {
     ...job,
     attempt: job.inFlight == "" ? "" : "legacy",
-    legacy: true,
+    origin,
     rows: job.rows.map((row) => ({ ...row, reference: "" })),
   } }
 }
@@ -42,7 +42,7 @@ effect function importOldBatch(kv: KeyValueStore.KeyValueStore, wallet: string, 
   if (found != undefined) {
     const previous = try orDie(Effect.try(() => oldGatewayState.safeParse(found)))
     if (!previous.success) return try die(new Batch.NotAState({ input: found }))
-    if (previous.data.tag == "Running") return importedJob(previous.data.job)
+    if (previous.data.tag == "Running") return importedJob(previous.data.job, "LegacyGateway")
   }
   const saved = try orDie(kv.get("console__batch:" + wallet))
   if (saved == undefined) return Batch.initial
@@ -52,7 +52,7 @@ effect function importOldBatch(kv: KeyValueStore.KeyValueStore, wallet: string, 
   if (previous.data.tag == "Idle") return Batch.initial
   const { id, filename, rows } = previous.data
   const inFlight = rows.find((row) => row.status == "Sending")?.customId ?? ""
-  return importedJob({ id, filename, rows, inFlight, createdAt: 0, lastSentAt: -1 })
+  return importedJob({ id, filename, rows, inFlight, createdAt: 0, lastSentAt: -1 }, "LegacyConsole")
 }
 
 export effect function buildGatewayBatch(kv: KeyValueStore.KeyValueStore, key: string, wallet: string) {

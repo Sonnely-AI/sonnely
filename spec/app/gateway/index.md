@@ -3,8 +3,9 @@
 The OpenAI-compatible inference API and its metering. The public surface
 lives under `/api/sonnely/v1`: chat completions (JSON and streamed SSE),
 embeddings, rerank, responses, redact, systemone, image generations and
-edits, audio speech, transcriptions and translations, file conversion, the
-model catalog, provider inventory and the authenticated key's status. A
+edits, audio speech, transcriptions and translations, file conversion,
+asynchronous video generation, the model catalog, provider inventory and the
+authenticated key's status. A
 resumable batch sends its rows through `/api/sonnely/batch/chat`, and the
 retired `/api/v1` answers `410`.
 
@@ -76,7 +77,11 @@ A single clip can be 5, 8, 10, 12 or 15 seconds long. An omitted length
 means 5 seconds. A quote uses the provider's exact price for the selected
 model and length. Changing either requires a new quote and agreement.
 Submission uses the agreed selection for both its live price check and the
-provider request.
+provider request. The bearer API exposes the same selection and asynchronous
+job truth to workspace inference keys; it does not present generation as a
+synchronous completion. Its reserved usage is not an orphaned synchronous
+request while the asynchronous job is still submitting, queued, or under
+review; terminal provider evidence or held-credit review resolves it.
 
 ```quint
 pure val defaultVideoClipLength: int = 5
@@ -84,6 +89,30 @@ pure val videoClipLengths: List[int] = List(defaultVideoClipLength, 8, 10, 12, 1
 
 pure def videoClipLengthAllowed(seconds: int): bool =
   videoClipLengths.select((offered) => offered == seconds).length() > 0
+
+pure val videoGenerationModels: Set[str] = Set("seahorse-480p", "seahorse-720p", "seahorse-1080p")
+
+pure def videoGenerationModel(model: str): bool = videoGenerationModels.contains(model)
+```
+
+### Only the originating workspace key can retrieve a public video
+
+A public video's stored grant binds the wallet, key identifier and project
+when the API admits its submission. Polling and media require an active
+inference key matching all three. Browser jobs have no public grant and
+stay in their own job namespace. The first admitted submission binds the
+normalized model, length, prompt and ceiling to its idempotency key through
+a fingerprint; a retry only projects the original job when that fingerprint
+matches. The job stores no raw prompt for the public API.
+
+```quint
+type PublicVideoOwner = { wallet: str, keyId: str, project: str }
+
+pure def publicVideoOwnedBy(owner: PublicVideoOwner, presented: PublicVideoOwner): bool =
+  presented.wallet != "" and presented.keyId != "" and owner == presented
+
+pure def publicVideoSameRequest(savedFingerprint: str, presentedFingerprint: str): bool =
+  savedFingerprint != "" and savedFingerprint == presentedFingerprint
 ```
 
 ### A video job begins empty and keeps only submission and delivery metadata

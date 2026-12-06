@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { docsApi } from "../src/api/docs.vibe";
 import { apiEndpoints } from "../gen/app__docs.ts";
-import { batchEndpointRoutes, inferenceEndpointRoutes } from "../gen/app__keys.ts";
+import { batchEndpointRoutes, inferenceEndpointRoutes, usageEndpointRoutes } from "../gen/app__keys.ts";
 import {
   browserRouteReferences,
   duplicateInventoryRoutes,
@@ -58,6 +58,19 @@ describe("GET /api/openapi", () => {
           } } } } },
         },
       });
+      const sizeSchema = z.object({ type: z.literal("string"), pattern: z.string() });
+      const imageRequest = (mediaType: string) => z.object({
+        post: z.object({
+          requestBody: z.object({
+            content: z.record(z.string(), z.object({ schema: z.object({ properties: z.object({ size: sizeSchema }) }) })),
+          }),
+        }),
+      }).transform((route) => new RegExp(route.post.requestBody.content[mediaType].schema.properties.size.pattern));
+      const generatedSize = imageRequest("application/json").parse(document.paths["/api/sonnely/v1/images/generations"]);
+      const editedSize = imageRequest("multipart/form-data").parse(document.paths["/api/sonnely/v1/images/edits"]);
+      expect(["64x2048", "768x1152", "100x100", "64x2049", "512x512\n"].map((size) =>
+        [generatedSize.test(size), editedSize.test(size)],
+      )).toEqual([[true, true], [true, true], [false, false], [false, false], [false, false]]);
       expect(document.components.schemas).toHaveProperty("ChatCompletionRequest");
       const message = z.object({
         oneOf: z.array(z.object({
@@ -83,12 +96,17 @@ describe("GET /api/openapi", () => {
       });
       expect(document.components.schemas.KeyStatus).toHaveProperty("properties.data.required",
         expect.arrayContaining(["name", "expires_at_ms", "daily", "lifetime"]));
+      expect(document.components.schemas.UsageRow).toHaveProperty("properties.provider.enum",
+        expect.arrayContaining(["near-ai", "phala", "tinfoil", "nureta"]));
+      expect(document.components.schemas.VideoGeneration).toHaveProperty("required",
+        expect.arrayContaining(["model", "seconds", "poll_url"]));
 
       const methods = new Set(["get", "post", "put", "patch", "delete"]);
+      const pathTemplate = (path: string) => path.replace(/\{([^}]+)\}/g, ":$1");
       const documentedRoutes = Object.entries(document.paths).flatMap(([path, operations]) =>
         Object.keys(operations)
           .filter((method) => methods.has(method))
-          .map((method) => ({ method: method.toUpperCase(), path })),
+          .map((method) => ({ method: method.toUpperCase(), path: pathTemplate(path) })),
       );
       const publicRoutes = routeInventory
         .filter(({ surface }) => surface === "public-api")
@@ -97,21 +115,22 @@ describe("GET /api/openapi", () => {
       expect(documentedRoutes.sort((a, b) => `${a.method} ${a.path}`.localeCompare(`${b.method} ${b.path}`))).toEqual(publicRoutes);
 
       const openApiRows = new Set(documentedRoutes.map(({ method, path }) => `${method} ${path}`));
-      const referenceRows = apiEndpoints.map(({ method, path }) => `${method} /api/sonnely/v1${path}`);
+      const referenceRows = apiEndpoints.map(({ method, path }) => `${method} /api/sonnely/v1${pathTemplate(path)}`);
       expect(new Set(referenceRows).size).toBe(referenceRows.length);
       expect(referenceRows.filter((row) => !openApiRows.has(row))).toEqual([]);
 
       const publicPaths = new Set(routeInventory.filter(({ surface }) => surface === "public-api").map(({ path }) => path));
-      const inferenceRoutes = [...publicPaths]
+      const v1Routes = [...publicPaths]
         .filter((path) => path.startsWith("/api/sonnely/v1/"))
-        .map((path) => path.slice("/api/sonnely/v1/".length))
-        .filter((path) => !["models", "provider-models", "key"].includes(path))
-        .sort();
+        .map((path) => path.slice("/api/sonnely/v1/".length));
+      const usageRoutes = v1Routes.filter((path) => path === "usage" || path.startsWith("usage/"));
+      const inferenceRoutes = v1Routes.filter((path) => !["models", "provider-models", "key", ...usageRoutes].includes(path) && !path.startsWith("videos/generations/"));
       const batchRoutes = [...new Set([...publicPaths]
         .filter((path) => path.startsWith("/api/sonnely/batch"))
         .map((path) => path.slice("/api/sonnely/".length)))].sort();
-      expect(inferenceRoutes).toEqual([...inferenceEndpointRoutes].sort());
+      expect(inferenceRoutes.sort()).toEqual([...inferenceEndpointRoutes].sort());
       expect(batchRoutes).toEqual([...batchEndpointRoutes].sort());
+      expect(usageRoutes.sort()).toEqual([...usageEndpointRoutes].sort());
     } finally {
       await app.dispose();
     }

@@ -1,4 +1,4 @@
-// spec/app/console/batch.md, "Story: Prepare and run a batch"
+// spec/app/console/batch.md, "Story: Resume a batch on this device"
 import { describe, expect, it } from "vitest";
 import { batchRouteCapabilities, preflightBatch, resetInFlight, type BatchRow } from "../src/web/areas/console/batch-data.ts";
 
@@ -35,7 +35,7 @@ const agentBody = {
   max_tokens: 32,
 };
 
-describe("Prepare and run a batch (spec/app/console/batch.md, \"Story: Prepare and run a batch\")", () => {
+describe("Prepare and resume a batch (spec/app/console/batch.md, \"Story: Resume a batch on this device\")", () => {
   it("accepts tool and structured-output rows when the live route advertises them", () => {
     const result = preflightBatch(jsonl(agentBody), capabilities(true, true));
     expect({ issues: result.issueCount, rows: result.rows.length, provider: result.rows[0]?.body.provider.only[0] }).toEqual({ issues: 0, rows: 1, provider: "tinfoil" });

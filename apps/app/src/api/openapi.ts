@@ -1,5 +1,6 @@
 // spec/app/docs/index.md, "Every endpoint the reference lists is documented"
 import { realtimeModelId } from "../../gen/app__gateway.ts";
+import { audioTranslationUploadDescription, imageSizeDescription, imageSizePatternSource, multipartFileLimitLabel, redactTextCharacters } from "./gateway/specialized-contract.ts";
 
 const provider = { type: "string", enum: ["near-ai", "phala", "tinfoil"] };
 
@@ -491,7 +492,7 @@ const batchState = {
             lastSentAt: { type: "integer" },
             inFlight: { type: "string" },
             attempt: { type: "string", description: "Identifies the in-flight send when a row is sending." },
-            legacy: { type: "boolean", description: "Whether prior credential-scoped request references can exist for this job." },
+            origin: { type: "string", enum: ["Current", "LegacyConsole", "LegacyGateway"], description: "Where the stored job was first created." },
             rows: {
               type: "array",
               items: {
@@ -505,7 +506,7 @@ const batchState = {
               },
             },
           },
-          required: ["id", "filename", "createdAt", "lastSentAt", "inFlight", "attempt", "legacy", "rows"],
+          required: ["id", "filename", "createdAt", "lastSentAt", "inFlight", "attempt", "origin", "rows"],
         },
       },
       required: ["tag", "job"],
@@ -565,6 +566,112 @@ const costField = { max_cost_microusd: costCeiling };
 const specializedSecurity = [{ bearerAuth: [] }];
 const batchSecurity = [{ bearerAuth: [] }, { cookieAuth: [] }];
 
+const nullableInteger = { type: ["integer", "null"] };
+
+const ledgerEntry = {
+  type: "object",
+  properties: {
+    kind: { type: "string", enum: ["reserve", "release", "charge", "refund"] },
+    amount_microusd: microUsd,
+  },
+  required: ["kind", "amount_microusd"],
+};
+
+const usageSettlement = {
+  type: "object",
+  description: "Append-only ledger facts for this request reference. held_microusd is reserved minus released; net_charged_microusd is charged minus refunded.",
+  properties: {
+    reserved_microusd: microUsd,
+    released_microusd: microUsd,
+    charged_microusd: microUsd,
+    refunded_microusd: microUsd,
+    net_charged_microusd: microUsd,
+    held_microusd: microUsd,
+    entries: { type: "array", items: ledgerEntry },
+  },
+  required: ["reserved_microusd", "released_microusd", "charged_microusd", "refunded_microusd", "net_charged_microusd", "held_microusd", "entries"],
+};
+
+const usageRow = {
+  type: "object",
+  description: "Metered request metadata visible to the authenticated usage-scoped key. Wallet addresses are never exposed.",
+  properties: {
+    id: { type: "string", description: "The metered request reference or video generation ID." },
+    object: { type: "string", const: "usage_row" },
+    time_ms: { type: "integer" },
+    created_at: { type: "string", format: "date-time" },
+    status: { type: "string", enum: ["complete", "failed", "pending", "unreported"] },
+    model: { type: "string" },
+    provider: { ...provider, enum: [...provider.enum, "nureta"] },
+    key_id: { type: ["string", "null"] },
+    key_name: { type: "string" },
+    project_id: { type: ["string", "null"] },
+    input_tokens: { type: "integer" },
+    cached_input_tokens: nullableInteger,
+    output_tokens: { type: "integer" },
+    cost_microusd: microUsd,
+    provider_duration_ms: nullableInteger,
+    settlement: usageSettlement,
+  },
+  required: ["id", "object", "time_ms", "created_at", "status", "model", "provider", "key_id", "key_name", "project_id", "input_tokens", "cached_input_tokens", "output_tokens", "cost_microusd", "provider_duration_ms", "settlement"],
+};
+
+const usageTotals = {
+  type: "object",
+  description: "Totals for every matching row before pagination. Spend is net ledger charges after refunds. Held credit is outstanding ledger reserves.",
+  properties: {
+    requests: { type: "integer" },
+    input_tokens: { type: "integer" },
+    cached_input_tokens: { type: "integer" },
+    output_tokens: { type: "integer" },
+    spend_microusd: microUsd,
+    held_microusd: microUsd,
+  },
+  required: ["requests", "input_tokens", "cached_input_tokens", "output_tokens", "spend_microusd", "held_microusd"],
+};
+
+const usageWindow = {
+  type: "object",
+  properties: {
+    start_ms: { type: "integer", description: "Inclusive window start in Unix milliseconds. Defaults to 30 days before end_ms." },
+    end_ms: { type: "integer", description: "Exclusive window end in Unix milliseconds. Defaults to the response time." },
+    inclusive_end: { type: "boolean", const: false },
+  },
+  required: ["start_ms", "end_ms", "inclusive_end"],
+};
+
+const usageList = {
+  type: "object",
+  properties: {
+    object: { type: "string", const: "list" },
+    data: { type: "array", items: usageRow },
+    has_more: { type: "boolean" },
+    next_cursor: { type: ["string", "null"] },
+    window: usageWindow,
+    totals: usageTotals,
+  },
+  required: ["object", "data", "has_more", "next_cursor", "window", "totals"],
+};
+
+const usageExportDocument = {
+  type: "object",
+  properties: {
+    object: { type: "string", const: "usage_export" },
+    data: { type: "array", items: usageRow, description: "Every matching row in the complete window; there is no row cap." },
+    window: usageWindow,
+    totals: usageTotals,
+  },
+  required: ["object", "data", "window", "totals"],
+};
+
+const usageParameters = [
+  { name: "start_ms", in: "query", schema: { type: "integer", minimum: 0 }, description: "Inclusive Unix-millisecond window start. Defaults to 30 days before end_ms." },
+  { name: "end_ms", in: "query", schema: { type: "integer", minimum: 0 }, description: "Exclusive Unix-millisecond window end. Defaults to the response time." },
+  { name: "key_id", in: "query", schema: { type: "string" }, description: "Narrow results to one visible key." },
+  { name: "project", in: "query", schema: { type: "string" }, description: "Narrow results to one visible project ID." },
+  { name: "status", in: "query", schema: { type: "string", enum: ["complete", "failed", "pending", "unreported"] } },
+];
+
 const specializedOperation = (summary: string, schema: unknown, response: unknown): Record<string, unknown> => ({
   post: {
     summary,
@@ -619,7 +726,7 @@ const redactInput = {
   type: "object",
   properties: {
     model: { type: "string", description: "Defaults to pii-filter." },
-    text: { type: "string", minLength: 1, maxLength: 32_000 },
+    text: { type: "string", minLength: 1, maxLength: redactTextCharacters },
     ...costField,
   },
   required: ["text"],
@@ -646,12 +753,14 @@ const systemoneInput = {
   additionalProperties: false,
 };
 
+const imageSizeField = { type: "string", pattern: imageSizePatternSource, description: imageSizeDescription };
+
 const imageInput = {
   type: "object",
   properties: {
     model: { type: "string", description: "black-forest-labs/FLUX.2-klein-4B." },
     prompt: { type: "string", minLength: 1, maxLength: 4096 },
-    size: { type: "string", maxLength: 40 },
+    size: imageSizeField,
     n: { type: "integer", const: 1 },
     ...costField,
   },
@@ -682,7 +791,70 @@ const multipartOperation = (summary: string, properties: Record<string, unknown>
   },
 });
 
-const fileField = { type: "string", format: "binary", description: "Up to 2 MB." };
+const fileField = { type: "string", format: "binary", description: `Up to ${multipartFileLimitLabel} per file.` };
+const audioFileField = { ...fileField, description: audioTranslationUploadDescription };
+
+const videoModel = { type: "string", enum: ["seahorse-480p", "seahorse-720p", "seahorse-1080p"], description: "The video generation model. Defaults to seahorse-480p." };
+const videoSeconds = { type: "integer", enum: [5, 8, 10, 12, 15], description: "Clip duration in seconds. Defaults to 5." };
+const videoQuoteInput = {
+  type: "object",
+  properties: { model: videoModel, seconds: videoSeconds },
+  additionalProperties: false,
+};
+const videoGenerationInput = {
+  type: "object",
+  properties: {
+    model: videoModel,
+    seconds: videoSeconds,
+    prompt: { type: "string", minLength: 1, maxLength: 2000 },
+    max_cost_microusd: { ...microUsd, minimum: 1, description: "Required ceiling for the current marked-up generation quote." },
+  },
+  required: ["prompt", "max_cost_microusd"],
+  additionalProperties: false,
+};
+const videoGeneration = {
+  type: "object",
+  properties: {
+    object: { type: "string", const: "video.generation" },
+    id: { type: "string" },
+    status: { type: "string", enum: ["pending", "review", "ready", "failed", "expired"] },
+    model: videoModel,
+    seconds: videoSeconds,
+    created_at: { type: "integer", description: "Creation time in Unix milliseconds." },
+    max_cost_microusd: microUsd,
+    charge_microusd: microUsd,
+    poll_url: { type: "string" },
+    media_url: { type: "string" },
+    expires_at: { type: "integer", description: "Media expiry in Unix milliseconds." },
+  },
+  required: ["object", "id", "status", "created_at", "model", "seconds", "max_cost_microusd", "poll_url"],
+};
+const videoQuote = {
+  type: "object",
+  properties: {
+    object: { type: "string", const: "video.generation.quote" },
+    model: videoModel,
+    seconds: videoSeconds,
+    max_cost_microusd: microUsd,
+  },
+  required: ["object", "model", "seconds", "max_cost_microusd"],
+};
+const videoRefParameter = {
+  name: "ref",
+  in: "path",
+  required: true,
+  schema: { type: "string", pattern: "^vid_[a-f0-9]{32}$" },
+};
+const videoErrors = {
+  "400": errorResponse("The prompt, model, duration, price ceiling, or Idempotency-Key failed validation."),
+  "401": errorResponse("The bearer key is missing, revoked or expired."),
+  "402": errorResponse("The key, project or balance budget would be exceeded."),
+  "403": errorResponse("Current terms or wallet age confirmation is required."),
+  "404": errorResponse("The originating active inference key is required, or the generation no longer exists."),
+  "409": errorResponse("The current price exceeds max_cost_microusd, or the Idempotency-Key names a different generation."),
+  "415": errorResponse("Send application/json."),
+  "503": errorResponse("Video generation is unavailable."),
+} as const;
 
 export const openApiDocument = {
   openapi: "3.1.0",
@@ -709,6 +881,12 @@ export const openApiDocument = {
       ModelList: modelList,
       ProviderModels: providerModels,
       KeyStatus: keyStatus,
+      VideoGenerationInput: videoGenerationInput,
+      VideoGeneration: videoGeneration,
+      VideoQuote: videoQuote,
+      UsageRow: usageRow,
+      UsageList: usageList,
+      UsageExport: usageExportDocument,
       BatchState: batchState,
     },
   },
@@ -738,6 +916,44 @@ export const openApiDocument = {
         responses: {
           "200": { description: "The key status.", content: jsonContent({ $ref: "#/components/schemas/KeyStatus" }) },
           "401": errorResponse("A valid bearer key is required."),
+        },
+      },
+    },
+    "/api/sonnely/v1/usage": {
+      get: {
+        summary: "List metered usage visible to a usage-scoped bearer key.",
+        description: "Requires a key with the usage scope. A project key reads only its project; a workspace key reads rows charged to its wallet plus rows in projects where that wallet is a member. start_ms is inclusive and end_ms is exclusive. Totals cover the complete filtered window before cursor pagination.",
+        security: specializedSecurity,
+        parameters: [
+          ...usageParameters,
+          { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 500, default: 100 } },
+          { name: "cursor", in: "query", schema: { type: "string" }, description: "The next_cursor value from the previous page, with unchanged filters and window." },
+        ],
+        responses: {
+          "200": { description: "One page of usage rows.", content: jsonContent({ $ref: "#/components/schemas/UsageList" }) },
+          "400": errorResponse("The window, status, limit or cursor is invalid."),
+          "401": errorResponse("The bearer key is missing, revoked or expired."),
+          "402": errorResponse("The key does not have the usage scope."),
+          "403": errorResponse("The key owner's API access is suspended."),
+        },
+      },
+    },
+    "/api/sonnely/v1/usage/export": {
+      get: {
+        summary: "Download every visible usage row in a complete reconciliation window.",
+        description: "The same authorization, filters and row shape as GET /api/sonnely/v1/usage, without cursor pagination or an arbitrary row cap. Each row carries its reserve, release, charge and refund ledger facts.",
+        security: specializedSecurity,
+        parameters: usageParameters,
+        responses: {
+          "200": {
+            description: "The complete usage export as a JSON attachment.",
+            content: jsonContent({ $ref: "#/components/schemas/UsageExport" }),
+            headers: { "Content-Disposition": { description: "attachment; filename=sonnely-usage-export-<date>.json", schema: { type: "string" } } },
+          },
+          "400": errorResponse("The window or status is invalid."),
+          "401": errorResponse("The bearer key is missing, revoked or expired."),
+          "402": errorResponse("The key does not have the usage scope."),
+          "403": errorResponse("The key owner's API access is suspended."),
         },
       },
     },
@@ -792,13 +1008,60 @@ export const openApiDocument = {
         },
       },
     },
+    "/api/sonnely/v1/videos/generations/quote": {
+      post: {
+        summary: "Quote the current marked-up price for an asynchronous video generation.",
+        security: specializedSecurity,
+        requestBody: jsonRequest(videoQuoteInput),
+        responses: { "200": jsonSuccess(videoQuote), ...videoErrors },
+      },
+    },
+    "/api/sonnely/v1/videos/generations": {
+      post: {
+        summary: "Create an asynchronous video generation.",
+        description: "The accepted price is reserved immediately. The response is the machine job projection, not a completed video. Poll poll_url until ready, failed, review or expired. Idempotency-Key is required and repeats return the same generation projection.",
+        security: specializedSecurity,
+        parameters: [{ ...idempotencyParameter, required: true, description: "Required. A value unique to this generation; repeating it with the same canonical generation returns the same job." }],
+        requestBody: jsonRequest({ $ref: "#/components/schemas/VideoGenerationInput" }),
+        responses: {
+          "202": { description: "The generation was accepted or already exists.", content: jsonContent({ $ref: "#/components/schemas/VideoGeneration" }) },
+          ...videoErrors,
+        },
+      },
+    },
+    "/api/sonnely/v1/videos/generations/{ref}": {
+      get: {
+        summary: "Read the current asynchronous video generation state.",
+        security: specializedSecurity,
+        parameters: [videoRefParameter],
+        responses: {
+          "200": { description: "The generation projection.", content: jsonContent({ $ref: "#/components/schemas/VideoGeneration" }) },
+          "401": errorResponse("The bearer key is missing, revoked or expired."),
+          "404": errorResponse("The originating active inference key is required, or the generation no longer exists."),
+        },
+      },
+    },
+    "/api/sonnely/v1/videos/generations/{ref}/media": {
+      get: {
+        summary: "Download a ready video artifact with HTTP range support.",
+        security: specializedSecurity,
+        parameters: [videoRefParameter],
+        responses: {
+          "200": { description: "The complete MP4 artifact.", content: { "video/mp4": { schema: { type: "string", format: "binary" } } } },
+          "206": { description: "The requested byte range of the MP4 artifact.", content: { "video/mp4": { schema: { type: "string", format: "binary" } } } },
+          "401": errorResponse("The bearer key is missing, revoked or expired."),
+          "404": errorResponse("The generation is not ready, requires a different originating key, or its media expired."),
+          "416": errorResponse("The requested byte range is unavailable."),
+        },
+      },
+    },
     "/api/sonnely/v1/embeddings": specializedOperation("Create embeddings for one string or an array of strings.", embeddingsInput, embeddingsResponse),
     "/api/sonnely/v1/rerank": specializedOperation("Rank documents against a query.", rerankInput, rerankResponse),
     "/api/sonnely/v1/responses": specializedOperation("Create a single-turn Responses API object.", responsesInput, responsesResponse),
     "/api/sonnely/v1/redact": specializedOperation("Redact sensitive information from text.", redactInput, redactResponse),
     "/api/sonnely/v1/systemone": specializedOperation("Score named noul questions against a decision state.", systemoneInput, systemoneResponse),
     "/api/sonnely/v1/images/generations": specializedOperation("Generate one image from a prompt.", imageInput, imageResponse),
-    "/api/sonnely/v1/images/edits": multipartOperation("Edit an uploaded image with a prompt.", { image: fileField, prompt: { type: "string", minLength: 1, maxLength: 4096 }, ...costField }, ["image", "prompt"], imageResponse),
+    "/api/sonnely/v1/images/edits": multipartOperation("Edit an uploaded image with a prompt.", { image: fileField, prompt: { type: "string", minLength: 1, maxLength: 4096 }, size: imageSizeField, ...costField }, ["image", "prompt"], imageResponse),
     "/api/sonnely/v1/audio/speech": {
       post: {
         summary: "Synthesize speech from text.",
@@ -816,8 +1079,8 @@ export const openApiDocument = {
       },
     },
     "/api/sonnely/v1/audio/transcriptions": multipartOperation("Transcribe an audio file.", { file: fileField, ...costField }, ["file"], transcriptionResponse),
-    "/api/sonnely/v1/audio/translations": multipartOperation("Translate audio into English text.", { file: fileField, ...costField }, ["file"], transcriptionResponse),
-    "/api/sonnely/v1/convert/file": multipartOperation("Convert one PDF into Markdown with OCR for scans.", { files: { ...fileField, description: "One PDF up to 2 MB." }, ...costField }, ["files"], convertResponse),
+    "/api/sonnely/v1/audio/translations": multipartOperation("Translate audio into English text.", { file: audioFileField, ...costField }, ["file"], transcriptionResponse),
+    "/api/sonnely/v1/convert/file": multipartOperation("Convert one PDF into Markdown with OCR for scans.", { files: { ...fileField, description: `One PDF up to ${multipartFileLimitLabel}.` }, ...costField }, ["files"], convertResponse),
     "/api/sonnely/batch": {
       post: {
         summary: "Create the server-owned workspace batch job, replacing any job under a different ID.",

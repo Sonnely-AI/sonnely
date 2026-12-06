@@ -1106,6 +1106,44 @@ describe("row-level access", () => {
     });
   });
 
+  // spec/app/gateway/batch.md, "A row in flight can be interrupted and sent again"
+  it("checks the exact checkpoint of an older gateway batch before dispatching it again", async () => {
+    const oldKey = "batch:" + jobA + ":00";
+    const legacyRef = idempotentRef(walletA, "key-a", oldKey);
+    const { handler, dir } = makeAppWithDir();
+    writeFileSync(join(dir, encodeURIComponent("gateway-batch:" + walletA)), JSON.stringify({
+      tag: "Running", job: { id: jobA, filename: "older.jsonl", createdAt: 1, lastSentAt: 2, inFlight: "row-1",
+        rows: [{ customId: "row-1", status: "Sending" }] },
+    }));
+    writeFileSync(join(dir, "billing-ledger"), JSON.stringify({ balance: 4960, entries: [
+      { wallet: walletA, kind: "Credit", detail: "funded", amount: 5000 },
+      { wallet: walletA, kind: "Reserve", detail: legacyRef, amount: 100 },
+      { wallet: walletA, kind: "Release", detail: legacyRef, amount: 100 },
+      { wallet: walletA, kind: "Charge", detail: legacyRef, amount: 40 },
+    ] }));
+    expect((await acceptTerms(handler, tokenA)).status).toBe(200);
+    const send = (key: string) => handler(new Request("http://localhost/api/sonnely/batch/chat", {
+      method: "POST",
+      headers: { authorization: "Bearer " + apiTokenA, "content-type": "application/json", "x-sonnely-batch-wallet": walletA, "idempotency-key": key },
+      body: JSON.stringify({ model: "deepseek-ai/DeepSeek-V4.1-Flash-1017", messages: [{ role: "user", content: "hello" }] }),
+    }));
+    const ambiguous = await send("batch:" + jobA + ":0");
+    const original = await send(oldKey);
+    const state = await (await batchRead(handler, apiTokenA)).json();
+    const stored = Ledger.parseState(JSON.parse(readFileSync(join(dir, "billing-ledger"), "utf8")));
+    expect({
+      ambiguous: [ambiguous.status, ambiguous.headers.get("x-sonnely-request-id")],
+      original: [original.status, original.headers.get("x-sonnely-request-id")],
+      state,
+      charges: stored?.entries.filter((entry) => entry.kind === "Charge").map((entry) => entry.detail),
+    }).toEqual({
+      ambiguous: [409, null],
+      original: [409, legacyRef],
+      state: expect.objectContaining({ job: expect.objectContaining({ inFlight: "", rows: [expect.objectContaining({ status: "Review", reference: legacyRef })] }) }),
+      charges: [legacyRef],
+    });
+  });
+
   function postMachine(handler: (request: Request) => Promise<Response>, machine: string, body: unknown, token: string, accept = "application/json") {
     return handler(new Request("http://localhost/api/machines/" + machine, {
       method: "POST",

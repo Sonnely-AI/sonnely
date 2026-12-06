@@ -10,9 +10,10 @@ machine records the authorization snapshot, what was served, and how it ended.
 ### The endpoints and the model registry
 
 The [model catalog](../models.md) owns the endpoint/model pairs; batch uses
-the chat route. `endpointPath` names the public route a request log shows;
-batch is `batch/chat`, never `chat/completions`. This machine preserves the
-endpoint tags in its stored requests and refuses any pair outside the catalog.
+the chat route. `endpointPath` names the public route a request log shows,
+including `batch/chat` and `videos/generations`. Video generation uses models
+from the asynchronous video contract and a live provider quote plus markup.
+Other endpoint and model pairs must appear in the model catalog.
 
 ```quint
 import models as Models from "../models"
@@ -21,7 +22,7 @@ import gateway as GatewayContract from "./index"
 type Endpoint =
   | ChatCompletions | BatchChatCompletions | Embeddings | Rerank | ResponsesApi | Redact | Systemone
   | ImageGenerations | ImageEdits | AudioSpeech | AudioTranscriptions
-  | AudioTranslations | ConvertFile | Realtime
+  | AudioTranslations | ConvertFile | Realtime | VideoGenerations
 
 pure def catalogEndpoint(endpoint: Endpoint): Models::Endpoint =
   match endpoint {
@@ -39,6 +40,7 @@ pure def catalogEndpoint(endpoint: Endpoint): Models::Endpoint =
   | AudioTranslations => Models::AudioTranslations
   | ConvertFile => Models::ConvertFile
   | Realtime => Models::Realtime
+  | VideoGenerations => Models::VideoGenerations
   }
 
 pure def endpointPath(endpoint: Endpoint): str =
@@ -57,10 +59,12 @@ pure def endpointPath(endpoint: Endpoint): str =
   | AudioTranslations => "audio/translations"
   | ConvertFile => "convert/file"
   | Realtime => "realtime"
+  | VideoGenerations => "videos/generations"
   }
 
 pure def registered(endpoint: Endpoint, model: str): bool =
-  Models::catalogRegisters(catalogEndpoint(endpoint), model)
+  if (endpoint == VideoGenerations) GatewayContract::videoGenerationModel(model)
+  else Models::catalogRegisters(catalogEndpoint(endpoint), model)
 ```
 
 ### A served request
@@ -102,7 +106,7 @@ pure val keyValues = Set(
   { id: "key_delta", prefix: "sonnely_live_d", status: GatewayContract::Active, spendLimit: 0, spent: 0 }
 )
 
-pure val modelValues = Set("z-ai/glm-5.3-flash", "nomic-embed-text", "pii-filter", "unknown/model")
+pure val modelValues = Set("z-ai/glm-5.3-flash", "nomic-embed-text", "pii-filter", "seahorse-480p", "unknown/model")
 
 pure val tokensValues = Set(1, 2, 5)
 
@@ -118,9 +122,9 @@ pure val costValues = Set(0, 7, 250)
 ### A request opens only for a serving key and a registered model
 
 The shell resolves the bearer credential to the stored key record and
-presents it in the event. An idempotency-keyed retry reuses its reference,
-so a reference already in the ledger is refused — the shell answers that
-with `409` and the original reference.
+presents it in the event. An idempotency-keyed retry reuses its reference.
+The ledger refuses to open that reference twice. A route can answer the
+retry with its saved, authorized result or a `409` with the original reference.
 
 ```quint
 pure def canOpen(g: Gateway, ref: str, key: GatewayContract::ServingKey, endpoint: Endpoint, model: str): bool =

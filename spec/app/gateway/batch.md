@@ -24,9 +24,11 @@ jobs may need their previous credential references checked before sending.
 ```quint
 type RowStatus = Queued | Sending | Interrupted | Succeeded | Failed | Blocked | Review
 
+type Origin = Current | LegacyConsole | LegacyGateway
+
 type BatchRow = { customId: str, status: RowStatus, reference: str }
 
-type Job = { id: str, filename: str, createdAt: int, lastSentAt: int, inFlight: str, attempt: str, legacy: bool, rows: List[BatchRow] }
+type Job = { id: str, filename: str, createdAt: int, lastSentAt: int, inFlight: str, attempt: str, origin: Origin, rows: List[BatchRow] }
 
 type Batch = Empty | Running({ job: Job })
 
@@ -103,7 +105,7 @@ pure def create(b: Batch, id: str, filename: str, customIds: List[str], createdA
     lastSentAt: -1,
     inFlight: "",
     attempt: "",
-    legacy: false,
+    origin: Current,
     rows: rs
   } })
 ```
@@ -156,7 +158,9 @@ restart or disconnected sender, a retry checks the exact prior attempt under
 the server's dispatch lock. A live send stays in flight and a previous
 request with durable effects goes to `Review`. A claim with unresolved
 recovery can be checked again once recovery runs. Only a row whose former
-request has no effects may be sent again.
+request has no effects may be sent again. Old gateway jobs may have used an
+alternate checkpoint spelling. If the server cannot rule out an earlier
+reservation, it asks for the original key or a review before dispatching.
 
 ```quint
 pure def canInterrupt(b: Batch, id: str, customId: str, attempt: str): bool =

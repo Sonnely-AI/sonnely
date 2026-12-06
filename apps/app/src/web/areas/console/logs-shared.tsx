@@ -3,9 +3,9 @@
 import type { LogEntry, LogStatus } from "../../../../gen/app__console__logs.ts";
 import { creditDecimal } from "./bits.tsx";
 
-export const providerIds = ["near-ai", "phala", "tinfoil"] as const;
+export const providerIds = ["near-ai", "phala", "tinfoil", "nureta"] as const;
 export type ProviderId = (typeof providerIds)[number];
-export const providerNames: Record<string, string> = { "near-ai": "NEAR AI", phala: "Phala", tinfoil: "Tinfoil" };
+export const providerNames: Record<string, string> = { "near-ai": "NEAR AI", phala: "Phala", tinfoil: "Tinfoil", nureta: "Nureta" };
 
 export type RequestLogRow = LogEntry & {
   providerStatus?: number;

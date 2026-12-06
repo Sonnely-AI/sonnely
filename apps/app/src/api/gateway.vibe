@@ -82,7 +82,7 @@ export effect function bearerKey(route: string) {
     return { refused: apiRefusal("The key cannot use this endpoint.", 402, "insufficient_quota") }
   }
   if (try suspendedAccount(key.wallet)) {
-    return { refused: apiRefusal("This account's inference access is suspended.", 403, "invalid_request_error") }
+    return { refused: apiRefusal("This account's API access is suspended.", 403) }
   }
   return { key }
 }
@@ -947,6 +947,13 @@ interface BatchDispatch {
   raw: unknown
 }
 
+effect function inferBatchRow(input: BatchDispatch) {
+  const body = chatBody(input.raw)
+  if (body.stream) return try oops("Batch rows must be non-streaming chat completions.", 400)
+  if (!Requests.registered("BatchChatCompletions", body.model)) return try refusalReply(apiRefusal("Choose a model from the catalog.", 404), "")
+  return try inferChat(input.raw, input.key, input.wallet, input.reference, false, "BatchChatCompletions")
+}
+
 effect function dispatchBatchRow(input: BatchDispatch) {
   const { batch, wallet, jobId, rowIndex, reference } = input
   const state = try batch.get()
@@ -957,11 +964,13 @@ effect function dispatchBatchRow(input: BatchDispatch) {
   if (state.job.inFlight != "" && state.job.inFlight != customId) return try inferenceFailure("Another batch row is still in flight.", 409, "")
   const evidence = try batchRequestEvidence({
     wallet, current: reference, previous: row.reference,
-    legacyKeys: state.job.legacy ? [input.checkpoint, input.idempotency] : [],
+    origin: state.job.origin,
+    legacyKeys: state.job.origin == "Current" ? [] : [input.checkpoint, input.idempotency],
   })
   const known = evidence.kind == "recorded" ? evidence.reference : ""
   if (Batch.terminal(row.status)) return try inferenceFailure("The batch row has already reached a verdict.", 409, known)
   if (evidence.kind == "pending") return try inferenceFailure("An earlier batch attempt is waiting for recovery.", 409, "")
+  if (evidence.kind == "ambiguous") return try inferenceFailure("An older batch request might already have used credits. Retry with the original checkpoint key or check Request logs.", 409, "")
   if (row.status == "Sending") {
     const cut = batch.send({ type: "interrupt", id: jobId, customId, attempt: state.job.attempt }) catch (e) => e
     if (cut instanceof Batch.Rejected) return try inferenceFailure("The batch attempt has changed.", 409, "")
@@ -970,9 +979,9 @@ effect function dispatchBatchRow(input: BatchDispatch) {
   const at = try Clock.currentTimeMillis
   const started = batch.send({ type: "begin", id: jobId, customId, at, attempt, reference: known || reference }) catch (e) => e
   if (started instanceof Batch.Rejected) return try inferenceFailure("The batch row is not ready to send.", 409, "")
-  const served = known == ""
-    ? try inferChat(input.raw, input.key, wallet, reference, false, "BatchChatCompletions")
-    : try inferenceFailure("An earlier batch attempt recorded this request. Check Request logs.", 409, known)
+  const served = known != ""
+    ? try inferenceFailure("An earlier batch attempt recorded this request. Check Request logs.", 409, known)
+    : try inferBatchRow(input)
   const verdict = batchVerdict(served.status, served.headers["x-sonnely-request-id"] != undefined)
   batch.send({ type: "resolve", id: jobId, customId, attempt, verdict }) catch () => undefined
   return served
@@ -981,18 +990,12 @@ effect function dispatchBatchRow(input: BatchDispatch) {
 effect function batchChat() {
   const request = try HttpServerRequest.HttpServerRequest
   if (!request.headers["content-type"]?.startsWith("application/json")) return try oops("send application/json", 415)
-  const raw = request.json catch () => undefined
-  const body = chatBody(raw)
-  if (body.stream) return try oops("Batch rows must be non-streaming chat completions.", 400)
   const owner = try batchWallet("batch/chat")
   if ("refused" in owner) {
     const r = owner.refused as ApiRefusal
     return try refusalReply(r, "")
   }
   if (!(try termsAccepted(owner.wallet))) return try oops(termsRequiredMessage, 403)
-  if (!Requests.registered("BatchChatCompletions", body.model)) {
-    return try refusalReply(apiRefusal("Choose a model from the catalog.", 404), "")
-  }
   const wallet = request.headers["x-sonnely-batch-wallet"] ?? ""
   if (wallet == "" || wallet != owner.wallet) return try inferenceFailure("The batch wallet does not match this credential's workspace.", 403, "")
   const idempotency = request.headers["idempotency-key"] ?? ""
@@ -1005,6 +1008,7 @@ effect function batchChat() {
   if (!Number.isSafeInteger(rowIndex) || rowIndex < 0) return try oops("The batch row index is invalid.", 400)
   const checkpoint = "batch:" + jobId + ":" + rowIndex
   const reference = try Effect.try(() => idempotentRef(owner.wallet, "batch", checkpoint))
+  const raw = request.json catch () => undefined
   const batch = try batchInstance(owner.wallet)
   const served = try withBatchDispatch(batch, reference, dispatchBatchRow({
     batch, wallet: owner.wallet, key: owner.key, jobId, rowIndex, checkpoint, idempotency, reference, raw,

@@ -571,7 +571,10 @@ export effect function sweepOrphanedReservations(reviewed: ReadonlySet<string> =
   const operationsState = try operations.get()
   const metered = new Set(operationsState.metering.filter((metering) => !metering.closed).map((metering) => metering.reference))
   const now = try Clock.currentTimeMillis
-  const orphans = rows.filter((row) => row.status == "Pending" && now - row.time > Usage.pendingReviewMs && !reviewed.has(row.id) && !metered.has(row.id))
+  const ledgerBefore = try Ledger.Machine
+  const ledgerSnapshot = try ledgerBefore.get()
+  const orphans = rows.filter((row) => row.status == "Pending" && now - row.time > Usage.pendingReviewMs && !reviewed.has(row.id) && !metered.has(row.id) &&
+    (row.provider != "Nureta" || Ledger.entrySum(ledgerSnapshot, row.wallet, row.id, "Charge") > 0))
   let released = 0
   for (const row of orphans) {
     const wallet = row.wallet

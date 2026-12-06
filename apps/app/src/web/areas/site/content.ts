@@ -1,5 +1,6 @@
 // spec/app/site/index.md, "Story: Check the service status"
 import type { Endpoint, ProviderId } from "../../../../gen/app__models.ts";
+import { audioTranslationLimitSeconds, multipartFileLimitLabel } from "../../../api/gateway/specialized-contract.ts";
 import { apiBasePath, apiOrigin, endpointPaths, providerSlugs } from "./data.ts";
 
 export const headerLinks = [
@@ -267,8 +268,8 @@ const multipartExamples: Partial<Record<Endpoint, { args: string[]; note: string
     note: "Use a supported audio file up to 2 MB.",
   },
   AudioTranslations: {
-    args: ["file=@recording.wav;type=audio/wav"],
-    note: "Use a mono 16 kHz PCM16 WAV file up to 30 seconds long.",
+    args: ["file=@recording.mp3;type=audio/mpeg"],
+    note: `Use a supported audio file up to ${multipartFileLimitLabel} and ${audioTranslationLimitSeconds} seconds.`,
   },
   ConvertFile: {
     args: ["files=@sample.pdf;type=application/pdf"],

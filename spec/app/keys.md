@@ -94,8 +94,11 @@ The matrix uses the gateway's canonical route names without their
 `/api/sonnely` or `/api/sonnely/v1` prefix. `inference` authorizes the
 serving routes: chat completions, embeddings, rerank, responses, redact,
 systemone, image generations and edits, audio speech, transcriptions and
-translations, file conversion and realtime transcription. `batch`
-authorizes the batch job and batch row routes. The matrix is complete for
+translations, file conversion, realtime transcription, and asynchronous video generation. `batch`
+authorizes the batch job and batch row routes. `usage` authorizes the
+public usage lookup and export routes; usage is a distinct read capability
+because cross-key workspace and project usage metadata is not inferable
+from an inference credential. The matrix is complete for
 bearer-key authorization: a scope outside it authorizes no route, while
 the public catalogs and key-status route are not serving routes. Console
 sessions are not API keys; where the console uses batch, the signed-in
@@ -105,14 +108,17 @@ session itself is the credential.
 pure val inferenceEndpointRoutes = Set(
   "chat/completions", "embeddings", "rerank", "responses", "redact", "systemone",
   "images/generations", "images/edits", "audio/speech", "audio/transcriptions",
-  "audio/translations", "convert/file", "realtime"
+  "audio/translations", "convert/file", "realtime", "videos/generations"
 )
 
 pure val batchEndpointRoutes = Set("batch", "batch/interrupt", "batch/chat")
 
+pure val usageEndpointRoutes = Set("usage", "usage/export")
+
 pure def scopeAllows(route: str, scopes: Set[str]): bool =
   (inferenceEndpointRoutes.contains(route) and scopes.contains("inference"))
   or (batchEndpointRoutes.contains(route) and scopes.contains("batch"))
+  or (usageEndpointRoutes.contains(route) and scopes.contains("usage"))
 ```
 
 ## Story: Issue a key

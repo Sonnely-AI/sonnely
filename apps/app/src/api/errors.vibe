@@ -25,16 +25,18 @@ export function apiErrorType(status: number): string {
   return "invalid_request_error"
 }
 
-export function apiErrorBody(message: string, status: number, type: string = apiErrorType(status)): ApiErrorBody {
-  return { error: { message, type, param: null, code: null } }
+type ErrorDetails = { param?: string | null, code?: string | null }
+
+export function apiErrorBody(message: string, status: number, type: string = apiErrorType(status), details: ErrorDetails = {}): ApiErrorBody {
+  return { error: { message, type, param: details.param ?? null, code: details.code ?? null } }
 }
 
 export function apiRefusal(message: string, status: number, type: string = apiErrorType(status)): ApiRefusal {
   return { error: apiErrorBody(message, status, type), status }
 }
 
-export effect function apiErrorResponse(message: string, status: number, headers: Record<string, string> = noStore, type: string = apiErrorType(status)) {
-  return try HttpServerResponse.json(apiErrorBody(message, status, type), { status, headers })
+export effect function apiErrorResponse(message: string, status: number, headers: Record<string, string> = noStore, type: string = apiErrorType(status), details: ErrorDetails = {}) {
+  return try HttpServerResponse.json(apiErrorBody(message, status, type, details), { status, headers })
 }
 
 export effect function apiRefusalResponse(refused: ApiRefusal, headers: Record<string, string> = noStore) {

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { realtimeModelId } from "../../../gen/app__gateway.ts";
 import { catalog, type CatalogModel, type ModelRoute } from "../../../gen/app__console__catalog.ts";
 import { tokenCharge as chargeTokens } from "../../../gen/app__models.ts";
+import { audioUploadExtensions, audioUploadMimeTypes, imageSizeDescription, imageSizePattern, multipartFileLimitBytes, multipartFileLimitLabel, redactTextCharacters } from "./specialized-contract.ts";
 
 export type ProviderId = "near-ai" | "phala" | "tinfoil";
 export type ProviderKey = { provider: ProviderId; key: string };
@@ -381,9 +382,9 @@ export function providerModelsPayload(config: ProviderConfiguration) {
 const embeddingsInput = z.strictObject({ model: z.string(), input: z.union([z.string().min(1).max(8192), z.array(z.string().min(1).max(8192)).min(1).max(32)]), encoding_format: z.enum(["float", "base64"]).optional(), max_cost_microusd: z.int().positive().optional() });
 const rerankInput = z.strictObject({ model: z.string(), query: z.string().min(1).max(4096), documents: z.array(z.string().min(1).max(8192)).min(1).max(16), top_n: z.int().min(1).max(16).optional(), max_cost_microusd: z.int().positive().optional() });
 const responsesInput = z.strictObject({ model: z.string(), input: z.string().min(1).max(32_000), instructions: z.string().max(32_000).optional(), store: z.literal(false).optional(), stream: z.literal(false).optional(), max_output_tokens: z.int().min(1).max(4096).optional(), max_cost_microusd: z.int().positive().optional() });
-const redactInput = z.strictObject({ model: z.string().optional(), text: z.string().min(1).max(32_000), max_cost_microusd: z.int().positive().optional() });
+const redactInput = z.strictObject({ model: z.string().optional(), text: z.string().min(1).max(redactTextCharacters), max_cost_microusd: z.int().positive().optional() });
 const systemoneInput = z.strictObject({ model: z.string().optional(), state: z.string().min(1).max(32_000), questions: z.record(z.string(), z.object({ type: z.literal("noul"), instructions: z.unknown() }).loose()), max_cost_microusd: z.int().positive().optional() });
-const imageInput = z.strictObject({ model: z.string(), prompt: z.string().min(1).max(4096), size: z.string().max(40).optional(), n: z.literal(1).optional(), max_cost_microusd: z.int().positive().optional() });
+const imageInput = z.strictObject({ model: z.string(), prompt: z.string().min(1).max(4096), size: z.string().regex(imageSizePattern).optional(), n: z.literal(1).optional(), max_cost_microusd: z.int().positive().optional() });
 const speechInput = z.strictObject({ model: z.string(), input: z.string().min(1).max(4096), voice: z.string().max(80).optional(), response_format: z.enum(["mp3", "wav"]).optional(), max_cost_microusd: z.int().positive().optional() });
 export type SpecializedSelection = { provider: ProviderId; key: string; upstreamModel: string; route: ModelRoute; reserve: number; inputTokens: number };
 export function specializedRoute(config: ProviderConfiguration, endpoint: string, model: string, inputTokens: number, fixed = false, outputTokens = 0): Result<SpecializedSelection> {
@@ -430,9 +431,9 @@ export function multipartInput(form: FormData, fallbackModel: string): Result<Re
   return ok(input);
 }
 
-export const multipartLimits = { fileBytes: 2 * 1024 * 1024, textCharacters: 4_096, textFields: 12, editImages: 4 } as const;
-const audioMimeTypes = new Set(["audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav", "audio/wave", "audio/mp4", "audio/x-m4a", "audio/m4a", "audio/webm", "audio/ogg", "audio/flac", "audio/x-flac", "audio/aac", "audio/opus"]);
-const audioExtensions = [".mp3", ".wav", ".m4a", ".mp4", ".webm", ".ogg", ".oga", ".flac", ".aac", ".opus"];
+export const multipartLimits = { fileBytes: multipartFileLimitBytes, textCharacters: 4_096, textFields: 12, editImages: 4 } as const;
+const audioMimeTypes = new Set<string>(audioUploadMimeTypes);
+const audioExtensions: string[] = [...audioUploadExtensions];
 const imageMimeTypes = new Set(["image/png", "image/jpeg", "image/webp"]);
 
 type MultipartRule = { files: [min: number, max: number]; types: Set<string>; extensions: string[]; label: string };
@@ -462,10 +463,12 @@ export function validateMultipart(endpoint: string, form: FormData): Result<true
     }
   }
   if (textFields > multipartLimits.textFields) return bad(400, "Too many form fields.");
+  const sizes = form.getAll("size");
+  if (endpoint === "images/edits" && (sizes.length > 1 || sizes.some((size) => typeof size !== "string" || !imageSizePattern.test(size)))) return bad(400, "Image size must use " + imageSizeDescription);
   if (files.length < rule.files[0] || files.length > rule.files[1]) return bad(400, "This endpoint takes " + rule.label + ".");
   for (const file of files) {
     if (file.size === 0) return bad(400, "Empty files cannot be processed.");
-    if (file.size > multipartLimits.fileBytes) return bad(413, "Files must be at most 2 MiB.");
+    if (file.size > multipartLimits.fileBytes) return bad(413, "Files must be at most " + multipartFileLimitLabel + ".");
     if (!fileTypeAccepted(file, rule)) return bad(400, "This endpoint takes " + rule.label + ".");
   }
   return ok(true);

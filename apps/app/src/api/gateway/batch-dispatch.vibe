@@ -23,7 +23,7 @@ export effect function withBatchDispatch<A, E, R>(batch: Batch.Machine.Shape, re
   )
 }
 
-export effect function batchRequestEvidence(input: { wallet: string; current: string; previous: string; legacyKeys: readonly string[] }) {
+export effect function batchRequestEvidence(input: { wallet: string; current: string; previous: string; legacyKeys: readonly string[]; origin: Batch.Origin }) {
   const candidates = new Set([input.current])
   if (input.previous != "") candidates.add(input.previous)
   if (input.legacyKeys.length > 0) {
@@ -37,8 +37,9 @@ export effect function batchRequestEvidence(input: { wallet: string; current: st
   const usageRow = (try usage.get()).rows.find((row) => row.wallet == input.wallet && candidates.has(row.id))
   if (usageRow != undefined) return { kind: "recorded" as const, reference: usageRow.id }
   const ledger = try Ledger.Machine
-  const entry = (try ledger.get()).entries.find((row) => row.wallet == input.wallet && candidates.has(row.detail) &&
+  const credits = (try ledger.get()).entries.filter((row) => row.wallet == input.wallet &&
     (row.kind == "Reserve" || row.kind == "Release" || row.kind == "Charge"))
+  const entry = credits.find((row) => candidates.has(row.detail))
   if (entry != undefined) return { kind: "recorded" as const, reference: entry.detail }
   const requests = try Requests.Machine
   const request = (try requests.get()).requests.find((row) => candidates.has(row.ref))
@@ -52,5 +53,7 @@ export effect function batchRequestEvidence(input: { wallet: string; current: st
   const pending = journal.metering.filter((row) => row.wallet == input.wallet && candidates.has(row.reference))
   const metered = pending.find((row) => !Operations.isUnreservedMetering(row))
   if (metered != undefined) return { kind: "recorded" as const, reference: metered.reference }
-  return pending.length > 0 ? { kind: "pending" as const } : { kind: "absent" as const }
+  if (pending.length > 0) return { kind: "pending" as const }
+  if (input.origin == "LegacyGateway" && credits.some((row) => row.detail.startsWith("idem"))) return { kind: "ambiguous" as const }
+  return { kind: "absent" as const }
 }

@@ -3,10 +3,11 @@ import { catalog, type CatalogModel, type ModelRoute } from "../../../../gen/app
 export const providerIds = ["near-ai", "phala", "tinfoil"] as const;
 export type ProviderId = (typeof providerIds)[number];
 
-export const providerNames: Record<ProviderId, string> = {
+export const providerNames: Record<string, string> = {
   "near-ai": "NEAR AI",
   phala: "Phala",
   tinfoil: "Tinfoil",
+  nureta: "Nureta",
 };
 
 export type ChatRoute = Pick<ModelRoute, "modelId" | "input" | "cache" | "output"> & {

@@ -256,7 +256,7 @@ const JSON_EXAMPLES: Record<string, Record<string, unknown>> = {
 const UPLOAD_ENDPOINTS: Record<string, string> = {
   "/images/edits": "a multipart image upload",
   "/audio/transcriptions": "a multipart audio upload",
-  "/audio/translations": "a multipart WAV upload",
+  "/audio/translations": "a multipart audio upload",
   "/convert/file": "a multipart PDF upload",
   "/realtime": "a WebSocket session",
 };
@@ -335,7 +335,7 @@ function TryPanel({
 }) {
   const example = JSON_EXAMPLES[endpoint.path];
   const upload = UPLOAD_ENDPOINTS[endpoint.path];
-  const testable = example !== undefined || (endpoint.method === "GET" && upload === undefined);
+  const testable = !endpoint.path.includes("{") && (example !== undefined || (endpoint.method === "GET" && upload === undefined));
   const isPublic = endpoint.method === "GET" && (endpoint.path === "/models" || endpoint.path === "/provider-models");
   const [body, setBody] = useState(() => (example ? JSON.stringify(example, null, 2) : ""));
   const [sending, setSending] = useState(false);

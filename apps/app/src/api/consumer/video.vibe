@@ -1,19 +1,23 @@
-// spec/app/gateway/index.md, "Story: Generate a private video with credits"; spec/app/gateway/index.md, "A video quote and submission use the selected clip length"
-import { browserErrorResponse } from "../errors.vibe"
+// spec/app/gateway/index.md, "Story: Generate a private video with credits"; spec/app/gateway/index.md, "A video quote and submission use the selected clip length"; spec/app/gateway/index.md, "Only the originating workspace key can retrieve a public video"
+import { apiErrorResponse, apiRefusalResponse, browserErrorResponse } from "../errors.vibe"
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import { FetchHttpClient, HttpClient } from "effect/http"
 import * as Admin from "../../../gen/app__admin.effect.vibe"
 import * as Ledger from "../../../gen/app__billing__ledger.effect.vibe"
 import * as Operations from "../../../gen/app__billing.effect.vibe"
 import * as Video from "../../../gen/app__gateway.effect.vibe"
+import * as Keys from "../../../gen/app__keys.effect.vibe"
+import * as Usage from "../../../gen/app__usage.effect.vibe"
 import { markedUp } from "../../../gen/app__models.effect.vibe"
 import { recentAdministrator } from "../admin.vibe"
 import { authenticatedWallet } from "../session.vibe"
 import { validWallet } from "../session/signin.ts"
+import { bearerKey, failMeter, markMeteringProviderSubmitted, openMeter, settleMeter, type MeterOpen } from "../gateway.vibe"
+import { sha256, validIdempotencyKey } from "../gateway/providers.ts"
+import { termsAccepted, termsRequiredMessage } from "../terms.vibe"
 import { keepGalleryVideo, sweepGallery } from "./gallery-store.vibe"
 import * as Age from "./video-age.vibe"
 import * as Provider from "./video-provider.vibe"
-import { termsAccepted } from "../terms.vibe"
 
 const jobPath = "/api/consumer/video/jobs"
 const jobPrefix = "consumer-video/job/"
@@ -23,6 +27,10 @@ const claimMs = Video.videoClaimWindowMs
 const pollMs = Video.videoPollWindowMs
 const maxArtifactBytes = 16 * 1024 * 1024
 const pollIntervalMs = 5_000
+const publicPath = "/api/sonnely/v1/videos/generations"
+const publicMetaPrefix = "consumer-video/public-meta/"
+const publicJobPrefix = jobPrefix + "public:"
+const publicRefPattern = /^vid_[a-f0-9]{32}$/
 
 type VideoWork = {
   locks: Set<string>
@@ -43,6 +51,24 @@ schema VideoOrder {
   maxCharge: number
 }
 
+schema PublicVideoOrder {
+  model?: string
+  seconds?: number
+  prompt: string
+  max_cost_microusd: number
+}
+
+schema PublicVideoMetadata {
+  wallet: string
+  keyId: string
+  project: string
+  fingerprint: string
+  model: string
+  seconds: number
+}
+
+const decodePublicMetadata = Schema.decodeUnknownOption(PublicVideoMetadata)
+
 schema VideoReview {
   wallet: string
   ref: string
@@ -51,6 +77,14 @@ schema VideoReview {
 
 function jobKey(wallet: string, ref: string) {
   return jobPrefix + wallet + "/" + ref
+}
+
+function publicJobKey(wallet: string, ref: string) {
+  return publicJobPrefix + wallet + "/" + ref
+}
+
+function isPublicJob(key: string) {
+  return key.startsWith(publicJobPrefix)
 }
 
 function artifactKey(key: string) {
@@ -72,6 +106,64 @@ function artifactExpiry(terms: Video.VideoTerms) {
 
 function ledgerRef(wallet: string, ref: string) {
   return "consumer-video:" + wallet + ":" + ref
+}
+
+function publicMetaKey(ref: string) {
+  return publicMetaPrefix + ref
+}
+
+function publicVideoRef(wallet: string, keyId: string, header: string) {
+  return "vid_" + sha256("videos/generations:" + wallet + ":" + keyId + ":" + header).slice(0, 32)
+}
+
+effect function publicMetadata(ref: string, key: Keys.Key) {
+  const store = try KeyValueStore.KeyValueStore
+  const raw = try store.get(publicMetaKey(ref))
+  if (raw == undefined) return undefined
+  const parsed = Effect.try(() => JSON.parse(raw)) catch () => undefined
+  const meta = Option.getOrUndefined(decodePublicMetadata(parsed))
+  if (meta == undefined || !Video.publicVideoOwnedBy({ wallet: meta.wallet, keyId: meta.keyId, project: meta.project },
+    { wallet: key.wallet, keyId: key.id, project: key.project }) || !Video.videoClipLengthAllowed(meta.seconds)) return undefined
+  return meta
+}
+
+effect function publicMeter(ref: string, wallet: string) {
+  const operations = try Operations.Machine
+  const journal = (try operations.get()).metering.find((entry) => entry.reference == ref && entry.wallet == wallet &&
+    entry.endpoint == "VideoGenerations" && entry.provider == "Nureta")
+  if (journal == undefined) return undefined
+  const keys = try Keys.Machine
+  const key = (try keys.get()).keys.find((value) => value.id == journal.keyId && value.wallet == journal.wallet && value.project == journal.project)
+  if (key == undefined) return undefined
+  const meter: MeterOpen = {
+    ref,
+    wallet,
+    key,
+    day: journal.day,
+    reserve: journal.reserve,
+    endpoint: "VideoGenerations",
+    model: journal.model,
+    stream: false,
+    startedAt: journal.createdAt,
+    provider: "Nureta",
+  }
+  return meter
+}
+
+function videoLedgerDetail(key: string, wallet: string, ref: string) {
+  return isPublicJob(key) ? ref : ledgerRef(wallet, ref)
+}
+
+effect function publicError(message: string, status: number, type: string = "invalid_request_error", param: string | null = null, code: string | null = null) {
+  return try apiErrorResponse(message, status, noStore, type, { param, code })
+}
+
+effect function publicUnavailable() {
+  return try publicError("Video generation is unavailable.", 503, "server_error")
+}
+
+effect function publicNotFound() {
+  return try publicError("Video generation not found.", 404)
 }
 
 function validOrder(order: VideoOrder) {
@@ -147,6 +239,7 @@ export effect function videosNeedingReview() {
   const keys = store.keys catch () => []
   const rows: VideoReviewRow[] = []
   for (const key of keys.filter(isJobKey)) {
+    if (isPublicJob(key)) continue
     const state = storedVideo(key) catch () => undefined
     if (state == undefined || state.tag != "VideoStarted" || state.phase.tag != "VideoReview") continue
     const ticket = storedTicket(key) catch () => undefined
@@ -189,10 +282,25 @@ effect function quote(backend: Provider.VideoBackend | undefined) {
   })
 }
 
-effect function recordFailure(machine: Video.Machine.Shape, job: Extract<Video.VideoJob, { tag: "VideoStarted" }>) {
+effect function recordFailure(key: string, machine: Video.Machine.Shape, job: Extract<Video.VideoJob, { tag: "VideoStarted" }>) {
   const { ref, wallet } = job.terms
+  if (isPublicJob(key)) {
+    const usage = try Usage.Machine
+    const row = (try usage.get()).rows.find((value) => value.id == ref && value.wallet == wallet && value.provider == "Nureta")
+    if (row?.status == "Complete" || row?.status == "Unreported") return false
+    if (row?.status == "Pending") {
+      const meter = try publicMeter(ref, wallet)
+      if (meter == undefined) return false
+      try failMeter(meter, false)
+    }
+    const ledger = try Ledger.Machine
+    const money = try ledger.get()
+    if (Ledger.heldOf(money, wallet, ref) != 0 || Ledger.entrySum(money, wallet, ref, "Charge") != 0) return false
+    try machine.send({ type: "failVideo" })
+    return true
+  }
   const ledger = try Ledger.Machine
-  const detail = ledgerRef(wallet, ref)
+  const detail = videoLedgerDetail(key, wallet, ref)
   const current = try ledger.get()
   if (Ledger.entrySum(current, wallet, detail, "Charge") > 0) return false
   if (Ledger.heldOf(current, wallet, detail) > 0) {
@@ -203,11 +311,22 @@ effect function recordFailure(machine: Video.Machine.Shape, job: Extract<Video.V
   return true
 }
 
-effect function recordDelivery(machine: Video.Machine.Shape, job: Extract<Video.VideoJob, { tag: "VideoStarted" }>, artifact: string) {
+effect function recordDelivery(key: string, machine: Video.Machine.Shape, job: Extract<Video.VideoJob, { tag: "VideoStarted" }>, artifact: string) {
   const { ref, wallet, maxCharge } = job.terms
   const now = try Clock.currentTimeMillis
   const expiresAt = artifactExpiry(job.terms)
   if (now >= expiresAt) return
+  if (isPublicJob(key)) {
+    const meter = try publicMeter(ref, wallet)
+    if (meter == undefined) return
+    const settled = try settleMeter(meter, 0, 0, -1, maxCharge, now - meter.startedAt, "Nureta")
+    if (settled.refused != undefined || settled.charged != maxCharge) {
+      if (job.phase.tag == "VideoQueued") try machine.send({ type: "reviewVideo" })
+      return
+    }
+    try machine.send({ type: "finishVideo", artifactId: artifact, charge: maxCharge, expiresAt, now })
+    return
+  }
   const ledger = try Ledger.Machine
   const detail = ledgerRef(wallet, ref)
   const state = try ledger.get()
@@ -271,7 +390,7 @@ effect function submit(locks: Set<string>, backend: Provider.VideoBackend | unde
       if (claimed.tag != "VideoStarted") return try unavailable()
       const reserved = ledger.send({ type: "reserve", wallet, detail, amount: price }) catch () => undefined
       if (reserved == undefined) {
-        try recordFailure(machine, claimed)
+        try recordFailure(key, machine, claimed)
         return try browserErrorResponse({ error: "Insufficient compute credits." }, 402, noStore)
       }
       const prompt = parsed.prompt.trim()
@@ -282,7 +401,7 @@ effect function submit(locks: Set<string>, backend: Provider.VideoBackend | unde
         return review.tag == "VideoStarted" ? try reply(projection(review), 202) : try unavailable()
       }
       if (outcome.kind == "rejected") {
-        try recordFailure(machine, claimed)
+        try recordFailure(key, machine, claimed)
         const failed = try machine.get()
         return failed.tag == "VideoStarted" ? try reply(projection(failed)) : try unavailable()
       }
@@ -305,15 +424,22 @@ effect function storedTicket(key: string) {
 }
 
 // spec/app/billing/index.md, "Story: Record a held-credit decision"
-effect function applyRecordedRelease(machine: Video.Machine.Shape, job: Extract<Video.VideoJob, { tag: "VideoStarted" }>) {
-  const reference = ledgerRef(job.terms.wallet, job.terms.ref)
+effect function applyRecordedRelease(key: string, machine: Video.Machine.Shape, job: Extract<Video.VideoJob, { tag: "VideoStarted" }>) {
+  const publicJob = isPublicJob(key)
+  const reference = videoLedgerDetail(key, job.terms.wallet, job.terms.ref)
   const operations = try Operations.Machine
   const audit = try operations.get()
   const decision = audit.reviews.find((review) => review.reference == reference && review.wallet == job.terms.wallet &&
     review.charged == 0 && review.held == job.terms.maxCharge)
   if (decision == undefined) return { recorded: false, applied: false }
-  if (audit.appliedReviews.includes(reference)) return { recorded: true, applied: true }
-  if (job.phase.tag == "VideoReview" && !(try recordFailure(machine, job))) return { recorded: true, applied: false }
+  if (audit.appliedReviews.includes(reference)) {
+    if (!publicJob) return { recorded: true, applied: true }
+    if (job.phase.tag == "VideoReview") try machine.send({ type: "failVideo" })
+    const finished = try machine.get()
+    return { recorded: true, applied: finished.tag == "VideoStarted" && finished.phase.tag == "VideoFailed" }
+  }
+  if (publicJob) return { recorded: true, applied: false }
+  if (job.phase.tag == "VideoReview" && !(try recordFailure(key, machine, job))) return { recorded: true, applied: false }
   const finished = try machine.get()
   if (finished.tag != "VideoStarted" || finished.phase.tag != "VideoFailed") return { recorded: true, applied: false }
   try operations.send({ type: "completeHeldReview", reference })
@@ -364,7 +490,7 @@ effect function releaseReviewedVideo(work: VideoWork) {
         }) catch () => undefined
         if (recorded == undefined) return try browserErrorResponse({ error: "A review decision could not be recorded." }, 409, noStore)
       }
-      const result = try applyRecordedRelease(machine, job)
+      const result = try applyRecordedRelease(key, machine, job)
       if (!result.applied) return try browserErrorResponse({ error: "The decision is recorded and still being applied." }, 503, noStore)
       const store = try KeyValueStore.KeyValueStore
       try store.remove(artifactKey(key))
@@ -408,15 +534,13 @@ effect function advance(lastPoll: Map<string, number>, key: string, backend: Pro
         return
       }
       const ledger = try Ledger.Machine
-      if (Ledger.heldOf(try ledger.get(), state.terms.wallet, ledgerRef(state.terms.wallet, state.terms.ref)) == 0) {
-        try recordFailure(machine, state)
-      } else {
-        try machine.send({ type: "reviewVideo" })
-      }
+      const detail = videoLedgerDetail(key, state.terms.wallet, state.terms.ref)
+      if (Ledger.heldOf(try ledger.get(), state.terms.wallet, detail) == 0 && (try recordFailure(key, machine, state))) return
+      try machine.send({ type: "reviewVideo" })
       return
     }
     if (phase.tag == "VideoExpired" || phase.tag == "VideoFailed") {
-      if (phase.tag == "VideoFailed") try applyRecordedRelease(machine, state)
+      if (phase.tag == "VideoFailed") try applyRecordedRelease(key, machine, state)
       try finishProviderCleanup(lastPoll, key, backend, now)
       try store.remove(artifactKey(key))
       return
@@ -429,7 +553,7 @@ effect function advance(lastPoll: Map<string, number>, key: string, backend: Pro
       return
     }
     if (phase.tag != "VideoQueued" && phase.tag != "VideoReview") return
-    if (phase.tag == "VideoReview" && (try applyRecordedRelease(machine, state)).recorded) return
+    if (phase.tag == "VideoReview" && (try applyRecordedRelease(key, machine, state)).recorded) return
     const artifact = artifactKey(key)
     if (now >= artifactExpiry(state.terms)) {
       lastPoll.delete(key)
@@ -438,7 +562,7 @@ effect function advance(lastPoll: Map<string, number>, key: string, backend: Pro
       return
     }
     if (validMedia(try store.getUint8Array(artifact))) {
-      try recordDelivery(machine, state, artifact)
+      try recordDelivery(key, machine, state, artifact)
       return
     }
     if (phase.tag == "VideoQueued" && now >= phase.pollUntil) {
@@ -451,7 +575,7 @@ effect function advance(lastPoll: Map<string, number>, key: string, backend: Pro
     const result = Provider.retrieveVideo(backend, ticket) catch () => undefined
     if (result == undefined || result.kind == "pending") return
     if (result.kind == "refunded") {
-      if ((try recordFailure(machine, state)) && (try deleteProviderTask(key, backend))) lastPoll.delete(key)
+      if ((try recordFailure(key, machine, state)) && (try deleteProviderTask(key, backend))) lastPoll.delete(key)
       return
     }
     if (result.kind == "review" || !validMedia(result.bytes) || (try Clock.currentTimeMillis) >= artifactExpiry(state.terms)) {
@@ -459,7 +583,7 @@ effect function advance(lastPoll: Map<string, number>, key: string, backend: Pro
       return
     }
     try store.set(artifact, result.bytes)
-    try recordDelivery(machine, state, artifact)
+    try recordDelivery(key, machine, state, artifact)
     const delivered = try machine.get()
     if (delivered.tag == "VideoStarted" && delivered.phase.tag == "VideoReady" && (try deleteProviderTask(key, backend))) {
       lastPoll.delete(key)
@@ -539,9 +663,8 @@ function videoResponse(bytes: Uint8Array, range: string | undefined) {
   })
 }
 
-effect function ownedReadyVideo(wallet: string, ref: string, now: number) {
+effect function ownedReadyVideo(key: string, wallet: string, ref: string, now: number) {
   if (!refPattern.test(ref)) return undefined
-  const key = jobKey(wallet, ref)
   provide Video.stored(key) {
     const machine = try Video.Machine
     const state = try machine.get()
@@ -549,14 +672,14 @@ effect function ownedReadyVideo(wallet: string, ref: string, now: number) {
         now >= state.phase.expiresAt || state.phase.artifactId != artifactKey(key)) return undefined
     const ledger = try Ledger.Machine
     const current = try ledger.get()
-    const detail = ledgerRef(wallet, ref)
+    const detail = videoLedgerDetail(key, wallet, ref)
     if (Ledger.heldOf(current, wallet, detail) != 0 || Ledger.entrySum(current, wallet, detail, "Charge") != state.phase.charge) return undefined
     return state.phase
   }
 }
 
 export effect function galleryVideoExpiry(wallet: string, ref: string, now: number) {
-  const ready = try ownedReadyVideo(wallet, ref, now)
+  const ready = try ownedReadyVideo(jobKey(wallet, ref), wallet, ref, now)
   return ready?.expiresAt
 }
 
@@ -566,11 +689,188 @@ effect function media() {
   if (!(try Age.confirmedVideoAge(wallet))) return try ageRequired()
   const { ref } = try HttpRouter.params
   if (ref == undefined) return try notFound()
-  const ready = try ownedReadyVideo(wallet, ref, try Clock.currentTimeMillis)
+  const ready = try ownedReadyVideo(jobKey(wallet, ref), wallet, ref, try Clock.currentTimeMillis)
   if (ready == undefined) return try notFound()
   const store = try KeyValueStore.KeyValueStore
   const bytes = try store.getUint8Array(ready.artifactId)
   if (!validMedia(bytes)) return try notFound()
+  const request = try HttpServerRequest.HttpServerRequest
+  return videoResponse(bytes, request.headers.range)
+}
+
+function publicProjection(job: Extract<Video.VideoJob, { tag: "VideoStarted" }>, meta: PublicVideoMetadata) {
+  const ref = job.terms.ref
+  const base = {
+    object: "video.generation",
+    id: ref,
+    created_at: Video.videoStartedAt(job.terms, claimMs),
+    model: meta.model,
+    seconds: meta.seconds,
+    max_cost_microusd: job.terms.maxCharge,
+    poll_url: publicPath + "/" + ref,
+  }
+  switch (job.phase.tag) {
+    case "VideoSubmitting":
+    case "VideoQueued":
+      return { ...base, status: "pending" }
+    case "VideoReview":
+      return { ...base, status: "review" }
+    case "VideoReady":
+      return { ...base, status: "ready", charge_microusd: job.phase.charge, media_url: publicPath + "/" + ref + "/media", expires_at: job.phase.expiresAt }
+    case "VideoFailed":
+      return { ...base, status: "failed", charge_microusd: 0 }
+    case "VideoExpired":
+      return { ...base, status: "expired", charge_microusd: job.phase.charge }
+  }
+}
+
+effect function publicQuote(backend: Provider.VideoBackend | undefined) {
+  const auth = try bearerKey("videos/generations")
+  if (auth.refused != undefined) return try apiRefusalResponse(auth.refused, noStore)
+  if (backend == undefined) return try publicUnavailable()
+  const request = try HttpServerRequest.HttpServerRequest
+  const input = request.headers["content-type"]?.startsWith("application/json") && request.headers["content-length"] != "0"
+    ? HttpServerRequest.schemaBodyJson(VideoQuote) catch () => undefined
+    : {}
+  if (input == undefined) return try publicError("Choose an available video model.", 400, "invalid_request_error", "model", "invalid_model")
+  const model = Provider.resolveVideoModel(input.model)
+  if (model == undefined) return try publicError("Choose an available video model.", 400, "invalid_request_error", "model", "invalid_model")
+  const seconds = input.seconds ?? Video.defaultVideoClipLength
+  if (!Video.videoClipLengthAllowed(seconds)) return try publicError("Choose a supported clip length.", 400, "invalid_request_error", "seconds", "invalid_seconds")
+  const price = try livePrice({ model, seconds })
+  if (price == undefined) return try publicUnavailable()
+  return try reply({ object: "video.generation.quote", model: model.id, seconds, max_cost_microusd: price.charge })
+}
+
+effect function submitPublic(work: VideoWork, backend: Provider.VideoBackend | undefined) {
+  const request = try HttpServerRequest.HttpServerRequest
+  if (!request.headers["content-type"]?.startsWith("application/json")) return try publicError("Send application/json.", 415)
+  const auth = try bearerKey("videos/generations")
+  if (auth.refused != undefined) return try apiRefusalResponse(auth.refused, noStore)
+  const keyRecord = auth.key
+  const wallet = keyRecord.wallet
+  if (!(try termsAccepted(wallet))) return try publicError(termsRequiredMessage, 403, "invalid_request_error", null, "terms_required")
+  if (!(try Age.confirmedVideoAge(wallet))) {
+    return try publicError("Confirm that you are 18 or older in the console before using video generation.", 403, "invalid_request_error", null, "age_confirmation_required")
+  }
+  const idempotency = request.headers["idempotency-key"] ?? ""
+  if (!(try Effect.try(() => validIdempotencyKey(idempotency)))) {
+    return try publicError("Provide a valid Idempotency-Key header.", 400, "invalid_request_error", "Idempotency-Key", "idempotency_key_required")
+  }
+  const parsed = HttpServerRequest.schemaBodyJson(PublicVideoOrder) catch () => undefined
+  const prompt = parsed?.prompt.trim() ?? ""
+  if (parsed == undefined || prompt == "" || prompt.length > Provider.promptCharacterLimit || !Number.isSafeInteger(parsed.max_cost_microusd) || parsed.max_cost_microusd <= 0) {
+    return try publicError("Provide a prompt and a positive max_cost_microusd ceiling.", 400, "invalid_request_error", null, "invalid_generation_request")
+  }
+  const model = Provider.resolveVideoModel(parsed.model)
+  if (model == undefined) return try publicError("Choose an available video model.", 400, "invalid_request_error", "model", "invalid_model")
+  const seconds = parsed.seconds ?? Video.defaultVideoClipLength
+  if (!Video.videoClipLengthAllowed(seconds)) return try publicError("Choose a supported clip length.", 400, "invalid_request_error", "seconds", "invalid_seconds")
+  const ref = publicVideoRef(wallet, keyRecord.id, idempotency)
+  const key = publicJobKey(wallet, ref)
+  const fingerprint = try Effect.try(() => sha256(JSON.stringify([model.id, seconds, prompt, parsed.max_cost_microusd])))
+  const meta: PublicVideoMetadata = { wallet, keyId: keyRecord.id, project: keyRecord.project, fingerprint, model: model.id, seconds }
+  if (work.locks.has(key)) {
+    const saved = try publicMetadata(ref, keyRecord)
+    if (saved == undefined) return try publicError("Submission is in progress. Retry with the same Idempotency-Key.", 409)
+    if (!Video.publicVideoSameRequest(saved.fingerprint, fingerprint)) return try publicConflict()
+    const state = try storedVideo(key)
+    if (state.tag == "VideoStarted") return try reply(publicProjection(state, saved), 202)
+    return try publicError("Submission is in progress. Retry with the same Idempotency-Key.", 409)
+  }
+  work.locks.add(key)
+  return try ensuring(effect {
+    provide Video.stored(key) {
+      const machine = try Video.Machine
+      const existing = try machine.get()
+      const saved = try publicMetadata(ref, keyRecord)
+      if (saved != undefined && !Video.publicVideoSameRequest(saved.fingerprint, fingerprint)) return try publicConflict()
+      if (existing.tag == "VideoStarted") {
+        if (saved == undefined || !Video.videoForWallet(existing, wallet)) return try publicNotFound()
+        return try reply(publicProjection(existing, saved), 202)
+      }
+      if (backend == undefined) return try publicUnavailable()
+      const selection = { model, seconds }
+      const quote = try livePrice(selection)
+      if (quote == undefined) return try publicUnavailable()
+      if (quote.charge > parsed.max_cost_microusd) {
+        return try publicError("The current price exceeds max_cost_microusd.", 409, "invalid_request_error", "max_cost_microusd", "max_cost_exceeded")
+      }
+      const current = try bearerKey("videos/generations")
+      if (current.refused != undefined) return try apiRefusalResponse(current.refused, noStore)
+      if (current.key.id != keyRecord.id || current.key.project != keyRecord.project || current.key.wallet != wallet) return try publicNotFound()
+      if (!(try termsAccepted(wallet))) return try publicError(termsRequiredMessage, 403, "invalid_request_error", null, "terms_required")
+      if (!(try Age.confirmedVideoAge(wallet))) return try publicError("Confirm that you are 18 or older in the console before using video generation.", 403, "invalid_request_error", null, "age_confirmation_required")
+      const store = try KeyValueStore.KeyValueStore
+      try store.set(publicMetaKey(ref), JSON.stringify(meta))
+      const now = try Clock.currentTimeMillis
+      const claimed = try machine.send({ type: "claimVideo", ref, wallet, maxCharge: quote.charge, claimUntil: now + claimMs })
+      if (claimed.tag != "VideoStarted") return try publicUnavailable()
+      const opened = try openMeter(ref, wallet, current.key, "VideoGenerations", model.id, false, quote.charge, "Nureta")
+      if ("refused" in opened) {
+        const ledger = try Ledger.Machine
+        if (Ledger.entrySum(try ledger.get(), wallet, ref, "Reserve") == 0) {
+          try store.remove(key)
+          try store.remove(publicMetaKey(ref))
+        }
+        return try apiRefusalResponse(opened.refused, noStore)
+      }
+      const serving = try bearerKey("videos/generations")
+      if (serving.refused != undefined) {
+        try recordFailure(key, machine, claimed)
+        return try apiRefusalResponse(serving.refused, noStore)
+      }
+      if (!(try markMeteringProviderSubmitted(ref))) return try publicUnavailable()
+      const outcome = Provider.queueVideo(backend, selection, prompt, quote.provider) catch () => undefined
+      if (outcome == undefined || outcome.kind == "unknown") {
+        const review = try machine.send({ type: "reviewVideo" })
+        return review.tag == "VideoStarted" ? try reply(publicProjection(review, meta), 202) : try publicUnavailable()
+      }
+      if (outcome.kind == "rejected") {
+        try recordFailure(key, machine, claimed)
+        const failed = try machine.get()
+        return failed.tag == "VideoStarted" ? try reply(publicProjection(failed, meta), 202) : try publicUnavailable()
+      }
+      try store.set(ticketKey(key), JSON.stringify(outcome.ticket))
+      const queuedAt = try Clock.currentTimeMillis
+      const queued = try machine.send({ type: "queueVideo", upstreamId: outcome.ticket.taskId, pollUntil: queuedAt + pollMs })
+      const state = outcome.review ? try machine.send({ type: "reviewVideo" }) : queued
+      return state.tag == "VideoStarted" ? try reply(publicProjection(state, meta), 202) : try publicUnavailable()
+    }
+  }, sync(() => { work.locks.delete(key) }))
+}
+
+effect function publicConflict() {
+  return try publicError("This Idempotency-Key was already used for a different video generation.", 409, "invalid_request_error", "Idempotency-Key", "idempotency_key_conflict")
+}
+
+effect function publicStatus(work: VideoWork, backend: Provider.VideoBackend | undefined) {
+  const auth = try bearerKey("videos/generations")
+  if (auth.refused != undefined) return try apiRefusalResponse(auth.refused, noStore)
+  const { ref } = try HttpRouter.params
+  if (ref == undefined || !publicRefPattern.test(ref)) return try publicNotFound()
+  const meta = try publicMetadata(ref, auth.key)
+  if (meta == undefined) return try publicNotFound()
+  const key = publicJobKey(auth.key.wallet, ref)
+  try progress(work, key, backend)
+  const state = try storedVideo(key)
+  if (state.tag != "VideoStarted" || !Video.videoForWallet(state, auth.key.wallet)) return try publicNotFound()
+  const current = try bearerKey("videos/generations")
+  if (current.refused != undefined) return try apiRefusalResponse(current.refused, noStore)
+  if (!(try publicMetadata(ref, current.key))) return try publicNotFound()
+  return try reply(publicProjection(state, meta))
+}
+
+effect function publicMedia() {
+  const auth = try bearerKey("videos/generations")
+  if (auth.refused != undefined) return try apiRefusalResponse(auth.refused, noStore)
+  const { ref } = try HttpRouter.params
+  if (ref == undefined || !publicRefPattern.test(ref) || (try publicMetadata(ref, auth.key)) == undefined) return try publicNotFound()
+  const ready = try ownedReadyVideo(publicJobKey(auth.key.wallet, ref), auth.key.wallet, ref, try Clock.currentTimeMillis)
+  if (ready == undefined) return try publicNotFound()
+  const store = try KeyValueStore.KeyValueStore
+  const bytes = try store.getUint8Array(ready.artifactId)
+  if (!validMedia(bytes)) return try publicNotFound()
   const request = try HttpServerRequest.HttpServerRequest
   return videoResponse(bytes, request.headers.range)
 }
@@ -593,5 +893,9 @@ export const consumerVideoApi = Layer.unwrap(effect {
     HttpRouter.add("GET", "/api/consumer/video/jobs/:ref", provideService(status(work, backend), HttpClient.HttpClient, client)),
     HttpRouter.add("GET", "/api/consumer/video/jobs/:ref/media", media()),
     HttpRouter.add("POST", "/api/admin/consumer-video/review", provideService(releaseReviewedVideo(work), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(4))),
+    HttpRouter.add("POST", "/api/sonnely/v1/videos/generations/quote", provideService(provideService(publicQuote(backend), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(4)), HttpClient.HttpClient, client)),
+    HttpRouter.add("POST", "/api/sonnely/v1/videos/generations", provideService(provideService(submitPublic(work, backend), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(24)), HttpClient.HttpClient, client)),
+    HttpRouter.add("GET", "/api/sonnely/v1/videos/generations/:ref", provideService(publicStatus(work, backend), HttpClient.HttpClient, client)),
+    HttpRouter.add("GET", "/api/sonnely/v1/videos/generations/:ref/media", publicMedia()),
   )
 }).pipe(Layer.provide(FetchHttpClient.layer))
