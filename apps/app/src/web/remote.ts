@@ -10,7 +10,7 @@ import { parseState as parseGatewayBatch } from "../../gen/app__gateway__batch.t
 import { parseState as parseChat } from "../../gen/app__console__chat.ts";
 import { parseState as parseLogs } from "../../gen/app__console__logs.ts";
 import { parseState as parseKeys } from "../../gen/app__keys.ts";
-import { parseState as parseSite } from "../../gen/app__site.ts";
+import { initial as initialSite, parseState as parseSite } from "../../gen/app__site.ts";
 import { parseState as parseTeams } from "../../gen/app__teams.ts";
 import { parseState as parseUsage } from "../../gen/app__usage.ts";
 import { parseSupportState } from "../support-model.ts";
@@ -52,7 +52,8 @@ const stateParsers = {
   "gateway-batch": parseGatewayBatch,
   console__chat: parseChat,
   console__logs: parseLogs,
-  site: parseSite,
+  site: (input: unknown) => parseSite({ ...initialSite, status: input })?.status,
+  "site-incidents": (input: unknown) => parseSite({ ...initialSite, history: input })?.history,
   support: parseSupportState,
   teams: parseTeamDirectory,
   usage: parseUsage,
