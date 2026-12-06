@@ -1052,6 +1052,10 @@ describe('bearer video generation (spec/app/gateway/index.md, "Story: Generate a
     const replay = await publicVideoRequest(app.handler, "", { body, idempotencyKey: "public-video-journey" });
     const replayed = await replay.json() as { id: string; status: string };
     expect([submitted.status, created.status, replay.status, replayed.id, replayed.status]).toEqual([202, "pending", 202, created.id, "pending"]);
+    const journal = Reconciliation.parseState(JSON.parse(readFileSync(join(dir, "playground-billing"), "utf8")));
+    expect(journal?.metering.find(({ reference }) => reference === created.id)).toMatchObject({
+      keyId: "public-video-key-0", endpoint: "VideoGenerations", provider: "Nureta", reserve: selectedClip.charge, providerSubmitted: true, closed: false,
+    });
     const conflict = await publicVideoRequest(app.handler, "", {
       body: { ...body, max_cost_microusd: body.max_cost_microusd + 1 },
       idempotencyKey: "public-video-journey",

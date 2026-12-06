@@ -7,12 +7,14 @@ import * as WorkspaceKeys from "../../gen/app__keys.effect.vibe"
 import * as Teams from "../../gen/app__teams.effect.vibe"
 import * as Requests from "../../gen/app__gateway__requests.effect.vibe"
 import * as Referrals from "../../gen/app__admin__referrals.effect.vibe"
+import * as Operations from "../../gen/app__billing.effect.vibe"
 import * as Site from "../../gen/app__site.effect.vibe"
 import type { PaymentOrder } from "./billing/solana.ts"
 import * as quotes from "./billing/quotes.vibe"
 import * as solana from "./billing/solana.ts"
 import * as paymentRpc from "./billing/solana-rpc.vibe"
 import { ReviewLock, billingOperations, resumeHeldReviews, reviewLock } from "./billing/reviews.vibe"
+import { type MeteringClaim, withMeteringClaim } from "./billing/metering.vibe"
 import { machineRegistration, sessionBoundSse } from "../machines.vibe"
 import { authenticatedSession, authenticatedWallet } from "./session.vibe"
 import { termsAccepted, termsRequiredMessage } from "./terms.vibe"
@@ -471,14 +473,107 @@ effect function requestCloseComplete(row: Usage.Row, charge: number) {
   return closedRequestMatches(after, charge)
 }
 
+effect function meteringUsageRow(metering: Operations.MeteringReservation) {
+  const usage = try Usage.Machine
+  const existing = (try usage.get()).rows.find((row) => row.id == metering.reference)
+  if (existing != undefined) return existing
+  const recorded = usage.send({
+    type: "record",
+    id: metering.reference,
+    time: metering.createdAt,
+    keyName: metering.keyName,
+    keyId: metering.keyId,
+    project: metering.project,
+    model: metering.model,
+    provider: metering.provider as Usage.Provider,
+    cost: metering.reserve,
+  }, metering.wallet) catch (e) => e
+  if (!(recorded instanceof Usage.Rejected)) return recorded.rows.find((row) => row.id == metering.reference)
+  return (try usage.get()).rows.find((row) => row.id == metering.reference)
+}
+
+function usageMatchesCharge(row: Usage.Row, charge: number) {
+  return charge == 0
+    ? row.status == "Failed" && row.cost == 0
+    : row.status == "Complete" && row.cost == charge
+}
+
+effect function closeMeteringRecovery(operations: Operations.Machine.Shape, reference: string) {
+  operations.send({ type: "markMetering", reference, marker: "MeteringClosed" }) catch () => undefined
+}
+
+// spec/app/billing/index.md, "Story: Recover metered inference after a crash"
+effect function recoverMeteringReservation(reference: string, operations: Operations.Machine.Shape, now: number, claim: MeteringClaim) {
+  const metering = (try operations.get()).metering.find((row) => row.reference == reference && !row.closed)
+  if (metering == undefined || now - metering.createdAt < Usage.pendingReviewMs) return false
+  const ledger = try Ledger.Machine
+  let money = try ledger.get()
+  const initialReserve = Ledger.entrySum(money, metering.wallet, metering.reference, "Reserve")
+  const initialCharge = Ledger.entrySum(money, metering.wallet, metering.reference, "Charge")
+  const initialRelease = Ledger.entrySum(money, metering.wallet, metering.reference, "Release")
+  const usageMachine = try Usage.Machine
+  const existingRow = (try usageMachine.get()).rows.find((candidate) => candidate.id == metering.reference)
+  if (initialReserve == 0 && initialCharge == 0 && initialRelease == 0 && existingRow == undefined) {
+    return try claim.discardUnreserved(metering.createdAt)
+  }
+  const projectHeld = metering.project != "" && (metering.projectHeld || metering.keyHeld || metering.providerSubmitted)
+  const keyHeld = metering.keyId != "" && (metering.keyHeld || metering.providerSubmitted)
+  const budgetUncertain = metering.requestOpened &&
+    ((metering.project != "" && !projectHeld) || (metering.keyId != "" && !keyHeld))
+  let charge = Ledger.entrySum(money, metering.wallet, metering.reference, "Charge")
+  if (Ledger.heldOf(money, metering.wallet, metering.reference) > 0) {
+    if (metering.providerSubmitted || budgetUncertain) return false
+    const settled = ledger.send({ type: "settleHold", wallet: metering.wallet, detail: metering.reference, amount: 0 }) catch (e) => e
+    money = settled instanceof Ledger.Rejected ? try ledger.get() : settled
+    charge = Ledger.entrySum(money, metering.wallet, metering.reference, "Charge")
+  }
+  const reserve = Ledger.entrySum(money, metering.wallet, metering.reference, "Reserve")
+  const releasedAmount = Ledger.entrySum(money, metering.wallet, metering.reference, "Release")
+  const terminal = Ledger.heldOf(money, metering.wallet, metering.reference) == 0 &&
+    (charge > 0 || releasedAmount > 0 || reserve == 0)
+  if (!terminal || charge > metering.reserve) return false
+  const row = existingRow ?? try meteringUsageRow(metering)
+  if (row == undefined || row.status == "Unreported") return false
+  const refund = Math.max(0, reserve - charge)
+  const day = metering.day
+  const reviewApplied = (try operations.get()).appliedReviews.includes(metering.reference)
+  const compensationRow = {
+    ...row,
+    keyId: keyHeld && !reviewApplied ? row.keyId : "",
+    project: projectHeld && !reviewApplied ? row.project : "",
+  }
+  if (!(try keyRefundComplete(compensationRow, refund, day))) return false
+  if (!(try projectRefundComplete(compensationRow, refund))) return false
+  if (!(try requestCloseComplete(row, charge))) return false
+  if (!usageMatchesCharge(row, charge)) {
+    if (row.status != "Pending") return false
+    const resolved = usageResolve(row, charge, now) catch (e) => e
+    if (resolved instanceof Usage.Rejected) {
+      const usage = try Usage.Machine
+      const after = (try usage.get()).rows.find((candidate) => candidate.id == row.id)
+      if (after == undefined || !usageMatchesCharge(after, charge)) return false
+    }
+  }
+  try closeMeteringRecovery(operations, metering.reference)
+  return true
+}
+
+effect function usageResolve(row: Usage.Row, charge: number, now: number) {
+  const usage = try Usage.Machine
+  return try usage.send({ type: "resolveHeld", id: row.id, cost: charge, now }, row.wallet)
+}
+
 // spec/app/billing/ledger.md, "A failed reservation releases its whole hold"
 export effect function sweepOrphanedReservations(reviewed: ReadonlySet<string> = new Set()) {
   const usage = try Usage.Machine
   const rows = (try usage.get()).rows
+  const operations = try Operations.Machine
+  const operationsState = try operations.get()
+  const metered = new Set(operationsState.metering.filter((metering) => !metering.closed).map((metering) => metering.reference))
   const now = try Clock.currentTimeMillis
   const ledgerBefore = try Ledger.Machine
   const ledgerSnapshot = try ledgerBefore.get()
-  const orphans = rows.filter((row) => row.status == "Pending" && now - row.time > Usage.pendingReviewMs && !reviewed.has(row.id) &&
+  const orphans = rows.filter((row) => row.status == "Pending" && now - row.time > Usage.pendingReviewMs && !reviewed.has(row.id) && !metered.has(row.id) &&
     (row.provider != "Nureta" || Ledger.entrySum(ledgerSnapshot, row.wallet, row.id, "Charge") > 0))
   let released = 0
   for (const row of orphans) {
@@ -512,7 +607,34 @@ export effect function sweepOrphanedReservations(reviewed: ReadonlySet<string> =
     const after = (try usage.get()).rows.find((candidate) => candidate.id == row.id)
     if (after != undefined && after.status != "Pending") released += 1
   }
-  return { orphans: orphans.length, released }
+  let recovered = 0
+  const reviewsPending = new Set(operationsState.reviews
+    .filter((review) => !operationsState.appliedReviews.includes(review.reference))
+    .map((review) => review.reference))
+  const openMetering = operationsState.metering.filter((metering) => !metering.closed && !reviewsPending.has(metering.reference))
+  const ledger = try Ledger.Machine
+  const ledgerState = try ledger.get()
+  const candidates: Operations.MeteringReservation[] = []
+  const queued = new Set<string>()
+  for (const entry of ledgerState.entries) {
+    if (entry.kind != "Reserve") continue
+    const metering = openMetering.find((candidate) => candidate.reference == entry.detail && candidate.wallet == entry.wallet)
+    if (metering != undefined && !queued.has(metering.reference)) {
+      queued.add(metering.reference)
+      candidates.push(metering)
+    }
+  }
+  for (const metering of openMetering) {
+    if (!queued.has(metering.reference)) {
+      queued.add(metering.reference)
+      candidates.push(metering)
+    }
+  }
+  for (const metering of candidates) {
+    const result = try withMeteringClaim(metering.reference, (claim) => recoverMeteringReservation(metering.reference, operations, now, claim))
+    if (Option.getOrElse(result, () => false)) recovered += 1
+  }
+  return { orphans: orphans.length, released, metering: candidates.length, recovered }
 }
 
 effect function reconciliationLoop() {

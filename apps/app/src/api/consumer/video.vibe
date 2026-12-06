@@ -12,7 +12,7 @@ import { markedUp } from "../../../gen/app__models.effect.vibe"
 import { recentAdministrator } from "../admin.vibe"
 import { authenticatedWallet } from "../session.vibe"
 import { validWallet } from "../session/signin.ts"
-import { bearerKey, failMeter, openMeter, settleMeter, type MeterOpen } from "../gateway.vibe"
+import { bearerKey, failMeter, markMeteringProviderSubmitted, openMeter, settleMeter, type MeterOpen } from "../gateway.vibe"
 import { sha256, validIdempotencyKey } from "../gateway/providers.ts"
 import { termsAccepted, termsRequiredMessage } from "../terms.vibe"
 import { keepGalleryVideo, sweepGallery } from "./gallery-store.vibe"
@@ -128,21 +128,23 @@ effect function publicMetadata(ref: string, key: Keys.Key) {
 }
 
 effect function publicMeter(ref: string, wallet: string) {
-  const usage = try Usage.Machine
-  const row = (try usage.get()).rows.find((value) => value.id == ref && value.provider == "Nureta" && value.wallet == wallet)
-  if (row == undefined) return undefined
+  const operations = try Operations.Machine
+  const journal = (try operations.get()).metering.find((entry) => entry.reference == ref && entry.wallet == wallet &&
+    entry.endpoint == "VideoGenerations" && entry.provider == "Nureta")
+  if (journal == undefined) return undefined
   const keys = try Keys.Machine
-  const key = (try keys.get()).keys.find((value) => value.id == row.keyId)
+  const key = (try keys.get()).keys.find((value) => value.id == journal.keyId && value.wallet == journal.wallet && value.project == journal.project)
+  if (key == undefined) return undefined
   const meter: MeterOpen = {
     ref,
-    wallet: row.wallet,
+    wallet,
     key,
-    day: new Date(row.time).toISOString().slice(0, 10),
-    reserve: row.cost,
+    day: journal.day,
+    reserve: journal.reserve,
     endpoint: "VideoGenerations",
-    model: row.model,
+    model: journal.model,
     stream: false,
-    startedAt: row.time,
+    startedAt: journal.createdAt,
     provider: "Nureta",
   }
   return meter
@@ -818,6 +820,7 @@ effect function submitPublic(work: VideoWork, backend: Provider.VideoBackend | u
         try recordFailure(key, machine, claimed)
         return try apiRefusalResponse(serving.refused, noStore)
       }
+      if (!(try markMeteringProviderSubmitted(ref))) return try publicUnavailable()
       const outcome = Provider.queueVideo(backend, selection, prompt, quote.provider) catch () => undefined
       if (outcome == undefined || outcome.kind == "unknown") {
         const review = try machine.send({ type: "reviewVideo" })

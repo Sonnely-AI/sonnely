@@ -10,6 +10,7 @@ import { WebSocket, WebSocketServer } from "ws";
 import * as Admin from "../gen/app__admin.effect.vibe";
 import * as Crm from "../gen/app__admin__crm.effect.vibe";
 import * as Ledger from "../gen/app__billing__ledger.effect.vibe";
+import * as Operations from "../gen/app__billing.effect.vibe";
 import * as Requests from "../gen/app__gateway__requests.effect.vibe";
 import * as Referrals from "../gen/app__admin__referrals.effect.vibe";
 import * as WorkspaceKeys from "../gen/app__keys.effect.vibe";
@@ -48,6 +49,7 @@ const stateLayer = () => {
       Referrals.stored(`realtime-test-referrals-${instance}`),
       Teams.stored(`realtime-test-teams-${instance}`),
       Ledger.stored(`realtime-test-ledger-${instance}`),
+      Operations.stored(`realtime-test-operations-${instance}`),
       Usage.stored(`realtime-test-usage-${instance}`),
       Requests.stored(`realtime-test-requests-${instance}`),
       Session.stored(`realtime-test-session-${instance}`),
