@@ -18,9 +18,8 @@ const jobPath = "/api/consumer/video/jobs"
 const jobPrefix = "consumer-video/job/"
 const noStore = { "cache-control": "private, no-store" }
 const refPattern = /^[A-Za-z0-9_-]{16,80}$/
-const claimMs = 60_000
-const pollMs = 30 * 60_000
-const artifactMs = 60 * 60_000
+const claimMs = Video.videoClaimWindowMs
+const pollMs = Video.videoPollWindowMs
 const maxArtifactBytes = 16 * 1024 * 1024
 const pollIntervalMs = 5_000
 
@@ -67,7 +66,7 @@ function validMedia(bytes: Uint8Array | undefined): bytes is Uint8Array {
 }
 
 function artifactExpiry(terms: Video.VideoTerms) {
-  return terms.claimUntil + pollMs + artifactMs
+  return Video.videoArtifactExpiry(terms)
 }
 
 function ledgerRef(wallet: string, ref: string) {
@@ -471,6 +470,24 @@ function isJobKey(key: string) {
   return key.startsWith(jobPrefix) && key.slice(jobPrefix.length).split("/").length == 2
 }
 
+function artifactOwnerKey(key: string) {
+  if (!key.startsWith(jobPrefix) || !key.endsWith("/mp4")) return undefined
+  const owner = key.slice(0, -"/mp4".length)
+  return isJobKey(owner) ? owner : undefined
+}
+
+effect function sweepArtifacts(work: VideoWork, keys: readonly string[], now: number) {
+  const store = try KeyValueStore.KeyValueStore
+  for (const artifact of keys) {
+    const owner = artifactOwnerKey(artifact)
+    if (owner == undefined || work.locks.has(owner)) continue
+    const state = storedVideo(owner) catch () => undefined
+    if (state != undefined && !Video.videoArtifactRetained(state, artifact, now)) {
+      store.remove(artifact) catch () => undefined
+    }
+  }
+}
+
 effect function progress({ locks, lastPoll }: VideoWork, key: string, backend: Provider.VideoBackend | undefined) {
   if (locks.has(key)) return
   locks.add(key)
@@ -482,6 +499,7 @@ effect function worker(work: VideoWork, backend: Provider.VideoBackend | undefin
   while (true) {
     const keys = store.keys catch () => []
     sweepGallery(keys) catch () => undefined
+    try sweepArtifacts(work, keys, try Clock.currentTimeMillis)
     try Effect.forEach(keys.filter(isJobKey), (key) => Effect.catchCause(progress(work, key, backend), () => Effect.void), {
       concurrency: 4,
       discard: true,

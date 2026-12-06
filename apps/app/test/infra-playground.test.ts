@@ -1,5 +1,5 @@
 // spec/app/console/chat.md, "Story: Converse with a model"
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ConfigProvider, Layer, Scheduler } from "effect";
 import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http";
@@ -839,6 +839,21 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
       ]);
     }
   });
+
+  it('removes artifact bytes whose owning job does not retain them (spec/app/gateway/index.md, "Artifact bytes have one owning job and a bounded lifetime")', async () => {
+    const dir = prepareApp(seedPlaygroundCredit);
+    const prefix = "consumer-video/job/" + wallet + "/";
+    const unreadableOwner = prefix + "first-unreadable-video";
+    const unreadableArtifact = join(dir, encodeURIComponent(unreadableOwner + "/mp4"));
+    const orphanedArtifact = join(dir, encodeURIComponent(prefix + "orphaned-video-ref-123456/mp4"));
+    writeFileSync(join(dir, encodeURIComponent(unreadableOwner)), "{");
+    writeFileSync(unreadableArtifact, clip);
+    writeFileSync(orphanedArtifact, clip);
+    const app = openApp(dir, stubVideoProvider().fetch);
+    cleanups.push(() => app.dispose());
+    await expect.poll(() => [unreadableArtifact, orphanedArtifact].map(existsSync), { timeout: 12_000, interval: 250 })
+      .toEqual([true, false]);
+  }, 15_000);
 
   // spec/app/billing/index.md, "Story: Record a held-credit decision"
   it("holds an uncertain submission and releases it once after an authorized review", async () => {
