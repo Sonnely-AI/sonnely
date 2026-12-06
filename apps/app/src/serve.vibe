@@ -1,3 +1,5 @@
+import type * as Types from "effect/Types"
+
 module node {
   import { createServer } from "node:http"
   import { NodeHttpServer } from "@effect/platform-node"
@@ -19,6 +21,40 @@ export { listening }
 export { stateStore, store }
 
 export error StartupConfig { missing: string[] }
+
+const contentSecurityPolicy = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com",
+  "img-src 'self' data: blob:",
+  "media-src 'self' data: blob:",
+  "frame-src solana-wallet:",
+  "connect-src 'self' http://localhost ws://localhost:*",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "frame-ancestors 'none'",
+  "form-action 'self'",
+  "manifest-src 'self'",
+].join("; ")
+
+const baselineSecurityHeaders = {
+  "content-security-policy": contentSecurityPolicy,
+  "strict-transport-security": "max-age=31536000",
+  "x-frame-options": "DENY",
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "strict-origin-when-cross-origin",
+  "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+} as const
+
+const securityHeaders = HttpRouter.middleware(effect {
+  return (next: HttpServerResponse.HttpServerResponse!Types.unhandled) => HttpEffect.withPreResponseHandler(
+    next,
+    effect (_request, response) => {
+      return HttpServerResponse.setHeaders(response, baselineSecurityHeaders)
+    },
+  )
+}, { global: true })
 
 function setting(name: string) {
   return Config.withDefault(Config.String(name), "")
@@ -73,23 +109,23 @@ const staticFiles = (web: string) => Layer.unwrap(effect {
   const path = try Path.Path
   const platform = try HttpPlatform
   const index = path.join(web, "index.html")
+  const served = app.pipe(Effect.catch(HttpServerRespondable.toResponse))
   return HttpRouter.add(
     "GET",
     "/*",
-    HttpEffect.withPreResponseHandler(
-      app.pipe(Effect.catch(HttpServerRespondable.toResponse)),
-      effect (request, response) => {
-        const pathname = request.url.split("?")[0] ?? ""
-        if (response.status != 404 || !isNavigationRequest(request, pathname)) return response
-        const fallback = effect {
-          const target = try Effect.try(() => redirectOf(request.url))
-          if (target != null) return HttpServerResponse.redirect(target, { status: 308 })
-          const status = try Effect.try(() => navigationStatus(pathname))
-          return try platform.fileResponse(index, { contentType: "text/html", status })
-        }
-        return fallback catch () => response
-      },
-    ),
+    effect {
+      const request = try HttpServerRequest.HttpServerRequest
+      const response = try served
+      const pathname = request.url.split("?")[0] ?? ""
+      if (response.status != 404 || !isNavigationRequest(request, pathname)) return response
+      const fallback = effect {
+        const target = try Effect.try(() => redirectOf(request.url))
+        if (target != null) return HttpServerResponse.redirect(target, { status: 308 })
+        const status = try Effect.try(() => navigationStatus(pathname))
+        return try platform.fileResponse(index, { contentType: "text/html", status })
+      }
+      return fallback catch () => response
+    },
   )
 })
 
@@ -102,6 +138,6 @@ export function serve<
   api: Layer.Layer<ApiServices, ApiError, ApiRequirements>,
   machines: Layer.Layer<MachineServices, MachineError, MachineRequirements>,
 ) {
-  const app = Layer.provideMerge(staticFiles(web), api)
+  const app = Layer.mergeAll(staticFiles(web), api, securityHeaders)
   return Layer.provideMerge(HttpRouter.serve(app, { disableLogger: true, disableListenLog: true }), Layer.provideMerge(machines, listener))
 }
