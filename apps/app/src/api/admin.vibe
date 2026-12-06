@@ -501,7 +501,9 @@ export const admin = Admin.stored("admin")
 
 export const referrals = Referrals.stored("admin-referrals")
 
-export const adminState = Layer.mergeAll(admin, Crm.stored("admin-crm"), referrals)
+export const crm = Crm.stored("admin-crm")
+
+export const adminState = Layer.mergeAll(admin, crm, referrals)
 
 export effect function dispatch(input: unknown, by: unknown) {
   const machine = try Admin.Machine
@@ -510,5 +512,10 @@ export effect function dispatch(input: unknown, by: unknown) {
 
 export effect function dispatchReferral(input: unknown) {
   const machine = try Referrals.Machine
+  return try machine.receive(input)
+}
+
+export effect function dispatchCrm(input: unknown) {
+  const machine = try Crm.Machine
   return try machine.receive(input)
 }
