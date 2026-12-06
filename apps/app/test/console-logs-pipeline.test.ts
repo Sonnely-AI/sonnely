@@ -1,13 +1,14 @@
 // spec/app/console/logs.md, "Served requests are recorded newest first"
-import { Effect, Layer } from "effect";
+import { ConfigProvider, Effect, Layer } from "effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import { TestClock } from "effect/testing";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import * as Usage from "../gen/app__usage.effect.vibe";
 import * as Requests from "../gen/app__gateway__requests.effect.vibe";
-import type { Logs } from "../gen/app__console__logs.ts";
+import { parseState, sampleEntries, sampleHistory, visible, type Logs } from "../gen/app__console__logs.ts";
 import { scanServed } from "../src/api/console/logs.vibe";
-import { fleetLive } from "../src/fleet.vibe";
+import { Fleet, fleetLive } from "../src/fleet.vibe";
+import { requestLogCsv } from "../src/web/areas/console/logs-shared.tsx";
 
 const wallet = "logs-pipeline-wallet";
 const model = "deepseek-ai/DeepSeek-V4.1-Flash-1017";
@@ -29,8 +30,14 @@ function readLogs() {
 }
 
 function providePipe<A, E, R>(program: Effect.Effect<A, E, R>): Promise<A> {
-  return Effect.runPromise(Effect.provide(program, stateLayer()) as Effect.Effect<A, E, never>);
+  return Effect.runPromise(
+    program.pipe(Effect.provide(stateLayer()), Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv())) as Effect.Effect<A, E, never>,
+  );
 }
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe("console logs pipeline", () => {
   // spec/app/console/logs.md, "Served requests are recorded newest first"
@@ -60,6 +67,65 @@ describe("console logs pipeline", () => {
       ageDays: 0,
       time: now - 500,
     });
+  });
+
+  // spec/app/console/logs.md, "Real history starts empty; sample rows are non-production seeds"
+  it("opens local workspaces with the spec sample history", async () => {
+    vi.stubEnv("NODE_ENV", "test");
+    const program = Effect.gen(function* () {
+      return yield* Effect.scoped(Effect.gen(function* () {
+        const fleet = yield* Fleet;
+        const machine = yield* fleet.machine("console__logs", wallet);
+        const state = parseState(yield* machine.get());
+        if (state === undefined) throw new Error("logs machine returned no state");
+        return state;
+      }));
+    });
+    const logs = await providePipe(program);
+    expect(logs.entries.map((entry) => entry.id)).toEqual(sampleEntries.map((entry) => entry.id));
+  });
+
+  // spec/app/console/logs.md, "Real history starts empty; sample rows are non-production seeds"
+  it("keeps production exports to served rows and distinguishes batch endpoint identity", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    const now = Date.now();
+    const program = Effect.gen(function* () {
+      const requests = yield* Requests.Machine;
+      yield* requests.send({ type: "open", ref: "ref-production-chat", key: keyRecord, endpoint: "ChatCompletions", model, stream: false });
+      yield* requests.send({ type: "open", ref: "ref-production-batch", key: keyRecord, endpoint: "BatchChatCompletions", model, stream: false });
+      const usage = yield* Usage.Machine;
+      for (const id of ["ref-production-chat", "ref-production-batch"]) {
+        yield* usage.send({ type: "record", id, time: now - 500, keyName: "CI", keyId: "", project: "", model, provider: "NearAI", cost: 50 }, wallet);
+        yield* usage.send({ type: "charge", provider: "NearAI", id, input: 10, output: 5, cached: -1, cost: 42, providerMs: 120 }, wallet);
+      }
+      const kv = yield* KeyValueStore.KeyValueStore;
+      yield* kv.set("console__logs:" + wallet, JSON.stringify(sampleHistory));
+      yield* scanServed(yield* usage.get(), new Map());
+      return yield* readLogs();
+    });
+    const logs = await providePipe(program);
+    expect(logs).toBeDefined();
+    if (logs === undefined) throw new Error("production logs were not written");
+    const rows = visible(logs);
+    const endpoints = new Map(rows.map((row) => [row.id, row.endpoint]));
+    expect(endpoints).toEqual(
+      new Map([
+        ["ref-production-chat", "chat/completions"],
+        ["ref-production-batch", "batch/chat"],
+      ]),
+    );
+    const sampleIds = new Set(sampleEntries.map((entry) => entry.id));
+    expect(rows).toHaveLength(2);
+    expect(rows.some((row) => sampleIds.has(row.id))).toBe(false);
+    const csvRows = requestLogCsv(rows)
+      .trim()
+      .split("\r\n")
+      .slice(1)
+      .map((line) => line.split(","));
+    const csvById = new Map(csvRows.map((columns) => [columns[0], columns]));
+    expect(csvById.size).toBe(2);
+    expect(csvById.get("ref-production-chat")?.[4]).toBe("chat/completions");
+    expect(csvById.get("ref-production-batch")?.[4]).toBe("batch/chat");
   });
 
   // spec/app/console/logs.md, "Request ids are never repeated"

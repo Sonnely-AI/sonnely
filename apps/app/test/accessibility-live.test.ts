@@ -224,8 +224,17 @@ async function auditPage(browser: Browser, origin: string, sessionCookie: string
   const page = await context.newPage();
   const response = await page.goto(`${origin}${route.path}`, { waitUntil: "domcontentloaded", timeout: 30_000 });
   expect(response?.status(), `HTTP status for ${route.path}`).toBe(route.path === "/404" ? 404 : 200);
-  await page.locator("main").first().waitFor({ timeout: 10_000 });
-  await page.waitForTimeout(350);
+  const content = page.locator('main:not([aria-busy="true"])').first();
+  await content.waitFor({ timeout: 10_000 });
+  await page.getByRole("heading", { level: 1 }).first().waitFor({ timeout: 10_000 });
+  if (route.path === "/console/billing") await page.locator("#buy-credits").waitFor({ timeout: 10_000 });
+  await content.evaluate(async (main) => {
+    await document.fonts.ready;
+    const entering = main.getAnimations({ subtree: true }).filter((animation) =>
+      Number.isFinite(animation.effect?.getComputedTiming().endTime) && (animation.pending || animation.playState === "running"),
+    );
+    await Promise.allSettled(entering.map((animation) => animation.finished));
+  });
   await page.evaluate(axeSource);
   const results = await page.evaluate(async () => {
     if (!globalThis.axe) throw new Error("axe did not load");

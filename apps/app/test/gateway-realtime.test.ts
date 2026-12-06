@@ -1,9 +1,8 @@
 import { createHash } from "node:crypto";
 import { createServer, request as httpRequest, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { ConfigProvider, Effect, Exit, Layer, Schema, Scope } from "effect";
+import { ConfigProvider, Effect, Exit, Layer, Scope } from "effect";
 import { HttpRouter } from "effect/http";
-import { generateKeyPairSigner } from "@solana/kit";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import { NodeHttpServer } from "@effect/platform-node";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -19,6 +18,7 @@ import * as Teams from "../gen/app__teams.effect.vibe";
 import * as Usage from "../gen/app__usage.effect.vibe";
 import { realtimeApi } from "../src/api/realtime.vibe";
 import { sessionApi } from "../src/api/session.vibe";
+import { signIn } from "./session-transport.ts";
 
 const realtimeUpstream = vi.hoisted(() => ({ open: vi.fn() }));
 
@@ -66,6 +66,7 @@ type GatewayRuntime = {
   usage: Usage.Machine.Shape;
   requests: Requests.Machine.Shape;
   referrals: Referrals.Machine.Shape;
+  crm: Crm.Machine.Shape;
 };
 
 const listen = (server: Server) =>
@@ -80,6 +81,11 @@ async function startGateway() {
     const usage = yield* Usage.Machine;
     const requests = yield* Requests.Machine;
     const referrals = yield* Referrals.Machine;
+    const crm = yield* Crm.Machine;
+    yield* crm.send({
+      type: "saveProfile", wallet, name: "", username: "", joined: 1, onboarding: "later",
+      termsVersion: Crm.termsVersion, termsAcceptedAt: 1, inviter: "", now: 1,
+    });
     const scope = yield* Scope.make();
     const app = yield* HttpRouter.toHttpEffect(Layer.mergeAll(realtimeApi, sessionApi)).pipe(
       Effect.provideService(Scope.Scope, scope),
@@ -91,7 +97,7 @@ async function startGateway() {
     server.on("request", (request, response) => handler(request, response));
     server.on("upgrade", (request, socket, head) => upgradeHandler(request, socket, head));
     const port = yield* Effect.promise(() => listen(server));
-    return { server, scope, wss, port, keys, ledger, usage, requests, referrals } satisfies GatewayRuntime;
+    return { server, scope, wss, port, keys, ledger, usage, requests, referrals, crm } satisfies GatewayRuntime;
   });
   return Effect.runPromise(program.pipe(Effect.provide(stateLayer()), Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv())));
 }
@@ -120,35 +126,6 @@ async function createInferenceKey(keys: WorkspaceKeys.Machine.Shape) {
     },
     wallet,
   ));
-}
-
-const decodeChallenge = Schema.decodeUnknownSync(Schema.Struct({ message: Schema.String }));
-
-function responseCookie(response: Response, name: string) {
-  const cookie = response.headers.getSetCookie().find((row) => row.startsWith(`${name}=`))?.split(";")[0];
-  if (!cookie) throw new Error(`Expected ${name} cookie`);
-  return cookie;
-}
-
-async function signIn(origin: string) {
-  const signer = await generateKeyPairSigner();
-  const challenge = await fetch(`${origin}/api/session/challenge`, {
-    method: "POST",
-    headers: { origin, "content-type": "application/json" },
-    body: JSON.stringify({ wallet: signer.address }),
-  });
-  expect(challenge.status).toBe(200);
-  const { message } = decodeChallenge(await challenge.json());
-  const [signed] = await signer.signMessages([{ content: new TextEncoder().encode(message), signatures: {} }]);
-  const signature = signed?.[signer.address];
-  if (!signature) throw new Error("Expected a signed challenge");
-  const verified = await fetch(`${origin}/api/session/verify`, {
-    method: "POST",
-    headers: { origin, "content-type": "application/json", cookie: responseCookie(challenge, "sonnely_challenge") },
-    body: JSON.stringify({ wallet: signer.address, signature: [...signature] }),
-  });
-  expect(verified.status).toBe(200);
-  return { wallet: signer.address, cookie: responseCookie(verified, "sonnely_session") };
 }
 
 function upgradeRequest(port: number, authorization?: string) {
@@ -305,6 +282,10 @@ describe("gateway realtime", () => {
     let client: WebSocket | undefined;
     try {
       const { wallet: signedWallet, cookie } = await signIn(origin);
+      await Effect.runPromise(gateway.crm.send({
+        type: "saveProfile", wallet: signedWallet, name: "", username: "", joined: 1, onboarding: "later",
+        termsVersion: Crm.termsVersion, termsAcceptedAt: 1, inviter: "", now: 1,
+      }));
       await Effect.runPromise(gateway.ledger.send({ type: "credit", wallet: signedWallet, detail: "deposit", amount: 100_000 }));
       client = new WebSocket(`ws://127.0.0.1:${gateway.port}/api/sonnely/v1/realtime?model=voxtral-mini-4b-realtime`, {
         headers: { origin, cookie },
@@ -348,7 +329,13 @@ describe("gateway realtime", () => {
     ledgerRows: { kind?: string }[];
   };
 
-  async function runCommittedSession(behaviour: (socket: WebSocket) => void): Promise<RealtimeRun> {
+  async function runCommittedSession(
+    behaviour: (socket: WebSocket) => void,
+    clientBehaviour: (client: WebSocket) => void = (client) => {
+      client.send(JSON.stringify({ type: "input_audio_buffer.append", audio: Buffer.alloc(6_400).toString("base64") }));
+      client.send(JSON.stringify({ type: "input_audio_buffer.commit" }));
+    },
+  ): Promise<RealtimeRun> {
     process.env.TINFOIL_API_KEY = "provider-secret";
     const upstream = new WebSocketServer({ port: 0, host: "127.0.0.1" });
     await new Promise<void>((resolve) => upstream.on("listening", resolve));
@@ -373,10 +360,7 @@ describe("gateway realtime", () => {
         client.on("message", (data) => {
           const event = JSON.parse((data as Buffer).toString("utf8")) as Record<string, unknown>;
           messages.push(event);
-          if (event.type === "session.created") {
-            client.send(JSON.stringify({ type: "input_audio_buffer.append", audio: Buffer.alloc(6_400).toString("base64") }));
-            client.send(JSON.stringify({ type: "input_audio_buffer.commit" }));
-          }
+          if (event.type === "session.created") clientBehaviour(client);
         });
         client.on("close", resolve);
         client.on("error", reject);
@@ -427,6 +411,16 @@ describe("gateway realtime", () => {
     expect(run.closeCode).toBe(1_000);
     expect(run.messages.some((event) => event.type === "transcription.done" && event.text === "transcribed hello")).toBe(true);
     expect(run.rows[0]).toMatchObject({ cost: 15, status: "Complete" });
+  }, 10_000);
+
+  // spec/app/gateway/realtime.md, "Story: Run a metered realtime transcription"
+  it("answers a malformed client frame with an error and abandons the uncommitted session", async () => {
+    const run = await runCommittedSession(() => undefined, (client) => client.send("this is not json"));
+    expect(run.closeCode).toBe(1_011);
+    const error = run.messages.find((event) => event.type === "error");
+    expect(error).toBeDefined();
+    expect(run.rows[0]?.status).toBe("Failed");
+    expect(run.ledgerRows.filter((entry) => entry.kind === "Charge")).toHaveLength(0);
   }, 10_000);
 
   // spec/app/gateway/realtime.md, "Story: Run a metered realtime transcription"

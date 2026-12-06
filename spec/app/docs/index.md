@@ -1047,7 +1047,7 @@ pure val bodies: List[List[str]] = List(
         "",
         "## Export to UsageMax",
         "",
-        "Export up to 100 settled inference requests from the selected period. A batch contains model, timestamps, token counts, and ledger charges.",
+        "Export every settled inference request you can see in the selected period. A batch contains model, timestamps, token counts, and ledger charges.",
         "",
         "- **Download a batch** as a JSON file.",
         "- **Import the file** into the UsageMax project you choose. Keep it in your secret manager or another private store.",
