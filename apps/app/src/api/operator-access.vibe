@@ -1,0 +1,27 @@
+// spec/app/admin/operators.md, "Operator roles"
+import type * as Admin from "../../gen/app__admin.effect.vibe"
+import * as Operators from "../../gen/app__admin__operators.effect.vibe"
+
+export type OperatorRole = "admin" | "support" | "finance" | "member"
+
+export function operatorRoleOf(registry: Admin.Registry, wallet: string): OperatorRole {
+  const role = Operators.roleOf(registry.ops, wallet)
+  if (role == "admin") return "admin"
+  if (role == "support") return "support"
+  if (role == "finance") return "finance"
+  return "member"
+}
+
+export function mayReadAdminWorkspace(registry: Admin.Registry, wallet: string): boolean {
+  return operatorRoleOf(registry, wallet) == "admin"
+}
+
+export function mayReadSupportWorkspace(registry: Admin.Registry, wallet: string): boolean {
+  const role = operatorRoleOf(registry, wallet)
+  return role == "admin" || role == "support"
+}
+
+export function mayReadFinanceWorkspace(registry: Admin.Registry, wallet: string): boolean {
+  const role = operatorRoleOf(registry, wallet)
+  return role == "admin" || role == "finance"
+}
