@@ -341,18 +341,18 @@
       ],
       "Story: Reconcile provider costs / A request can bind one upstream billing identifier": [
         "a1657a1a003e",
-        "08d87ccde7c8",
+        "dfb55cc91fb6",
         "138d7e22e576"
       ],
       "Story: Reconcile provider costs / A positive upstream cost is recorded once for its bound request": [
         "4de03a2f2bb0",
         "cff447fecfb7",
-        "a32b8eefa4cd"
+        "c99540ec45a7"
       ],
       "Story: Reconcile provider costs / Bindings and reported costs are append-only": [
         "e3b0c44298fc",
         "a2bbd1ee1740",
-        "a32b8eefa4cd"
+        "c99540ec45a7"
       ],
       "## Story: Record a held-credit decision": [
         "3b7d2dd1ee72"
@@ -360,12 +360,30 @@
       "Story: Record a held-credit decision / A request has one durable review decision": [
         "def5ea0f72c9",
         "618ff55f1719",
-        "5d19bd25c4e0"
+        "4ff527f1ae9c"
       ],
       "Story: Record a held-credit decision / A review can be completed once": [
         "35ac38c24cf6",
         "5c06995a0c0a",
-        "a32b8eefa4cd"
+        "c99540ec45a7"
+      ],
+      "## Story: Recover metered inference after a crash": [
+        "aff0be13840c"
+      ],
+      "Story: Recover metered inference after a crash / The reconciliation machine owns recovery facts": [
+        "77f93ac90896",
+        "85491e8d07e8",
+        "c99540ec45a7"
+      ],
+      "Story: Recover metered inference after a crash / Recovery markers are monotonic and close once": [
+        "07944fa027af",
+        "7b2b70f27fe6",
+        "c99540ec45a7"
+      ],
+      "Story: Recover metered inference after a crash / A claim with no request effects can be retried": [
+        "a8de1fce70fc",
+        "4182d2472c46",
+        "c99540ec45a7"
       ]
     },
     "spec/app/billing/ledger.md": {
