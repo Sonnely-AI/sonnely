@@ -1,6 +1,6 @@
 // spec/app/docs/index.md, "Every endpoint the reference lists is documented"
 import { realtimeModelId } from "../../gen/app__gateway.ts";
-import { audioTranslationUploadDescription, imageSizeDescription, imageSizePatternSource, multipartFileLimitLabel, redactTextCharacters } from "./gateway/specialized-contract.ts";
+import { audioUploadDescription, imageSizeDescription, imageSizePatternSource, multipartFileLimitLabel, redactTextCharacters } from "./gateway/specialized-contract.ts";
 
 const provider = { type: "string", enum: ["near-ai", "phala", "tinfoil"] };
 
@@ -789,7 +789,7 @@ const multipartOperation = (summary: string, properties: Record<string, unknown>
 });
 
 const fileField = { type: "string", format: "binary", description: `Up to ${multipartFileLimitLabel} per file.` };
-const audioFileField = { ...fileField, description: audioTranslationUploadDescription };
+const audioFileField = { ...fileField, description: audioUploadDescription };
 
 const videoModel = { type: "string", enum: ["seahorse-480p", "seahorse-720p", "seahorse-1080p"], description: "The video generation model. Defaults to seahorse-480p." };
 const videoSeconds = { type: "integer", enum: [5, 8, 10, 12, 15], description: "Clip duration in seconds. Defaults to 5." };
@@ -1075,7 +1075,7 @@ export const openApiDocument = {
         },
       },
     },
-    "/api/sonnely/v1/audio/transcriptions": multipartOperation("Transcribe an audio file.", { file: fileField, ...costField }, ["file"], transcriptionResponse),
+    "/api/sonnely/v1/audio/transcriptions": multipartOperation("Transcribe an audio file.", { file: audioFileField, ...costField }, ["file"], transcriptionResponse),
     "/api/sonnely/v1/audio/translations": multipartOperation("Translate audio into English text.", { file: audioFileField, ...costField }, ["file"], transcriptionResponse),
     "/api/sonnely/v1/convert/file": multipartOperation("Convert one PDF into Markdown with OCR for scans.", { files: { ...fileField, description: `One PDF up to ${multipartFileLimitLabel}.` }, ...costField }, ["files"], convertResponse),
     "/api/sonnely/batch": {

@@ -1738,7 +1738,7 @@
     },
     "spec/app/site/index.md": {
       "@document": [
-        "da454dafb97c"
+        "b777a7607eb2"
       ],
       "## Domain": [
         "e3b0c44298fc"
@@ -1754,26 +1754,30 @@
       ],
       "Domain / The board waits for its first report, then shows the latest": [
         "e3b0c44298fc",
-        "3318227ee5c2",
-        "783c562b4613"
+        "127f94965c4e",
+        "85125ac66604"
+      ],
+      "Domain / An incident is a titled sequence of public updates": [
+        "476470722b08",
+        "68a4865383b2"
       ],
       "## Story: Check the service status": [
         "ca5daf13a87b"
       ],
       "Story: Check the service status / A report counts only when every probe names what it watches": [
         "e3b0c44298fc",
-        "1890e34dcf09",
-        "c8c38d62f955"
+        "07a1029e3333",
+        "aa6ccb5ecdd5"
       ],
       "Story: Check the service status / The board only ever waits or stands on a report": [
         "d8abb465ad3f",
-        "594ae47d1361",
-        "662e594c2717"
+        "7560783288d2",
+        "c773c496b427"
       ],
       "Story: Check the service status / The recovery worker owns its readiness": [
         "62478a5947e2",
-        "3f560392a018",
-        "e5df86940c8e"
+        "b623c42cab11",
+        "75d34dd0a83f"
       ],
       "Story: Check the service status / Routing is up when every configured probe is ok or disabled": [
         "e3b0c44298fc",
@@ -1787,8 +1791,31 @@
       ],
       "Story: Check the service status / A report can come in": [
         "e3b0c44298fc",
-        "021183cae2d3",
-        "662e594c2717"
+        "a5ff5ecc35ea",
+        "bd04d6e0523b"
+      ],
+      "## Story: Publish operator-reviewed incidents": [
+        "ef3df9909342"
+      ],
+      "Story: Publish operator-reviewed incidents / An incident opens once with a title and first update": [
+        "7b50ea4a9e7f",
+        "7e45f550b02f",
+        "c773c496b427"
+      ],
+      "Story: Publish operator-reviewed incidents / Updates append in time order and a resolved incident stays closed": [
+        "2197277be541",
+        "5e51d09dee19",
+        "c773c496b427"
+      ],
+      "Story: Publish operator-reviewed incidents / Publishing incidents and reporting checks change their own states": [
+        "9d450096325a",
+        "3b684d42b7c8",
+        "c773c496b427"
+      ],
+      "Story: Publish operator-reviewed incidents / An incident can be resolved": [
+        "e3b0c44298fc",
+        "ba944900e588",
+        "c773c496b427"
       ]
     },
     "spec/app/support.md": {
