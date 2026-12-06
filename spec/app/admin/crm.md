@@ -351,3 +351,44 @@ pure def lawAuditListedRowsMatch(entries: List[Audit], act: str, actor: str): bo
   auditListed(entries, act, actor).every(e =>
     (act == "" or e.act == act) and (actor == "" or e.actor == actor))
 ```
+
+## Story: Measure workspace activation
+
+> As an administrator, I want to see which workspaces that joined in the last
+> 14 days accepted the terms, completed setup, started checkout, funded, or
+> made a first paid request.
+
+### Activation counts each new wallet at most once per milestone
+
+The server counts profiles with a known join time within the last 14 days.
+Terms acceptance, checkout, and the first paid request must be recorded at
+or after the join and at or before the report. A profile currently marked
+`fund` or `later` has finished setup. A funded checkout is a finalized
+deposit intent opened within that wallet's window. A first paid request is
+the earliest completed request with a positive charge in the available
+usage history. Zero-charge and incomplete requests do not qualify.
+
+```quint
+import usage as U from "../usage"
+import deposits as D from "../billing/deposits"
+
+type ActivationCounts = { joined: int, accepted: int, finishedSetup: int, startedFunding: int, funded: int, firstPaid: int }
+
+pure val activationWindowMs = 1209600000
+
+pure def activationCounts(crm: Crm, deposits: D::Deposits, usage: U::Usage, now: int): ActivationCounts =
+  val cohort: List[CustomerProfile] = crm.profiles.select(p => p.joined > 0 and p.joined <= now and now - p.joined <= activationWindowMs)
+  val paid: List[U::Row] = usage.rows.select(r => r.cost > 0 and r.status == U::Complete)
+  {
+    joined: cohort.length(),
+    accepted: cohort.select(p => p.termsAcceptedAt >= p.joined and p.termsAcceptedAt <= now).length(),
+    finishedSetup: cohort.select(p => p.onboarding == "fund" or p.onboarding == "later").length(),
+    startedFunding: cohort.select(p => deposits.intents.some(d =>
+      d.wallet == p.wallet and d.createdAt >= p.joined and d.createdAt <= now)).length(),
+    funded: cohort.select(p => deposits.intents.some(d =>
+      d.wallet == p.wallet and d.createdAt >= p.joined and d.createdAt <= now and D::signatureOf(d.status) != "")).length(),
+    firstPaid: cohort.select(p =>
+      paid.some(r => r.wallet == p.wallet and r.time >= p.joined and r.time <= now) and
+      not(paid.some(r => r.wallet == p.wallet and r.time < p.joined))).length(),
+  }
+```

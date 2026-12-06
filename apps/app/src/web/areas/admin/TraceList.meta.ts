@@ -20,6 +20,7 @@ export const meta: ComponentMeta<ComponentProps<typeof TraceList>> = {
       cost: 12_000,
       providerMs: 950,
       providerRequest: undefined,
+      providerNano: undefined,
       outcome: "complete",
     }],
   },

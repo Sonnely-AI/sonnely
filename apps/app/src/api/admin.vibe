@@ -4,6 +4,8 @@ import * as Result from "effect/Result"
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import * as Admin from "../../gen/app__admin.effect.vibe"
 import * as Crm from "../../gen/app__admin__crm.effect.vibe"
+import * as Deposits from "../../gen/app__billing__deposits.effect.vibe"
+import * as Usage from "../../gen/app__usage.effect.vibe"
 import * as Ledger from "../../gen/app__billing__ledger.effect.vibe"
 import * as Referrals from "../../gen/app__admin__referrals.effect.vibe"
 import * as WorkspaceKeys from "../../gen/app__keys.effect.vibe"
@@ -267,6 +269,7 @@ function overviewRegistry(registry: Admin.Registry, access: { registry: "full" |
   }
 }
 
+// spec/app/admin/crm.md, "Story: Measure workspace activation"
 effect function overview(admin: Admin.Machine.Shape) {
   const wallet = try authenticatedWallet()
   const initial = try admin.get()
@@ -292,6 +295,14 @@ effect function overview(admin: Admin.Machine.Shape) {
     states[joined.projection] = access.projections.includes(joined.projection) ? stored[joined.projection] ?? null : null
   }
   states["registry"] = overviewRegistry(registry, access)
+  if (access.registry == "full") {
+    const crm = Crm.parseState(states["crm"] ?? Crm.initial)
+    const deposits = Deposits.parseState(states["deposits"] ?? Deposits.initial)
+    const usage = Usage.parseState(states["usage"] ?? Usage.initial)
+    states["activation"] = crm == undefined || deposits == undefined || usage == undefined
+      ? null
+      : Crm.activationCounts(crm, deposits, usage, try Clock.currentTimeMillis)
+  }
   return try HttpServerResponse.json(states, { headers: noStore })
 }
 
