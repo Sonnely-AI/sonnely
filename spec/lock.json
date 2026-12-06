@@ -1704,6 +1704,14 @@
         "e3b0c44298fc",
         "c460401422d0",
         "a08cb38c574e"
+      ],
+      "## Story: Control active sessions": [
+        "a8ea1ed3b1eb"
+      ],
+      "Story: Control active sessions / A wallet can end only another active session it owns": [
+        "02f279ff9cd5",
+        "207ef39ec4ba",
+        "4294562fd7b5"
       ]
     },
     "spec/app/site/index.md": {
@@ -1890,6 +1898,10 @@
         "2077b5228406",
         "85ad60857b1c"
       ],
+      "Domain / Solana wallet syntax is parsed outside the model": [
+        "620fe4648656",
+        "bf8e7ff7636a"
+      ],
       "Domain / The directory starts empty": [
         "e3b0c44298fc",
         "37f3fce64e9e",
@@ -1912,9 +1924,9 @@
         "a60969c792ae"
       ],
       "Story: Invite and join / An owner or admin can invite; only an owner may offer admin": [
-        "fafc4c24170d",
-        "d0ec1702b97a",
-        "d26024d36fdf"
+        "8d058d48b957",
+        "a8c42cb2d0e0",
+        "dbc105c7f1a1"
       ],
       "Story: Invite and join / An invite is answered once — accept joins, decline voids": [
         "b24809a34104",
@@ -1939,12 +1951,12 @@
       "Story: Invite and join / An invite can be used only once": [
         "e3b0c44298fc",
         "e1e146669069",
-        "0781220a8189"
+        "a0d4661ccccb"
       ],
       "Story: Invite and join / A member cannot invite": [
         "e3b0c44298fc",
         "67b3cf03a135",
-        "0781220a8189"
+        "a0d4661ccccb"
       ],
       "## Story: Manage members": [
         "09c1f3a94aa9"

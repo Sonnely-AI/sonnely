@@ -6,7 +6,7 @@ import { CircleHelp, Code2, FileText, MonitorSmartphone, Settings, Shield, Trash
 import { Button, Card, Checkbox, Input, Label } from "@repo/ui";
 import type { Console } from "../../../../gen/app__console.ts";
 import { useRemote, type Remote } from "../../remote.ts";
-import { useSession, type SessionSnapshot } from "../../session.ts";
+import { revokeSession, useSession, type SessionSnapshot } from "../../session.ts";
 import { ThemeSwitch, type Theme } from "../site/chrome.tsx";
 import { MotionSwitch } from "../site/motion.tsx";
 import { WorkspaceHeading, date, shorten } from "./bits.tsx";
@@ -133,9 +133,21 @@ function ClearHistoryPanel({ chatDigest }: { chatDigest: string | undefined }) {
   );
 }
 
+type SessionRevocationView =
+  | { kind: "idle"; message: string }
+  | { kind: "confirming"; digest: string; message: string }
+  | { kind: "revoking"; digest: string };
+
 function SessionsPanel({ session }: { session: SessionSnapshot }) {
   const wallet = session.state?.tag === "SignedIn" ? session.state.wallet : undefined;
   const sessions = session.state?.tag === "SignedIn" ? (session.state.sessions ?? []).filter((item) => item.state === "LoginActive") : [];
+  const [view, setView] = useState<SessionRevocationView>({ kind: "idle", message: "" });
+
+  async function revoke(digest: string) {
+    setView({ kind: "revoking", digest });
+    const result = await revokeSession(digest);
+    setView(result.ok ? { kind: "idle", message: "Session revoked." } : { kind: "confirming", digest, message: result.error });
+  }
 
   return (
     <Card asChild>
@@ -145,22 +157,48 @@ function SessionsPanel({ session }: { session: SessionSnapshot }) {
           <MonitorSmartphone size={20} aria-hidden />
         </div>
         {wallet && sessions.length ? (
-          sessions.map((item) => (
-            <div className={rowClass} key={item.digest}>
-              <div className="min-w-56 flex-1">
-                <strong className="text-sm font-medium">{item.current ? "This session" : "Signed in " + date(item.createdAt)}</strong>
-                <p className={captionClass}>Expires {date(item.expiresAt)} UTC</p>
+          sessions.map((item) => {
+            const confirming = view.kind === "confirming" && view.digest === item.digest;
+            const revoking = view.kind === "revoking" && view.digest === item.digest;
+            return (
+              <div className={rowClass} key={item.digest}>
+                <div className="min-w-56 flex-1">
+                  <strong className="text-sm font-medium">
+                    {item.current ? "This session" : confirming ? "Revoke this session?" : "Signed in " + date(item.createdAt)}
+                  </strong>
+                  <p className={captionClass}>
+                    {confirming ? "The other device or browser loses access. This device stays signed in." : "Expires " + date(item.expiresAt) + " UTC"}
+                  </p>
+                </div>
+                {item.current ? (
+                  <span className="inline-flex rounded-full border border-border bg-secondary px-2.5 py-1 font-mono text-xs text-secondary-foreground">
+                    Current
+                  </span>
+                ) : confirming || revoking ? (
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="outline" size="sm" disabled={revoking} onClick={() => setView({ kind: "idle", message: "" })}>
+                      Keep session
+                    </Button>
+                    <Button variant="destructive" size="sm" loading={revoking} onClick={() => void revoke(item.digest)}>
+                      Revoke session
+                    </Button>
+                  </div>
+                ) : (
+                  <Button variant="outline" size="sm" onClick={() => setView({ kind: "confirming", digest: item.digest, message: "" })}>
+                    Revoke
+                  </Button>
+                )}
               </div>
-              {item.current && (
-                <span className="inline-flex rounded-full border border-border bg-secondary px-2.5 py-1 font-mono text-xs text-secondary-foreground">
-                  Current
-                </span>
-              )}
-            </div>
-          ))
+            );
+          })
         ) : (
           <p className={captionClass} role="status">
             {!wallet ? "Connect a wallet to see active sessions." : "No active sessions."}
+          </p>
+        )}
+        {view.kind !== "revoking" && view.message && (
+          <p className={captionClass} role={view.kind === "confirming" ? "alert" : "status"}>
+            {view.message}
           </p>
         )}
         <p className={captionClass}>Sign out this device from the wallet control in the console header.</p>
