@@ -1,13 +1,11 @@
-// spec/app/site/incidents.md, "An incident is a titled sequence of public updates"
+// spec/app/site/index.md, "An incident is a titled sequence of public updates"
 import { browserJson } from "../../browser-transport.vibe";
 import { cn, Button } from "@repo/ui";
 // spec/app/site/index.md, "Story: Check the service status"
 import { ArrowUpRight, CircleAlert, CircleCheck, Clock, RefreshCw, Activity } from "lucide-react";
 import { useState } from "react";
-import { overall, routingUp } from "../../../../gen/app__site.effect.vibe";
-import { latestOf } from "../../../../gen/app__site__incidents.effect.vibe";
-import type { ProbeState, Report } from "../../../../gen/app__site.ts";
-import type { IncidentHistory, IncidentStatus } from "../../../../gen/app__site__incidents.ts";
+import { latestOf, overall, routingUp } from "../../../../gen/app__site.effect.vibe";
+import type { IncidentHistory, IncidentStatus, ProbeState, Report } from "../../../../gen/app__site.ts";
 import { useRemote } from "../../remote.ts";
 import { useSession } from "../../session.ts";
 import { CorrespondenceHero, correspondenceAction, correspondenceHeading, correspondenceLabel, correspondenceNotes, correspondencePage, correspondenceSheet, correspondenceSheetHeading, correspondenceStamp } from "./CorrespondenceHero.tsx";
@@ -95,18 +93,15 @@ function incidentTime(at: number) {
   return incidentAtFormat.format(new Date(at));
 }
 
-function IncidentHistoryBoard({ history }: { history: IncidentHistory | undefined }) {
+function IncidentHistoryBoard({ history, error }: { history: IncidentHistory | undefined; error: string | undefined }) {
   const incidents = history ? [...history.incidents].sort((a, b) => b.startedAt - a.startedAt) : [];
   return (
     <section className={correspondenceSheet} data-cor-sheet="" data-cor-incidents="" aria-labelledby="incident-history">
       <header className={correspondenceSheetHeading} data-cor-sheet-head="">
-        <div className="grid gap-1.5">
-          <span className={correspondenceLabel}>Operator review</span>
-          <h2 className={correspondenceHeading} id="incident-history">Incident history</h2>
-        </div>
+        <h2 className={correspondenceHeading} id="incident-history">Incident history</h2>
       </header>
       {!history ? (
-        <p className="m-[clamp(18px,3vw,26px)] text-sm text-muted-foreground" role="status">Loading incident history…</p>
+        <p className="m-[clamp(18px,3vw,26px)] text-sm text-muted-foreground" role="status">{error ? "Incident history is temporarily unavailable." : "Loading incident history…"}</p>
       ) : incidents.length === 0 ? (
         <div className="grid justify-items-center gap-2 px-6 py-11 text-center" data-incidents-empty="">
           <CircleCheck size={22} aria-hidden="true" className="text-ok" />
@@ -129,9 +124,9 @@ function IncidentHistoryBoard({ history }: { history: IncidentHistory | undefine
                     </span>
                   </header>
                   <ol className="m-0 grid list-none gap-3 border-l border-border pl-4" aria-label={"Updates for " + incident.title}>
-                    {[...incident.updates].reverse().map((update, index) => (
-                      <li className="relative grid gap-1" key={`${update.at}-${update.status}-${update.text}`}>
-                        <span className={cn("absolute -left-[21px] top-1.5 size-2 rounded-full", index === 0 ? "bg-ring" : "bg-border")} aria-hidden="true" />
+                    {Array.from(incident.updates.entries()).reverse().map(([sequence, update]) => (
+                      <li className="relative grid gap-1" key={sequence}>
+                        <span className={cn("absolute -left-[21px] top-1.5 size-2 rounded-full", sequence === incident.updates.length - 1 ? "bg-ring" : "bg-border")} aria-hidden="true" />
                         <div className="flex flex-wrap gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
                           <time dateTime={new Date(update.at).toISOString()}>{incidentTime(update.at)}</time>
                           <span>{incidentStatusText[update.status]}</span>
@@ -160,7 +155,7 @@ export function StatusPage() {
   const session = useSession();
   const admin = useRemote("admin");
   const wallet = session.state?.tag === "SignedIn" ? session.state.wallet : "";
-  const isOperator = Boolean(wallet && admin.state?.ops.roster.some((row) => row.wallet === wallet));
+  const isOperator = Boolean(wallet && admin.state?.ops.roster.some((row) => row.wallet === wallet && row.role !== "Member"));
   const report = state?.tag === "Live" ? state.report : undefined;
   const healthy = report ? overall(report) === "Healthy" : undefined;
   const [refreshing, setRefreshing] = useState(false);
@@ -287,7 +282,7 @@ export function StatusPage() {
         {(error || refreshError || incidents.error) && <p className={caption}>{error || refreshError || incidents.error}</p>}
       </section>
 
-      <IncidentHistoryBoard history={incidents.state} />
+      <IncidentHistoryBoard history={incidents.state} error={incidents.error} />
 
       <section className={correspondenceNotes.root} data-cor-terms="" aria-labelledby="status-notes">
         <header className={correspondenceNotes.header}>

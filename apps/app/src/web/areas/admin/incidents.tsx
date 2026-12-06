@@ -1,9 +1,9 @@
-// spec/app/site/incidents.md, "Story: Publish operator-reviewed incidents"
+// spec/app/site/index.md, "Story: Publish operator-reviewed incidents"
 import { Button, Input, Select, Textarea } from "@repo/ui";
 import { useState, type FormEvent } from "react";
 import { z } from "zod";
-import { latestOf } from "../../../../gen/app__site__incidents.effect.vibe";
-import type { Incident, IncidentStatus } from "../../../../gen/app__site__incidents.ts";
+import { latestOf } from "../../../../gen/app__site.effect.vibe";
+import type { Incident, IncidentStatus } from "../../../../gen/app__site.ts";
 import { browserJson } from "../../browser-transport.vibe";
 import { useRemote } from "../../remote.ts";
 import { dateTime } from "../console/bits.tsx";
@@ -15,6 +15,7 @@ const answerSchema = z.object({
 });
 
 const statuses = ["Investigating", "Identified", "Monitoring", "Resolved"] as const;
+const statusSchema = z.enum(statuses);
 
 async function postIncident(path: string, value: unknown) {
   const response = await browserJson(path, { method: "POST", value });
@@ -34,7 +35,7 @@ function latest(incident: Incident) {
 }
 
 /**
- * @model spec/app/site/incidents.md
+ * @model spec/app/site/index.md
  * @design packages/design-system/design.md#layout-and-effects
  */
 export function AdminIncidents() {
@@ -125,7 +126,7 @@ export function AdminIncidents() {
             </label>
             <label className="grid gap-1.5">
               <span className="text-sm text-muted-foreground">Status</span>
-              <Select value={status} onChange={(event) => setStatus(event.target.value as IncidentStatus)} disabled={openRows.length === 0}>
+              <Select value={status} onChange={(event) => setStatus(statusSchema.parse(event.target.value))} disabled={openRows.length === 0}>
                 {statuses.map((value) => <option key={value} value={value}>{value}</option>)}
               </Select>
             </label>
@@ -168,8 +169,8 @@ export function AdminIncidents() {
                     <Pill tone={statusTone(current.status)}>{current.status}</Pill>
                   </div>
                   <ol className="m-0 grid list-none gap-2 border-l border-border pl-4">
-                    {[...incident.updates].reverse().map((update) => (
-                      <li className="grid gap-0.5" key={`${update.at}-${update.status}-${update.text}`}>
+                    {Array.from(incident.updates.entries()).reverse().map(([sequence, update]) => (
+                      <li className="grid gap-0.5" key={sequence}>
                         <p className="text-xs text-muted-foreground">{dateTime(update.at)} · {update.status}</p>
                         <p className="text-sm">{update.text}</p>
                       </li>
