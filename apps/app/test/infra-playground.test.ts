@@ -798,13 +798,17 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
 
   it('removes artifact bytes whose owning job does not retain them (spec/app/gateway/index.md, "Artifact bytes have one owning job and a bounded lifetime")', async () => {
     const dir = prepareApp(seedPlaygroundCredit);
+    const prefix = "consumer-video/job/" + wallet + "/";
+    const unreadableOwner = prefix + "first-unreadable-video";
+    const unreadableArtifact = join(dir, encodeURIComponent(unreadableOwner + "/mp4"));
+    const orphanedArtifact = join(dir, encodeURIComponent(prefix + "orphaned-video-ref-123456/mp4"));
+    writeFileSync(join(dir, encodeURIComponent(unreadableOwner)), "{");
+    writeFileSync(unreadableArtifact, clip);
+    writeFileSync(orphanedArtifact, clip);
     const app = openApp(dir, stubVideoProvider().fetch);
     cleanups.push(() => app.dispose());
-    const artifact = "consumer-video/job/" + wallet + "/orphaned-video-ref-123456/mp4";
-    const path = join(dir, encodeURIComponent(artifact));
-    writeFileSync(path, clip);
-    expect(existsSync(path)).toBe(true);
-    await expect.poll(() => existsSync(path), { timeout: 12_000, interval: 250 }).toBe(false);
+    await expect.poll(() => [unreadableArtifact, orphanedArtifact].map(existsSync), { timeout: 12_000, interval: 250 })
+      .toEqual([true, false]);
   }, 15_000);
 
   // spec/app/billing/index.md, "Story: Record a held-credit decision"

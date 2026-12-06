@@ -242,12 +242,12 @@ pure def expireVideo(v: VideoJob, now: int): VideoJob =
 
 ### Artifact bytes have one owning job and a bounded lifetime
 
-The durable artifact key belongs to exactly one job reference. Bytes written
-before the ready transition are delivery-in-flight evidence of that job and may
-be retained only until the job's delivery deadline. Once ready, only the
-artifact identifier named by the job may be downloaded, and only before its
-expiry. Bytes whose owner is missing, failed, expired, past the delivery
-deadline, or no longer naming them are cleanup obligations, not media.
+The durable artifact key belongs to one wallet and job reference. A job in
+submission, polling, or review may retain bytes before its final delivery
+deadline, 90 minutes after the claim deadline. The polling deadline can send a
+job to review earlier. Once ready, only the artifact named by the job may be
+downloaded, and only before its recorded expiry. Remove bytes whose job is
+missing or known to no longer retain them.
 
 ```quint
 pure def videoArtifactExpiry(terms: VideoTerms): int =

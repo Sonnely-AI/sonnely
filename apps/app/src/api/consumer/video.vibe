@@ -454,8 +454,10 @@ effect function sweepArtifacts(work: VideoWork, keys: readonly string[], now: nu
   for (const artifact of keys) {
     const owner = artifactOwnerKey(artifact)
     if (owner == undefined || work.locks.has(owner)) continue
-    const state = try storedVideo(owner)
-    if (!Video.videoArtifactRetained(state, artifact, now)) try store.remove(artifact)
+    const state = storedVideo(owner) catch () => undefined
+    if (state != undefined && !Video.videoArtifactRetained(state, artifact, now)) {
+      store.remove(artifact) catch () => undefined
+    }
   }
 }
 
@@ -470,7 +472,7 @@ effect function worker(work: VideoWork, backend: Provider.VideoBackend | undefin
   while (true) {
     const keys = store.keys catch () => []
     sweepGallery(keys) catch () => undefined
-    sweepArtifacts(work, keys, try Clock.currentTimeMillis) catch () => undefined
+    try sweepArtifacts(work, keys, try Clock.currentTimeMillis)
     try Effect.forEach(keys.filter(isJobKey), (key) => Effect.catchCause(progress(work, key, backend), () => Effect.void), {
       concurrency: 4,
       discard: true,
