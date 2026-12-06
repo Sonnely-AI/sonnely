@@ -672,52 +672,57 @@
       ],
       "Story: Generate a private video with credits / A video job begins empty and keeps only submission and delivery metadata": [
         "4a472fc6d5ee",
-        "a3136b08d1ba"
+        "f7923fa209ab"
       ],
       "Story: Generate a private video with credits / A job can be claimed for submission only once with the wallet's quoted ceiling": [
         "69a3198346c7",
         "80a8f3054801",
-        "349e4608d3ec"
+        "f79927ee2818"
       ],
       "Story: Generate a private video with credits / A provider's acknowledgement makes a submitted job available for polling": [
         "100dd77be885",
         "dbc59f10de4b",
-        "349e4608d3ec"
+        "f79927ee2818"
       ],
       "Story: Generate a private video with credits / An uncertain submission or delivery goes to review": [
         "0fedb80da6b7",
         "da3977451b94",
-        "349e4608d3ec"
+        "f79927ee2818"
       ],
       "Story: Generate a private video with credits / A confirmed no-charge failure ends the job": [
         "f6cb21550534",
         "008df1eaecbd",
-        "b5bdd23aafe1"
+        "964081a8f499"
       ],
       "Story: Generate a private video with credits / A verified result settles once at or below the quoted ceiling": [
         "1626a70a327b",
         "4150a3458e27",
-        "349e4608d3ec"
+        "f79927ee2818"
       ],
       "Story: Generate a private video with credits / An artifact expires without changing the paid amount": [
         "81d1528b62a5",
         "d532eb0ddfb5",
-        "349e4608d3ec"
+        "f79927ee2818"
+      ],
+      "Story: Generate a private video with credits / Artifact bytes have one owning job and a bounded lifetime": [
+        "4924ddaa3eb8",
+        "b139c518f86b",
+        "f79927ee2818"
       ],
       "Story: Generate a private video with credits / Every recorded charge stays within the accepted quote": [
         "e3b0c44298fc",
         "237d8bf1ba6a",
-        "349e4608d3ec"
+        "f79927ee2818"
       ],
       "Story: Generate a private video with credits / A claimed job keeps its identity and quote": [
         "e3b0c44298fc",
         "1ddb80e6feda",
-        "349e4608d3ec"
+        "f79927ee2818"
       ],
       "Story: Generate a private video with credits / A video can become ready, expire, fail without a charge, or require review": [
         "e3b0c44298fc",
         "e3a1d9935bc7",
-        "ca5b2b364678"
+        "1082a96196a9"
       ]
     },
     "spec/app/models.md": {
