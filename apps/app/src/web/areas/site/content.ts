@@ -1,6 +1,6 @@
 // spec/app/site/index.md, "Story: Check the service status"
 import type { Endpoint, ProviderId } from "../../../../gen/app__models.ts";
-import { audioTranslationLimitSeconds, multipartFileLimitLabel } from "../../../api/gateway/specialized-contract.ts";
+import { multipartFileLimitLabel } from "../../../api/gateway/specialized-contract.ts";
 import { apiBasePath, apiOrigin, endpointPaths, providerSlugs } from "./data.ts";
 
 export const headerLinks = [
@@ -261,19 +261,19 @@ const jsonExamples: Partial<Record<Endpoint, object>> = {
 const multipartExamples: Partial<Record<Endpoint, { args: string[]; note: string }>> = {
   ImagesEdits: {
     args: ["image=@input.png;type=image/png", "prompt=Change the sky to a soft violet"],
-    note: "Use a PNG, JPEG, or WebP file up to 2 MB.",
+    note: `Use a PNG, JPEG, or WebP file up to ${multipartFileLimitLabel}.`,
   },
   AudioTranscriptions: {
     args: ["file=@recording.wav;type=audio/wav"],
-    note: "Use a supported audio file up to 2 MB.",
+    note: `Use a supported audio file up to ${multipartFileLimitLabel}.`,
   },
   AudioTranslations: {
     args: ["file=@recording.mp3;type=audio/mpeg"],
-    note: `Use a supported audio file up to ${multipartFileLimitLabel} and ${audioTranslationLimitSeconds} seconds.`,
+    note: `Use a supported audio file up to ${multipartFileLimitLabel}.`,
   },
   ConvertFile: {
     args: ["files=@sample.pdf;type=application/pdf"],
-    note: "Use one PDF up to 2 MB.",
+    note: `Use one PDF up to ${multipartFileLimitLabel}.`,
   },
 };
 

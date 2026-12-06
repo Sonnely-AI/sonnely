@@ -14,6 +14,5 @@ export const imageSizeDescription = `WxH with each dimension from ${imageSizeLim
 export const audioUploadMimeTypes = ["audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav", "audio/wave", "audio/mp4", "audio/x-m4a", "audio/m4a", "audio/webm", "audio/ogg", "audio/flac", "audio/x-flac", "audio/aac", "audio/opus"] as const;
 export const audioUploadExtensions = [".mp3", ".wav", ".m4a", ".mp4", ".webm", ".ogg", ".oga", ".flac", ".aac", ".opus"] as const;
 const audioUploadFormats = "MP3, WAV, M4A, MP4, WebM, Ogg, FLAC, AAC, or Opus";
-export const audioTranslationLimitSeconds = 30;
-export const audioTranslationUploadDescription = `${audioUploadFormats}, up to ${multipartFileLimitLabel} and ${audioTranslationLimitSeconds} seconds.`;
+export const audioUploadDescription = `${audioUploadFormats}, up to ${multipartFileLimitLabel} per file.`;
 export const audioUploadAccept = audioUploadExtensions.join(",");
