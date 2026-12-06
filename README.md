@@ -283,7 +283,9 @@ request for authorization and settlement.
 
 [Server composition](apps/app/src/main.vibe) provides one scoped Effect
 `KeyValueStore` to the generated machines, background workers and readiness
-endpoint. Separately started PostgreSQL runtimes acquire their own writer lock.
+endpoint. Each runtime owns the writer lock for its storage boundary while
+its layer scope is active.
+
 `/api/health` is the fast shallow liveness check. `/api/ready` keeps local
 checks fresh while probing the store writer, machine-state decoding, billing
 configuration, treasury address syntax, the configured Solana RPC's genesis
@@ -293,9 +295,14 @@ lists each check and returns 503 when a check fails. Provider credentials are
 reported as unverified because public catalog requests do not authenticate
 them.
 
-The [file store](apps/app/src/store.vibe) uses Effect's `KeyValueStore.layerFileSystem`
-and replaces its direct writes with same-directory atomic renames. An upstream
-atomic write option would let Sonnely use the layer directly. Moving the
+The [file store](apps/app/src/store.vibe) uses Effect's `KeyValueStore.layerFileSystem`,
+replaces its direct writes with same-directory atomic renames, and holds a
+process-held SQLite writer lock in the data directory through Node's built-in
+`node:sqlite`. The lock is internal metadata rather than application state, is
+hidden from key enumeration and the PostgreSQL file import, and is preserved
+when application keys are cleared. Because the operating system releases it
+when the process exits, crash recovery does not depend on a stale lease clock.
+Moving the
 [PostgreSQL store](apps/app/src/postgres-store.vibe) to Effect's `KeyValueStore.layerSql`
 requires migrating existing `machine_state` rows to Effect's storage schema.
 Keep the advisory writer lock and file cutover guard around either SQL layer.
@@ -360,12 +367,21 @@ for a provider (`NEAR_AI_API_KEY`, `PHALA_AI_API_KEY` or `TINFOIL_API_KEY`)
 from the deployment environment. Set any secrets in the deployment's
 encrypted environment.
 
-With `DATABASE_URL` set, machine state has exactly one active PostgreSQL writer per schema. A
-booting instance takes the database advisory writer lock and waits up to 60 seconds for an
-outgoing instance to release it, so a rolling deploy must drain the old instance within that
-window. If the old instance has not released the lock by then, the replacement fails its boot
-instead of splitting writes; once the release happens, the waiting boot continues immediately.
-The container healthcheck start period is longer than that handover window.
+Machine state has exactly one active writer for its persistence boundary. A booting instance
+waits up to 60 seconds for an outgoing instance to release the writer lock. If the old instance
+has not released the lock by then, the replacement fails its boot instead of splitting writes;
+once the release happens, the waiting boot continues immediately. The container healthcheck
+start period is longer than that handover window.
+
+Without `DATABASE_URL`, that boundary is the file data directory at `/app/dist/data`. It persists
+only as long as the filesystem backing that path, so production file-backed state requires the
+attached volume; unmounted container storage is ephemeral. The volume is not a shared writer
+boundary for replicas: run one file-backed instance, or use PostgreSQL for a multi-instance
+deployment. A crashed file writer's process-held lock is released by the operating system, while
+committed keys remain crash-safe through atomic rename.
+
+With `DATABASE_URL` set, the boundary is the PostgreSQL schema and the writer lock is its
+database advisory lock.
 
 ### Video
 
