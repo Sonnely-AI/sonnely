@@ -44,7 +44,7 @@ function DocsCode({ className, ...props }: DocsCodeProps) {
 function DocsTable({ className, children, node: _node, ...props }: ComponentProps<"table"> & ExtraProps) {
   return (
     <div data-streamdown="table-wrapper">
-      <div role="region" aria-label="Scrollable documentation table" tabIndex={0} className={focusRing}>
+      <div role="group" aria-label="Scrollable documentation table" tabIndex={0} className={focusRing}>
         <table {...props} className={cn(className, "w-max min-w-full divide-y divide-border text-sm [&_:not(pre)>code]:[font-size:inherit]")} data-streamdown="table">
           {children}
         </table>
