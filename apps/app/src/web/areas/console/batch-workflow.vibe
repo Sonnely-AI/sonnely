@@ -1,12 +1,14 @@
-// spec/app/console/batch.md, "Story: Prepare and run a batch"
+// spec/app/console/batch.md, "Story: Resume a batch on this device"
 // spec/app/gateway/batch.md, "Story: Run a resumable batch"
-import type { Batch, Event as BatchEvent } from "../../../../gen/app__console__batch.ts"
+import { checkpointUsable, recoverable, retryable } from "../../../../gen/app__console__batch.effect.vibe"
+import type { Batch } from "../../../../gen/app__gateway__batch.ts"
 import { waitUnlessAborted } from "../../schedule.vibe"
+import { apiErrorMessage } from "../../api-error.ts"
 import { webResponse } from "../../browser-transport.vibe"
 import { readRemoteState } from "../../remote.ts"
 import { type BatchStorageFailure, loadBatchCheckpoint, saveBatchCheckpoint, withBatchWallet } from "./batch-storage.vibe"
 import {
-  batchLimits, batchMachine, batchRouteCapabilities, interruptedDetail, preflightBatch, record, replaceRow, resetInFlight, savedBatchJob,
+  batchLimits, batchMachine, batchRouteCapabilities, batchRowProgress, hasBatchResult, preflightBatch, record, replaceRow, savedBatchJob,
   type BatchIssue, type BatchJob, type BatchRow,
 } from "./batch-data.ts"
 
@@ -23,12 +25,10 @@ export error BatchWorkflowFailed { message: string }
 export type Update =
   | { kind: "checkpoint"; job: BatchJob | undefined }
   | { kind: "progress"; job: BatchJob }
-  | { kind: "warning"; message: string }
   | { kind: "session-refused" }
 
 type Workflow = {
   wallet: string
-  send: (event: BatchEvent) => Promise<boolean>
   update: (update: Update) => void
 }
 
@@ -59,49 +59,16 @@ effect function writeBatch(workflow: Workflow, job?: BatchJob) {
   try sync(() => workflow.update({ kind: "checkpoint", job }))
 }
 
-effect function sendEvent(workflow: Workflow, event: BatchEvent) {
-  return try tryPromise({ try: () => workflow.send(event), catch: workflowFailure })
-}
-
-effect function sendRow(workflow: Workflow, index: number, row: BatchRow) {
-  const detail = row.detail ?? ""
-  switch (row.status) {
-    case "succeeded": return try sendEvent(workflow, { type: "succeed", index })
-    case "failed": return try sendEvent(workflow, { type: "failed", index, detail })
-    case "blocked": return try sendEvent(workflow, { type: "block", index, detail })
-    case "interrupted": return try sendEvent(workflow, { type: "interrupt", index, detail })
-    case "review": return try sendEvent(workflow, { type: "review", index, detail })
-    default: return true
-  }
-}
-
 effect function waitForSlot(lastSentAt: number | undefined, signal: AbortSignal) {
   const now = try Clock.currentTimeMillis
   const delay = Math.max(0, (lastSentAt ?? 0) + batchLimits.delayMs - now)
   if (delay && !signal.aborted) try tryPromise(() => waitUnlessAborted(delay, signal))
 }
 
-effect function recoverCheckpoint(workflow: Workflow, loaded: BatchJob) {
-  const checkpoint = try tryPromise({ try: () => readRemoteState(batchMachine, workflow.wallet), catch: workflowFailure })
-  if (checkpoint?.tag !== "Working" || checkpoint.id !== loaded.id || checkpoint.rows.length !== loaded.rows.length ||
-      checkpoint.rows.some((row, index) => {
-        const local = loaded.rows[index]
-        return row.customId !== local?.customId || row.model !== local.body.model
-      })) {
-    throw new BatchWorkflowFailed({ message: "The workspace batch no longer matches this device’s checkpoint. Refresh before running again." })
-  }
-  const pending = checkpoint.rows.findIndex((row) => row.status === "Sending")
-  let job = try Effect.try(() => resetInFlight(loaded))
-  const prior = job.rows[pending]
-  if (prior?.status === "queued") {
-    const next = job
-    job = try Effect.try(() => replaceRow(next, pending, { ...prior, status: "interrupted", detail: interruptedDetail }))
-  }
-  if (job !== loaded) try writeBatch(workflow, job)
-  if (prior && !(try sendRow(workflow, pending, job.rows[pending]))) {
-    throw new BatchWorkflowFailed({ message: "The workspace could not recover this device’s checkpoint. Refresh before running again." })
-  }
-  return { job, checkpoint, recovered: pending }
+function applyServerProgress(job: BatchJob, checkpoint: Batch) {
+  if (checkpoint.tag !== "Running") return job
+  const rows = job.rows.map((row, index) => batchRowProgress(row, checkpoint.job.rows[index]))
+  return rows.some((row, index) => row !== job.rows[index]) ? { ...job, rows } : job
 }
 
 effect function readCapabilities() {
@@ -113,7 +80,26 @@ effect function readCapabilities() {
   return capabilities
 }
 
-effect function importLocked(workflow: Workflow, file: File, state: Batch | undefined, signal: AbortSignal) {
+effect function recoverCheckpoint(workflow: Workflow, loaded: BatchJob) {
+  const checkpoint = try tryPromise({ try: () => readRemoteState(batchMachine, workflow.wallet), catch: workflowFailure })
+  if (checkpoint?.tag !== "Running" || !checkpointUsable(checkpoint.job.id, checkpoint.job.rows, loaded.id, loaded.rows.map((row) => row.customId))) {
+    throw new BatchWorkflowFailed({ message: "The server-owned workspace batch no longer matches this device’s checkpoint. Refresh before running again." })
+  }
+  const job = try Effect.try(() => applyServerProgress(loaded, checkpoint))
+  if (job !== loaded) try writeBatch(workflow, job)
+  return { job, checkpoint }
+}
+
+effect function createServerBatch(job: BatchJob) {
+  const response = try webResponse("/api/sonnely/batch", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: try Effect.try(() => JSON.stringify({ id: job.id, filename: job.filename, customIds: job.rows.map((row) => row.customId) })),
+  })
+  if (!response.ok) throw new BatchWorkflowFailed({ message: "The server refused this batch job. Refresh the workspace batch before importing again." })
+}
+
+effect function importLocked(workflow: Workflow, file: File, signal: AbortSignal) {
   if (file.size > batchLimits.bytes) throw new BatchWorkflowFailed({ message: "Choose a JSONL file up to 4 MiB." })
   if (try readBatch(workflow.wallet)) throw new BatchWorkflowFailed({ message: "Clear the saved batch before importing a new file." })
   const text = try tryPromise({ try: () => file.text(), catch: workflowFailure })
@@ -128,16 +114,13 @@ effect function importLocked(workflow: Workflow, file: File, state: Batch | unde
     createdAt: try Clock.currentTimeMillis,
     rows: result.rows,
   }
+  try createServerBatch(next)
   try writeBatch(workflow, next)
-  if (state?.tag !== "Idle") try sendEvent(workflow, { type: "clear" })
-  if (!(try sendEvent(workflow, { type: "submit", id: next.id, filename: next.filename, requests: next.rows.map((row) => ({ customId: row.customId, model: row.body.model })) }))) {
-    try sync(() => workflow.update({ kind: "warning", message: "The batch machine refused this batch, so the progress display may be out of sync. Refresh the saved batch." }))
-  }
   return { kind: "imported" as const, job: next }
 }
 
-export effect function importBatch(workflow: Workflow, file: File, state: Batch | undefined, signal: AbortSignal): (ImportOutcome | undefined)!BatchStorageFailure {
-  return try withBatchWallet(workflow.wallet, () => runPromise(importLocked(workflow, file, state, signal)))
+export effect function importBatch(workflow: Workflow, file: File, signal: AbortSignal): (ImportOutcome | undefined)!BatchStorageFailure {
+  return try withBatchWallet(workflow.wallet, () => runPromise(importLocked(workflow, file, signal)))
 }
 
 effect function sendBatchRow(wallet: string, jobId: string, index: number, row: BatchRow) {
@@ -154,19 +137,15 @@ effect function sendBatchRow(wallet: string, jobId: string, index: number, row: 
     const reference = response.headers.get("x-sonnely-request-id") ?? undefined
     const validReference = reference && /^[a-z0-9]{20,80}$/.test(reference) ? reference : undefined
     const output: unknown = tryPromise(() => response.json()) catch () => undefined
-    const detail = try Effect.try(() => {
-      if (record(output) && typeof output.error === "string") return output.error.slice(0, 240)
-      if (record(output) && record(output.error) && typeof output.error.message === "string") return output.error.message.slice(0, 240)
-      return ""
-    })
+    const detail = try Effect.try(() => apiErrorMessage(output)?.slice(0, 240) ?? "")
     const completion = try Effect.try(() => record(output) && Array.isArray(output.choices))
     if (response.ok && validReference && completion) return { ...row, status: "succeeded" as const, reference: validReference, httpStatus: response.status, output, detail: undefined }
-    if (response.status === 409 && validReference) return { ...row, status: "review" as const, reference: validReference, httpStatus: response.status, detail: detail || "This request may already have been accepted. Check settlement in Request logs." }
+    if (response.status === 409 && validReference) return { ...row, status: "review" as const, reference: row.output === undefined ? validReference : row.reference, httpStatus: response.status, detail: detail || "This request may already have been accepted. Check settlement in Request logs." }
     if (response.status === 401 && !validReference) return { ...row, status: "blocked" as const, httpStatus: response.status, detail: detail || "The signed-in session was refused. Sign in again and resume the batch." }
     if ([402, 403, 429].includes(response.status) && !validReference) return { ...row, status: "blocked" as const, httpStatus: response.status, detail: detail || "The workspace cannot send more batch requests right now." }
     if ([400, 404, 413, 415, 422, 503].includes(response.status) && !validReference) return { ...row, status: "failed" as const, httpStatus: response.status, detail: detail || "The batch request was rejected before inference." }
     return validReference
-      ? { ...row, status: "review" as const, reference: validReference, httpStatus: response.status, detail: detail || "Check settlement in Request logs." }
+      ? { ...row, status: "review" as const, reference: row.output === undefined ? validReference : row.reference, httpStatus: response.status, detail: detail || "Check settlement in Request logs." }
       : { ...row, status: "interrupted" as const, httpStatus: response.status, detail: detail || "The request outcome is unknown." }
   } catch (failure) => ({ ...row, status: "interrupted" as const, detail: batchFailureText(failure).slice(0, 240) })
 }
@@ -179,14 +158,17 @@ effect function runLocked(input: RunRequest) {
   const resumed = try recoverCheckpoint(input, loaded)
   let job = resumed.job
   try sync(() => update({ kind: "progress", job }))
-  const selected = job.rows.flatMap((row, index) => (retryIndex === undefined ? row.status === "queued" || row.status === "blocked" : index === retryIndex && row.status === "interrupted") ? [index] : [])
+  const selected = resumed.checkpoint.job.rows.flatMap((row, index) => {
+    if (hasBatchResult(loaded.rows[index])) return []
+    if (retryIndex === undefined) return row.status !== "Interrupted" && retryable(row.status) ? [index] : []
+    return index === retryIndex && recoverable(row.status) ? [index] : []
+  })
   for (const index of selected) {
     if (signal.aborted) break
     const previous = job.rows[index]
-    const retrying = retryIndex === index && (resumed.recovered === index || resumed.checkpoint.rows[index]?.status === "Interrupted")
     try waitForSlot(job.lastSentAt, signal)
     if (signal.aborted) break
-    const row: BatchRow = { customId: previous.customId, body: previous.body, estimatedMaximum: previous.estimatedMaximum, status: "sending" }
+    const row: BatchRow = { ...previous, status: "sending", detail: undefined }
     const current = job
     const started = { ...(try Effect.try(() => replaceRow(current, index, row))), lastSentAt: try Clock.currentTimeMillis }
     try writeBatch(input, started)
@@ -194,21 +176,10 @@ effect function runLocked(input: RunRequest) {
       try writeBatch(input, current)
       break
     }
-    if (retrying && !(try sendEvent(input, { type: "retry", index }))) {
-      try writeBatch(input, current)
-      throw new BatchWorkflowFailed({ message: "The batch machine refused to retry this row. Refresh the saved batch before running again." })
-    }
-    if (!(try sendEvent(input, { type: "start", index }))) {
-      try writeBatch(input, current)
-      throw new BatchWorkflowFailed({ message: "The batch machine refused to start this row, so the request was not sent. Refresh the saved batch before running again." })
-    }
     try sync(() => update({ kind: "progress", job: started }))
     const result = try sendBatchRow(wallet, jobId, index, row)
     job = try Effect.try(() => replaceRow(started, index, result))
     try writeBatch(input, job)
-    if (!(try sendRow(input, index, result))) {
-      try sync(() => update({ kind: "warning", message: "The batch machine rejected a row update, so the progress display may be out of sync. Refresh the saved batch." }))
-    }
     try sync(() => update({ kind: "progress", job }))
     if (result.httpStatus === 401) {
       try sync(() => update({ kind: "session-refused" }))
@@ -227,17 +198,18 @@ export effect function runBatch(input: RunRequest): string!(BatchWorkflowFailed 
   return try withBatchWallet(input.wallet, () => runPromise(runLocked(input)))
 }
 
-effect function clearLocked(workflow: Workflow, jobId: string, signal: AbortSignal) {
+effect function clearLocked(workflow: Workflow, jobId: string, deviceOnly: boolean, signal: AbortSignal) {
   const job = try readBatch(workflow.wallet)
-  if (!job || job.id !== jobId) throw new BatchWorkflowFailed({ message: "This batch changed in another tab. Refresh the saved batch." })
+  if (job && job.id !== jobId) throw new BatchWorkflowFailed({ message: "This batch changed in another tab. Refresh the saved batch." })
   if (signal.aborted) return false
-  try writeBatch(workflow)
-  if (!(try sendEvent(workflow, { type: "clear" }))) {
-    try sync(() => workflow.update({ kind: "warning", message: "The batch machine refused to clear, so the progress display may be out of sync." }))
+  if (!deviceOnly) {
+    const response = try webResponse("/api/sonnely/batch?job_id=" + encodeURIComponent(jobId), { method: "DELETE" })
+    if (!response.ok && !(job && response.status === 409)) throw new BatchWorkflowFailed({ message: "The server refused to clear this batch job." })
   }
+  if (job) try writeBatch(workflow)
   return true
 }
 
-export effect function clearBatch(workflow: Workflow, jobId: string, signal: AbortSignal): boolean!BatchStorageFailure {
-  return try withBatchWallet(workflow.wallet, () => runPromise(clearLocked(workflow, jobId, signal)))
+export effect function clearBatch(workflow: Workflow, jobId: string, deviceOnly: boolean, signal: AbortSignal): boolean!BatchStorageFailure {
+  return try withBatchWallet(workflow.wallet, () => runPromise(clearLocked(workflow, jobId, deviceOnly, signal)))
 }

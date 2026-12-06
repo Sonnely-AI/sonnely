@@ -1,11 +1,12 @@
-// spec/app/console/batch.md, "Story: Prepare and run a batch"
+// spec/app/console/batch.md, "Story: Resume a batch on this device"
 import { Effect } from "effect";
-import { batchEndpoint, batchExport, batchMachine, resetInFlight, type BatchIssue, type BatchJob, type BatchRow } from "./batch-data.ts";
+import { batchEndpoint, batchExport, batchMachine, batchRowProgress, hasBatchResult, resetInFlight, type BatchIssue, type BatchJob, type BatchRow } from "./batch-data.ts";
 import { clearBatch as clearSavedBatch, importBatch as importSavedBatch, readBatch, runBatch, type Update } from "./batch-workflow.vibe";
 import { ArrowUpRight, Download, Files, Pause, Play, RefreshCw, Upload } from "lucide-react";
 import { Suspense, use, useCallback, useRef, useState, type ChangeEvent } from "react";
 import { Select, Alert, Button, Card, Input, Label, Progress } from "@repo/ui";
-import type { Batch, Event as BatchEvent } from "../../../../gen/app__console__batch.ts";
+import { checkpointUsable } from "../../../../gen/app__console__batch.ts";
+import type { Batch } from "../../../../gen/app__gateway__batch.ts";
 import { useRemote, type Remote } from "../../remote.ts";
 import { useSession } from "../../session.ts";
 import { WorkspaceHeading, creditBalance } from "./bits.tsx";
@@ -20,16 +21,6 @@ const statusLabels = {
   interrupted: "Interrupted",
   review: "Check request logs",
 } as const;
-const machineRowStatus = {
-  Queued: "queued",
-  Sending: "sending",
-  Succeeded: "succeeded",
-  Failed: "failed",
-  Blocked: "blocked",
-  Interrupted: "interrupted",
-  Review: "review",
-} as const;
-
 const example = {
   custom_id: "summary-001",
   method: "POST",
@@ -67,7 +58,7 @@ function workMessage(error: unknown) {
 }
 
 /**
- * @model spec/app/console/batch.md
+ * @model spec/app/gateway/batch.md
  * @design packages/design-system/design.md#layout-and-effects
  */
 export function BatchSection() {
@@ -128,6 +119,8 @@ type BatchRowEntry = { row: BatchRow; index: number };
 
 type BatchViewState = {
   saved: BatchJob | undefined;
+  remoteJob: Extract<Batch, { tag: "Running" }>["job"] | undefined;
+  checkpointMatches: boolean;
   ready: boolean;
   activity: BatchActivity;
   busy: boolean;
@@ -163,6 +156,8 @@ type BatchViewActions = {
 function BatchWorkspaceView({ state, actions }: { state: BatchViewState; actions: BatchViewActions }) {
   const {
     saved,
+    remoteJob,
+    checkpointMatches,
     ready,
     activity,
     busy,
@@ -204,7 +199,27 @@ function BatchWorkspaceView({ state, actions }: { state: BatchViewState; actions
       <p aria-live="polite" data-batch-part="message" className="m-0 text-sm not-empty:my-2">{message}</p>
       {error && <Alert variant="destructive">{error}</Alert>}
       {machineError && <Alert variant="destructive">The batch machine reported: {machineError}</Alert>}
-      {!saved ? (
+      {!saved && remoteJob ? (
+        <Card asChild className="gap-4 p-4 md:p-6">
+          <section aria-labelledby="batch-remote-title">
+            <div>
+              <h2 id="batch-remote-title" className="text-lg font-semibold">{remoteJob.filename}</h2>
+              <p className="text-sm text-muted-foreground">This device has no saved file for this batch. To resume or export results, use the device that imported it.</p>
+            </div>
+            <p className="text-sm">{remoteJob.rows.filter((row) => row.status === "Succeeded").length} of {remoteJob.rows.length} requests completed</p>
+            {ready && (confirmClear ? (
+              <Alert variant="warn">
+                <p>Clearing removes the workspace job. Export any results you want to keep from the original device first.</p>
+                <div className={batchActionsClass}>
+                  <Button variant="outline" disabled={busy} onClick={() => setConfirmClear(false)}>Keep batch</Button>
+                  <Button disabled={busy} onClick={() => void clearBatch(remoteJob.id)}>Clear workspace batch</Button>
+                </div>
+              </Alert>
+            ) : <Button variant="outline" disabled={busy} onClick={() => setConfirmClear(true)}>Clear workspace batch</Button>)}
+            {!ready && <Button variant="outline" disabled={busy} onClick={() => void reload()}>Retry local storage</Button>}
+          </section>
+        </Card>
+      ) : !saved ? (
         <Card asChild className="gap-4 p-4 md:p-6">
           <section aria-labelledby="batch-input-title">
             <div data-batch-part="section-heading" className="flex flex-wrap items-start justify-between gap-3.5">
@@ -237,12 +252,13 @@ function BatchWorkspaceView({ state, actions }: { state: BatchViewState; actions
         </Card>
       ) : (
         <>
+          {machineReady && !checkpointMatches && <Alert>This device’s saved batch no longer matches the workspace job. You can export its results and clear the device checkpoint.</Alert>}
           <Card asChild className="gap-4 p-4 md:p-6">
             <section aria-labelledby="batch-summary-title">
               <div data-batch-part="section-heading" className="flex flex-wrap items-start justify-between gap-3.5">
                 <div>
                   <h2 id="batch-summary-title" ref={noteSummary} tabIndex={-1} className="text-lg font-semibold">{saved.filename}</h2>
-                  <p className="text-sm text-muted-foreground">Rows use this signed-in wallet’s session and credits. Checkpoints stay in this browser.</p>
+                  <p className="text-sm text-muted-foreground">Rows use this wallet’s session and credits. This browser keeps the input and results.</p>
                 </div>
                 <div data-batch-part="actions" className={batchActionsClass}>
                   {activity === "running" ? (
@@ -250,7 +266,7 @@ function BatchWorkspaceView({ state, actions }: { state: BatchViewState; actions
                       <Pause size={16} aria-hidden="true" /> {pausing ? "Pausing…" : "Pause batch"}
                     </Button>
                   ) : (
-                    <Button disabled={busy || !remaining || confirmClear} onClick={() => void run(saved.id)}>
+                    <Button disabled={busy || !checkpointMatches || !remaining || confirmClear} onClick={() => void run(saved.id)}>
                       <Play size={16} aria-hidden="true" /> {rows.every((row) => row.status === "queued") ? "Run batch" : "Resume batch"}
                     </Button>
                   )}
@@ -304,7 +320,7 @@ function BatchWorkspaceView({ state, actions }: { state: BatchViewState; actions
                         </a>
                       )}
                       {(row.status === "interrupted" || row.status === "sending") && activity !== "running" && (
-                        <Button variant="outline" size="sm" disabled={busy || confirmClear} onClick={() => void run(saved.id, index)}>
+                        <Button variant="outline" size="sm" disabled={busy || !checkpointMatches || confirmClear} onClick={() => void run(saved.id, index)}>
                           Retry interrupted request<span className="sr-only"> {row.customId}</span>
                         </Button>
                       )}
@@ -314,17 +330,17 @@ function BatchWorkspaceView({ state, actions }: { state: BatchViewState; actions
                 {!filtered.length && <p className="text-sm text-muted-foreground">No requests match this status.</p>}
               </div>
               <div data-batch-part="actions" className={batchActionsClass}>
-                <Button variant="outline" disabled={!completed} onClick={() => downloadFile("sonnely-batch-results.jsonl", batchExport(saved, "results"))}>
+                <Button variant="outline" disabled={!rows.some(hasBatchResult)} onClick={() => downloadFile("sonnely-batch-results.jsonl", batchExport({ ...saved, rows }, "results"))}>
                   <Download size={16} aria-hidden="true" /> Download results
                 </Button>
-                <Button variant="outline" disabled={completed === rows.length} onClick={() => downloadFile("sonnely-batch-checkpoints.jsonl", batchExport(saved, "needs-attention"))}>
+                <Button variant="outline" disabled={rows.every(hasBatchResult)} onClick={() => downloadFile("sonnely-batch-checkpoints.jsonl", batchExport({ ...saved, rows }, "needs-attention"))}>
                   <Download size={16} aria-hidden="true" /> Download errors and status
                 </Button>
                 {!confirmClear && <Button variant="outline" disabled={busy} onClick={() => setConfirmClear(true)}>Clear saved batch</Button>}
               </div>
               {confirmClear && (
                 <Alert variant="warn" data-batch-part="notice" className="[overflow-wrap:anywhere]">
-                  <p>Clearing removes this device’s results and checkpoints. Export any files you want to keep first.</p>
+                  <p>{checkpointMatches ? "Clearing removes the workspace batch job and this device’s results and checkpoints." : "Clearing removes this device’s saved results and checkpoints."} Export any files you want to keep first.</p>
                   <div data-batch-part="actions" className={batchActionsClass + " mt-[9px]"}>
                     <Button variant="outline" disabled={busy} onClick={() => setConfirmClear(false)}>Keep batch</Button>
                     <Button disabled={busy} onClick={() => void clearBatch(saved.id)}>Clear this batch</Button>
@@ -400,14 +416,13 @@ function BatchWorkspaceLoaded({ boot, wallet, machine }: { boot: BatchBoot; wall
     switch (update.kind) {
       case "checkpoint": rememberBatch(wallet, update.job); break;
       case "progress": setSaved(update.job); break;
-      case "warning": setError(update.message); break;
       case "session-refused":
         setError("The signed-in session was refused (HTTP 401), so the batch stopped. Sign in again before resuming.");
         break;
     }
   }
 
-  const workflow = { wallet, send: (event: BatchEvent) => machine.send(event, wallet), update: handleUpdate };
+  const workflow = { wallet, update: handleUpdate };
 
   async function importBatch(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -415,7 +430,7 @@ function BatchWorkspaceLoaded({ boot, wallet, machine }: { boot: BatchBoot; wall
     if (!file) return;
     setIssues(undefined);
     await operate("importing", async (signal) => {
-      const result = await Effect.runPromise(importSavedBatch(workflow, file, machine.state, signal));
+      const result = await Effect.runPromise(importSavedBatch(workflow, file, signal));
       if (result?.kind === "issues") setIssues({ count: result.count, lines: result.lines });
       if (result?.kind === "imported") {
         focusSummaryRef.current = true;
@@ -440,21 +455,20 @@ function BatchWorkspaceLoaded({ boot, wallet, machine }: { boot: BatchBoot; wall
 
   function clearBatch(jobId: string) {
     return operate("clearing", async (signal) => {
-      if (!(await Effect.runPromise(clearSavedBatch(workflow, jobId, signal)))) return;
+      if (!(await Effect.runPromise(clearSavedBatch(workflow, jobId, saved !== undefined && !checkpointMatches, signal)))) return;
       focusUploaderRef.current = true;
       setSaved(undefined);
       setConfirmClear(false);
-      setMessage("Batch files and checkpoints were cleared from this device.");
+      setMessage(saved ? "Batch files and checkpoints were cleared from this device." : "The workspace batch was cleared.");
     });
   }
 
   const busy = activity !== "idle";
   const savedRows = saved?.rows ?? [];
-  const mirrored = machine.state?.tag === "Working" && saved && machine.state.id === saved.id ? machine.state.rows : [];
-  const rows = savedRows.map((row, index) => {
-    const mirror = mirrored[index];
-    return mirror?.customId === row.customId && row.status !== "review" ? { ...row, status: machineRowStatus[mirror.status], detail: mirror.detail || row.detail } : row;
-  });
+  const remoteJob = machine.state?.tag === "Running" ? machine.state.job : undefined;
+  const checkpointMatches = !!(remoteJob && saved && checkpointUsable(remoteJob.id, remoteJob.rows, saved.id, savedRows.map((row) => row.customId)));
+  const mirrored = checkpointMatches ? remoteJob?.rows ?? [] : [];
+  const rows = savedRows.map((row, index) => batchRowProgress(row, mirrored[index]));
   const completed = rows.filter((row) => row.status === "succeeded").length;
   const processed = rows.filter((row) => row.status === "succeeded" || row.status === "failed" || row.status === "review").length;
   const remaining = rows.filter((row) => row.status === "queued" || row.status === "blocked").length;
@@ -471,6 +485,8 @@ function BatchWorkspaceLoaded({ boot, wallet, machine }: { boot: BatchBoot; wall
     <BatchWorkspaceView
       state={{
         saved,
+        remoteJob,
+        checkpointMatches,
         ready,
         activity,
         busy,

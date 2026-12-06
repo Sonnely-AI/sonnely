@@ -9,7 +9,7 @@ on a session.
 - [Chat](./chat.md): playground conversations with an assistant.
 - [Catalog](./catalog.md): the providers' models and their Sonnely rates.
 - [Logs](./logs.md): the workspace's request history and its filters.
-- [Batch](./batch.md): a JSONL batch's lifecycle on this device.
+- [Batch](./batch.md): the browser checkpoint of a server-owned JSONL batch.
 
 ## Domain
 

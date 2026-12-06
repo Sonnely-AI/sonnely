@@ -491,6 +491,8 @@ const batchState = {
             createdAt: { type: "integer" },
             lastSentAt: { type: "integer" },
             inFlight: { type: "string" },
+            attempt: { type: "string", description: "Identifies the in-flight send when a row is sending." },
+            origin: { type: "string", enum: ["Current", "LegacyConsole", "LegacyGateway"], description: "Where the stored job was first created." },
             rows: {
               type: "array",
               items: {
@@ -498,12 +500,13 @@ const batchState = {
                 properties: {
                   customId: { type: "string" },
                   status: { type: "string", enum: ["Queued", "Sending", "Interrupted", "Succeeded", "Failed", "Blocked", "Review"] },
+                  reference: { type: "string", description: "The latest request reference when known. An empty value means the row has no recorded reference." },
                 },
-                required: ["customId", "status"],
+                required: ["customId", "status", "reference"],
               },
             },
           },
-          required: ["id", "filename", "createdAt", "lastSentAt", "inFlight", "rows"],
+          required: ["id", "filename", "createdAt", "lastSentAt", "inFlight", "attempt", "origin", "rows"],
         },
       },
       required: ["tag", "job"],
@@ -1080,7 +1083,7 @@ export const openApiDocument = {
     "/api/sonnely/v1/convert/file": multipartOperation("Convert one PDF into Markdown with OCR for scans.", { files: { ...fileField, description: `One PDF up to ${multipartFileLimitLabel}.` }, ...costField }, ["files"], convertResponse),
     "/api/sonnely/batch": {
       post: {
-        summary: "Create the workspace batch job, replacing any job under a different ID.",
+        summary: "Create the server-owned workspace batch job, replacing any job under a different ID.",
         security: batchSecurity,
         requestBody: jsonRequest({
           type: "object",
@@ -1093,12 +1096,12 @@ export const openApiDocument = {
         responses: {
           "200": jsonSuccess({ type: "object", properties: { ok: { type: "boolean", const: true }, job: { type: "string" } }, required: ["ok", "job"] }),
           "401": errorResponse("The bearer key is missing, revoked or expired."),
-          "409": errorResponse("A different batch job is running, or the rows do not fit."),
+          "409": errorResponse("The same batch job is already recorded, or the rows do not fit."),
           "415": errorResponse("Send application/json."),
         },
       },
       get: {
-        summary: "Read the batch job state.",
+        summary: "Read the server-owned batch job state.",
         security: batchSecurity,
         responses: {
           "200": { description: "The batch state.", content: jsonContent({ $ref: "#/components/schemas/BatchState" }) },
@@ -1108,10 +1111,11 @@ export const openApiDocument = {
       delete: {
         summary: "Clear the running batch job.",
         security: batchSecurity,
+        parameters: [{ name: "job_id", in: "query", schema: { type: "string" }, description: "The selected job. Required for a console session. With a bearer key, omission selects the current job." }],
         responses: {
           "200": jsonSuccess({ type: "object", properties: { ok: { type: "boolean", const: true } }, required: ["ok"] }),
           "401": errorResponse("The bearer key is missing, revoked or expired."),
-          "409": errorResponse("No batch job is running."),
+          "409": errorResponse("The selected batch job is no longer running."),
         },
       },
     },
@@ -1119,7 +1123,7 @@ export const openApiDocument = {
       post: {
         summary: "Mark the in-flight row interrupted so it can be sent again.",
         security: batchSecurity,
-        requestBody: jsonRequest({ type: "object", properties: { customId: { type: "string" } } }),
+        requestBody: jsonRequest({ type: "object", properties: { customId: { type: "string" }, jobId: { type: "string" }, attempt: { type: "string" } }, required: ["customId"] }),
         responses: {
           "200": jsonSuccess({ type: "object", properties: { ok: { type: "boolean", const: true } }, required: ["ok"] }),
           "401": errorResponse("The bearer key is missing, revoked or expired."),
@@ -1131,7 +1135,7 @@ export const openApiDocument = {
     "/api/sonnely/batch/chat": {
       post: {
         summary: "Serve one non-streaming batch row as a chat completion.",
-        description: "Requires the signed-in console session or a batch-scoped bearer key, the X-Sonnely-Batch-Wallet header matching the credential's workspace wallet, and an Idempotency-Key of the form batch:<uuidv4>:<row index>.",
+        description: "Requires the signed-in console session or a batch-scoped bearer key, the X-Sonnely-Batch-Wallet header matching the credential's workspace wallet, and an Idempotency-Key of the form batch:<uuidv4>:<row index>. The server begins and settles that row in its job before answering.",
         security: batchSecurity,
         parameters: [
           {
@@ -1146,7 +1150,7 @@ export const openApiDocument = {
             in: "header",
             required: true,
             schema: { type: "string" },
-            description: "The workspace wallet the credential belongs to."
+            description: "The workspace wallet the batch credential belongs to.",
           },
         ],
         requestBody: jsonRequest({ ...chatCompletionRequest, description: "A chat completion request. Streaming rows are refused." }),

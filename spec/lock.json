@@ -699,79 +699,129 @@
         "904b30fc2228"
       ]
     },
-    "spec/app/console/batch.md": {
+    "spec/app/gateway/batch.md": {
       "@document": [
-        "4a7618b21ef1"
+        "cd254a832ba8"
       ],
       "## Domain": [
         "e3b0c44298fc"
       ],
-      "Domain / A batch is idle, or a working job of named rows": [
-        "9a599b28e196",
-        "ea9b6740df9b"
+      "Domain / A batch job and its rows": [
+        "5680865c772d",
+        "b1684fced039"
       ],
-      "Domain / The page starts with no batch": [
+      "Domain / Values the checks sample": [
         "e3b0c44298fc",
-        "80e32f5b0db7",
-        "47cb6c1f09ee"
+        "003b50ec5176",
+        "5b527b8ef588"
       ],
-      "## Story: Prepare and run a batch": [
-        "6ba1428e492d"
+      "## Story: Run a resumable batch": [
+        "a10e55765b93"
       ],
-      "Story: Prepare and run a batch / Submitting a file opens a batch of queued rows": [
-        "232f79e974b0",
-        "dd551ffe97b0",
-        "47cb6c1f09ee"
+      "Story: Run a resumable batch / A new batch starts all of its rows queued": [
+        "58dfa33f5f40",
+        "e65aa947dd8a",
+        "5b527b8ef588"
       ],
-      "Story: Prepare and run a batch / Running sends one queued or blocked row at a time": [
-        "94d32e0157a3",
-        "0c452df4dc92",
-        "47cb6c1f09ee"
+      "Story: Run a resumable batch / Rows are sent one at a time": [
+        "08ee4ac7039d",
+        "7e3074711b76",
+        "5b527b8ef588"
       ],
-      "Story: Prepare and run a batch / A row in flight settles one way": [
-        "98d876210381",
-        "007eeb4c164a",
-        "47cb6c1f09ee"
+      "Story: Run a resumable batch / A sent row reaches a verdict": [
+        "eab7a490cfea",
+        "aa531a926ef1",
+        "5b527b8ef588"
       ],
-      "Story: Prepare and run a batch / An interrupted row can go back in the queue": [
+      "Story: Run a resumable batch / A row in flight can be interrupted and sent again": [
+        "6ea660d6691e",
+        "d8ac0c913237",
+        "5b527b8ef588"
+      ],
+      "Story: Run a resumable batch / Clearing removes the stored job": [
+        "5c1534962012",
+        "d71e070dcee7",
+        "5b527b8ef588"
+      ],
+      "Story: Run a resumable batch / A job holds between one and two hundred rows": [
         "e3b0c44298fc",
-        "7bc6003847cb",
-        "47cb6c1f09ee"
+        "7eeec3a6f422",
+        "5b527b8ef588"
       ],
-      "Story: Prepare and run a batch / Clearing drops the batch and starts over": [
+      "Story: Run a resumable batch / No row carries an empty custom_id": [
         "e3b0c44298fc",
-        "4b030487505a",
-        "47cb6c1f09ee"
+        "5350370e7bc3",
+        "5b527b8ef588"
       ],
-      "Story: Prepare and run a batch / Row custom ids are never repeated inside a batch": [
+      "Story: Run a resumable batch / Every custom_id in a job is unique": [
+        "9eaac03727e1",
+        "dc046e9426ff",
+        "5b527b8ef588"
+      ],
+      "Story: Run a resumable batch / The remembered row is the only one in flight": [
+        "a61d35be98cb",
+        "833f5b204593",
+        "5b527b8ef588"
+      ],
+      "Story: Run a resumable batch / A terminal row never moves": [
+        "44195f25d2ba",
+        "dfe918fd0148",
+        "5b527b8ef588"
+      ],
+      "Story: Run a resumable batch / Rows are never added to or removed from an open job": [
+        "bdb80515022d",
+        "38274e2088c8",
+        "5b527b8ef588"
+      ],
+      "Story: Run a resumable batch / An interrupted or blocked row can be sent again": [
         "e3b0c44298fc",
-        "3300f72c4281",
-        "47cb6c1f09ee"
+        "1495a4e24812",
+        "035df665ef50"
       ],
-      "Story: Prepare and run a batch / At most one row is ever in flight": [
+      "Story: Run a resumable batch / Every row of a batch can settle": [
         "e3b0c44298fc",
-        "f12dc85f23d1",
-        "47cb6c1f09ee"
+        "ba9d7a7b4a4f",
+        "5b527b8ef588"
       ],
-      "Story: Prepare and run a batch / A settled row stays settled until the batch is cleared": [
-        "65c50c0d6eaf",
-        "c8d11a490592",
-        "47cb6c1f09ee"
-      ],
-      "Story: Prepare and run a batch / A batch can finish": [
+      "Story: Run a resumable batch / A row can be interrupted": [
         "e3b0c44298fc",
-        "e6aa9becd2da",
-        "47cb6c1f09ee"
+        "328488d6f9d3",
+        "5b527b8ef588"
       ],
-      "Story: Prepare and run a batch / A row can need attention": [
+      "Story: Run a resumable batch / A row can land in review": [
         "e3b0c44298fc",
-        "2fcf97116309",
-        "47cb6c1f09ee"
+        "7e68ca653158",
+        "5b527b8ef588"
+      ]
+    },
+    "spec/app/console/batch.md": {
+      "@document": [
+        "c9512cf5814c"
       ],
-      "Story: Prepare and run a batch / Submitting queues every request": [
-        "e3b0c44298fc",
-        "35a89ce26246",
-        "406a96a55e25"
+      "## Domain": [
+        "e3b0c44298fc"
+      ],
+      "Domain / The gateway owns row state": [
+        "a5bb50b347c6",
+        "81442d41d28c"
+      ],
+      "Domain / A browser checkpoint matches one server job exactly": [
+        "bd192795088a",
+        "b75ee3e52b99",
+        "5b527b8ef588"
+      ],
+      "Domain / Retryable rows are the rows the server can begin": [
+        "49fe88bfa005",
+        "eb434fad1c46",
+        "5b527b8ef588"
+      ],
+      "## Story: Resume a batch on this device": [
+        "278c13361cb8"
+      ],
+      "Story: Resume a batch on this device / The runner reads the server before touching local evidence": [
+        "29fbe9b90d8e",
+        "efb875b9e11e",
+        "04ffeae68f1b"
       ]
     },
     "spec/app/gateway/index.md": {
@@ -1093,7 +1143,7 @@
     },
     "spec/app/console/index.md": {
       "@document": [
-        "2bf074e33362"
+        "cf284448e36b"
       ],
       "## Domain": [
         "e3b0c44298fc"
@@ -1245,13 +1295,13 @@
       ],
       "Domain / The catalog lists every guide in sidebar order": [
         "5f4c949f216c",
-        "fe0acfe4d4df",
+        "7330a3da681d",
         "b2644373e008"
       ],
       "Domain / The docs a slug names are found in the catalog": [
         "aa5491904f24",
         "6414ed7141e9",
-        "ee171f041e82"
+        "31ade1b81a3c"
       ],
       "## Story: Read the documentation": [
         "857732ca033e"
@@ -1259,27 +1309,27 @@
       "Story: Read the documentation / Every guide is listed once": [
         "1deed32c5101",
         "07cdc09c1c1a",
-        "2c8238ecff55"
+        "5d920551d7c2"
       ],
       "Story: Read the documentation / The sidebar leads with the overview": [
         "cf68d9a5bde6",
         "b774c2bf3a71",
-        "2c8238ecff55"
+        "5d920551d7c2"
       ],
       "Story: Read the documentation / Every guide sits in a named section": [
         "0baaf63e6497",
         "068e26040bf6",
-        "2c8238ecff55"
+        "5d920551d7c2"
       ],
       "Story: Read the documentation / Each section lists its guides": [
         "da640dd0906a",
         "2164593c4d2c",
-        "2c8238ecff55"
+        "5d920551d7c2"
       ],
       "Story: Read the documentation / A guide is found by its slug": [
         "e3b0c44298fc",
         "1fc12c476627",
-        "2c8238ecff55"
+        "5d920551d7c2"
       ],
       "## Story: Move between guides": [
         "7e59cb118b33"
@@ -1287,17 +1337,17 @@
       "Story: Move between guides / Previous and next follow the catalog order": [
         "dd17af011d87",
         "70aa77234e30",
-        "2c8238ecff55"
+        "5d920551d7c2"
       ],
       "Story: Move between guides / The ends of the catalog have no neighbour": [
         "e3b0c44298fc",
         "9f64180365d3",
-        "ee171f041e82"
+        "31ade1b81a3c"
       ],
       "Story: Move between guides / A guide's neighbours are guides": [
         "e3b0c44298fc",
         "db17aa7f1252",
-        "2c8238ecff55"
+        "5d920551d7c2"
       ],
       "## Story: Serve the documentation as markdown": [
         "ecd86e492de8"
@@ -1305,112 +1355,17 @@
       "Story: Serve the documentation as markdown / The catalog holds the guides the product ships": [
         "8533fbbc85bc",
         "76873d6b2826",
-        "ee171f041e82"
+        "31ade1b81a3c"
       ],
       "Story: Serve the documentation as markdown / Every doc a feed serves is readable": [
         "9b5bc8b27cbd",
         "75575e7bfa1c",
-        "2c8238ecff55"
+        "5d920551d7c2"
       ],
       "Story: Serve the documentation as markdown / Every endpoint the reference lists is documented": [
         "9315137d3e66",
         "da9dc41d0c1b",
-        "2c8238ecff55"
-      ]
-    },
-    "spec/app/gateway/batch.md": {
-      "@document": [
-        "2d57c147bcdd"
-      ],
-      "## Domain": [
-        "e3b0c44298fc"
-      ],
-      "Domain / A batch job and its rows": [
-        "f70107cdc5f5",
-        "3d74b896c8e5"
-      ],
-      "Domain / Values the checks sample": [
-        "e3b0c44298fc",
-        "edd1a1b30f8f",
-        "a152a8de5d97"
-      ],
-      "## Story: Run a resumable batch": [
-        "a10e55765b93"
-      ],
-      "Story: Run a resumable batch / A new batch starts all of its rows queued": [
-        "5e04b172946f",
-        "0411c6812dd8",
-        "a152a8de5d97"
-      ],
-      "Story: Run a resumable batch / Rows are sent one at a time": [
-        "7ee3b7c57de9",
-        "3dea1f2eef6f",
-        "a152a8de5d97"
-      ],
-      "Story: Run a resumable batch / A sent row reaches a terminal verdict": [
-        "e3b0c44298fc",
-        "535c113fe8b1",
-        "a152a8de5d97"
-      ],
-      "Story: Run a resumable batch / A row in flight can be interrupted and sent again": [
-        "377f8528cfc3",
-        "c191db2a19d0",
-        "a152a8de5d97"
-      ],
-      "Story: Run a resumable batch / Clearing removes the stored job": [
-        "e3b0c44298fc",
-        "c1b2b53f6d44",
-        "a152a8de5d97"
-      ],
-      "Story: Run a resumable batch / A job holds between one and two hundred rows": [
-        "e3b0c44298fc",
-        "7eeec3a6f422",
-        "a152a8de5d97"
-      ],
-      "Story: Run a resumable batch / No row carries an empty custom_id": [
-        "e3b0c44298fc",
-        "5350370e7bc3",
-        "a152a8de5d97"
-      ],
-      "Story: Run a resumable batch / Every custom_id in a job is unique": [
-        "9eaac03727e1",
-        "dc046e9426ff",
-        "a152a8de5d97"
-      ],
-      "Story: Run a resumable batch / The remembered row is the only one in flight": [
-        "a61d35be98cb",
-        "833f5b204593",
-        "a152a8de5d97"
-      ],
-      "Story: Run a resumable batch / A terminal row never moves": [
-        "37ad46845de9",
-        "dfe918fd0148",
-        "a152a8de5d97"
-      ],
-      "Story: Run a resumable batch / Rows are never added to or removed from an open job": [
-        "0198e57c9ea0",
-        "38274e2088c8",
-        "a152a8de5d97"
-      ],
-      "Story: Run a resumable batch / An interrupted row can be sent again": [
-        "e3b0c44298fc",
-        "57fdea65ec94",
-        "a4625b3efc2d"
-      ],
-      "Story: Run a resumable batch / Every row of a batch can settle": [
-        "e3b0c44298fc",
-        "ba9d7a7b4a4f",
-        "a152a8de5d97"
-      ],
-      "Story: Run a resumable batch / A row can be interrupted": [
-        "e3b0c44298fc",
-        "328488d6f9d3",
-        "a152a8de5d97"
-      ],
-      "Story: Run a resumable batch / A row can land in review": [
-        "e3b0c44298fc",
-        "7e68ca653158",
-        "a152a8de5d97"
+        "5d920551d7c2"
       ]
     },
     "spec/app/gateway/realtime.md": {

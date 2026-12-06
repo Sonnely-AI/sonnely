@@ -2,7 +2,6 @@
 import { Machine, stored, initial } from "../../gen/app__console.effect.vibe"
 import { catalog } from "../../gen/app__console__catalog.ts"
 import { fleetMachineApi } from "../machines.vibe"
-import { batchApi } from "./console/batch.vibe"
 import { chatApi } from "./console/chat.vibe"
 import { logsApi } from "./console/logs.vibe"
 
@@ -15,7 +14,6 @@ export const consoleApi = Layer.unwrap(effect {
     fleetMachineApi("console", { events: ["chooseTheme", "saveProfile", "setPlain", "setHistory"] }),
     chatApi,
     logsApi,
-    batchApi,
     HttpRouter.add("GET", "/api/console/catalog", catalogRows()),
   )
 })
