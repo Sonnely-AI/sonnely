@@ -1295,13 +1295,13 @@
       ],
       "Domain / The catalog lists every guide in sidebar order": [
         "5f4c949f216c",
-        "7330a3da681d",
+        "5db315e091da",
         "b2644373e008"
       ],
       "Domain / The docs a slug names are found in the catalog": [
         "aa5491904f24",
         "6414ed7141e9",
-        "31ade1b81a3c"
+        "33bfc7085e2b"
       ],
       "## Story: Read the documentation": [
         "857732ca033e"
@@ -1309,27 +1309,27 @@
       "Story: Read the documentation / Every guide is listed once": [
         "1deed32c5101",
         "07cdc09c1c1a",
-        "5d920551d7c2"
+        "8ab0e6f6b741"
       ],
       "Story: Read the documentation / The sidebar leads with the overview": [
         "cf68d9a5bde6",
         "b774c2bf3a71",
-        "5d920551d7c2"
+        "8ab0e6f6b741"
       ],
       "Story: Read the documentation / Every guide sits in a named section": [
         "0baaf63e6497",
         "068e26040bf6",
-        "5d920551d7c2"
+        "8ab0e6f6b741"
       ],
       "Story: Read the documentation / Each section lists its guides": [
         "da640dd0906a",
         "2164593c4d2c",
-        "5d920551d7c2"
+        "8ab0e6f6b741"
       ],
       "Story: Read the documentation / A guide is found by its slug": [
         "e3b0c44298fc",
         "1fc12c476627",
-        "5d920551d7c2"
+        "8ab0e6f6b741"
       ],
       "## Story: Move between guides": [
         "7e59cb118b33"
@@ -1337,17 +1337,17 @@
       "Story: Move between guides / Previous and next follow the catalog order": [
         "dd17af011d87",
         "70aa77234e30",
-        "5d920551d7c2"
+        "8ab0e6f6b741"
       ],
       "Story: Move between guides / The ends of the catalog have no neighbour": [
         "e3b0c44298fc",
         "9f64180365d3",
-        "31ade1b81a3c"
+        "33bfc7085e2b"
       ],
       "Story: Move between guides / A guide's neighbours are guides": [
         "e3b0c44298fc",
         "db17aa7f1252",
-        "5d920551d7c2"
+        "8ab0e6f6b741"
       ],
       "## Story: Serve the documentation as markdown": [
         "ecd86e492de8"
@@ -1355,17 +1355,17 @@
       "Story: Serve the documentation as markdown / The catalog holds the guides the product ships": [
         "8533fbbc85bc",
         "76873d6b2826",
-        "31ade1b81a3c"
+        "33bfc7085e2b"
       ],
       "Story: Serve the documentation as markdown / Every doc a feed serves is readable": [
         "9b5bc8b27cbd",
         "75575e7bfa1c",
-        "5d920551d7c2"
+        "8ab0e6f6b741"
       ],
       "Story: Serve the documentation as markdown / Every endpoint the reference lists is documented": [
         "9315137d3e66",
         "da9dc41d0c1b",
-        "5d920551d7c2"
+        "8ab0e6f6b741"
       ]
     },
     "spec/app/gateway/realtime.md": {
@@ -1480,7 +1480,7 @@
         "6ce38eb48002"
       ],
       "Story: Serve a metered completion / A request opens only for a serving key and a registered model": [
-        "d701f03bd855",
+        "26cc79e10cb0",
         "c027fff231de",
         "9bf79f9ddb56"
       ],

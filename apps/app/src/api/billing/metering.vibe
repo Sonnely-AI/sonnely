@@ -6,18 +6,34 @@ import * as Usage from "../../../gen/app__usage.effect.vibe"
 
 const activeClaims = new WeakMap<Operations.Machine.Shape, Set<string>>()
 
-effect function discardUnreserved(operations: Operations.Machine.Shape, reference: string, createdAt: number) {
-  if (!Operations.canDiscardUnreservedMetering(try operations.get(), reference, createdAt)) return false
+effect function hasRequestEffects(reference: string) {
   const ledger = try Ledger.Machine
   const money = try ledger.get()
   if (money.entries.some((entry) => entry.detail == reference &&
-    (entry.kind == "Reserve" || entry.kind == "Release" || entry.kind == "Charge"))) return false
+    (entry.kind == "Reserve" || entry.kind == "Release" || entry.kind == "Charge"))) return true
   const usage = try Usage.Machine
-  if ((try usage.get()).rows.some((row) => row.id == reference)) return false
+  if ((try usage.get()).rows.some((row) => row.id == reference)) return true
   const requests = try Requests.Machine
-  if ((try requests.get()).requests.some((row) => row.ref == reference)) return false
+  return (try requests.get()).requests.some((row) => row.ref == reference)
+}
+
+effect function discardUnreserved(operations: Operations.Machine.Shape, reference: string, createdAt: number) {
+  if (!Operations.canDiscardUnreservedMetering(try operations.get(), reference, createdAt)) return false
+  if (try hasRequestEffects(reference)) return false
   const discarded = operations.send({ type: "discardUnreservedMetering", reference, createdAt }) catch () => undefined
   return discarded != undefined
+}
+
+export effect function canRetryMetering(reference: string) {
+  const operations = try Operations.Machine
+  const state = try operations.get()
+  const metering = state.metering.find((row) => row.reference == reference)
+  if (metering !== undefined) {
+    const discarded = try withMeteringClaim(reference, (claim) => claim.discardUnreserved(metering.createdAt))
+    return Option.getOrElse(discarded, () => false)
+  }
+  if (state.bindings.some((binding) => binding.reference == reference) || state.reviews.some((review) => review.reference == reference)) return false
+  return !(try hasRequestEffects(reference))
 }
 
 export interface MeteringClaim {

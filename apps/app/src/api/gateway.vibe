@@ -21,9 +21,11 @@ import { batchRequestEvidence, withBatchDispatch } from "./gateway/batch-dispatc
 import { callChatCandidates, callSpecialized, multipartForm, nearEvidence, phalaEvidence, readChatCompletion } from "./gateway/provider-io.vibe"
 import { chatStream } from "./gateway/chat-stream.vibe"
 import { bindNearBillingId } from "./billing/reconciliation.vibe"
-import { type MeteringClaim, withMeteringClaim } from "./billing/metering.vibe"
+import { canRetryMetering, type MeteringClaim, withMeteringClaim } from "./billing/metering.vibe"
 import { termsAccepted, termsRequiredMessage } from "./terms.vibe"
 import { apiErrorResponse, apiRefusal, apiRefusalResponse, type ApiRefusal } from "./errors.vibe"
+import { ChatReplay, chatReplay } from "./idempotency.vibe"
+import { completionFingerprint } from "./idempotency-format.ts"
 
 module node {
   import { randomUUID } from "node:crypto"
@@ -622,26 +624,51 @@ effect function getState(m: ReadMachine) {
 }
 
 // spec/app/gateway/requests.md, "Story: Serve a metered completion"
-effect function chatCompletions() {
+effect function chatCompletions(replay: ChatReplay.Shape) {
   const request = try HttpServerRequest.HttpServerRequest
   if (!request.headers["content-type"]?.startsWith("application/json")) return try oops("send application/json", 415)
-  const raw = request.json catch () => undefined
-  const body = chatBody(raw)
-  const auth = try authorized("ChatCompletions", body.model, "chat/completions")
-  if ("refused" in auth) {
-    const r = auth.refused as ApiRefusal
-    return try refusalReply(r, "")
-  }
+  const offered = try bearerKey("chat/completions")
+  if (offered.refused !== undefined) return try refusalReply(offered.refused, "")
+  if (!(try termsAccepted(offered.key.wallet))) return try oops(termsRequiredMessage, 403)
   const idempotency = request.headers["idempotency-key"]
   if (idempotency != undefined && !(try Effect.try(() => validIdempotencyKey(idempotency)))) return try inferenceFailure("Use 8–128 letters, numbers, dots, underscores, colons, or hyphens in Idempotency-Key.", 400, "")
-  const ref = idempotency == undefined ? try Effect.try(() => newRef()) : try Effect.try(() => idempotentRef(auth.key.wallet, auth.key.id, idempotency))
+  const parsedBody = try Effect.result(request.json)
+  if (Result.isFailure(parsedBody)) {
+    const rejected = parsedBody.failure.reason
+    if (rejected._tag === "RequestParseError" && rejected.reason === "BodyTooLarge") return try oops("The request body is too large.", 413)
+    return try oops("Send a valid JSON completion request.", 400)
+  }
+  const raw = parsedBody.success
+  const model = Predicate.isObject(raw) && "model" in raw && typeof raw.model === "string" ? raw.model : ""
+  const auth = try authorized("ChatCompletions", model, "chat/completions")
+  if (auth.refused !== undefined) return try refusalReply(auth.refused, "")
+  const ref = idempotency === undefined ? try Effect.try(() => newRef()) : try Effect.try(() => idempotentRef(auth.key.wallet, auth.key.id, idempotency))
   const receipt = request.headers["x-sonnely-receipt"]
-  if (receipt != undefined && receipt != "v1") return try inferenceFailure("Unsupported evidence receipt version. Use X-Sonnely-Receipt: v1.", 400, ref)
+  if (receipt !== undefined && receipt !== "v1") return try inferenceFailure("Unsupported evidence receipt version. Use X-Sonnely-Receipt: v1.", 400, ref)
+  const submit = () => serveCompletion(raw, auth.key, ref, receipt === "v1")
+  if (idempotency === undefined) return try submit()
+  const checked = Effect.try(() => parseChatInput(raw)) catch () => undefined
+  if (checked === undefined) return try oops("Send a valid JSON completion request.", 400)
+  if (!checked.ok) return try inferenceFailure(checked.message, checked.status, ref)
+  const fingerprint = Effect.try(() => completionFingerprint({ body: checked.value, url: request.url, receipt: receipt === "v1" })) catch () => undefined
+  if (fingerprint === undefined) return try oops("Send a valid JSON completion request.", 400)
+  const usage = try Usage.Machine
+  return try replay.execute({
+    ref,
+    fingerprint,
+    canRetry: () => canRetryMetering(ref),
+    hasCompleted: effect () => Usage.ownedRowWithId(try usage.get(), ref, auth.key.wallet).some((row) => row.status === "Complete"),
+  }, submit)
+}
+
+effect function serveCompletion(raw: unknown, key: WorkspaceKeys.Key, ref: string, receipt: boolean) {
+  const body = Effect.try(() => chatBody(raw)) catch () => undefined
+  if (body === undefined) return try oops("Send a valid JSON completion request.", 400)
   const config = try providerConfiguration()
-  if (config.keys.size > 0 || !config.staging) return try inferChat(raw, auth.key, auth.key.wallet, ref, receipt == "v1")
+  if (config.keys.size > 0 || !config.staging) return try inferChat(raw, key, key.wallet, ref, receipt)
   const cost = stagedCost(body.bytes)
   if (!body.stream) {
-    const settled = try stageMeter(ref, auth.key, "ChatCompletions", body.model, false, [], cost)
+    const settled = try stageMeter(ref, key, "ChatCompletions", body.model, false, [], cost)
     if ("refused" in settled) {
       const r = settled.refused as ApiRefusal
       return try refusalReply(r, ref)
@@ -650,7 +677,7 @@ effect function chatCompletions() {
     return HttpServerResponse.setHeaders(response, { "X-Sonnely-Request-Id": ref, "X-Sonnely-Provider": "staging" })
   }
   const emits = [4, 4]
-  const settled = try stageMeter(ref, auth.key, "ChatCompletions", body.model, true, emits, cost)
+  const settled = try stageMeter(ref, key, "ChatCompletions", body.model, true, emits, cost)
   if ("refused" in settled) {
     const r = settled.refused as ApiRefusal
     return try refusalReply(r, ref)
@@ -1041,6 +1068,7 @@ export effect function dispatchBatch(input: unknown) {
 }
 
 export const gatewayApi = Layer.unwrap(effect {
+  const replay = try ChatReplay
   const requests = try Requests.Machine
   return Layer.mergeAll(
     HttpRouter.add("GET", "/api/machines/gateway-requests", getState(requests)),
@@ -1048,7 +1076,7 @@ export const gatewayApi = Layer.unwrap(effect {
     HttpRouter.add("GET", "/api/sonnely/v1/models", listModels()),
     HttpRouter.add("GET", "/api/sonnely/v1/provider-models", providerModels()),
     HttpRouter.add("GET", "/api/sonnely/v1/key", keyStatus()),
-    HttpRouter.add("POST", "/api/sonnely/v1/chat/completions", provideService(chatCompletions(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
+    HttpRouter.add("POST", "/api/sonnely/v1/chat/completions", provideService(chatCompletions(replay), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
     ...endpoints.map(endpointRoute),
     HttpRouter.add("POST", "/api/sonnely/batch", provideService(batchCreate(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
     HttpRouter.add("GET", "/api/sonnely/batch", batchShow()),
@@ -1062,6 +1090,6 @@ export const gatewayApi = Layer.unwrap(effect {
     HttpRouter.add("PATCH", "/api/v1/*", gone()),
     HttpRouter.add("DELETE", "/api/v1/*", gone()),
   )
-})
+}).pipe(Layer.provide(chatReplay))
 
 export const gatewayState = Requests.stored("gateway-requests")

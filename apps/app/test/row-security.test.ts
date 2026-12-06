@@ -1,15 +1,17 @@
 import { apiErrorMediaType } from "../src/api-error-format.ts";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createSignableMessage, generateKeyPairSigner, getOffchainMessageV1Encoder } from "@solana/kit";
-import { ConfigProvider, Effect, Layer, Scheduler, Schema } from "effect";
+import { Clock, ConfigProvider, Effect, Exit, Layer, Scheduler, Schema, Scope } from "effect";
+import { TestClock } from "effect/testing";
 import { HttpRouter, HttpServer } from "effect/http";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as Session from "../gen/app__session.effect.vibe";
 import * as Admin from "../gen/app__admin.effect.vibe";
 import * as Crm from "../gen/app__admin__crm.effect.vibe";
 import * as Ledger from "../gen/app__billing__ledger.effect.vibe";
+import * as Reconciliation from "../gen/app__billing.effect.vibe";
 import * as Deposits from "../gen/app__billing__deposits.effect.vibe";
 import * as Teams from "../gen/app__teams.effect.vibe";
 import * as Support from "../gen/app__support.effect.vibe";
@@ -28,6 +30,7 @@ import { usageApi } from "../src/api/usage.vibe";
 import { supportApi } from "../src/api/support.vibe";
 import { gatewayApi } from "../src/api/gateway.vibe";
 import { idempotentRef } from "../src/api/gateway/providers.ts";
+import { chatReplayPrefix } from "../src/api/idempotency-format.ts";
 import { sessionApi } from "../src/api/session.vibe";
 import { fleetMachineApi } from "../src/machines.vibe";
 import { fleetLive } from "../src/fleet.vibe";
@@ -204,6 +207,10 @@ function makeAppWithDir(finalizedDeposit = false, usageRows: Usage.Row[] = [], a
       signups: [{ wallet: walletA, code: "code-a", stage: "SignedUp", joined: 1 }],
     }));
   }
+  return { ...openRowSecurityApp(dir, providerBillingKey), dir };
+}
+
+function openRowSecurityApp(dir: string, providerBillingKey?: string, clock?: Clock.Clock) {
   const scheduler = Layer.succeed(Scheduler.Scheduler, new Scheduler.MixedScheduler("sync"));
   const apis = Layer.mergeAll(
     adminApi,
@@ -240,13 +247,14 @@ function makeAppWithDir(finalizedDeposit = false, usageRows: Usage.Row[] = [], a
   const appLayer = Layer.provideMerge(apis, state).pipe(
     Layer.provide(HttpServer.layerServices),
     Layer.provideMerge(scheduler),
+    Layer.provideMerge(clock === undefined ? Layer.empty : Layer.succeed(Clock.Clock, clock)),
     Layer.provideMerge(ConfigProvider.layer(ConfigProvider.fromEnvRecord({ ...process.env,
       ...(providerBillingKey === undefined ? {} : { NEAR_AI_API_KEY: providerBillingKey }),
     }))),
   );
   const app = HttpRouter.toWebHandler(appLayer);
   cleanups.push(() => app.dispose());
-  return { handler: app.handler, dir };
+  return app;
 }
 
 function makeApp() {
@@ -345,6 +353,145 @@ describe("row-level access", () => {
       termsVersion: Crm.termsVersion, termsAcceptedAt: 1, inviter: "", now: 1,
     }, token);
   }
+
+  it('replays a completed authorized inference after restart and rejects mismatched or revoked retries (spec/app/gateway/requests.md, "Story: Serve a metered completion")', async () => {
+    const providerStarted = Promise.withResolvers<void>();
+    const releaseProvider = Promise.withResolvers<void>();
+    let deliveries = 0;
+    vi.stubGlobal("fetch", async () => {
+      deliveries += 1;
+      providerStarted.resolve();
+      await releaseProvider.promise;
+      return Response.json({
+        id: "chatcmpl-replayed",
+        object: "chat.completion",
+        created: 1,
+        model: "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        choices: [{ index: 0, message: { role: "assistant", content: "retained completion" }, finish_reason: "stop" }],
+        usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+      });
+    });
+    try {
+      const first = makeAppWithDir(false, [], undefined, "replay-provider-fixture");
+      const model = "deepseek-ai/DeepSeek-V4.1-Flash-1017";
+      const body = { model, messages: [{ role: "user", content: "hello" }] };
+      const submit = (handler: RequestHandler, input: unknown = body, receipt?: string) => handler(new Request("http://localhost/api/sonnely/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          authorization: "Bearer " + apiTokenA,
+          "content-type": "application/json",
+          "idempotency-key": "completion-request-once",
+          ...(receipt === undefined ? {} : { "x-sonnely-receipt": receipt }),
+        },
+        body: JSON.stringify(input),
+      }));
+      expect((await submit(first.handler)).status).toBe(403);
+      expect((await acceptTerms(first.handler, tokenA)).status).toBe(200);
+      const oversized = await submit(first.handler, { ...body, messages: [{ role: "user", content: "x".repeat(300_000) }] });
+      expect([oversized.status, deliveries]).toEqual([413, 0]);
+      const pending = submit(first.handler);
+      try {
+        await providerStarted.promise;
+        const running = await submit(first.handler);
+        expect([running.status, running.headers.get("idempotency-status"), running.headers.get("retry-after")]).toEqual([409, "running", "1"]);
+      } finally {
+        releaseProvider.resolve();
+      }
+      const original = await pending;
+      const reference = original.headers.get("x-sonnely-request-id");
+      const originalBytes = await original.text();
+      expect(original.status).toBe(200);
+      expect(originalBytes).toContain("retained completion");
+      await first.dispose();
+
+      const restarted = openRowSecurityApp(first.dir, "replay-provider-fixture");
+      const replayed = await submit(restarted.handler, { messages: body.messages, model });
+      const conflict = await submit(restarted.handler, body, "v1");
+      expect([replayed.status, replayed.headers.get("idempotency-replayed"), replayed.headers.get("x-sonnely-request-id"), await replayed.text()]).toEqual([200, "true", reference, originalBytes]);
+      expect(conflict.status).toBe(409);
+      const revoke = await postMachine(restarted.handler, "workspace-keys", { type: "revoke", id: "key-a" }, tokenA);
+      expect(revoke.status).toBe(200);
+      const refused = await submit(restarted.handler);
+      expect([refused.status, refused.headers.get("idempotency-replayed"), deliveries]).toEqual([401, null, 1]);
+    } finally {
+      releaseProvider.resolve();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('retries a budget denial, replays a settled stream, and keeps an incomplete stream closed (spec/app/gateway/requests.md, "Story: Serve a metered completion")', async () => {
+    let deliveries = 0;
+    let streamIsComplete = true;
+    vi.stubGlobal("fetch", () => {
+      deliveries += 1;
+      const content = 'data: {"id":"replay-stream","object":"chat.completion.chunk","created":1,"choices":[{"index":0,"delta":{"content":"stream text"},"finish_reason":null}]}\n\n';
+      const last = 'data: {"id":"replay-stream","object":"chat.completion.chunk","created":1,"choices":[],"usage":{"prompt_tokens":3,"completion_tokens":2,"total_tokens":5}}\n\ndata: [DONE]\n\n';
+      return Promise.resolve(new Response(content + (streamIsComplete ? last : ""), {
+        headers: { "content-type": "text/event-stream" },
+      }));
+    });
+    try {
+      const first = makeAppWithDir(false, [], undefined, "replay-provider-fixture");
+      const submit = (handler: RequestHandler, key: string) => handler(new Request("http://localhost/api/sonnely/v1/chat/completions", {
+        method: "POST",
+        headers: { authorization: "Bearer " + apiTokenB, "content-type": "application/json", "idempotency-key": key },
+        body: JSON.stringify({
+          model: "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+          messages: [{ role: "user", content: "hello" }],
+          stream: true,
+        }),
+      }));
+      expect((await acceptTerms(first.handler, tokenB)).status).toBe(200);
+      const referenceKey = "retry-before-reservation";
+      expect([(await submit(first.handler, referenceKey)).status, deliveries]).toEqual([402, 0]);
+      await first.dispose();
+
+      const ledgerFile = join(first.dir, "billing-ledger");
+      const stored = await Effect.runPromise(Ledger.decodeState(JSON.parse(readFileSync(ledgerFile, "utf8"))));
+      writeFileSync(ledgerFile, JSON.stringify(Ledger.credit(stored, walletB, "second-wallet-deposit", 5_000)));
+      const stranded = idempotentRef(walletB, "key-b", referenceKey);
+      const submitted = idempotentRef(walletB, "key-b", "already-submitted-without-reply");
+      const model = "deepseek-ai/DeepSeek-V4.1-Flash-1017";
+      const now = Date.now();
+      const day = new Date(now).toISOString().slice(0, 10);
+      const seedMetering = (state: Reconciliation.ProviderReconciliation, reference: string) =>
+        Reconciliation.recordMetering(state, reference, walletB, "key-b", "key-b", "", "ChatCompletions", model, "NearAI", true, 5, day, now);
+      const active = seedMetering(seedMetering(Reconciliation.initial, stranded), submitted);
+      const submittedState = Reconciliation.markMetering(active, submitted, "MeteringProviderSubmitted");
+      writeFileSync(join(first.dir, "billing-provider-reconciliation"), JSON.stringify(submittedState));
+      const clockScope = Scope.makeUnsafe();
+      cleanups.push(() => Effect.runPromise(Scope.close(clockScope, Exit.void)));
+      const clock = await Effect.runPromise(Scope.provide(TestClock.make(), clockScope));
+      await Effect.runPromise(clock.setTime(now));
+      const restarted = openRowSecurityApp(first.dir, "replay-provider-fixture", clock);
+      const closed = await submit(restarted.handler, "already-submitted-without-reply");
+      expect([closed.status, closed.headers.get("idempotency-status"), deliveries]).toEqual([503, "interrupted", 0]);
+      const success = await submit(restarted.handler, referenceKey);
+      const firstStream = await success.text();
+      expect(success.status).toBe(200);
+      expect(firstStream).toContain("data: [DONE]");
+      const repeated = await submit(restarted.handler, referenceKey);
+      expect([repeated.status, repeated.headers.get("idempotency-replayed"), repeated.headers.get("content-type"), await repeated.text(), deliveries]).toEqual([
+        200, "true", success.headers.get("content-type"), firstStream, 1,
+      ]);
+
+      streamIsComplete = false;
+      const interrupted = await submit(restarted.handler, "closed-without-terminal-usage");
+      expect(await interrupted.text()).not.toContain("data: [DONE]");
+      const refused = await submit(restarted.handler, "closed-without-terminal-usage");
+      expect([refused.status, refused.headers.get("idempotency-status"), deliveries]).toEqual([503, "interrupted", 2]);
+
+      const replayFile = join(first.dir, encodeURIComponent(chatReplayPrefix + stranded));
+      expect(existsSync(replayFile)).toBe(true);
+      await Effect.runPromise(clock.adjust("24 hours"));
+      const expired = await submit(restarted.handler, referenceKey);
+      expect([expired.status, expired.headers.get("idempotency-status"), deliveries]).toEqual([503, "interrupted", 2]);
+      await Effect.runPromise(clock.adjust("1 hour"));
+      await expect.poll(() => existsSync(replayFile)).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 
   // spec/app/billing/ledger.md, "The ledger is a balance over an append-only entry log"
   it("projects only the requesting wallet's ledger entries with their own balance", async () => {
