@@ -44,6 +44,7 @@ export const routeInventory: readonly RouteInventoryEntry[] = [
   entry("POST", "/api/session/challenge", "browser", "session"),
   entry("POST", "/api/session/verify", "browser", "session"),
   entry("POST", "/api/session/referral", "browser", "session"),
+  entry("POST", "/api/session/revoke", "browser", "session"),
   entry("POST", "/api/session/signout", "browser", "session"),
   entry("POST", "/api/site/status", "operator", "site"),
   entry("GET", "/api/billing/config", "browser", "billing"),
