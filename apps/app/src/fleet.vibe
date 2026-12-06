@@ -33,7 +33,7 @@ effect function buildConsole(kv: KeyValueStore.KeyValueStore, key: string) {
   return try Effect.orDie(Console.machineOver(load, (next) => Effect.orDie(kv.set(key, JSON.stringify(next)))))
 }
 
-// spec/app/console/logs.md, "A request row records what ran, how it ended and what it cost"
+// spec/app/console/logs.md, "Real history starts empty; sample rows are non-production seeds"
 function withEntryTimes(parsed: unknown) {
   if (parsed == undefined || typeof parsed != "object" || !Array.isArray((parsed as { entries?: unknown }).entries)) return parsed
   const state = parsed as { entries: Array<Record<string, unknown>> }
@@ -41,11 +41,13 @@ function withEntryTimes(parsed: unknown) {
 }
 
 effect function buildLogs(kv: KeyValueStore.KeyValueStore, key: string) {
+  const seedSamples = (Config.withDefault(Config.String("NODE_ENV"), "") catch () => "") !== "production"
   effect function load() {
     const found = try Effect.orDie(kv.get(key))
-    if (found === undefined) return Logs.initial
+    if (found === undefined) return seedSamples ? Logs.sampleHistory : Logs.initial
     const parsed = try Effect.orDie(Effect.try({ try: () => JSON.parse(found) as unknown, catch: () => new Logs.NotAState({ input: found }) }))
-    return try Effect.orDie(Logs.decodeState(withEntryTimes(parsed)))
+    const decoded = try Effect.orDie(Logs.decodeState(withEntryTimes(parsed)))
+    return seedSamples ? decoded : { ...decoded, entries: Logs.withoutSamples(decoded.entries) }
   }
   return try Effect.orDie(Logs.machineOver(load, (next) => Effect.orDie(kv.set(key, JSON.stringify(next)))))
 }

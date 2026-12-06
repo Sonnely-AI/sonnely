@@ -54,7 +54,7 @@ const decodeAdminOverview = Schema.decodeUnknownSync(Schema.Struct({
   keys: Schema.Struct({ keys: Schema.Array(Schema.Struct({ id: Schema.String })) }),
   billing: Schema.Struct({ entries: Schema.Array(Schema.Struct({ wallet: Schema.String })) }),
   support: Schema.Struct({ tickets: Schema.Array(Schema.Struct({ id: Schema.String })) }),
-  registry: Schema.Struct({ ops: Schema.Struct({ roster: Schema.Array(Schema.Unknown) }) }),
+  registry: Schema.Struct({ ops: Schema.Struct({ roster: Schema.Array(Schema.Struct({ role: Schema.String })) }) }),
   deposits: Schema.Struct({ intents: Schema.Array(Schema.Struct({ reference: Schema.String })) }),
 }));
 const decodeSessionTag = Schema.decodeUnknownSync(Schema.Struct({
@@ -266,6 +266,14 @@ function expiredReferral(response: Response) {
   return response.headers.getSetCookie().some((cookie) => /^sonnely_referral= *;/.test(cookie));
 }
 
+function postRevokeSession(handler: RequestHandler, body: unknown, token: string, origin = "http://localhost") {
+  return handler(new Request("http://localhost/api/session/revoke", {
+    method: "POST",
+    headers: { origin, "content-type": "application/json", cookie: "sonnely_session=" + token },
+    body: JSON.stringify(body),
+  }));
+}
+
 function postReferral(handler: RequestHandler, body: unknown, cookie: string, origin = "http://localhost") {
   return handler(new Request("http://localhost/api/session/referral", {
     method: "POST",
@@ -328,6 +336,13 @@ afterEach(async () => {
 });
 
 describe("row-level access", () => {
+  function acceptTerms(handler: RequestHandler, token: string) {
+    return postMachine(handler, "admin-crm", {
+      type: "saveProfile", wallet: "", name: "", username: "", joined: 1, onboarding: "later",
+      termsVersion: Crm.termsVersion, termsAcceptedAt: 1, inviter: "", now: 1,
+    }, token);
+  }
+
   // spec/app/billing/ledger.md, "The ledger is a balance over an append-only entry log"
   it("projects only the requesting wallet's ledger entries with their own balance", async () => {
     const handler = makeApp();
@@ -499,10 +514,14 @@ describe("row-level access", () => {
       }, { headers: { "x-request-id": "11111111-1111-4111-8111-111111111111" } });
     });
     try {
-      const inference = await handler(new Request("http://localhost/api/sonnely/v1/chat/completions", {
+      const chatRequest = () => new Request("http://localhost/api/sonnely/v1/chat/completions", {
         method: "POST", headers: { authorization: "Bearer " + apiTokenA, "content-type": "application/json" },
         body: JSON.stringify({ model: "deepseek-ai/DeepSeek-V4.1-Flash-1017", messages: [{ role: "user", content: "hello" }], max_tokens: 32 }),
-      }));
+      });
+      const unaccepted = await handler(chatRequest());
+      expect(unaccepted.status).toBe(403);
+      expect((await acceptTerms(handler, tokenA)).status).toBe(200);
+      const inference = await handler(chatRequest());
       expect(inference.status).toBe(200);
       const path = "/api/admin/provider-costs";
       const reconcile = (token: string) => handler(new Request("http://localhost" + path, {
@@ -535,6 +554,7 @@ describe("row-level access", () => {
   // spec/app/admin/referrals.md, "A referral's reward only moves forward"; spec/app/billing/deposits.md, "Story: Finalize a paid intent"
   it("marks a referred wallet funded when its finalized deposit is credited", async () => {
     const { handler, dir } = makeAppWithDir(true);
+    expect((await acceptTerms(handler, tokenA)).status).toBe(200);
     const response = await handler(new Request("http://localhost/api/billing/deposits/confirm", {
       method: "POST",
       headers: { "content-type": "application/json", cookie: "sonnely_session=" + tokenA },
@@ -606,14 +626,24 @@ describe("row-level access", () => {
     }).toEqual({ aTickets: 1, aReplies: ["Public"], bTickets: 0 });
   });
 
-  // spec/app/support.md, "A ticket and its replies"
-  it("shows an operator every ticket with internal replies", async () => {
+  // spec/app/support.md, "A ticket and its replies"; spec/app/admin/operators.md, "Operator roles"
+  it("shows the full staff queue only to support and administrators", async () => {
     const handler = makeApp();
-    const op = await (await get(handler, "/api/machines/support", tokenOp)).json() as { tickets: { wallet: string; replies: { visibility: string }[] }[] };
+    const read = async (token: string) => (await get(handler, "/api/machines/support", token)).json() as Promise<{ tickets: { wallet: string; replies: { visibility: string }[] }[] }>;
+    const [op, adm, fin] = [await read(tokenOp), await read(tokenAdm), await read(tokenFin)];
     expect({
-      tickets: op.tickets.length,
-      replies: op.tickets[0]?.replies.map((r) => r.visibility),
-    }).toEqual({ tickets: 1, replies: ["Internal", "Public"] });
+      supportTickets: op.tickets.length,
+      supportReplies: op.tickets[0]?.replies.map((r) => r.visibility),
+      adminTickets: adm.tickets.length,
+      adminReplies: adm.tickets[0]?.replies.map((r) => r.visibility),
+      financeTickets: fin.tickets.length,
+    }).toEqual({
+      supportTickets: 1,
+      supportReplies: ["Internal", "Public"],
+      adminTickets: 1,
+      adminReplies: ["Internal", "Public"],
+      financeTickets: 0,
+    });
   });
 
   function post(handler: (request: Request) => Promise<Response>, body: unknown, token: string) {
@@ -637,22 +667,26 @@ describe("row-level access", () => {
 
   // spec/app/support.md, "Story: Move a request through its states"
   // spec/app/support.md, "Story: Assign ownership"
-  it("refuses staff events from a customer and accepts them from an operator", async () => {
+  it("refuses staff events from customers and finance and accepts them from support and administrators", async () => {
     const handler = makeApp();
     const customerReply = await post(handler, { type: "staffReply", id: "ticket-a", body: "sneaky", visibility: "Public", author: walletA, now: 10 }, tokenA);
     const customerState = await post(handler, { type: "setState", id: "ticket-a", status: "Resolved", now: 11 }, tokenA);
     const customerAssign = await post(handler, { type: "assignOwner", id: "ticket-a", wallet: walletA, now: 12 }, tokenA);
-    const opState = await post(handler, { type: "setState", id: "ticket-a", status: "Resolved", now: 13 }, tokenOp);
-    const opAssign = await post(handler, { type: "assignOwner", id: "ticket-a", wallet: walletOp, now: 14 }, tokenOp);
+    const financeReply = await post(handler, { type: "staffReply", id: "ticket-a", body: "finance snooping", visibility: "Internal", author: walletFin, now: 13 }, tokenFin);
+    const financeState = await post(handler, { type: "setState", id: "ticket-a", status: "Resolved", now: 14 }, tokenFin);
+    const financeAssign = await post(handler, { type: "assignOwner", id: "ticket-a", wallet: walletFin, now: 15 }, tokenFin);
+    const opState = await post(handler, { type: "setState", id: "ticket-a", status: "Resolved", now: 16 }, tokenOp);
+    const opAssign = await post(handler, { type: "assignOwner", id: "ticket-a", wallet: walletOp, now: 17 }, tokenOp);
+    const adminReply = await post(handler, { type: "staffReply", id: "ticket-a", body: "admin review", visibility: "Internal", author: walletAdm, now: 18 }, tokenAdm);
     const state = await (await get(handler, "/api/machines/support", tokenOp)).json() as { tickets: { state: string; assignedTo: string; replies: unknown[] }[] };
     expect({
-      customerStatuses: [customerReply.status, customerState.status, customerAssign.status],
-      opStatuses: [opState.status, opAssign.status],
+      nonStaffStatuses: [customerReply.status, customerState.status, customerAssign.status, financeReply.status, financeState.status, financeAssign.status],
+      staffStatuses: [opState.status, opAssign.status, adminReply.status],
       ticket: state.tickets[0] ? { state: state.tickets[0].state, assignedTo: state.tickets[0].assignedTo, replies: state.tickets[0].replies.length } : undefined,
     }).toEqual({
-      customerStatuses: [403, 403, 403],
-      opStatuses: [200, 200],
-      ticket: { state: "Resolved", assignedTo: walletOp, replies: 2 },
+      nonStaffStatuses: [403, 403, 403, 403, 403, 403],
+      staffStatuses: [200, 200, 200],
+      ticket: { state: "Resolved", assignedTo: walletOp, replies: 3 },
     });
   });
 
@@ -773,6 +807,22 @@ describe("row-level access", () => {
     const sessionView = await (await get(handler, "/api/sonnely/batch", tokenA)).json() as { tag: string; job?: { id: string } };
     const bearerView = await (await batchRead(handler, apiTokenA)).json() as { tag: string; job?: { id: string } };
     const otherSession = await (await get(handler, "/api/sonnely/batch", tokenB)).json() as { tag: string };
+    const sendRow = (token: string, wallet: string, job: string) => handler(new Request("http://localhost/api/sonnely/batch/chat", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        cookie: "sonnely_session=" + token,
+        "x-sonnely-batch-wallet": wallet,
+        "idempotency-key": "batch:" + job + ":0",
+      },
+      body: JSON.stringify({ model: "deepseek-ai/DeepSeek-V4.1-Flash-1017", messages: [{ role: "user", content: "hello" }] }),
+    }));
+    const termsRefusal = await sendRow(tokenA, walletA, jobA);
+    expect([termsRefusal.status, termsRefusal.headers.get("x-sonnely-request-id")]).toEqual([403, null]);
+    expect((await acceptTerms(handler, tokenA)).status).toBe(200);
+    expect((await acceptTerms(handler, tokenB)).status).toBe(200);
+    const row = await sendRow(tokenA, walletA, jobA);
+    const noCreditRow = await sendRow(tokenB, walletB, jobB);
     expect({
       created: created.status,
       sessionTag: sessionView.tag,
@@ -780,7 +830,11 @@ describe("row-level access", () => {
       bearerTag: bearerView.tag,
       bearerId: bearerView.job?.id,
       otherTag: otherSession.tag,
-    }).toEqual({ created: 200, sessionTag: "Running", sessionId: jobA, bearerTag: "Running", bearerId: jobA, otherTag: "Empty" });
+      row: row.status,
+      reference: /^idem[a-f0-9]{32}$/.test(row.headers.get("x-sonnely-request-id") ?? ""),
+      noCreditRow: noCreditRow.status,
+      noCreditReference: noCreditRow.headers.get("x-sonnely-request-id"),
+    }).toEqual({ created: 200, sessionTag: "Running", sessionId: jobA, bearerTag: "Running", bearerId: jobA, otherTag: "Empty", row: 200, reference: true, noCreditRow: 402, noCreditReference: null });
   });
 
   // spec/app/keys.md, "Endpoint scopes form a capability matrix"
@@ -805,16 +859,21 @@ describe("row-level access", () => {
       headers: { "content-type": "application/json", authorization: "Bearer " + batchToken },
       body: chatBody,
     }));
-    const batchRow = await handler(new Request("http://localhost/api/sonnely/batch/chat", {
+    const sendRow = (token: string, index: number) => handler(new Request("http://localhost/api/sonnely/batch/chat", {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        authorization: "Bearer " + batchToken,
+        authorization: "Bearer " + token,
         "x-sonnely-batch-wallet": walletA,
-        "idempotency-key": "batch:" + jobA + ":0",
+        "idempotency-key": "batch:" + jobA + ":" + index,
       },
       body: chatBody,
     }));
+    const termsRefusal = await sendRow(batchToken, 0);
+    expect([termsRefusal.status, termsRefusal.headers.get("x-sonnely-request-id")]).toEqual([403, null]);
+    expect((await acceptTerms(handler, tokenA)).status).toBe(200);
+    const batchRow = await sendRow(batchToken, 0);
+    const inferenceBatchRow = await sendRow(inferenceToken, 1);
     expect({
       inferenceCreated: inferenceCreated.status,
       batchCreated: batchCreated.status,
@@ -822,7 +881,8 @@ describe("row-level access", () => {
       batchCreate: batchCreate.status,
       batchInference: batchInference.status,
       batchRow: batchRow.status,
-    }).toEqual({ inferenceCreated: 200, batchCreated: 200, inferenceBatch: 402, batchCreate: 200, batchInference: 402, batchRow: 200 });
+      inferenceBatchRow: inferenceBatchRow.status,
+    }).toEqual({ inferenceCreated: 200, batchCreated: 200, inferenceBatch: 402, batchCreate: 200, batchInference: 402, batchRow: 200, inferenceBatchRow: 402 });
   });
 
   function postMachine(handler: (request: Request) => Promise<Response>, machine: string, body: unknown, token: string) {
@@ -849,6 +909,43 @@ describe("row-level access", () => {
       ...overrides,
     };
   }
+
+  // spec/app/teams.md, "An owner or admin can invite; only an owner may offer admin"
+  it("rejects invitation wallets that are not valid Solana addresses", async () => {
+    const handler = makeApp();
+    const directory = { releaseRefs: [], teams: [{ id: "team-guard", name: "Guard", members: [{ wallet: walletA, role: "Owner" as const }], invites: [], projects: [] }] };
+    expect({
+      invalid: Teams.canInvite(directory, "team-guard", walletA, "not-a-wallet", "Member", 1000, 1),
+      valid: Teams.canInvite(directory, "team-guard", walletA, walletB, "Member", 1000, 1),
+    }).toEqual({ invalid: false, valid: true });
+    const invalid = await postMachine(handler, "teams", { type: "invite", teamId: "team-a", actor: walletA, wallet: "not-a-wallet", role: "Member", expiresAt: 1000, now: 1 }, tokenA);
+    const body = Schema.decodeUnknownSync(Schema.Struct({ error: Schema.String }))(await invalid.json());
+    const teams = await (await get(handler, "/api/machines/teams", tokenA)).json() as { teams: Array<{ invites: unknown[] }> };
+    expect({ status: invalid.status, error: body.error, invites: teams.teams[0]?.invites.length }).toEqual({
+      status: 400,
+      error: "Enter a valid Solana wallet address.",
+      invites: 0,
+    });
+  });
+
+  // spec/app/session.md, "A wallet can end only another active session it owns"
+  it("revokes only another active session owned by the signing wallet", async () => {
+    const handler = makeApp();
+    const foreign = await postRevokeSession(handler, { digest: sessionDigest(tokenB) }, tokenA);
+    const current = await postRevokeSession(handler, { digest: sessionDigest(tokenA) }, tokenA);
+    const other = await postRevokeSession(handler, { digest: sessionDigest(tokenAOther) }, tokenA);
+    const repeated = await postRevokeSession(handler, { digest: sessionDigest(tokenAOther) }, tokenA);
+    const currentSession = decodeSessionTag(await (await get(handler, "/api/session", tokenA)).json());
+    const revokedSession = decodeSessionTag(await (await get(handler, "/api/session", tokenAOther)).json());
+    expect({
+      foreign: foreign.status,
+      current: current.status,
+      other: other.status,
+      repeated: repeated.status,
+      currentSession: currentSession.tag,
+      revokedSession: revokedSession.tag,
+    }).toEqual({ foreign: 404, current: 409, other: 200, repeated: 200, currentSession: "SignedIn", revokedSession: "SignedOut" });
+  });
 
   // spec/app/support.md, "Every ticket stays well formed and uniquely identified"
   it("answers a refused write without the machine state, however the event is shaped", async () => {
@@ -903,6 +1000,39 @@ describe("row-level access", () => {
       savedServerTime: savedState?.profiles.every(({ updatedAt }) => updatedAt >= beforeSave && updatedAt <= afterSave),
       refusedLeak: refusedBody.includes("code-b") || refusedBody.includes('"state"'),
     }).toEqual({ issuedStatus: 200, issuedLeak: false, issuedOwn: true, savedStatus: 200, savedWallets: [walletB], savedServerTime: true, refusedLeak: false });
+  });
+
+  // spec/app/admin/operators.md, "Operator roles"; spec/app/admin/crm.md, "Customer profiles are keyed by wallet"; spec/app/admin/referrals.md, "Story: Invite a wallet"
+  it("scopes CRM and referral machine reads to administrators", async () => {
+    const handler = makeApp();
+    const profile = await postMachine(handler, "admin-crm", {
+      type: "saveProfile", wallet: walletA, name: "Customer A", username: "", joined: 1,
+      onboarding: "pending", termsVersion: "", termsAcceptedAt: 0, inviter: "", now: 1,
+    }, tokenA);
+    const code = await postMachine(handler, "admin-referrals", { type: "issueCode", code: "matrix-code", wallet: walletA }, tokenA);
+    const read = async <Shape>(machine: string, token: string) => {
+      const response = await get(handler, "/api/machines/" + machine, token);
+      return { status: response.status, state: await response.json() as Shape };
+    };
+    const [crmCustomer, crmSupport, crmFinance, crmAdmin] = await Promise.all([
+      read<Crm.Crm>("admin-crm", tokenA), read<Crm.Crm>("admin-crm", tokenOp), read<Crm.Crm>("admin-crm", tokenFin), read<Crm.Crm>("admin-crm", tokenAdm),
+    ]);
+    const [referralCustomer, referralSupport, referralFinance, referralAdmin] = await Promise.all([
+      read<Referrals.Referrals>("admin-referrals", tokenA), read<Referrals.Referrals>("admin-referrals", tokenOp), read<Referrals.Referrals>("admin-referrals", tokenFin), read<Referrals.Referrals>("admin-referrals", tokenAdm),
+    ]);
+    const seesProfile = (read: { state: Crm.Crm }) => read.state.profiles.some((row) => row.wallet === walletA);
+    const seesCode = (read: { state: Referrals.Referrals }) => read.state.codes.some((row) => row.owner === walletA && row.code === "matrix-code");
+    expect({
+      setup: [profile.status, code.status],
+      statuses: [crmCustomer.status, crmSupport.status, crmFinance.status, crmAdmin.status, referralCustomer.status, referralSupport.status, referralFinance.status, referralAdmin.status],
+      crm: [crmCustomer, crmSupport, crmFinance, crmAdmin].map(seesProfile),
+      referrals: [referralCustomer, referralSupport, referralFinance, referralAdmin].map(seesCode),
+    }).toEqual({
+      setup: [200, 200],
+      statuses: [200, 200, 200, 200, 200, 200, 200, 200],
+      crm: [true, false, false, true],
+      referrals: [true, false, false, true],
+    });
   });
 
   // spec/app/admin/referrals.md, "Story: Invite a wallet"; spec/app/session.md, "Story: Sign in with a wallet"
@@ -1126,31 +1256,84 @@ describe("row-level access", () => {
 
   // spec/app/admin/index.md, "Accounts are registered once"
   // spec/app/admin/index.md, "What the admin reads elsewhere"
-  it("answers the admin overview with the platform-wide join for operators only", async () => {
+  it("answers the admin overview with role-scoped projections", async () => {
     const handler = makeApp();
     const customer = await get(handler, "/api/admin/overview", tokenA);
+    const finance = await get(handler, "/api/admin/overview", tokenFin);
     const support = await get(handler, "/api/admin/overview", tokenOp);
     const admin = await get(handler, "/api/admin/overview", tokenAdm);
+    const scoped = await support.json() as {
+      session: unknown; keys: unknown; billing: unknown; usage: unknown; teams: unknown; deposits: unknown; crm: unknown;
+      support: { tickets: { id: string; replies: { visibility: string }[] }[] } | null;
+      registry: { ops: { roster: { role: string }[] }; records: unknown[]; audit: unknown[] };
+    };
     const joined = decodeAdminOverview(await admin.json());
     expect({
       customerStatus: customer.status,
+      financeStatus: finance.status,
       supportStatus: support.status,
       adminStatus: admin.status,
+      supportSession: scoped.session,
+      supportKeys: scoped.keys,
+      supportBilling: scoped.billing,
+      supportUsage: scoped.usage,
+      supportTeams: scoped.teams,
+      supportDeposits: scoped.deposits,
+      supportCrm: scoped.crm,
+      supportTickets: scoped.support?.tickets.map((row) => row.id),
+      supportInternalReplies: scoped.support?.tickets[0]?.replies.map((row) => row.visibility),
+      supportRoster: scoped.registry.ops.roster.map((row) => row.role).sort(),
+      supportRecords: scoped.registry.records.length,
+      supportAudit: scoped.registry.audit.length,
       keysBothWallets: joined.keys.keys.map(row => row.id).sort(),
       ledgerCoversA: joined.billing.entries.some(row => row.wallet === walletA),
       ticketsJoined: joined.support.tickets.map(row => row.id),
-      registryPresent: Array.isArray(joined.registry.ops.roster),
+      adminSeesFinance: joined.registry.ops.roster.some(row => row.role === "Finance"),
       depositsJoined: joined.deposits.intents.some(row => row.reference === "ref-a"),
     }).toEqual({
       customerStatus: 403,
+      financeStatus: 403,
       supportStatus: 200,
       adminStatus: 200,
+      supportSession: null,
+      supportKeys: null,
+      supportBilling: null,
+      supportUsage: null,
+      supportTeams: null,
+      supportDeposits: null,
+      supportCrm: null,
+      supportTickets: ["ticket-a"],
+      supportInternalReplies: ["Internal", "Public"],
+      supportRoster: ["Admin", "Support"],
+      supportRecords: 0,
+      supportAudit: 0,
       keysBothWallets: ["key-a", "key-b"],
       ledgerCoversA: true,
       ticketsJoined: ["ticket-a"],
-      registryPresent: true,
+      adminSeesFinance: true,
       depositsJoined: true,
     });
+  });
+
+  // spec/app/admin/operators.md, "Operator roles"
+  it("limits admin registry machine reads and streams to administrators", async () => {
+    const handler = makeApp();
+    const tokens = [tokenA, tokenOp, tokenFin, tokenAdm];
+    const reads = await Promise.all(tokens.map((token) => get(handler, "/api/machines/admin", token)));
+    const streams = await Promise.all(tokens.map((token) => get(handler, "/api/machines/admin/stream", token)));
+    for (const response of streams) await response.body?.cancel();
+    expect({
+      reads: reads.map((response) => response.status),
+      streams: streams.map((response) => response.status),
+    }).toEqual({ reads: [403, 403, 403, 200], streams: [403, 403, 403, 200] });
+  });
+
+  // spec/app/admin/operators.md, "Operator roles"
+  it("withholds registry state when a grant leaves the sender without administrator access", async () => {
+    const handler = makeApp();
+    const changed = await postMachine(handler, "admin", { type: "grant", wallet: walletAdm, role: "Support", at: 1 }, tokenAdm);
+    const body = await changed.json() as { ok?: boolean; state?: unknown };
+    expect({ status: changed.status, ok: body.ok, hasState: "state" in body }).toEqual({ status: 200, ok: true, hasState: false });
   });
 
   // spec/app/admin/index.md, "Accounts are registered once"; spec/app/admin/index.md, "Every admin change checks the sender"
@@ -1202,7 +1385,7 @@ describe("row-level access", () => {
   }
 
   // spec/app/admin/operators.md, "Operator roles"; spec/app/admin/crm.md, "Customer profiles are keyed by wallet"
-  it("updates open operator views after the operator loses access", async () => {
+  it("scopes open machine streams by role and revokes support access live", async () => {
     const handler = makeApp();
     const other = await postMachine(handler, "admin-crm", {
       type: "saveProfile", wallet: walletA, name: "Customer A", username: "", joined: 1,
@@ -1210,16 +1393,18 @@ describe("row-level access", () => {
     }, tokenA);
     const code = await postMachine(handler, "admin-referrals", { type: "issueCode", code: "customer-only-code", wallet: walletA }, tokenA);
     expect([other.status, code.status]).toEqual([200, 200]);
-    const [response, supportResponse, gatewayResponse] = await Promise.all([
+    const gatewayReads = await Promise.all([tokenA, tokenOp, tokenFin, tokenAdm].map((token) => get(handler, "/api/machines/gateway-requests", token)));
+    const [response, supportResponse, supportGateway, adminGateway] = await Promise.all([
       get(handler, "/api/machines/stream", tokenOp),
       get(handler, "/api/machines/support/stream", tokenOp),
       get(handler, "/api/machines/gateway-requests/stream", tokenOp),
+      get(handler, "/api/machines/gateway-requests/stream", tokenAdm),
     ]);
-    expect([response.status, supportResponse.status, gatewayResponse.status]).toEqual([200, 200, 200]);
-    if (!response.body || !supportResponse.body || !gatewayResponse.body) throw new Error("Expected the operator machine streams");
+    expect([response.status, supportResponse.status, supportGateway.status, adminGateway.status]).toEqual([200, 200, 403, 200]);
+    if (!response.body || !supportResponse.body || !adminGateway.body) throw new Error("Expected the role-readable machine streams");
     const reader = response.body.getReader();
     const supportReader = supportResponse.body.getReader();
-    const gatewayReader = gatewayResponse.body.getReader();
+    const adminGatewayReader = adminGateway.body.getReader();
     const frame = Schema.decodeUnknownOption(Schema.Struct({
       machine: Schema.Literals(["admin", "admin-crm", "admin-referrals"]), state: Schema.Unknown,
     }));
@@ -1242,36 +1427,41 @@ describe("row-level access", () => {
       return found;
     };
     try {
-      const [full, fullSupport, fullGateway] = await Promise.all([
+      const [scoped, fullSupport, fullGateway] = await Promise.all([
         withDeadline(snapshots, 5000, undefined),
         withDeadline(() => supportReader.read(), 5000, undefined),
-        withDeadline(() => gatewayReader.read(), 5000, undefined),
+        withDeadline(() => adminGatewayReader.read(), 5000, undefined),
       ]);
       const revoked = await postMachine(handler, "admin", { type: "revoke", wallet: walletOp, at: 2 }, tokenAdm);
-      const [scoped, scopedSupport, gatewayClosed] = await Promise.all([
-        withDeadline(snapshots, 5000, undefined),
-        withDeadline(() => supportReader.read(), 5000, undefined),
-        readToEnd(gatewayReader, 5000),
-      ]);
+      const scopedSupport = await withDeadline(() => supportReader.read(), 5000, undefined);
+      const scopedRegistry = scoped?.get("admin") as { ops: { roster: { wallet: string; role: string }[] }; records: unknown[]; audit: unknown[] } | null | undefined;
       expect({
-        roleHeld: JSON.stringify(full?.get("admin"))?.includes(walletOp),
-        canSeeProfile: JSON.stringify(full?.get("admin-crm"))?.includes("Customer A"),
-        canSeeCode: JSON.stringify(full?.get("admin-referrals"))?.includes("customer-only-code"),
-        canSeeSupport: fullSupport?.value !== undefined && new TextDecoder().decode(fullSupport.value).includes("internal note"),
-        canSeeGateway: fullGateway?.value !== undefined && new TextDecoder().decode(fullGateway.value).startsWith("data: "),
-        revokedStatus: revoked.status,
-        registryCleared: scoped?.get("admin") === null,
+        gatewayReads: gatewayReads.map((gateway) => gateway.status),
+        adminRegistryScoped: scopedRegistry != null
+          ? {
+            roster: scopedRegistry.ops.roster.map((row) => ({ wallet: row.wallet, role: row.role })),
+            records: scopedRegistry.records.length,
+            audit: scopedRegistry.audit.length,
+          }
+          : null,
         profileHidden: JSON.stringify(scoped?.get("admin-crm"))?.includes("Customer A") === false,
         codeHidden: JSON.stringify(scoped?.get("admin-referrals"))?.includes("customer-only-code") === false,
+        supportSeesInternal: fullSupport?.value !== undefined && new TextDecoder().decode(fullSupport.value).includes("internal note"),
+        adminReadsGateway: fullGateway?.value !== undefined && new TextDecoder().decode(fullGateway.value).startsWith("data: "),
+        revokedStatus: revoked.status,
         scopedSupport: scopedSupport?.value === undefined ? undefined : new TextDecoder().decode(scopedSupport.value),
-        gatewayClosed,
       }).toEqual({
-        roleHeld: true, canSeeProfile: true, canSeeCode: true, canSeeSupport: true, canSeeGateway: true,
-        revokedStatus: 200, registryCleared: true, profileHidden: true, codeHidden: true,
-        scopedSupport: 'data: {"tickets":[]}\n\n', gatewayClosed: { outcome: "done", text: "" },
+        gatewayReads: [403, 403, 403, 200],
+        adminRegistryScoped: { roster: [{ wallet: walletOp, role: "Support" }], records: 0, audit: 0 },
+        profileHidden: true,
+        codeHidden: true,
+        supportSeesInternal: true,
+        adminReadsGateway: true,
+        revokedStatus: 200,
+        scopedSupport: 'data: {"tickets":[]}\n\n',
       });
     } finally {
-      await Promise.all([reader.cancel(), supportReader.cancel(), gatewayReader.cancel()]);
+      await Promise.all([reader.cancel(), supportReader.cancel(), adminGatewayReader.cancel()]);
     }
   }, 15_000);
 

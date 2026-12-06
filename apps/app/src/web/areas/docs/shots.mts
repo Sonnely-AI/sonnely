@@ -1,17 +1,16 @@
 import { format } from "node:util";
 import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
+import { docs } from "../../../../gen/app__docs.ts";
 
 const base = process.env.DOCS_URL ?? "http://localhost:3119";
 const out = process.env.SHOTS_DIR ?? "../../../../../../shots/docs";
 await mkdir(out, { recursive: true });
 
-const routes = [
-  ["index", "/docs"],
-  ["quickstart", "/docs/quickstart"],
-  ["api", "/docs/api"],
-  ["sdks", "/docs/sdks"],
-];
+const routes = docs.map((doc) => [
+  doc.slug,
+  doc.slug === "index" ? "/docs" : `/docs/${doc.slug}`,
+] as const);
 const variants = [
   ["desktop", "light", { width: 1440, height: 900 }],
   ["desktop", "dark", { width: 1440, height: 900 }],

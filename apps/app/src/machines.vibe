@@ -9,6 +9,7 @@ import { Fleet, fleetMachineNames, type FleetMachineName } from "./fleet.vibe"
 
 interface MachineRejection {
   readonly _tag: string
+  readonly detail?: string
 }
 
 export interface MachineLike<T> {
@@ -116,8 +117,8 @@ effect function postEvent<T>(m: MachineLike<T>, policy: WritePolicy, scoping: Sc
   const sent = try Effect.result(m.receive(bound, policy.sender == true ? wallet : undefined))
   if (Result.isFailure(sent)) {
     const tag = sent.failure._tag
-    const status = tag == "NotAnEvent" ? 400 : tag == "Rejected" ? 409 : 500
-    return try HttpServerResponse.json({ ok: false, error: tag }, { status, headers: noStore })
+    const status = tag == "NotAnEvent" || tag == "InvalidWallet" ? 400 : tag == "Rejected" ? 409 : 500
+    return try HttpServerResponse.json({ ok: false, error: sent.failure.detail ?? tag }, { status, headers: noStore })
   }
   return try HttpServerResponse.json({ ok: true, state: scopedState(sent.success, wallet, scoping) }, { headers: noStore })
 }
@@ -168,10 +169,6 @@ export effect function sessionBoundSse(states: Stream.Stream<unknown>, wallet: s
   const frames = sseFrames(states)
   const open = stop == undefined ? frames : Stream.interruptWhen(frames, stop)
   return eventResponse(try sessionBoundFrames(open, wallet, digest))
-}
-
-export function listedOperator(registry: Admin.Registry, wallet: string): boolean {
-  return wallet != "" && registry.ops.roster.some((operator) => operator.wallet == wallet)
 }
 
 export effect function operatorBoundSse(states: Stream.Stream<unknown>, canRead: (registry: Admin.Registry, wallet: string) => boolean) {
