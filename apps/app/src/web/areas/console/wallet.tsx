@@ -1,5 +1,6 @@
 import { parseWalletChallenge } from "../../../session-view.vibe";
 import { browserJson } from "../../browser-transport.vibe";
+import { apiErrorMessage } from "../../api-error.ts";
 import { cn, Button, textLinkClass } from "@repo/ui";
 // spec/app/session.md, "Story: Sign in with a wallet"
 import { useId, useRef, useState, useSyncExternalStore } from "react";
@@ -24,8 +25,7 @@ import { canAuthenticateWallet, isMobileAdapter, mobileAdapterName, registerMobi
 async function postSession(task: "challenge" | "verify", data: unknown, signal: AbortSignal): Promise<unknown> {
   const response = await browserJson("/api/session/" + task, { method: "POST", value: data, signal });
   if (!response.ok) {
-    const error = z.object({ error: z.string().optional() }).safeParse(response.value);
-    throw new Error(error.data?.error || "The wallet request failed.");
+    throw new Error(apiErrorMessage(response.value) ?? "The wallet request failed.");
   }
   return response.value;
 }

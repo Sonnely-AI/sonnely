@@ -1,4 +1,5 @@
 // spec/app/usage.md, "Story: Meter a request"
+import { browserErrorResponse } from "./errors.vibe"
 import * as Usage from "../../gen/app__usage.effect.vibe"
 import { sessionBoundSse } from "../machines.vibe"
 import { authenticatedSession, authenticatedWallet } from "./session.vibe"
@@ -16,14 +17,14 @@ effect function projectState(state: Usage.Usage, wallet: string) {
 
 effect function getState(usage: Usage.Machine.Shape) {
   const wallet = try authenticatedWallet()
-  if (wallet == "") return try reply({ error: "sign in required" }, 401)
+  if (wallet == "") return try browserErrorResponse({ error: "sign in required" }, 401, noStore)
   return try reply(try projectState(try usage.get(), wallet))
 }
 
 effect function getStream(usage: Usage.Machine.Shape) {
   const session = try authenticatedSession()
   const wallet = session.wallet
-  if (wallet == "") return try reply({ error: "sign in required" }, 401)
+  if (wallet == "") return try browserErrorResponse({ error: "sign in required" }, 401, noStore)
   const states = Stream.mapEffect(usage.changes, (state) => projectState(state, wallet))
   return try sessionBoundSse(states, wallet, session.digest)
 }
@@ -41,7 +42,7 @@ function usageMaxJson(rows: Usage.Row[]) {
 
 effect function exportDownload(usage: Usage.Machine.Shape, days: number) {
   const wallet = try authenticatedWallet()
-  if (wallet == "") return try reply({ error: "sign in required" }, 401)
+  if (wallet == "") return try browserErrorResponse({ error: "sign in required" }, 401, noStore)
   const now = try Clock.currentTimeMillis
   const since = now - days * 86_400_000
   const visible = (try projectState(try usage.get(), wallet)).rows

@@ -1,4 +1,5 @@
 // spec/app/gateway/index.md, "Story: Generate a private video with credits"; spec/app/gateway/index.md, "A video quote and submission use the selected clip length"
+import { browserErrorResponse } from "../errors.vibe"
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import { FetchHttpClient, HttpClient } from "effect/http"
 import * as Admin from "../../../gen/app__admin.effect.vibe"
@@ -83,15 +84,15 @@ effect function reply(value: unknown, status: number = 200) {
 }
 
 effect function unavailable() {
-  return try reply({ error: "Video generation is unavailable." }, 503)
+  return try browserErrorResponse({ error: "Video generation is unavailable." }, 503, noStore)
 }
 
 effect function ageRequired() {
-  return try reply({ error: "Confirm that you are 18 or older before using video." }, 403)
+  return try browserErrorResponse({ error: "Confirm that you are 18 or older before using video." }, 403, noStore)
 }
 
 effect function notFound() {
-  return try reply({ error: "Video not found." }, 404)
+  return try browserErrorResponse({ error: "Video not found." }, 404, noStore)
 }
 
 effect function mayOrder(wallet: string) {
@@ -165,19 +166,19 @@ export effect function videosNeedingReview() {
 
 effect function quote(backend: Provider.VideoBackend | undefined) {
   const wallet = try authenticatedWallet()
-  if (wallet == "") return try reply({ error: "Sign in with a Solana wallet." }, 401)
-  if (!(try mayOrder(wallet))) return try reply({ error: "Video generation is disabled for this account." }, 403)
+  if (wallet == "") return try browserErrorResponse({ error: "Sign in with a Solana wallet." }, 401, noStore)
+  if (!(try mayOrder(wallet))) return try browserErrorResponse({ error: "Video generation is disabled for this account." }, 403, noStore)
   if (backend == undefined) return try unavailable()
   if (!(try Age.confirmedVideoAge(wallet))) return try ageRequired()
   const request = try HttpServerRequest.HttpServerRequest
   const input = request.headers["content-type"]?.startsWith("application/json") && request.headers["content-length"] != "0"
     ? HttpServerRequest.schemaBodyJson(VideoQuote) catch () => undefined
     : {}
-  if (input == undefined) return try reply({ error: "Choose an available video model." }, 400)
+  if (input == undefined) return try browserErrorResponse({ error: "Choose an available video model." }, 400, noStore)
   const model = Provider.resolveVideoModel(input.model)
-  if (model == undefined) return try reply({ error: "Choose an available video model." }, 400)
+  if (model == undefined) return try browserErrorResponse({ error: "Choose an available video model." }, 400, noStore)
   const seconds = input.seconds ?? Video.defaultVideoClipLength
-  if (!Video.videoClipLengthAllowed(seconds)) return try reply({ error: "Choose a supported clip length." }, 400)
+  if (!Video.videoClipLengthAllowed(seconds)) return try browserErrorResponse({ error: "Choose a supported clip length." }, 400, noStore)
   const price = try livePrice({ model, seconds })
   if (price == undefined) return try unavailable()
   if ((try authenticatedWallet()) != wallet || !(try Age.confirmedVideoAge(wallet))) return try ageRequired()
@@ -224,16 +225,16 @@ effect function recordDelivery(machine: Video.Machine.Shape, job: Extract<Video.
 
 effect function submit(locks: Set<string>, backend: Provider.VideoBackend | undefined) {
   const request = try HttpServerRequest.HttpServerRequest
-  if (!request.headers["content-type"]?.startsWith("application/json")) return try reply({ error: "Send application/json." }, 415)
+  if (!request.headers["content-type"]?.startsWith("application/json")) return try browserErrorResponse({ error: "Send application/json." }, 415, noStore)
   const wallet = try authenticatedWallet()
-  if (wallet == "") return try reply({ error: "Sign in with a Solana wallet." }, 401)
+  if (wallet == "") return try browserErrorResponse({ error: "Sign in with a Solana wallet." }, 401, noStore)
   const parsed = HttpServerRequest.schemaBodyJson(VideoOrder) catch () => undefined
-  if (parsed == undefined || !validOrder(parsed)) return try reply({ error: "Provide a short prompt, reference, and accepted price." }, 400)
-  if (parsed.wallet != wallet) return try reply({ error: "Your wallet session changed. Review the quote again." }, 409)
+  if (parsed == undefined || !validOrder(parsed)) return try browserErrorResponse({ error: "Provide a short prompt, reference, and accepted price." }, 400, noStore)
+  if (parsed.wallet != wallet) return try browserErrorResponse({ error: "Your wallet session changed. Review the quote again." }, 409, noStore)
   if (backend == undefined) return try unavailable()
   if (!(try Age.confirmedVideoAge(wallet))) return try ageRequired()
   const seconds = parsed.seconds ?? Video.defaultVideoClipLength
-  if (!Video.videoClipLengthAllowed(seconds)) return try reply({ error: "Choose a supported clip length." }, 400)
+  if (!Video.videoClipLengthAllowed(seconds)) return try browserErrorResponse({ error: "Choose a supported clip length." }, 400, noStore)
   const key = jobKey(wallet, parsed.ref)
   if (locks.has(key)) {
     const state = try storedVideo(key)
@@ -247,23 +248,23 @@ effect function submit(locks: Set<string>, backend: Provider.VideoBackend | unde
       const machine = try Video.Machine
       const existing = try machine.get()
       if (existing.tag == "VideoStarted") return try reply(projection(existing))
-      if (!(try mayOrder(wallet))) return try reply({ error: "Video generation is disabled for this account." }, 403)
-      if (!(try termsAccepted(wallet))) return try reply({ error: "Accept the current terms before generating a video." }, 403)
+      if (!(try mayOrder(wallet))) return try browserErrorResponse({ error: "Video generation is disabled for this account." }, 403, noStore)
+      if (!(try termsAccepted(wallet))) return try browserErrorResponse({ error: "Accept the current terms before generating a video." }, 403, noStore)
       const model = Provider.resolveVideoModel(parsed.model)
-      if (model == undefined) return try reply({ error: "Choose an available video model." }, 400)
+      if (model == undefined) return try browserErrorResponse({ error: "Choose an available video model." }, 400, noStore)
       const selection = { model, seconds }
       const quote = try livePrice(selection)
       if (quote == undefined) return try unavailable()
       const price = quote.charge
-      if (price > parsed.maxCharge) return try reply({ error: "The price changed. Review the new quote." }, 409)
-      if ((try authenticatedWallet()) != wallet) return try reply({ error: "Your wallet session changed. Review the quote again." }, 409)
+      if (price > parsed.maxCharge) return try browserErrorResponse({ error: "The price changed. Review the new quote." }, 409, noStore)
+      if ((try authenticatedWallet()) != wallet) return try browserErrorResponse({ error: "Your wallet session changed. Review the quote again." }, 409, noStore)
       if (!(try Age.confirmedVideoAge(wallet))) return try ageRequired()
       if (!(try mayOrder(wallet)) || !(try termsAccepted(wallet))) {
-        return try reply({ error: "Video generation is disabled for this account." }, 403)
+        return try browserErrorResponse({ error: "Video generation is disabled for this account." }, 403, noStore)
       }
       const ledger = try Ledger.Machine
       const detail = ledgerRef(wallet, parsed.ref)
-      if (!Ledger.canReserve(try ledger.get(), wallet, detail, price)) return try reply({ error: "Insufficient compute credits." }, 402)
+      if (!Ledger.canReserve(try ledger.get(), wallet, detail, price)) return try browserErrorResponse({ error: "Insufficient compute credits." }, 402, noStore)
 
       const now = try Clock.currentTimeMillis
       const claimed = try machine.send({ type: "claimVideo", ref: parsed.ref, wallet, maxCharge: price, claimUntil: now + claimMs })
@@ -271,7 +272,7 @@ effect function submit(locks: Set<string>, backend: Provider.VideoBackend | unde
       const reserved = ledger.send({ type: "reserve", wallet, detail, amount: price }) catch () => undefined
       if (reserved == undefined) {
         try recordFailure(machine, claimed)
-        return try reply({ error: "Insufficient compute credits." }, 402)
+        return try browserErrorResponse({ error: "Insufficient compute credits." }, 402, noStore)
       }
       const prompt = parsed.prompt.trim()
       keepGalleryVideo(wallet, parsed.ref, now, artifactExpiry(claimed.terms), { prompt, model: model.id, seconds }) catch () => undefined
@@ -322,19 +323,19 @@ effect function applyRecordedRelease(machine: Video.Machine.Shape, job: Extract<
 // spec/app/billing/index.md, "Story: Record a held-credit decision"
 effect function releaseReviewedVideo(work: VideoWork) {
   const request = try HttpServerRequest.HttpServerRequest
-  if (!request.headers["content-type"]?.startsWith("application/json")) return try reply({ error: "Send application/json." }, 415)
+  if (!request.headers["content-type"]?.startsWith("application/json")) return try browserErrorResponse({ error: "Send application/json." }, 415, noStore)
   const admin = try Admin.Machine
   const now = try Clock.currentTimeMillis
   const approval = try recentAdministrator(admin, now)
-  if (approval.tag == "Denied") return try reply({ error: approval.message }, approval.status)
+  if (approval.tag == "Denied") return try browserErrorResponse({ error: approval.message }, approval.status, noStore)
   const input = HttpServerRequest.schemaBodyJson(VideoReview) catch () => undefined
   if (input == undefined || !validWallet(input.wallet) || !refPattern.test(input.ref)) {
-    return try reply({ error: "Provide a wallet, video reference, and recorded provider evidence." }, 400)
+    return try browserErrorResponse({ error: "Provide a wallet, video reference, and recorded provider evidence." }, 400, noStore)
   }
   const evidence = input.evidence.trim()
-  if (evidence.length < 8 || evidence.length > 500) return try reply({ error: "Provider evidence must be 8 to 500 characters." }, 400)
+  if (evidence.length < 8 || evidence.length > 500) return try browserErrorResponse({ error: "Provider evidence must be 8 to 500 characters." }, 400, noStore)
   const key = jobKey(input.wallet, input.ref)
-  if (work.locks.has(key)) return try reply({ error: "This video is still being checked. Try again." }, 409)
+  if (work.locks.has(key)) return try browserErrorResponse({ error: "This video is still being checked. Try again." }, 409, noStore)
   work.locks.add(key)
   return try ensuring(effect {
     provide Video.stored(key) {
@@ -347,24 +348,24 @@ effect function releaseReviewedVideo(work: VideoWork) {
       const previous = audit.reviews.find((review) => review.reference == reference)
       if (previous != undefined) {
         if (previous.wallet != input.wallet || previous.charged != 0 || previous.operator != approval.wallet || previous.evidence != evidence) {
-          return try reply({ error: "A different decision was already recorded." }, 409)
+          return try browserErrorResponse({ error: "A different decision was already recorded." }, 409, noStore)
         }
       } else {
-        if (job.phase.tag != "VideoReview") return try reply({ error: "The video is not under review." }, 409)
+        if (job.phase.tag != "VideoReview") return try browserErrorResponse({ error: "The video is not under review." }, 409, noStore)
         const ledger = try Ledger.Machine
         const money = try ledger.get()
         if (Ledger.entrySum(money, input.wallet, reference, "Charge") != 0 ||
             Ledger.heldOf(money, input.wallet, reference) != job.terms.maxCharge) {
-          return try reply({ error: "The review has no eligible uncharged hold." }, 409)
+          return try browserErrorResponse({ error: "The review has no eligible uncharged hold." }, 409, noStore)
         }
         const recorded = operations.send({
           type: "recordHeldReview", reference, wallet: input.wallet, operator: approval.wallet,
           evidence, recordedAt: now, held: job.terms.maxCharge, charged: 0, keyRefund: 0, projectRefund: 0,
         }) catch () => undefined
-        if (recorded == undefined) return try reply({ error: "A review decision could not be recorded." }, 409)
+        if (recorded == undefined) return try browserErrorResponse({ error: "A review decision could not be recorded." }, 409, noStore)
       }
       const result = try applyRecordedRelease(machine, job)
-      if (!result.applied) return try reply({ error: "The decision is recorded and still being applied." }, 503)
+      if (!result.applied) return try browserErrorResponse({ error: "The decision is recorded and still being applied." }, 503, noStore)
       const store = try KeyValueStore.KeyValueStore
       try store.remove(artifactKey(key))
       return try reply({ ok: true })
@@ -375,9 +376,9 @@ effect function releaseReviewedVideo(work: VideoWork) {
 // spec/app/gateway/index.md, "An uncertain submission or delivery goes to review"
 effect function reviewRows() {
   const wallet = try authenticatedWallet()
-  if (wallet == "") return try reply({ error: "Sign in with a Solana wallet." }, 401)
+  if (wallet == "") return try browserErrorResponse({ error: "Sign in with a Solana wallet." }, 401, noStore)
   const admin = try Admin.Machine
-  if ((try operatorWithRoles(admin, ["admin"])) == "") return try reply({ error: "Administrator access required." }, 403)
+  if ((try operatorWithRoles(admin, ["admin"])) == "") return try browserErrorResponse({ error: "Administrator access required." }, 403, noStore)
   const store = try KeyValueStore.KeyValueStore
   const operations = try Operations.Machine
   const audit = try operations.get()
@@ -409,7 +410,7 @@ effect function reviewRows() {
     })
   }
   rows.sort((left, right) => (right.recordedAt ?? 0) - (left.recordedAt ?? 0))
-  if ((try operatorWithRoles(admin, ["admin"])) != wallet) return try reply({ error: "Administrator access required." }, 403)
+  if ((try operatorWithRoles(admin, ["admin"])) != wallet) return try browserErrorResponse({ error: "Administrator access required." }, 403, noStore)
   return try reply({ rows })
 }
 
@@ -551,7 +552,7 @@ effect function worker(work: VideoWork, backend: Provider.VideoBackend | undefin
 
 effect function status(work: VideoWork, backend: Provider.VideoBackend | undefined) {
   const wallet = try authenticatedWallet()
-  if (wallet == "") return try reply({ error: "Sign in with a Solana wallet." }, 401)
+  if (wallet == "") return try browserErrorResponse({ error: "Sign in with a Solana wallet." }, 401, noStore)
   if (!(try Age.confirmedVideoAge(wallet))) return try ageRequired()
   const { ref } = try HttpRouter.params
   if (ref == undefined || !refPattern.test(ref)) return try notFound()
@@ -602,7 +603,7 @@ export effect function galleryVideoExpiry(wallet: string, ref: string, now: numb
 
 effect function media() {
   const wallet = try authenticatedWallet()
-  if (wallet == "") return try reply({ error: "Sign in with a Solana wallet." }, 401)
+  if (wallet == "") return try browserErrorResponse({ error: "Sign in with a Solana wallet." }, 401, noStore)
   if (!(try Age.confirmedVideoAge(wallet))) return try ageRequired()
   const { ref } = try HttpRouter.params
   if (ref == undefined) return try notFound()

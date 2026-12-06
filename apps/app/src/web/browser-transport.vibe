@@ -1,6 +1,7 @@
 // spec/app/session.md, "Only an active session can sign out"
 import { FetchHttpClient, HttpBody, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
 import type { HttpMethod } from "effect/http/HttpMethod"
+import { apiErrorMediaType } from "../api-error-format.ts"
 
 type BrowserRequestOptions = Omit<RequestInit, "method"> & { method?: HttpMethod }
 
@@ -102,9 +103,10 @@ export function browserRequest(path: string | URL, options: BrowserRequestOption
 }
 
 export effect function requestJson(path: string, options: JsonRequest = { method: "GET" }) {
+  const accept = "application/json, " + apiErrorMediaType
   const request = options.method === "GET"
-    ? HttpClientRequest.get(path)
-    : HttpClientRequest.post(path, { headers: options.headers })
+    ? HttpClientRequest.get(path, { headers: { accept } })
+    : HttpClientRequest.post(path, { headers: { accept, ...options.headers } })
   const encoded = options.method === "POST" && options.value !== undefined
     ? try HttpClientRequest.bodyJson(request, options.value)
     : request

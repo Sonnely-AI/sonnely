@@ -14,6 +14,7 @@ import * as Usage from "../../../../gen/app__usage.ts";
 import type { AdminOverviewData } from "./overview.tsx";
 import type { ProviderId } from "../console/playground-data.ts";
 import { parseSupportState } from "../../../support-model.ts";
+import { apiErrorMessageSchema } from "../../api-error.ts";
 
 const pageSize = 25;
 const ActivationCounts = z.object({
@@ -24,7 +25,7 @@ const OverviewPayload = z.object({
   registry: z.unknown(), crm: z.unknown(), usage: z.unknown(), support: z.unknown(), activation: ActivationCounts.nullish(),
   keys: z.unknown(), billing: z.unknown(), deposits: z.unknown(), referrals: z.unknown(), payouts: z.unknown(), reconciliation: z.unknown(),
 });
-const MachineReply = z.object({ ok: z.boolean().optional(), error: z.string().optional(), state: z.unknown().optional() }).passthrough();
+const MachineReply = z.object({ ok: z.boolean().optional(), error: apiErrorMessageSchema.optional(), state: z.unknown().optional() }).passthrough();
 export const ProviderCosts = z.object({
   reconciled: z.number(), customerMicros: z.number(), providerNano: z.number(),
   pending: z.number(), canReconcile: z.boolean(),

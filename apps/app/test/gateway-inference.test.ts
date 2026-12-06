@@ -341,6 +341,9 @@ describe("gateway inference", () => {
       return { ledgerRows: (yield* result.ledger.get()).entries, rows: (yield* result.usage.get()).rows };
     }));
     expect(result.response.status).toBe(503);
+    expect(await HttpServerResponse.toWeb(result.response).json()).toEqual({
+      error: { message: "Managed inference is awaiting provider activation.", type: "sonnely_error", param: null, code: null },
+    });
     expect(state.ledgerRows.some((entry) => entry.kind === "Reserve" || entry.kind === "Charge")).toBe(false);
     expect(state.rows).toHaveLength(0);
   });

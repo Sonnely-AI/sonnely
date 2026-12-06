@@ -1,4 +1,5 @@
 // spec/app/keys.md, "Story: Issue a key"
+import { browserErrorResponse } from "./errors.vibe"
 import * as Keys from "../../gen/app__keys.effect.vibe"
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import * as Teams from "../../gen/app__teams.effect.vibe"
@@ -30,30 +31,30 @@ effect function managesProject(projectId: string, wallet: string) {
 
 effect function getState(keys: Keys.Machine.Shape) {
   const wallet = try authenticatedWallet()
-  if (wallet == "") return try reply({ error: "sign in required" }, 401)
+  if (wallet == "") return try browserErrorResponse({ error: "sign in required" }, 401, noStore)
   return try reply(try projectState(try keys.get(), wallet))
 }
 
 effect function postEvent(keys: Keys.Machine.Shape) {
   const request = try HttpServerRequest.HttpServerRequest
   if (!request.headers["content-type"]?.startsWith("application/json")) {
-    return try reply({ error: "send application/json" }, 415)
+    return try browserErrorResponse({ error: "send application/json" }, 415, noStore)
   }
   const wallet = try authenticatedWallet()
-  if (wallet == "") return try reply({ ok: false, error: "sign in required" }, 401)
+  if (wallet == "") return try browserErrorResponse({ ok: false, error: "sign in required" }, 401, noStore)
   const input = (request.json catch () => undefined) as { type?: unknown; project?: unknown; id?: unknown } | undefined
   if (input == undefined || typeof input.type != "string" || !["create", "update", "revoke"].includes(input.type as string)) {
-    return try reply({ ok: false, error: "This event is not yours to send." }, 403)
+    return try browserErrorResponse({ ok: false, error: "This event is not yours to send." }, 403, noStore)
   }
   if (input.type == "create" && typeof input.project == "string" && input.project != "" && !(try managesProject(input.project, wallet))) {
-    return try reply({ ok: false, error: "This project is not yours to scope a key to." }, 403)
+    return try browserErrorResponse({ ok: false, error: "This project is not yours to scope a key to." }, 403, noStore)
   }
   let sender = wallet
   if (input.type == "revoke" && typeof input.id == "string") {
     const key = (try keys.get()).keys.find((entry) => entry.id == input.id)
     if (key != undefined && key.wallet != wallet) {
       if (key.project == "" || !(try managesProject(key.project, wallet))) {
-        return try reply({ ok: false, error: "This key is not yours to revoke." }, 403)
+        return try browserErrorResponse({ ok: false, error: "This key is not yours to revoke." }, 403, noStore)
       }
       sender = key.wallet
     }
@@ -62,7 +63,7 @@ effect function postEvent(keys: Keys.Machine.Shape) {
   const rejected = sent as { _tag?: string }
   if (rejected && typeof rejected == "object" && "_tag" in rejected) {
     const status = rejected._tag == "NotAnEvent" ? 400 : rejected._tag == "Rejected" ? 409 : 500
-    return try reply({ ok: false, error: rejected._tag }, status)
+    return try browserErrorResponse({ ok: false, error: rejected._tag ?? "Rejected" }, status, noStore)
   }
   return try reply({ ok: true, state: try projectState(sent as Keys.Keys, wallet) })
 }
@@ -70,7 +71,7 @@ effect function postEvent(keys: Keys.Machine.Shape) {
 effect function getStream(keys: Keys.Machine.Shape) {
   const session = try authenticatedSession()
   const wallet = session.wallet
-  if (wallet == "") return try reply({ error: "sign in required" }, 401)
+  if (wallet == "") return try browserErrorResponse({ error: "sign in required" }, 401, noStore)
   const states = Stream.mapEffect(keys.changes, (state) => projectState(state, wallet))
   return try sessionBoundSse(states, wallet, session.digest)
 }

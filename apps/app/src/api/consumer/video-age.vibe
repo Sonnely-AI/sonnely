@@ -1,4 +1,5 @@
 // spec/app/gateway/index.md, "A video age confirmation belongs to the wallet that accepted it"
+import { browserErrorResponse } from "../errors.vibe"
 import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import { hasVideoAgeConfirmation, type VideoAgeConfirmation } from "../../../gen/app__gateway.effect.vibe"
 import { authenticatedSession } from "../session.vibe"
@@ -36,19 +37,19 @@ effect function answer(body: unknown, status: number = 200) {
 
 effect function ageStatus() {
   const { wallet } = try authenticatedSession()
-  if (wallet == "") return try answer({ error: "Sign in with a Solana wallet." }, 401)
+  if (wallet == "") return try browserErrorResponse({ error: "Sign in with a Solana wallet." }, 401, privateHeaders)
   return try answer({ status: (try confirmedVideoAge(wallet)) ? "confirmed" : "required" })
 }
 
 effect function confirmAge() {
   const session = try authenticatedSession()
-  if (session.wallet == "") return try answer({ error: "Sign in with a Solana wallet." }, 401)
+  if (session.wallet == "") return try browserErrorResponse({ error: "Sign in with a Solana wallet." }, 401, privateHeaders)
   const request = try HttpServerRequest.HttpServerRequest
-  if (!request.headers["content-type"]?.startsWith("application/json")) return try answer({ error: "Send application/json." }, 415)
+  if (!request.headers["content-type"]?.startsWith("application/json")) return try browserErrorResponse({ error: "Send application/json." }, 415, privateHeaders)
   const confirmation = HttpServerRequest.schemaBodyJson(Confirmation) catch () => undefined
-  if (confirmation == undefined) return try answer({ error: "Confirm that you are 18 or older." }, 400)
+  if (confirmation == undefined) return try browserErrorResponse({ error: "Confirm that you are 18 or older." }, 400, privateHeaders)
   const active = try authenticatedSession()
-  if (active.wallet != session.wallet || active.digest != session.digest) return try answer({ error: "Your wallet session changed." }, 409)
+  if (active.wallet != session.wallet || active.digest != session.digest) return try browserErrorResponse({ error: "Your wallet session changed." }, 409, privateHeaders)
   if (!(try confirmedVideoAge(session.wallet))) {
     const store = try KeyValueStore.KeyValueStore
     const record: VideoAgeConfirmation = { wallet: session.wallet, confirmedAt: try Clock.currentTimeMillis }
