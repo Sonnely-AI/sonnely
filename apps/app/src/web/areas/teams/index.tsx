@@ -11,6 +11,7 @@ import type { Row, Status } from "../../../../gen/app__usage.ts";
 import { reconnectMachine, useRemote } from "../../remote.ts";
 import { ConsoleFrame } from "../console/frame.tsx";
 import { KeyScopeFields, WorkspaceHeading, creditBalance, creditDecimal, date, dateTime, day, parseCreditAmount, shorten } from "../console/bits.tsx";
+import { isSolanaWalletAddress, solanaWalletAddressError } from "../../../solana-wallet.ts";
 
 const roles: Record<Role, string> = { Owner: "Owner", Admin: "Admin", Member: "Member" };
 const usageStatuses: Record<Status, string> = {
@@ -124,18 +125,20 @@ function FieldForm({
   pending,
   label,
   children,
+  noValidate,
 }: {
   submit: (data: FormData) => void;
   pending: boolean;
   label: string;
   children: ReactNode;
+  noValidate?: boolean;
 }) {
   function handle(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     submit(new FormData(event.currentTarget));
   }
   return (
-    <form data-teams-part="form" className="min-w-0 my-0" onSubmit={handle}>
+    <form data-teams-part="form" className="min-w-0 my-0" onSubmit={handle} noValidate={noValidate}>
       <fieldset disabled={pending} className="m-0 grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] items-end gap-3 border-0 p-0 [@media(width>720px)]:[&>label:first-of-type]:col-span-2">
         <legend className="sr-only">{label}</legend>
         {children}
@@ -498,6 +501,28 @@ function ProjectWorkspace({
   );
 }
 
+function InviteWalletField({ error, clear }: { error: string; clear: () => void }) {
+  return (
+    <label className={teamLabel}>
+      Solana wallet address
+      <Input
+        name="wallet"
+        maxLength={44}
+        required
+        autoComplete="off"
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? "invite-wallet-error" : undefined}
+        onInput={clear}
+      />
+      {error && (
+        <p id="invite-wallet-error" role="alert" className="text-[length:var(--console-caption)] text-destructive">
+          {error}
+        </p>
+      )}
+    </label>
+  );
+}
+
 function TeamWorkspace({
   team,
   wallet,
@@ -520,6 +545,7 @@ function TeamWorkspace({
   run: RunAction;
 }) {
   const [selectedProject, setSelectedProject] = useState("");
+  const [inviteWalletError, setInviteWalletError] = useState("");
   const role = team.members.find((member) => member.wallet === wallet)?.role ?? "Member";
   const canManage = role !== "Member";
   const projects = team.projects;
@@ -647,7 +673,14 @@ function TeamWorkspace({
                 <FieldForm
                   label="Send invitation"
                   pending={pending}
+                  noValidate
                   submit={(fields) => {
+                    const invitedWallet = field(fields, "wallet").trim();
+                    if (!isSolanaWalletAddress(invitedWallet)) {
+                      setInviteWalletError(solanaWalletAddressError);
+                      return;
+                    }
+                    setInviteWalletError("");
                     const invitedAt = Date.now();
                     run(
                       teamsSend,
@@ -655,7 +688,7 @@ function TeamWorkspace({
                         type: "invite",
                         teamId: team.id,
                         actor: wallet,
-                        wallet: field(fields, "wallet").trim(),
+                        wallet: invitedWallet,
                         role: field(fields, "role") === "admin" ? "Admin" : "Member",
                         expiresAt: invitedAt + sevenDays,
                         now: invitedAt,
@@ -665,10 +698,7 @@ function TeamWorkspace({
                     );
                   }}
                 >
-                  <label className={teamLabel}>
-                    Solana wallet address
-                    <Input name="wallet" maxLength={44} required autoComplete="off" />
-                  </label>
+                  <InviteWalletField error={inviteWalletError} clear={() => setInviteWalletError("")} />
                   <label className={teamLabel}>
                     Team role
                     <Select name="role">

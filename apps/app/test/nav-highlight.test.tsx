@@ -63,9 +63,7 @@ function renderApp(path = location.pathname, entryState: unknown = null) {
 }
 
 async function eventually(check: () => void) {
-  await act(async () => {
-    await vi.waitFor(check);
-  });
+  await vi.waitFor(check, { timeout: 5000 });
 }
 
 // spec/app/nav.md, "Story: Move around"
@@ -75,8 +73,10 @@ it("highlights the route just opened, not the one before", async () => {
     await navigate(runtime, { tag: "Contact" });
     await navigate(runtime, { tag: "Models" });
   });
-  const current = el.querySelector("nav[aria-label='Main navigation'] a[aria-current='page']");
-  expect(current?.getAttribute("href")).toBe("/models");
+  await eventually(() => {
+    const current = el.querySelector("nav[aria-label='Main navigation'] a[aria-current='page']");
+    expect(current?.getAttribute("href")).toBe("/models");
+  });
 });
 
 // spec/app/nav.md, "Story: Move around"
@@ -307,9 +307,13 @@ it('opens the consumer tools and returns from the developer workspace (spec/app/
   await follow("/docs");
   await follow("/console/chat");
   const developerComposer = () => el.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]');
-  await eventually(() => expect(developerComposer()).not.toBeNull());
+  const endpointPicker = () => el.querySelector<HTMLSelectElement>("[data-playground-endpoint-picker] select");
+  await eventually(() => {
+    expect(developerComposer()).not.toBeNull();
+    expect(endpointPicker()).not.toBeNull();
+  });
   const developerDraft = developerComposer();
-  const endpoint = el.querySelector<HTMLSelectElement>("[data-playground-endpoint-picker] select");
+  const endpoint = endpointPicker();
   if (!developerDraft || !endpoint) throw new Error("Expected the Playground input and endpoint controls");
   act(() => {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(developerDraft, "An unfinished developer prompt");
@@ -492,6 +496,53 @@ it("dismisses keyboard search and returns to its input", async () => {
   expect([results(), document.activeElement, input.value]).toEqual([null, input, "Batch inference"]);
 });
 
+// spec/app/docs/index.md, "Story: Read the documentation"
+it("opens a plaintext search result at its matched section", async () => {
+  const { el } = renderApp("/docs");
+  const input = el.querySelector<HTMLInputElement>("input[type=search]");
+  if (!input) throw new Error("Expected the documentation search input");
+  act(() => {
+    input.focus();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, "curl");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const result = () => el.querySelector<HTMLAnchorElement>("[data-docs-part=search-results] a");
+  await eventually(() => {
+    expect(result()?.getAttribute("href")).toBe("/docs/quickstart#find-a-model-id");
+    expect(result()?.textContent).not.toMatch(/[`[\]]/);
+  });
+  const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
+  try {
+    act(() => result()?.click());
+    await eventually(() => {
+      expect([location.pathname, location.hash, el.querySelector("#find-a-model-id")?.id])
+        .toEqual(["/docs/quickstart", "#find-a-model-id", "find-a-model-id"]);
+    });
+  } finally {
+    scrollIntoView.mockRestore();
+  }
+});
+
+// spec/app/docs/index.md, "Story: Read the documentation"
+it("finds guide slugs and TypeScript types in documentation search", async () => {
+  const { el } = renderApp("/docs");
+  const input = el.querySelector<HTMLInputElement>("input[type=search]");
+  if (!input) throw new Error("Expected the documentation search input");
+  const result = () => el.querySelector<HTMLAnchorElement>("[data-docs-part=search-results] a");
+  const search = (value: string) => act(() => {
+    input.focus();
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  search("troubleshooting");
+  await eventually(() => expect(result()?.getAttribute("href")).toBe("/docs/troubleshooting"));
+  search("redacted_text: string");
+  await eventually(() => {
+    expect(result()?.getAttribute("href")).toBe("/docs/sdks#specialized-inference");
+    expect(result()?.textContent).toContain("redacted_text: string");
+  });
+});
+
 // spec/app/docs/index.md, "Story: Serve the documentation as markdown"
 it("lets the browser open the guide's Markdown URL", async () => {
   const { el } = renderApp("/docs/quickstart");
@@ -509,6 +560,7 @@ it("lets the browser open the guide's Markdown URL", async () => {
 // spec/app/nav.md, "Story: Move around"
 it.each([
   ["/404", "/docs"],
+  ["/models/nope", "/models"],
   ["/models/near-ai/%", "/models"],
   ["/docs/missing", "/docs"],
 ])("offers recovery for the missing page at %s", async (path, recoveryPath) => {

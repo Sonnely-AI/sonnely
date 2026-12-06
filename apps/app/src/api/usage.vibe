@@ -37,14 +37,21 @@ function exportDays(raw: unknown) {
   return Math.min(days, 366)
 }
 
+function usageMaxJson(rows: Usage.Row[]) {
+  const rowFrames = Stream.map(Stream.zipWithIndex(Stream.fromIterable(rows, { chunkSize: 64 })), ([row, index]) => (index == 0 ? "" : ",") + JSON.stringify(row))
+  return Stream.encodeText(Stream.concat(Stream.make("{\"rows\":["), Stream.concat(rowFrames, Stream.make("]}"))))
+}
+
 effect function exportDownload(usage: Usage.Machine.Shape, days: number) {
   const wallet = try authenticatedWallet()
   if (wallet == "") return try reply({ error: "sign in required" }, 401)
   const now = try Clock.currentTimeMillis
   const since = now - days * 86_400_000
-  const rows = (try projectState(try usage.get(), wallet)).rows.filter((row) => row.status == "Complete" && row.time >= since).slice(-100)
+  const visible = (try projectState(try usage.get(), wallet)).rows
+  const rows = Usage.byStatus(Usage.within(visible, since), "Complete")
   const filename = "sonnely-usage-max-" + new Date(now).toISOString().slice(0, 10) + ".json"
-  return try HttpServerResponse.json({ rows }, {
+  return HttpServerResponse.stream(usageMaxJson(rows), {
+    contentType: "application/json",
     headers: { ...noStore, "content-disposition": "attachment; filename=\"" + filename + "\"" },
   })
 }

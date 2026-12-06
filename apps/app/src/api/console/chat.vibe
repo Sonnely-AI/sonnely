@@ -8,6 +8,7 @@ import { Fleet } from "../../fleet.vibe"
 import { inferChat, inferSpecialized } from "../gateway.vibe"
 import { authenticatedChatSession, authenticatedWallet } from "../session.vibe"
 import { providerConfiguration } from "../gateway/provider-config.vibe"
+import { termsAccepted, termsRequiredMessage } from "../terms.vibe"
 import type { ProviderId } from "../gateway/providers.ts"
 
 module playgroundNode {
@@ -87,7 +88,7 @@ effect function conversationMessages(fleet: Fleet.Shape, wallet: string, parsed:
   return { messages } as const
 }
 
-effect function chatRoute(stream: boolean) {
+effect function chatRoute() {
   const request = try HttpServerRequest.HttpServerRequest
   if (!request.headers["content-type"]?.startsWith("application/json")) {
     return try HttpServerResponse.json({ error: "send application/json" }, { status: 415, headers: noStore })
@@ -95,6 +96,7 @@ effect function chatRoute(stream: boolean) {
   const authorization = try authenticatedChatSession()
   if ("status" in authorization) return try HttpServerResponse.json({ error: authorization.message }, { status: authorization.status, headers: noStore })
   const { wallet } = authorization
+  if (!(try termsAccepted(wallet))) return try HttpServerResponse.json({ error: termsRequiredMessage }, { status: 403, headers: noStore })
   const parsed = HttpServerRequest.schemaBodyJson(ChatRequest) catch () => undefined
   if (parsed == undefined) return try HttpServerResponse.json({ error: "send {id, model}" }, { status: 400, headers: noStore })
 
@@ -113,7 +115,8 @@ effect function chatRoute(stream: boolean) {
   return try inferChat({
     model: parsed.model,
     messages: withPlainWriting(conversation.messages, plain),
-    ...(stream ? { stream: true, stream_options: { include_usage: true } } : {}),
+    stream: true,
+    stream_options: { include_usage: true },
     provider: { only, ...(only.length > 1 ? { allow_fallbacks: true } : {}) },
   }, undefined, wallet, ref, request.headers["x-sonnely-receipt"] == "v1")
 }
@@ -160,6 +163,7 @@ effect function playgroundJson(endpoint: string) {
   const request = try HttpServerRequest.HttpServerRequest
   const wallet = try authenticatedWallet()
   if (wallet == "") return try HttpServerResponse.json({ error: "Sign in with a Solana wallet." }, { status: 401, headers: noStore })
+  if (!(try termsAccepted(wallet))) return try HttpServerResponse.json({ error: termsRequiredMessage }, { status: 403, headers: noStore })
   const config = try providerConfiguration()
   if (config.keys.size > 0 || !config.staging) {
     const multipart = endpoint == "images/edits" || endpoint == "audio/transcriptions" || endpoint == "audio/translations" || endpoint == "convert/file"
@@ -177,6 +181,7 @@ effect function playgroundSpeech() {
   const request = try HttpServerRequest.HttpServerRequest
   const wallet = try authenticatedWallet()
   if (wallet == "") return try HttpServerResponse.json({ error: "Sign in with a Solana wallet." }, { status: 401, headers: noStore })
+  if (!(try termsAccepted(wallet))) return try HttpServerResponse.json({ error: termsRequiredMessage }, { status: 403, headers: noStore })
   const config = try providerConfiguration()
   if (config.keys.size > 0 || !config.staging) {
     const raw = request.json catch () => undefined
@@ -208,8 +213,7 @@ export const chatApi = Layer.unwrap(effect {
     playgroundRoute("audio/transcriptions", "audio/transcriptions"),
     playgroundRoute("audio/translations", "audio/translations"),
     HttpRouter.add("POST", "/api/console/playground/audio/speech", provideService(playgroundSpeech(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
-    HttpRouter.add("POST", "/api/console/chat/stream", provideService(chatRoute(true), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
-    HttpRouter.add("POST", "/api/console/chat/reply", provideService(chatRoute(false), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
+    HttpRouter.add("POST", "/api/console/chat/stream", provideService(chatRoute(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
   )
 })
 

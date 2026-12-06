@@ -139,7 +139,7 @@ function EndpointCard({
       <details className="group" open={open}>
         <summary className={cn(focusRing, "flex min-h-16 cursor-pointer list-none flex-col items-start justify-between gap-3 border-b border-transparent px-4 py-3 hover:bg-muted/60 group-open:border-border group-open:bg-muted/40 sm:flex-row sm:items-center [&::-webkit-details-marker]:hidden")}>
           <span className="flex min-w-0 items-start gap-2 sm:items-center sm:gap-3">
-            <span className={cn("inline-grid min-h-6 shrink-0 place-items-center rounded-md bg-muted px-2 font-mono text-xs font-semibold uppercase", endpoint === "Realtime" ? "text-info" : "text-primary")}>
+            <span className="inline-grid min-h-6 shrink-0 place-items-center rounded-md bg-accent px-2 font-mono text-xs font-semibold uppercase text-api-method-foreground">
               {endpoint === "Realtime" ? "WebSocket" : "POST"}
             </span>
             <span className="grid min-w-0 gap-1">
@@ -193,7 +193,7 @@ function EndpointCard({
               </p>
             )}
             {example.note && <p className="mt-2 text-sm text-muted-foreground">{example.note}</p>}
-            <pre className="mt-3 max-h-96 overflow-auto border-t border-border pt-3 font-mono text-xs leading-relaxed whitespace-pre" aria-label={example.language + " request example"}>
+            <pre className={cn(focusRing, "mt-3 max-h-96 overflow-auto border-t border-border pt-3 font-mono text-xs leading-relaxed whitespace-pre")} role="group" tabIndex={0} aria-label={example.language + " request example"}>
               <HighlightedCode source={example.code} language={example.language === "cURL" ? "bash" : "javascript"} />
             </pre>
           </div>
@@ -305,7 +305,7 @@ export function ModelPage({ provider, model }: { provider: string; model: string
           <p className="max-w-prose leading-relaxed text-muted-foreground sm:text-lg">{description}</p>
           <div className="flex max-w-full flex-wrap items-center gap-2">
             <code className="max-w-full break-words rounded-md border border-border bg-card px-2 py-1 font-mono text-xs text-muted-foreground">{entry.upstreamId}</code>
-            <CopyButton value={entry.upstreamId} label={"Copy model ID " + entry.upstreamId} text="Copy ID" />
+            <CopyButton value={entry.upstreamId} label={"Copy ID " + entry.upstreamId} text="Copy ID" />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {chat && (
