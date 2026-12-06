@@ -10,6 +10,7 @@ import {
   ShieldAlert,
   type LucideIcon,
 } from "lucide-react";
+import type { ActivationCounts } from "../../../../gen/app__admin__crm.ts";
 import { creditBalance, shorten } from "../console/bits.tsx";
 import { EmptyState, Skeleton, adminErrorClass, adminGridClass, adminMetricGridClass, adminPanelClass } from "./ui.tsx";
 import { useAdminRead } from "./use-admin-read.ts";
@@ -47,16 +48,9 @@ export type AdminOverviewData = {
   deposits: number;
   depositMicros: number;
   activeWallets: number;
-  tickets: number;
-  activation: {
-    joined: number;
-    accepted: number;
-    finishedSetup: number;
-    startedFunding: number;
-    funded: number;
-    active: number;
-    capped: boolean;
-  } | null;
+  openTickets: number;
+  ticketsOpened: number;
+  activation: ActivationCounts | null;
   creditRecovery: ComponentProps<typeof CreditRecovery>["data"];
   creditLiability: number | null;
   treasuryMicros: number | null;
@@ -208,7 +202,7 @@ function metricRows(data: AdminOverviewData) {
 function ModelTable({ rows, labelledBy }: { rows: ReturnType<typeof metricRows>["active"]; labelledBy: string }) {
   return (
     <div className="w-full overflow-x-auto focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(width<=600px)]:[&_td]:px-[7px] [@media(width<=600px)]:[&_th]:px-[7px] [@media(width<=600px)]:[&_th:first-child]:sticky [@media(width<=600px)]:[&_th:first-child]:left-0 [@media(width<=600px)]:[&_th:first-child]:bg-card [@media(width<=600px)]:[&_th[scope=row]]:min-w-28 [@media(width<=600px)]:[&_th[scope=row]]:whitespace-normal [@media(width<=600px)]:[&_th[scope=row]]:[overflow-wrap:anywhere]" role="region" aria-labelledby={labelledBy} tabIndex={0}>
-      <Table>
+      <Table className="[&_th[scope=row]]:max-w-40 [&_th[scope=row]]:whitespace-normal [&_th[scope=row]]:[overflow-wrap:anywhere]">
         <thead>
           <tr>
             <th>Model</th>
@@ -273,7 +267,7 @@ function AttentionList({ attention, busy }: { attention: AttentionItem[]; busy: 
   );
 }
 
-function StatCards({ data, badges }: { data: AdminOverviewData; badges: NavBadges | undefined }) {
+function StatCards({ data }: { data: AdminOverviewData }) {
   return (
     <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3">
       <div className="grid content-start gap-1 rounded-md border border-border bg-popover px-3.5 py-3">
@@ -293,7 +287,7 @@ function StatCards({ data, badges }: { data: AdminOverviewData; badges: NavBadge
         </dd>
       </div>
       <div className="grid content-start gap-1 rounded-md border border-border bg-popover px-3.5 py-3">
-        <dt className="text-xs text-muted-foreground">USDC received · 30d</dt>
+        <dt className="text-xs text-muted-foreground">Deposit credits · 30d</dt>
         <dd className="font-mono text-[clamp(17px,2.2vw,24px)]/[1.15] font-semibold [overflow-wrap:anywhere]">{creditBalance(data.depositMicros)}</dd>
         <dd className="text-[11px] text-muted-foreground">{data.deposits.toLocaleString()} deposits</dd>
       </div>
@@ -309,8 +303,7 @@ function StatCards({ data, badges }: { data: AdminOverviewData; badges: NavBadge
       </div>
       <div className="grid content-start gap-1 rounded-md border border-border bg-popover px-3.5 py-3">
         <dt className="text-xs text-muted-foreground">Open support</dt>
-        <dd className="font-mono text-[clamp(17px,2.2vw,24px)]/[1.15] font-semibold [overflow-wrap:anywhere]">{badges === undefined ? "—" : badges.openTickets.toLocaleString()}</dd>
-        <dd className="text-[11px] text-muted-foreground">{data.tickets.toLocaleString()} in 30d</dd>
+        <dd className="font-mono text-[clamp(17px,2.2vw,24px)]/[1.15] font-semibold [overflow-wrap:anywhere]">{data.openTickets.toLocaleString()}</dd>
       </div>
     </dl>
   );
@@ -333,10 +326,10 @@ function OverviewQueues({ data, busy, act }: { data: AdminOverviewData; busy: bo
 
   return (
     <div className={adminGridClass}>
-      <FollowUpsDue />
-      <div id="admin-recovery">
+      <div id="admin-recovery" className="min-w-0 [@media(width>850px)]:col-span-2">
         <CreditRecovery data={data.creditRecovery} busy={busy} onResolve={reviewCredit} />
       </div>
+      <FollowUpsDue />
       <section className={adminPanelClass}>
         <h2 id="admin-payouts">Profit payouts</h2>
         <p className="text-sm text-muted-foreground">
@@ -356,16 +349,15 @@ function ActivationPanel({ activation }: { activation: NonNullable<AdminOverview
   return (
     <section className={adminPanelClass}>
       <h2>New workspaces · Last 14 days</h2>
-      {activation.capped && <p className="text-sm text-muted-foreground">Showing the most recent 200 workspaces.</p>}
       <dl className={adminMetricGridClass}>
         {(
           [
             ["Wallets signed in", activation.joined],
             ["Terms accepted", activation.accepted],
             ["Setup completed", activation.finishedSetup],
-            ["USDC checkout started", activation.startedFunding],
+            ["Checkout started", activation.startedFunding],
             ["Credits added", activation.funded],
-            ["First paid request", activation.active],
+            ["First paid request", activation.firstPaid],
           ] as const
         ).map(([label, count]) => (
           <div key={label}>
@@ -412,15 +404,15 @@ function ActivityPanel({ data }: { data: AdminOverviewData }) {
           <dd>{data.activeWallets.toLocaleString()}</dd>
         </div>
         <div>
-          <dt>Support requests</dt>
-          <dd>{data.tickets.toLocaleString()}</dd>
+          <dt>Support requests opened</dt>
+          <dd>{data.ticketsOpened.toLocaleString()}</dd>
         </div>
         <div>
           <dt>Finalized deposits</dt>
           <dd>{data.deposits.toLocaleString()}</dd>
         </div>
         <div>
-          <dt>USDC received</dt>
+          <dt>Deposit credits</dt>
           <dd>{creditBalance(data.depositMicros)}</dd>
         </div>
         <div>
@@ -544,7 +536,7 @@ function TreasuryPanel({ data, busy, act }: { data: AdminOverviewData; busy: boo
 
 function InferencePanel({ inference }: { inference: ReturnType<typeof metricRows> }) {
   return (
-    <section className={adminPanelClass}>
+    <section className={cn(adminPanelClass, "[@media(width>850px)]:col-span-2")}>
       <h2 id="admin-inference-by-model">Inference by model</h2>
       {inference.active.length ? (
         <ModelTable rows={inference.active} labelledBy="admin-inference-by-model" />
@@ -627,7 +619,7 @@ export function AdminOverview({ badges }: { wallet: string; badges: NavBadges | 
         </p>
       )}
       <AttentionList attention={attention} busy={busy} />
-      <StatCards data={data} badges={badges} />
+      <StatCards data={data} />
       <OverviewQueues data={data} busy={busy} act={act} />
       <div className={adminGridClass}>
         {data.activation && <ActivationPanel activation={data.activation} />}

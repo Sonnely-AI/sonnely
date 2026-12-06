@@ -6,6 +6,9 @@ import * as Crm from "../../../../gen/app__admin__crm.ts";
 import * as Deposits from "../../../../gen/app__billing__deposits.ts";
 import * as Ledger from "../../../../gen/app__billing__ledger.ts";
 import * as Keys from "../../../../gen/app__keys.ts";
+import * as Referrals from "../../../../gen/app__admin__referrals.ts";
+import * as Operations from "../../../../gen/app__billing.ts";
+import * as Payouts from "../../../../gen/app__billing__payouts.ts";
 import type * as Support from "../../../../gen/app__support.ts";
 import * as Usage from "../../../../gen/app__usage.ts";
 import type { AdminOverviewData } from "./overview.tsx";
@@ -13,15 +16,24 @@ import { parseSupportState } from "../../../support-model.ts";
 import { apiErrorMessageSchema } from "../../api-error.ts";
 
 const pageSize = 25;
+const ActivationCounts = z.object({
+  joined: z.int().nonnegative(), accepted: z.int().nonnegative(), finishedSetup: z.int().nonnegative(),
+  startedFunding: z.int().nonnegative(), funded: z.int().nonnegative(), firstPaid: z.int().nonnegative(),
+} satisfies Record<keyof Crm.ActivationCounts, z.ZodType>);
 const OverviewPayload = z.object({
-  registry: z.unknown(), crm: z.unknown(), usage: z.unknown(), support: z.unknown(),
-  keys: z.unknown(), billing: z.unknown(), deposits: z.unknown(),
+  registry: z.unknown(), crm: z.unknown(), usage: z.unknown(), support: z.unknown(), activation: ActivationCounts.nullish(),
+  keys: z.unknown(), billing: z.unknown(), deposits: z.unknown(), referrals: z.unknown(), payouts: z.unknown(), reconciliation: z.unknown(),
 });
 const MachineReply = z.object({ ok: z.boolean().optional(), error: apiErrorMessageSchema.optional(), state: z.unknown().optional() }).passthrough();
-const ProviderCosts = z.object({
+export const ProviderCosts = z.object({
   reconciled: z.number(), customerMicros: z.number(), providerNano: z.number(),
   pending: z.number(), canReconcile: z.boolean(),
+  rows: z.array(z.object({
+    reference: z.string(), inferenceId: z.string(),
+    customerMicros: z.number(), providerNano: z.number().nullable(), status: z.enum(["pending", "reconciled"]),
+  })).default([]),
 });
+export type ProviderCosts = z.infer<typeof ProviderCosts>;
 const HeldCreditQueue = z.object({
   held: z.array(z.object({
     id: z.string(), wallet: z.string(), model: z.string().optional(), created: z.number(),
@@ -82,6 +94,7 @@ async function readMachines() {
   const joined = payload?.success ? payload.data : undefined;
   return {
     session,
+    activation: joined?.activation ?? null,
     admin: Admin.parseState(joined?.registry),
     "admin-crm": Crm.parseState(joined?.crm),
     usage: Usage.parseState(joined?.usage),
@@ -89,6 +102,9 @@ async function readMachines() {
     "workspace-keys": Keys.parseState(joined?.keys),
     "billing-ledger": Ledger.parseState(joined?.billing),
     "billing-deposits": Deposits.parseState(joined?.deposits),
+    "admin-referrals": Referrals.parseState(joined?.referrals),
+    "billing-payouts": Payouts.parseState(joined?.payouts),
+    "billing-provider-reconciliation": Operations.parseState(joined?.reconciliation),
   };
 }
 
@@ -155,7 +171,14 @@ function thread(ticket: Support.Ticket | undefined, customers: CustomerRow[]) {
   };
 }
 
-function traceRow(row: Usage.Row, account: string) {
+function traceProvider(state: Operations.ProviderReconciliation | undefined, reference: string) {
+  const binding = state?.bindings.find((row) => row.reference === reference);
+  if (!binding) return { providerRequest: undefined, providerNano: undefined };
+  const cost = state?.costs.find((row) => row.inferenceId === binding.inferenceId);
+  return { providerRequest: binding.inferenceId, providerNano: cost?.nanoUsd };
+}
+
+function traceRow(row: Usage.Row, account: string, operations?: Operations.ProviderReconciliation) {
   return {
     id: row.id,
     account,
@@ -171,7 +194,8 @@ function traceRow(row: Usage.Row, account: string) {
     cached: row.cached,
     cost: row.cost,
     providerMs: row.providerMs < 0 ? undefined : row.providerMs,
-    providerRequest: undefined,
+    providerRequest: traceProvider(operations, row.id).providerRequest,
+    providerNano: traceProvider(operations, row.id).providerNano,
     outcome: row.status === "Complete" ? "complete" : undefined,
   };
 }
@@ -214,7 +238,7 @@ function customerDetail(id: string, states: AdminStates) {
   const crm = crmOf(states);
   const profile = crm.profiles.find((row) => row.wallet === id);
   const usage = (states.usage?.rows ?? []).filter(row => row.wallet === id);
-  const traces = usage.map(row => traceRow(row, id));
+  const traces = usage.map(row => traceRow(row, id, states["billing-provider-reconciliation"]));
   const tickets = supportRows(states.support).filter(row => row.account === id);
   const keys = (states["workspace-keys"]?.keys ?? []).filter(key => key.wallet === id).map(key => ({
     id: key.id,
@@ -236,6 +260,9 @@ function customerDetail(id: string, states: AdminStates) {
   const audit = (states.admin?.audit ?? []).filter(entry => entry.target === id);
   const inviterRow = profile?.inviter ? customers.find((row) => row.id === profile.inviter) : undefined;
   const inviter = profile?.inviter ? inviterRow ?? { id: profile.inviter, wallet: profile.inviter, name: "", username: undefined, joined: 0, balance: 0, role: "owner", funded: false, active: false, flags: [] } : undefined;
+  const referralState = states["admin-referrals"];
+  const ownedCodes = new Set((referralState?.codes ?? []).filter((row) => row.owner === id).map((row) => row.code));
+  const referred = (referralState?.signups ?? []).filter((row) => ownedCodes.has(row.code));
   return {
     customer: { ...customer, onboarding: profile?.onboarding || undefined },
     suspended: customer.status === "Suspended",
@@ -250,14 +277,14 @@ function customerDetail(id: string, states: AdminStates) {
       totalDeposits: deposits.reduce((sum: number, row) => sum + row.amount, 0),
       requestCount: traces.length,
       lastActiveAt: traces.at(-1)?.started,
-      referredCount: 0,
+      referredCount: referred.length,
     },
     keys,
     deposits,
     adjustments: crm.adjustments.filter((row) => row.account === id).map((row) => ({ ...row, adminWallet: row.admin })).sort((a, b) => b.time - a.time),
     tickets,
     traces,
-    referrals: [],
+    referrals: referred.map((row) => ({ wallet: row.wallet, code: row.code, stage: row.stage.toLowerCase() })),
     tasks,
     activity,
     timeline: [
@@ -268,10 +295,13 @@ function customerDetail(id: string, states: AdminStates) {
 }
 
 function overview(states: AdminStates) {
-  const usage = states.usage?.rows ?? [];
-  const { requests, complete, failed, input, output, spend } = Usage.totals(usage);
-  const deposits = (states["billing-deposits"]?.intents ?? []).filter(row => row.status?.tag === "Finalized");
-  const models = Object.fromEntries([...Map.groupBy(usage, row => row.model)].map(([model, rows]) => {
+  const now = Date.now();
+  const day = 86_400_000;
+  const inActivityWindow = (time: number) => time >= now - 30 * day && time <= now;
+  const usage30 = (states.usage?.rows ?? []).filter((row) => inActivityWindow(row.time));
+  const { requests, complete, failed, input, output, spend } = Usage.totals(usage30);
+  const deposits30 = (states["billing-deposits"]?.intents ?? []).filter((row) => row.status.tag === "Finalized" && inActivityWindow(row.createdAt));
+  const models = Object.fromEntries([...Map.groupBy(usage30, row => row.model)].map(([model, rows]) => {
     const counts = Usage.totals(rows);
     return [model, {
       requests: counts.requests,
@@ -281,17 +311,29 @@ function overview(states: AdminStates) {
       spendMicros: counts.spend,
     }];
   }));
+  const active = new Set(usage30.filter((row) => row.status === "Complete").map((row) => row.wallet));
+  const tickets = states.support?.tickets ?? [];
+  const payoutRows = (states["billing-payouts"]?.payouts ?? []).map((row) => ({
+    reference: row.reference,
+    recipient: row.destination,
+    treasury: Payouts.payoutWallet,
+    cluster: "mainnet" as const,
+    amount: row.amount,
+    preparedAt: row.preparedAt,
+    signature: Payouts.signatureOf(row.status) || undefined,
+  })).sort((a, b) => b.preparedAt - a.preparedAt);
   return {
     stats: { requests, complete, failed, held: requests - complete - failed, input, output, spendMicros: spend },
-    deposits: deposits.length,
-    depositMicros: deposits.reduce((sum: number, row) => sum + row.amount, 0),
-    activeWallets: customersFrom(states).filter((row) => row.active).length,
-    tickets: states.support?.tickets?.length ?? 0,
-    activation: { joined: customersFrom(states).length, accepted: customersFrom(states).length, finishedSetup: customersFrom(states).length, startedFunding: deposits.length, funded: customersFrom(states).filter((row) => row.funded).length, active: customersFrom(states).filter((row) => row.active).length, capped: false },
+    deposits: deposits30.length,
+    depositMicros: deposits30.reduce((sum: number, row) => sum + row.amount, 0),
+    activeWallets: active.size,
+    openTickets: tickets.filter((row) => row.state !== "Resolved").length,
+    ticketsOpened: tickets.filter((row) => inActivityWindow(row.openedAt)).length,
+    activation: states.activation,
     creditLiability: states["billing-ledger"]?.balance ?? 0,
     treasuryMicros: null,
     gateway: { state: "unavailable" as const },
-    payouts: [],
+    payouts: payoutRows,
     models,
     truncated: false,
   };
@@ -341,6 +383,15 @@ type OperatorRow = OperatorOption & {
   openTickets: number;
   openTasks: number;
 };
+
+
+export async function saveOperator({ wallet, role }: { wallet: string; role: "Admin" | "Support" | "Finance" }) {
+  await postMachine("admin", { type: "grant", wallet: wallet.trim(), role, at: Date.now() });
+}
+
+export async function revokeOperator(wallet: string) {
+  await postMachine("admin", { type: "revoke", wallet, at: Date.now() });
+}
 
 export async function readOperators(): Promise<OperatorRow[]> {
   const states = await readMachines();
