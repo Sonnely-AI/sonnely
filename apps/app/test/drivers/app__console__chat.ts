@@ -1,8 +1,7 @@
 // spec/app/console/chat.md, "Story: Converse with a model"
-import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
-import { Deferred, Effect, Exit, Layer, Scope } from "effect";
+import { Context, Effect, Exit, Layer, Scope } from "effect";
+import { HttpServer } from "effect/http";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import type { Driver, Options } from "../../gen/app__console__chat.conformance.ts";
 import type { Chat } from "../../gen/app__console__chat.ts";
@@ -19,7 +18,6 @@ import { listening, serve } from "../../src/serve.vibe";
 import { signIn } from "../session-transport.ts";
 
 type RunningTransport = {
-  server: Server;
   scope: Scope.Closeable;
   port: number;
 };
@@ -99,26 +97,20 @@ async function assertTransportBoundary(port: number) {
 }
 
 async function startTransport(): Promise<RunningTransport> {
-  const server = createServer();
-  const listener = listening(0, () => server);
   const api = Layer.mergeAll(chatApi, sessionApi);
-  const webRoot = fileURLToPath(new URL("../src/web", import.meta.url));
-  const transportLayer = serve(webRoot, listener, api, stateLayer);
-  const program = Effect.gen(function* () {
-    const scope = yield* Scope.make();
-    const started = yield* Deferred.make<void>();
-    const serving = Effect.gen(function* () {
-      yield* Deferred.succeed(started, undefined);
-      return yield* Effect.never;
-    }).pipe(Effect.provide(transportLayer));
-    yield* Effect.forkIn(serving, scope);
-    yield* Deferred.await(started);
-    const address = server.address() as AddressInfo;
-    return { server, scope, port: address.port } satisfies RunningTransport;
-  });
-  const running = await Effect.runPromise(program);
-  await assertTransportBoundary(running.port);
-  return running;
+  const webRoot = fileURLToPath(new URL("../../src/web", import.meta.url));
+  const transportLayer = serve(webRoot, listening(0), api, stateLayer);
+  const scope = await Effect.runPromise(Scope.make());
+  try {
+    const services = await Effect.runPromise(Layer.buildWithScope(transportLayer, scope));
+    const { address } = Context.get(services, HttpServer.HttpServer);
+    if (!("port" in address)) throw new Error("Expected a local TCP address");
+    await assertTransportBoundary(address.port);
+    return { scope, port: address.port };
+  } catch (error) {
+    await Effect.runPromise(Scope.close(scope, Exit.fail(error)));
+    throw error;
+  }
 }
 
 async function stopTransport(running: RunningTransport) {
