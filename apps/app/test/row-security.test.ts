@@ -734,26 +734,22 @@ describe("row-level access", () => {
     const sessionView = await (await get(handler, "/api/sonnely/batch", tokenA)).json() as { tag: string; job?: { id: string } };
     const bearerView = await (await batchRead(handler, apiTokenA)).json() as { tag: string; job?: { id: string } };
     const otherSession = await (await get(handler, "/api/sonnely/batch", tokenB)).json() as { tag: string };
-    const row = await handler(new Request("http://localhost/api/sonnely/batch/chat", {
+    const sendRow = (token: string, wallet: string, job: string) => handler(new Request("http://localhost/api/sonnely/batch/chat", {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        cookie: "sonnely_session=" + tokenA,
-        "x-sonnely-batch-wallet": walletA,
-        "idempotency-key": "batch:" + jobA + ":0",
+        cookie: "sonnely_session=" + token,
+        "x-sonnely-batch-wallet": wallet,
+        "idempotency-key": "batch:" + job + ":0",
       },
       body: JSON.stringify({ model: "deepseek-ai/DeepSeek-V4.1-Flash-1017", messages: [{ role: "user", content: "hello" }] }),
     }));
-    const noCreditRow = await handler(new Request("http://localhost/api/sonnely/batch/chat", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        cookie: "sonnely_session=" + tokenB,
-        "x-sonnely-batch-wallet": walletB,
-        "idempotency-key": "batch:" + jobB + ":0",
-      },
-      body: JSON.stringify({ model: "deepseek-ai/DeepSeek-V4.1-Flash-1017", messages: [{ role: "user", content: "hello" }] }),
-    }));
+    const termsRefusal = await sendRow(tokenA, walletA, jobA);
+    expect([termsRefusal.status, termsRefusal.headers.get("x-sonnely-request-id")]).toEqual([403, null]);
+    expect((await acceptTerms(handler, tokenA)).status).toBe(200);
+    expect((await acceptTerms(handler, tokenB)).status).toBe(200);
+    const row = await sendRow(tokenA, walletA, jobA);
+    const noCreditRow = await sendRow(tokenB, walletB, jobB);
     expect({
       created: created.status,
       sessionTag: sessionView.tag,
@@ -790,27 +786,21 @@ describe("row-level access", () => {
       headers: { "content-type": "application/json", authorization: "Bearer " + batchToken },
       body: chatBody,
     }));
+    const sendRow = (token: string, index: number) => handler(new Request("http://localhost/api/sonnely/batch/chat", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: "Bearer " + token,
+        "x-sonnely-batch-wallet": walletA,
+        "idempotency-key": "batch:" + jobA + ":" + index,
+      },
+      body: chatBody,
+    }));
+    const termsRefusal = await sendRow(batchToken, 0);
+    expect([termsRefusal.status, termsRefusal.headers.get("x-sonnely-request-id")]).toEqual([403, null]);
     expect((await acceptTerms(handler, tokenA)).status).toBe(200);
-    const batchRow = await handler(new Request("http://localhost/api/sonnely/batch/chat", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: "Bearer " + batchToken,
-        "x-sonnely-batch-wallet": walletA,
-        "idempotency-key": "batch:" + jobA + ":0",
-      },
-      body: chatBody,
-    }));
-    const inferenceBatchRow = await handler(new Request("http://localhost/api/sonnely/batch/chat", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: "Bearer " + inferenceToken,
-        "x-sonnely-batch-wallet": walletA,
-        "idempotency-key": "batch:" + jobA + ":1",
-      },
-      body: chatBody,
-    }));
+    const batchRow = await sendRow(batchToken, 0);
+    const inferenceBatchRow = await sendRow(inferenceToken, 1);
     expect({
       inferenceCreated: inferenceCreated.status,
       batchCreated: batchCreated.status,

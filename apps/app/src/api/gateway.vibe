@@ -865,6 +865,7 @@ effect function batchChat() {
     const r = owner.refused as { error: unknown; status: number }
     return try refusalReply(r, "")
   }
+  if (!(try termsAccepted(owner.wallet))) return try oops(termsRequiredMessage, 403)
   if (!Requests.registered("BatchChatCompletions", body.model)) {
     return try refusalReply({ error: { message: "Choose a model from the catalog.", type: "invalid_request_error" }, status: 404 }, "")
   }
