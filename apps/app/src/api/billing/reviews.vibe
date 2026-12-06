@@ -190,6 +190,9 @@ effect function resolveReview() {
     if (row == undefined || !Usage.canResolveHeld(usageState, row.wallet, reference, charged, now)) {
       return try browserErrorResponse({ error: "This request has no eligible hold for the proposed charge." }, 409, noStore)
     }
+    if (row.provider == "Nureta" && charged > 0) {
+      return try browserErrorResponse({ error: "Video credit can only be charged after verified delivery." }, 409)
+    }
     const ledger = try Ledger.Machine
     const money = try ledger.get()
     const held = Ledger.heldOf(money, row.wallet, reference)

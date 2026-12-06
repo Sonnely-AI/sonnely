@@ -1,4 +1,5 @@
 // spec/app/console/chat.md, "Story: Converse with a model"
+import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ConfigProvider, Layer, Scheduler } from "effect";
@@ -356,11 +357,12 @@ async function heldRows(handler: (request: Request) => Promise<Response>) {
   return heldCreditQueue.parse(await response.json()).held.map(({ created: _created, ...row }) => row);
 }
 
-type RequestOptions = { session?: string; body?: unknown; range?: string; idempotencyKey?: string; chatDigest?: string };
+type RequestOptions = { session?: string; body?: unknown; range?: string; idempotencyKey?: string; chatDigest?: string; bearer?: string };
 
-function playgroundRequest(path: string, { session = token, body, range, idempotencyKey, chatDigest }: RequestOptions = {}) {
+function playgroundRequest(path: string, { session = token, body, range, idempotencyKey, chatDigest, bearer }: RequestOptions = {}) {
   const headers = new Headers();
   if (session) headers.set("cookie", "sonnely_session=" + session);
+  if (bearer !== undefined) headers.set("authorization", "Bearer " + bearer);
   if (body !== undefined) headers.set("content-type", "application/json");
   if (range !== undefined) headers.set("range", range);
   if (idempotencyKey !== undefined) headers.set("idempotency-key", idempotencyKey);
@@ -532,8 +534,9 @@ type VideoProviderResult =
   | { status: "failed" }
   | { status: "succeeded"; videoUrl: string };
 
-function stubVideoProvider({ ambiguousSubmission = false, result = { status: "running" } }: {
+function stubVideoProvider({ ambiguousSubmission = false, rejectSubmission = false, result = { status: "running" } }: {
   ambiguousSubmission?: boolean;
+  rejectSubmission?: boolean;
   result?: VideoProviderResult;
 } = {}) {
   const id = "cgt-20261130-video-test";
@@ -562,6 +565,7 @@ function stubVideoProvider({ ambiguousSubmission = false, result = { status: "ru
       const { model, duration } = z.object({ model: z.string(), duration: z.number() }).parse(body);
       const price = catalog.find(({ id }) => id === model)?.prices[duration];
       if (price === undefined) return new Response(null, { status: 404 });
+      if (rejectSubmission) return Response.json({ error: "rejected" }, { status: 422 });
       usage = { price_usd: price };
       return ambiguousSubmission
         ? Response.json({ error: "Provider response lost" }, { status: 500 })
@@ -974,4 +978,224 @@ describe('consumer video (spec/app/gateway/index.md, "Story: Generate a private 
       row: { ref, upstream: "cgt-20261130-video-test", stage: "failed", evidence, applied: true },
     });
   });
+});
+
+
+const publicVideoPath = "/api/sonnely/v1/videos/generations";
+const publicVideoToken = "playground-public-video-key";
+const secondVideoToken = "playground-second-video-key";
+
+function seedPublicVideoKey(dir: string, balance = fundedBalance) {
+  seedPlaygroundCredit(dir);
+  if (balance !== fundedBalance) {
+    writeFileSync(join(dir, "playground-ledger"), JSON.stringify({
+      balance,
+      entries: [{ wallet, kind: "Credit", detail: "seed", amount: balance }],
+    }));
+  }
+  writeFileSync(join(dir, "playground-keys"), JSON.stringify({
+    keys: [publicVideoToken, secondVideoToken].map((secret, index) => ({
+      id: "public-video-key-" + index,
+      label: "Public video key " + index,
+      prefix: "sonnely_live_video_" + index,
+      hash: createHash("sha256").update(secret).digest("hex"),
+      wallet,
+      project: "",
+      scopes: ["inference"],
+      cap: 0,
+      dailyCap: 0,
+      expiresAt: 0,
+      status: "Active",
+      createdAt: 1,
+      lastUsedAt: 0,
+      spent: 0,
+      dayKey: "",
+      daySpent: 0,
+    })),
+    refundRefs: [],
+  }));
+}
+
+function publicVideoRequest(handler: (request: Request) => Promise<Response>, path = "", options: RequestOptions = {}) {
+  return handler(playgroundRequest(publicVideoPath + path, { session: "", bearer: publicVideoToken, ...options }));
+}
+
+describe('bearer video generation (spec/app/gateway/index.md, "Story: Generate a private video with credits")', () => {
+  beforeEach(() => {
+    vi.stubEnv("SONNELY_NURETA_API_KEY", nuretaKey);
+    vi.stubEnv("SONNELY_NURETA_MEDIA_ORIGIN", nuretaMediaOrigin);
+  });
+
+  it("uses the inference key scope, price ceiling, credit hold, and public error envelope", async () => {
+    const provider = stubVideoProvider();
+    const dir = prepareApp((dir) => seedPublicVideoKey(dir, acceptedPrice - 1));
+    const app = openApp(dir, provider.fetch);
+    cleanups.push(() => app.dispose());
+    await confirmVideoAge(app.handler);
+    const quote = await publicVideoRequest(app.handler, "/quote", { body: {} });
+    const anonymous = await publicVideoRequest(app.handler, "", { bearer: undefined, body: { prompt: videoPrompt, max_cost_microusd: acceptedPrice }, idempotencyKey: "public-video-auth" });
+    const missingIdempotency = await publicVideoRequest(app.handler, "", { body: { prompt: videoPrompt, max_cost_microusd: acceptedPrice } });
+    const invalidModel = await publicVideoRequest(app.handler, "", { body: { model: directSeedanceModel.id, prompt: videoPrompt, max_cost_microusd: acceptedPrice }, idempotencyKey: "public-video-model" });
+    const invalidSeconds = await publicVideoRequest(app.handler, "", { body: { seconds: 6, prompt: videoPrompt, max_cost_microusd: acceptedPrice }, idempotencyKey: "public-video-seconds" });
+    const insufficient = await publicVideoRequest(app.handler, "", { body: { prompt: videoPrompt, max_cost_microusd: acceptedPrice }, idempotencyKey: "public-video-credit" });
+    const insufficientRetry = await publicVideoRequest(app.handler, "", { body: { prompt: videoPrompt, max_cost_microusd: acceptedPrice }, idempotencyKey: "public-video-credit" });
+    const staleCeiling = await publicVideoRequest(app.handler, "", { body: { prompt: videoPrompt, max_cost_microusd: acceptedPrice - 1 }, idempotencyKey: "public-video-ceiling" });
+    expect({
+      quote: [quote.status, await quote.json()],
+      failures: await Promise.all([anonymous, missingIdempotency, invalidModel, invalidSeconds, insufficient, insufficientRetry, staleCeiling].map(async (response): Promise<[number, unknown]> => [response.status, await response.json() as unknown])),
+      upstreamCreates: provider.calls.filter(({ method }) => method === "POST"),
+      ledger: readPlaygroundLedger(dir),
+    }).toEqual({
+      quote: [200, { object: "video.generation.quote", model: defaultVideoModel.id, seconds: 5, max_cost_microusd: acceptedPrice }],
+      failures: [
+        [401, { error: { message: "A valid bearer key is required.", type: "invalid_request_error", param: null, code: null } }],
+        [400, { error: { message: "Provide a valid Idempotency-Key header.", type: "invalid_request_error", param: "Idempotency-Key", code: "idempotency_key_required" } }],
+        [400, { error: { message: "Choose an available video model.", type: "invalid_request_error", param: "model", code: "invalid_model" } }],
+        [400, { error: { message: "Choose a supported clip length.", type: "invalid_request_error", param: "seconds", code: "invalid_seconds" } }],
+        [402, { error: { message: "Insufficient compute credits.", type: "insufficient_quota", param: null, code: null } }],
+        [402, { error: { message: "Insufficient compute credits.", type: "insufficient_quota", param: null, code: null } }],
+        [409, { error: { message: "The current price exceeds max_cost_microusd.", type: "invalid_request_error", param: "max_cost_microusd", code: "max_cost_exceeded" } }],
+      ],
+      upstreamCreates: [],
+      ledger: { balance: acceptedPrice - 1, entries: [] },
+    });
+  });
+
+
+  it("returns the documented accepted failure projection when the provider rejects submission", async () => {
+    const provider = stubVideoProvider({ rejectSubmission: true });
+    const dir = prepareApp(seedPublicVideoKey);
+    const app = openApp(dir, provider.fetch);
+    cleanups.push(() => app.dispose());
+    await confirmVideoAge(app.handler);
+    const body = { prompt: videoPrompt, max_cost_microusd: acceptedPrice };
+    const submitted = await publicVideoRequest(app.handler, "", { body, idempotencyKey: "public-video-rejected" });
+    const projection = await submitted.json() as { id: string; status: string; charge_microusd?: number };
+    const replay = await publicVideoRequest(app.handler, "", { body, idempotencyKey: "public-video-rejected" });
+    const replayed = await replay.json() as { id: string; status: string };
+    const usage = Usage.parseState(JSON.parse(readFileSync(join(dir, "playground-usage"), "utf8")));
+    expect({
+      submission: [submitted.status, projection.status, projection.charge_microusd],
+      replay: [replay.status, replayed.id, replayed.status],
+      usage: usage?.rows.find(({ id }) => id === projection.id)?.status,
+      ledger: readPlaygroundLedger(dir),
+    }).toEqual({
+      submission: [202, "failed", 0],
+      replay: [202, projection.id, "failed"],
+      usage: "Failed",
+      ledger: {
+        balance: fundedBalance,
+        entries: [
+          { wallet, kind: "Reserve", amount: acceptedPrice },
+          { wallet, kind: "Release", amount: acceptedPrice },
+        ],
+      },
+    });
+  });
+
+  it('routes a public video hold to usage review without creating a browser video review row (spec/app/billing/index.md, "Story: Record a held-credit decision")', async () => {
+    const provider = stubVideoProvider({ ambiguousSubmission: true });
+    const dir = prepareApp((dir) => {
+      seedPublicVideoKey(dir);
+      seedPlaygroundCreditAndAdmin(dir);
+    });
+    const first = openApp(dir, provider.fetch);
+    cleanups.push(() => first.dispose());
+    await confirmVideoAge(first.handler);
+    const response = await publicVideoRequest(first.handler, "", {
+      body: { prompt: videoPrompt, max_cost_microusd: acceptedPrice },
+      idempotencyKey: "public-video-review-queue",
+    });
+    const job = z.object({ id: z.string(), status: z.string() }).parse(await response.json());
+    expect([response.status, job.status]).toEqual([202, "review"]);
+    await first.dispose();
+
+    const usageFile = join(dir, "playground-usage");
+    const usage = Usage.parseState(JSON.parse(readFileSync(usageFile, "utf8")));
+    if (usage === undefined) throw new Error("Missing public video usage state");
+    writeFileSync(usageFile, JSON.stringify({
+      rows: usage.rows.map((row) => row.id === job.id ? { ...row, time: row.time - Usage.pendingReviewMs } : row),
+    }));
+    const app = openApp(dir, provider.fetch);
+    cleanups.push(() => app.dispose());
+    const reviews = await app.handler(playgroundRequest("/api/admin/consumer-video/reviews", { session: anotherToken }));
+    const browserRows = z.object({ rows: z.array(z.object({ ref: z.string() })) }).parse(await reviews.json()).rows;
+    const publicHold = (await heldRows(app.handler)).find(({ id }) => id === job.id);
+    expect({
+      browserQueueStatus: reviews.status,
+      appearsInBrowserQueue: browserRows.some(({ ref }) => ref === job.id),
+      hold: publicHold,
+    }).toEqual({
+      browserQueueStatus: 200,
+      appearsInBrowserQueue: false,
+      hold: { id: job.id, wallet, model: defaultVideoModel.id, cost: acceptedPrice, status: "pending", kind: "usage" },
+    });
+  });
+
+  it("creates an idempotent asynchronous job, settles verified delivery, and serves ranged media", async () => {
+    const provider = stubVideoProvider();
+    const dir = prepareApp(seedPublicVideoKey);
+    let app = openApp(dir, provider.fetch);
+    cleanups.push(() => app.dispose());
+    await confirmVideoAge(app.handler);
+    const body = { model: selectedVideoModel.id, seconds: selectedClip.seconds, prompt: videoPrompt, max_cost_microusd: selectedClip.charge };
+    const submitted = await publicVideoRequest(app.handler, "", { body, idempotencyKey: "public-video-journey" });
+    const created = await submitted.json() as { id: string; status: string; poll_url: string };
+    const replay = await publicVideoRequest(app.handler, "", { body, idempotencyKey: "public-video-journey" });
+    const replayed = await replay.json() as { id: string; status: string };
+    expect([submitted.status, created.status, replay.status, replayed.id, replayed.status]).toEqual([202, "pending", 202, created.id, "pending"]);
+    const journal = Reconciliation.parseState(JSON.parse(readFileSync(join(dir, "billing-provider-reconciliation"), "utf8")));
+    expect(journal?.metering.find(({ reference }) => reference === created.id)).toMatchObject({
+      keyId: "public-video-key-0", endpoint: "VideoGenerations", provider: "Nureta", reserve: selectedClip.charge, providerSubmitted: true, closed: false,
+    });
+    const conflict = await publicVideoRequest(app.handler, "", {
+      body: { ...body, max_cost_microusd: body.max_cost_microusd + 1 },
+      idempotencyKey: "public-video-journey",
+    });
+    expect(conflict.status).toBe(409);
+    expect(provider.calls.filter(({ method }) => method === "POST")).toHaveLength(1);
+    const foreign = await publicVideoRequest(app.handler, "/" + created.id, { bearer: secondVideoToken });
+    expect(foreign.status).toBe(404);
+    const pending = await publicVideoRequest(app.handler, "/" + created.id);
+    expect([pending.status, (await pending.json() as { status: string }).status]).toEqual([200, "pending"]);
+    await app.dispose();
+    app = openApp(dir, provider.fetch);
+    provider.deliver();
+    let readyBody: { status: string; media_url?: string; charge_microusd?: number } | undefined;
+    await expect.poll(async () => {
+      const response = await publicVideoRequest(app.handler, "/" + created.id);
+      readyBody = await response.json() as typeof readyBody;
+      return readyBody?.status;
+    }, { timeout: 7_000, interval: 100 }).toBe("ready");
+    expect(readyBody?.charge_microusd).toBe(selectedClip.charge);
+    const media = await publicVideoRequest(app.handler, "/" + created.id + "/media");
+    const range = await publicVideoRequest(app.handler, "/" + created.id + "/media", { range: "bytes=4-7" });
+    const unauthorizedMedia = await publicVideoRequest(app.handler, "/" + created.id + "/media", { bearer: secondVideoToken });
+    expect(unauthorizedMedia.status).toBe(404);
+    const usage = Usage.parseState(JSON.parse(readFileSync(join(dir, "playground-usage"), "utf8")));
+    const keys = WorkspaceKeys.parseState(JSON.parse(readFileSync(join(dir, "playground-keys"), "utf8")));
+    const row = usage?.rows.find(({ id }) => id === created.id);
+    expect({
+      media: [media.status, media.headers.get("content-type"), new Uint8Array(await media.arrayBuffer())],
+      range: [range.status, range.headers.get("content-range"), await range.text()],
+      usage: row && { provider: row.provider, status: row.status, cost: row.cost, model: row.model },
+      keySpent: keys?.keys[0]?.spent,
+      ledger: readPlaygroundLedger(dir),
+      create: provider.calls.find(({ method }) => method === "POST")?.body,
+    }).toEqual({
+      media: [200, "video/mp4", clip],
+      range: [206, "bytes 4-7/" + clip.length, "ftyp"],
+      usage: { provider: "Nureta", status: "Complete", cost: selectedClip.charge, model: selectedVideoModel.id },
+      keySpent: selectedClip.charge,
+      ledger: {
+        balance: fundedBalance - selectedClip.charge,
+        entries: [
+          { wallet, kind: "Reserve", amount: selectedClip.charge },
+          { wallet, kind: "Release", amount: selectedClip.charge },
+          { wallet, kind: "Charge", amount: selectedClip.charge },
+        ],
+      },
+      create: { ...nuretaCreateCall.body, model: selectedVideoModel.id, duration: selectedClip.seconds },
+    });
+  }, 10_000);
 });

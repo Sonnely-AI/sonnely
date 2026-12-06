@@ -96,12 +96,17 @@ describe("GET /api/openapi", () => {
       });
       expect(document.components.schemas.KeyStatus).toHaveProperty("properties.data.required",
         expect.arrayContaining(["name", "expires_at_ms", "daily", "lifetime"]));
+      expect(document.components.schemas.UsageRow).toHaveProperty("properties.provider.enum",
+        expect.arrayContaining(["near-ai", "phala", "tinfoil", "nureta"]));
+      expect(document.components.schemas.VideoGeneration).toHaveProperty("required",
+        expect.arrayContaining(["model", "seconds", "poll_url"]));
 
       const methods = new Set(["get", "post", "put", "patch", "delete"]);
+      const pathTemplate = (path: string) => path.replace(/\{([^}]+)\}/g, ":$1");
       const documentedRoutes = Object.entries(document.paths).flatMap(([path, operations]) =>
         Object.keys(operations)
           .filter((method) => methods.has(method))
-          .map((method) => ({ method: method.toUpperCase(), path })),
+          .map((method) => ({ method: method.toUpperCase(), path: pathTemplate(path) })),
       );
       const publicRoutes = routeInventory
         .filter(({ surface }) => surface === "public-api")
@@ -110,7 +115,7 @@ describe("GET /api/openapi", () => {
       expect(documentedRoutes.sort((a, b) => `${a.method} ${a.path}`.localeCompare(`${b.method} ${b.path}`))).toEqual(publicRoutes);
 
       const openApiRows = new Set(documentedRoutes.map(({ method, path }) => `${method} ${path}`));
-      const referenceRows = apiEndpoints.map(({ method, path }) => `${method} /api/sonnely/v1${path}`);
+      const referenceRows = apiEndpoints.map(({ method, path }) => `${method} /api/sonnely/v1${pathTemplate(path)}`);
       expect(new Set(referenceRows).size).toBe(referenceRows.length);
       expect(referenceRows.filter((row) => !openApiRows.has(row))).toEqual([]);
 
@@ -119,7 +124,7 @@ describe("GET /api/openapi", () => {
         .filter((path) => path.startsWith("/api/sonnely/v1/"))
         .map((path) => path.slice("/api/sonnely/v1/".length));
       const usageRoutes = v1Routes.filter((path) => path === "usage" || path.startsWith("usage/"));
-      const inferenceRoutes = v1Routes.filter((path) => !["models", "provider-models", "key", ...usageRoutes].includes(path));
+      const inferenceRoutes = v1Routes.filter((path) => !["models", "provider-models", "key", ...usageRoutes].includes(path) && !path.startsWith("videos/generations/"));
       const batchRoutes = [...new Set([...publicPaths]
         .filter((path) => path.startsWith("/api/sonnely/batch"))
         .map((path) => path.slice("/api/sonnely/".length)))].sort();

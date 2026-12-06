@@ -94,7 +94,7 @@ The matrix uses the gateway's canonical route names without their
 `/api/sonnely` or `/api/sonnely/v1` prefix. `inference` authorizes the
 serving routes: chat completions, embeddings, rerank, responses, redact,
 systemone, image generations and edits, audio speech, transcriptions and
-translations, file conversion and realtime transcription. `batch`
+translations, file conversion, realtime transcription, and asynchronous video generation. `batch`
 authorizes the batch job and batch row routes. `usage` authorizes the
 public usage lookup and export routes; usage is a distinct read capability
 because cross-key workspace and project usage metadata is not inferable
@@ -108,7 +108,7 @@ session itself is the credential.
 pure val inferenceEndpointRoutes = Set(
   "chat/completions", "embeddings", "rerank", "responses", "redact", "systemone",
   "images/generations", "images/edits", "audio/speech", "audio/transcriptions",
-  "audio/translations", "convert/file", "realtime"
+  "audio/translations", "convert/file", "realtime", "videos/generations"
 )
 
 pure val batchEndpointRoutes = Set("batch", "batch/interrupt", "batch/chat")

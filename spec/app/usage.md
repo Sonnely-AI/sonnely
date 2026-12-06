@@ -18,7 +18,7 @@ Cost is micro-USD.
 ```quint
 type Status = Pending | Complete | Failed | Unreported
 
-type Provider = NearAI | Phala | Tinfoil
+type Provider = NearAI | Phala | Tinfoil | Nureta
 
 type Row = {
   id: str,
@@ -65,7 +65,7 @@ pure val outputValues = Set(0, 50, 300)
 pure val cachedValues = Set(-1, 0, 100)
 pure val costValues = Set(0, 1, 120000)
 pure val providerMsValues = Set(-1, 0, 500, 2500)
-pure val providerValues = Set(NearAI, Phala, Tinfoil)
+pure val providerValues = Set(NearAI, Phala, Tinfoil, Nureta)
 pure val statusValues = Set(Pending, Complete, Failed, Unreported)
 pure val sinceValues = Set(0, 86400000)
 pure val rowsValues = Set(List()).union(Set(List(
@@ -224,8 +224,11 @@ An unreported request can be reviewed immediately. A pending request
 becomes eligible after 15 minutes, past the maximum lifetime of a live
 stream, while it remains pending. The background sweep also reconciles stale
 pending requests against the ledger. It releases any remaining hold when
-no charge was captured, and it preserves a charge already in the ledger.
-A zero final charge marks the usage failed. A positive charge marks it
+the request was abandoned before provider submission, and it preserves a
+charge already in the ledger. A submitted asynchronous video reservation
+remains held until delivery, a terminal provider failure, or a review that
+returns the credit. Verified delivery can charge it. A zero final charge
+marks the usage failed. A positive charge marks it
 complete. Other measurements and the request's identity remain.
 
 ```quint
