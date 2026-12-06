@@ -224,8 +224,11 @@ An unreported request can be reviewed immediately. A pending request
 becomes eligible after 15 minutes, past the maximum lifetime of a live
 stream, while it remains pending. The background sweep also reconciles stale
 pending requests against the ledger. It releases any remaining hold when
-no charge was captured, and it preserves a charge already in the ledger.
-A zero final charge marks the usage failed. A positive charge marks it
+the request was abandoned before provider submission, and it preserves a
+charge already in the ledger. A submitted asynchronous video reservation
+remains held until delivery, a terminal provider failure, or a review that
+returns the credit. Verified delivery can charge it. A zero final charge
+marks the usage failed. A positive charge marks it
 complete. Other measurements and the request's identity remain.
 
 ```quint

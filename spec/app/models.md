@@ -225,8 +225,10 @@ pure val catalog: List[CatalogEntry] =
 
 ### Registered endpoints come from catalog routes
 
-An endpoint accepts exactly the model IDs on that endpoint's catalog routes.
-The gateway's batch entry point uses chat completion routes.
+An endpoint in this catalog accepts the model IDs on its catalog routes.
+The gateway's batch entry point uses chat completion routes. Asynchronous
+video uses the [gateway's video contract](./gateway/index.md) for model IDs
+and live quotes.
 
 ```quint
 pure def catalogRegisters(endpoint: Endpoint, modelId: str): bool =

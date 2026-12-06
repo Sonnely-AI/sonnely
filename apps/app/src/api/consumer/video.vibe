@@ -773,7 +773,7 @@ effect function submitPublic(work: VideoWork, backend: Provider.VideoBackend | u
   if (work.locks.has(key)) {
     const saved = try publicMetadata(ref, keyRecord)
     if (saved == undefined) return try publicError("Submission is in progress. Retry with the same Idempotency-Key.", 409)
-    if (saved.fingerprint != fingerprint) return try publicConflict()
+    if (!Video.publicVideoSameRequest(saved.fingerprint, fingerprint)) return try publicConflict()
     const state = try storedVideo(key)
     if (state.tag == "VideoStarted") return try reply(publicProjection(state, saved), 202)
     return try publicError("Submission is in progress. Retry with the same Idempotency-Key.", 409)
@@ -784,7 +784,7 @@ effect function submitPublic(work: VideoWork, backend: Provider.VideoBackend | u
       const machine = try Video.Machine
       const existing = try machine.get()
       const saved = try publicMetadata(ref, keyRecord)
-      if (saved != undefined && saved.fingerprint != fingerprint) return try publicConflict()
+      if (saved != undefined && !Video.publicVideoSameRequest(saved.fingerprint, fingerprint)) return try publicConflict()
       if (existing.tag == "VideoStarted") {
         if (saved == undefined || !Video.videoForWallet(existing, wallet)) return try publicNotFound()
         return try reply(publicProjection(existing, saved), 202)

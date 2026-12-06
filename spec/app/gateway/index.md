@@ -110,6 +110,9 @@ type PublicVideoOwner = { wallet: str, keyId: str, project: str }
 
 pure def publicVideoOwnedBy(owner: PublicVideoOwner, presented: PublicVideoOwner): bool =
   presented.wallet != "" and presented.keyId != "" and owner == presented
+
+pure def publicVideoSameRequest(savedFingerprint: str, presentedFingerprint: str): bool =
+  savedFingerprint != "" and savedFingerprint == presentedFingerprint
 ```
 
 ### A video job begins empty and keeps only submission and delivery metadata

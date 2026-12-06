@@ -106,7 +106,7 @@ pure val keyValues = Set(
   { id: "key_delta", prefix: "sonnely_live_d", status: GatewayContract::Active, spendLimit: 0, spent: 0 }
 )
 
-pure val modelValues = Set("z-ai/glm-5.3-flash", "nomic-embed-text", "pii-filter", "unknown/model")
+pure val modelValues = Set("z-ai/glm-5.3-flash", "nomic-embed-text", "pii-filter", "seahorse-480p", "unknown/model")
 
 pure val tokensValues = Set(1, 2, 5)
 
@@ -122,9 +122,9 @@ pure val costValues = Set(0, 7, 250)
 ### A request opens only for a serving key and a registered model
 
 The shell resolves the bearer credential to the stored key record and
-presents it in the event. An idempotency-keyed retry reuses its reference,
-so a reference already in the ledger is refused — the shell answers that
-with `409` and the original reference.
+presents it in the event. An idempotency-keyed retry reuses its reference.
+The ledger refuses to open that reference twice. A route can answer the
+retry with its saved, authorized result or a `409` with the original reference.
 
 ```quint
 pure def canOpen(g: Gateway, ref: str, key: GatewayContract::ServingKey, endpoint: Endpoint, model: str): bool =
