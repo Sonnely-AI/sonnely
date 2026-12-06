@@ -88,7 +88,7 @@ effect function conversationMessages(fleet: Fleet.Shape, wallet: string, parsed:
   return { messages } as const
 }
 
-effect function chatRoute(stream: boolean) {
+effect function chatRoute() {
   const request = try HttpServerRequest.HttpServerRequest
   if (!request.headers["content-type"]?.startsWith("application/json")) {
     return try HttpServerResponse.json({ error: "send application/json" }, { status: 415, headers: noStore })
@@ -115,7 +115,8 @@ effect function chatRoute(stream: boolean) {
   return try inferChat({
     model: parsed.model,
     messages: withPlainWriting(conversation.messages, plain),
-    ...(stream ? { stream: true, stream_options: { include_usage: true } } : {}),
+    stream: true,
+    stream_options: { include_usage: true },
     provider: { only, ...(only.length > 1 ? { allow_fallbacks: true } : {}) },
   }, undefined, wallet, ref, request.headers["x-sonnely-receipt"] == "v1")
 }
@@ -212,8 +213,7 @@ export const chatApi = Layer.unwrap(effect {
     playgroundRoute("audio/transcriptions", "audio/transcriptions"),
     playgroundRoute("audio/translations", "audio/translations"),
     HttpRouter.add("POST", "/api/console/playground/audio/speech", provideService(playgroundSpeech(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
-    HttpRouter.add("POST", "/api/console/chat/stream", provideService(chatRoute(true), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
-    HttpRouter.add("POST", "/api/console/chat/reply", provideService(chatRoute(false), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
+    HttpRouter.add("POST", "/api/console/chat/stream", provideService(chatRoute(), HttpServerRequest.MaxBodySize, ByteSize.kibibytes(256))),
   )
 })
 
