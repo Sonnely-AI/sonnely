@@ -1,0 +1,24 @@
+{
+  "project": "sonnely-vibestack",
+  "service": {
+    "name": "sonnely-vibestack",
+    "port": 3010,
+    "healthcheckPath": "/api/health",
+    "healthcheckTimeoutSeconds": 90,
+    "drainingSeconds": 30
+  },
+  "persistence": {
+    "volumeMountPath": "/app/dist/data",
+    "database": {
+      "type": "postgresql",
+      "urlVariable": "DATABASE_URL",
+      "writerLockTimeoutSeconds": 60
+    }
+  },
+  "release": {
+    "dockerfile": "Dockerfile",
+    "entrypoint": "deploy/railway/entrypoint.sh",
+    "containerHealthcheckStartPeriodSeconds": 75,
+    "gracefulShutdownSeconds": 25
+  }
+}
