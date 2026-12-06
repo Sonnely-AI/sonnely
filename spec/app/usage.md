@@ -395,9 +395,11 @@ pure def settlementTotals(row: Row, entries: List[Ledger::Entry]): SettlementTot
   { reserved: reserved, released: released, charged: charged, refunded: refunded, held: reserved - released, netCharged: charged - refunded }
 }
 
-pure def settlementWindowTotals(settlements: List[SettlementTotals]): { held: int, netCharged: int } =
-  settlements.foldl({ held: 0, netCharged: 0 }, (sum, item) =>
-    { held: sum.held + item.held, netCharged: sum.netCharged + item.netCharged })
+type SettlementWindowTotals = { held: int, netCharged: int }
+
+pure def settlementWindowTotals(settlements: List[SettlementTotals]): SettlementWindowTotals =
+  settlements.foldl({ held: 0, netCharged: 0 }, (sum, settlement) =>
+    { held: sum.held + settlement.held, netCharged: sum.netCharged + settlement.netCharged })
 
 pure def lawSettlementEntriesMatchRows(rows: List[Row], entries: List[Ledger::Entry]): bool =
   rows.every(row => settlementEntries(row, entries).every(e => e.wallet == row.wallet and e.detail == row.id))
